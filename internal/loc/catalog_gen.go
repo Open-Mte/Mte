@@ -9178,6 +9178,54 @@ func (msgs Messages) LocalHistoryLarge() string {
 	return Catalog.Format(msgs.locale, "localHistoryLarge", nil)
 }
 
+// GitLineDiffTooLarge says "行级变更仅支持不超过 2 MiB 且不超过 5 万行的文件。"
+// in the language the app shows.
+func GitLineDiffTooLarge() string {
+	return Catalog.Say("gitLineDiffTooLarge", nil)
+}
+
+// GitLineDiffTooLarge says "行级变更仅支持不超过 2 MiB 且不超过 5 万行的文件。"
+// in the language of msgs.
+func (msgs Messages) GitLineDiffTooLarge() string {
+	return Catalog.Format(msgs.locale, "gitLineDiffTooLarge", nil)
+}
+
+// GitLineConversion says "Git 暂存时会转换此文件的内容，请暂存整个文件。"
+// in the language the app shows.
+func GitLineConversion() string {
+	return Catalog.Say("gitLineConversion", nil)
+}
+
+// GitLineConversion says "Git 暂存时会转换此文件的内容，请暂存整个文件。"
+// in the language of msgs.
+func (msgs Messages) GitLineConversion() string {
+	return Catalog.Format(msgs.locale, "gitLineConversion", nil)
+}
+
+// GitLineMarkers says "Git 行级变更标记"
+// in the language the app shows.
+func GitLineMarkers() string {
+	return Catalog.Say("gitLineMarkers", nil)
+}
+
+// GitLineMarkers says "Git 行级变更标记"
+// in the language of msgs.
+func (msgs Messages) GitLineMarkers() string {
+	return Catalog.Format(msgs.locale, "gitLineMarkers", nil)
+}
+
+// GitLineMarkersDescription says "对比 Git 暂存区，标记新增、修改和删除的行。点击标记预览差异。"
+// in the language the app shows.
+func GitLineMarkersDescription() string {
+	return Catalog.Say("gitLineMarkersDescription", nil)
+}
+
+// GitLineMarkersDescription says "对比 Git 暂存区，标记新增、修改和删除的行。点击标记预览差异。"
+// in the language of msgs.
+func (msgs Messages) GitLineMarkersDescription() string {
+	return Catalog.Format(msgs.locale, "gitLineMarkersDescription", nil)
+}
+
 // SearchHistoryEnabled says "搜索历史"
 // in the language the app shows.
 func SearchHistoryEnabled() string {
@@ -9224,4 +9272,76 @@ func LocalHistoryEnabledDescription() string {
 // in the language of msgs.
 func (msgs Messages) LocalHistoryEnabledDescription() string {
 	return Catalog.Format(msgs.locale, "localHistoryEnabledDescription", nil)
+}
+
+// GitStageHunk says "暂存此更改块"
+// in the language the app shows.
+func GitStageHunk() string {
+	return Catalog.Say("gitStageHunk", nil)
+}
+
+// GitStageHunk says "暂存此更改块"
+// in the language of msgs.
+func (msgs Messages) GitStageHunk() string {
+	return Catalog.Format(msgs.locale, "gitStageHunk", nil)
+}
+
+// GitStageLines says "暂存所选行"
+// in the language the app shows.
+func GitStageLines() string {
+	return Catalog.Say("gitStageLines", nil)
+}
+
+// GitStageLines says "暂存所选行"
+// in the language of msgs.
+func (msgs Messages) GitStageLines() string {
+	return Catalog.Format(msgs.locale, "gitStageLines", nil)
+}
+
+// GitPeekChange says "预览此处更改"
+// in the language the app shows.
+func GitPeekChange() string {
+	return Catalog.Say("gitPeekChange", nil)
+}
+
+// GitPeekChange says "预览此处更改"
+// in the language of msgs.
+func (msgs Messages) GitPeekChange() string {
+	return Catalog.Format(msgs.locale, "gitPeekChange", nil)
+}
+
+// GitChangePosition says "第 {current} 处更改，共 {total} 处"
+// in the language the app shows.
+func GitChangePosition(current string, total string) string {
+	return Catalog.Say("gitChangePosition", map[string]any{"current": current, "total": total})
+}
+
+// GitChangePosition says "第 {current} 处更改，共 {total} 处"
+// in the language of msgs.
+func (msgs Messages) GitChangePosition(current string, total string) string {
+	return Catalog.Format(msgs.locale, "gitChangePosition", map[string]any{"current": current, "total": total})
+}
+
+// GitNoLineChange says "这些行没有更改。"
+// in the language the app shows.
+func GitNoLineChange() string {
+	return Catalog.Say("gitNoLineChange", nil)
+}
+
+// GitNoLineChange says "这些行没有更改。"
+// in the language of msgs.
+func (msgs Messages) GitNoLineChange() string {
+	return Catalog.Format(msgs.locale, "gitNoLineChange", nil)
+}
+
+// GitPreviewUnsaved says "未保存 · 保存后可暂存"
+// in the language the app shows.
+func GitPreviewUnsaved() string {
+	return Catalog.Say("gitPreviewUnsaved", nil)
+}
+
+// GitPreviewUnsaved says "未保存 · 保存后可暂存"
+// in the language of msgs.
+func (msgs Messages) GitPreviewUnsaved() string {
+	return Catalog.Format(msgs.locale, "gitPreviewUnsaved", nil)
 }

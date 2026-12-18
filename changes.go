@@ -193,7 +193,7 @@ func (a *app) diffPage(d *document) {
 		if d.change.Staged {
 			iconButton(unstageIcon, loc.GitUnstageChanges(), func() { a.unstage([]gitview.Change{d.change}) }).Disabled(a.scm.busy)
 		} else {
-			iconButton(stageIcon, loc.GitStageChanges(), func() { a.stage([]gitview.Change{d.change}) }).Disabled(a.scm.busy)
+			a.diffStageActions(d)
 		}
 		if d.change.Status != "D" {
 			iconButton(fileIcon, loc.GitOpenWorkingFile(), func() { a.openFile(d.path, 0, 0) })

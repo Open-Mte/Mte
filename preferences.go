@@ -35,6 +35,7 @@ const (
 	minimapEnabled       = "editor.minimap.enabled"
 	minimapSide          = "editor.minimap.side"
 	lineNumbers          = "editor.lineNumbers"
+	gitLineMarkers       = "scm.diffDecorations"
 	localHistoryEnabled  = "workbench.localHistory.enabled"
 	searchHistoryEnabled = "search.history.enabled"
 	autoSave             = "files.autoSave"
@@ -83,6 +84,7 @@ var preferences = []preference{
 	{snippetSuggestions, editorSettings, loc.Messages.SnippetSuggestions, loc.SnippetSuggestionsDescription, "true", nil},
 	{snippetTemplates, editorSettings, loc.Messages.SnippetTemplates, loc.SnippetTemplatesDescription, "", nil},
 	{sameNameEnabled, editorSettings, loc.Messages.FindSameName, loc.SameNameDescription, "true", nil},
+	{gitLineMarkers, editorSettings, loc.Messages.GitLineMarkers, loc.GitLineMarkersDescription, "true", nil},
 	{filesExclude, fileSettings, loc.Messages.FilesExclude, loc.FilesExcludeDescription, "", nil},
 	{autoSave, fileSettings, loc.Messages.AutoSave, loc.AutoSaveDescription, "off", []string{"off", "afterDelay", "onFocusChange", "onWindowChange"}},
 	{autoSaveDelay, fileSettings, loc.Messages.AutoSaveDelay, loc.AutoSaveDelayDescription, "1000", []string{"100", "250", "500", "750", "1000", "1500", "2000", "3000", "5000", "10000"}},

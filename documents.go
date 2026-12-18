@@ -33,6 +33,7 @@ type document struct {
 	*textModel
 	path       string
 	edit       *editor.State
+	gitEdit    *gitEditor // Mounted text view only.
 	indent     *ui.Signal[editor.Indentation]
 	preview    *ui.Signal[bool] // Temporary tab, independent of its content.
 	pinned     *ui.Signal[bool] // Each view can be pinned independently.
@@ -489,6 +490,7 @@ func (a *app) confirmation() {
 // or callbacks. Each new state watches the same buffer on its own.
 func (a *app) copyView(source *document) *document {
 	view := *source
+	view.gitEdit = nil
 	view.preview = ui.NewSignal(false)
 	view.pinned = ui.NewSignal(false)
 	switch {

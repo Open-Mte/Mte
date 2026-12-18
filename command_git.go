@@ -81,6 +81,9 @@ func (a *app) gitCommands(cmds *commandList, d *document) {
 	if d == nil || d.commit != nil || d.isUntitled() {
 		return
 	}
+	if d.gitEdit != nil && !d.showingPreview() {
+		d.gitEdit.lineCommands(add)
+	}
 	// A single file can have both staged and unstaged changes. Actions in a
 	// comparison affect only its visible side, as the diff toolbar does.
 	path := filepath.ToSlash(a.gitRelative(d.path))

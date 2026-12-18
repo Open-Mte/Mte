@@ -761,8 +761,18 @@
   "localHistoryDamaged": "This version cannot be read because the history entry is damaged.",
   "localHistoryUnavailable": "Could not save local history · {reason}",
   "localHistoryLarge": "Local history is unavailable for files larger than 1 MiB.",
+  "gitLineDiffTooLarge": "Line changes are available for files up to 2 MiB and 50,000 lines.",
+  "gitLineConversion": "Git converts this file when staging. Stage the whole file instead.",
+  "gitLineMarkers": "Git Change Indicators",
+  "gitLineMarkersDescription": "Show added, modified and deleted lines against the Git index. Click an indicator to preview the change.",
   "searchHistoryEnabled": "Search History",
   "searchHistoryEnabledDescription": "Keep recent searches for each workspace on this device.",
   "localHistoryEnabled": "Local File History",
-  "localHistoryEnabledDescription": "Keep up to 20 previous versions of files up to 1 MiB on this device when saving. The total limit is 64 MiB."
+  "localHistoryEnabledDescription": "Keep up to 20 previous versions of files up to 1 MiB on this device when saving. The total limit is 64 MiB.",
+  "gitStageHunk": "Stage Change Block",
+  "gitStageLines": "Stage Selected Lines",
+  "gitPeekChange": "Peek Change",
+  "gitChangePosition": "Change {current} of {total}",
+  "gitNoLineChange": "No changes on these lines.",
+  "gitPreviewUnsaved": "Unsaved · Save to stage"
 }

@@ -761,8 +761,18 @@
   "localHistoryDamaged": "无法读取此版本，历史记录已损坏。",
   "localHistoryUnavailable": "无法保存本地历史记录 · {reason}",
   "localHistoryLarge": "文件超过 1 MiB，已停用本地历史记录。",
+  "gitLineDiffTooLarge": "行级变更仅支持不超过 2 MiB 且不超过 5 万行的文件。",
+  "gitLineConversion": "Git 暂存时会转换此文件的内容，请暂存整个文件。",
+  "gitLineMarkers": "Git 行级变更标记",
+  "gitLineMarkersDescription": "对比 Git 暂存区，标记新增、修改和删除的行。点击标记预览差异。",
   "searchHistoryEnabled": "搜索历史",
   "searchHistoryEnabledDescription": "在本机按工作区记录最近的搜索。",
   "localHistoryEnabled": "文件本地历史",
-  "localHistoryEnabledDescription": "保存时在本机保留不超过 1 MiB 的文件的最近 20 个旧版本，总容量上限为 64 MiB。"
+  "localHistoryEnabledDescription": "保存时在本机保留不超过 1 MiB 的文件的最近 20 个旧版本，总容量上限为 64 MiB。",
+  "gitStageHunk": "暂存此更改块",
+  "gitStageLines": "暂存所选行",
+  "gitPeekChange": "预览此处更改",
+  "gitChangePosition": "第 {current} 处更改，共 {total} 处",
+  "gitNoLineChange": "这些行没有更改。",
+  "gitPreviewUnsaved": "未保存 · 保存后可暂存"
 }

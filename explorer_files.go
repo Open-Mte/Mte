@@ -251,6 +251,7 @@ func (t *treeActions) relocate(from, to string, dirty map[*textModel]fileRevisio
 
 func (d *document) moved(path string) *document {
 	moved := *d
+	moved.gitEdit = nil
 	moved.path = path
 	if moved.image != nil {
 		return &moved

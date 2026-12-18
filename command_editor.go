@@ -81,6 +81,8 @@ func visitEditorCommands(d *document, visit func(string, string, editor.Command,
 		if !all {
 			query = d.diff.FindQuery()
 		}
+	}
+	if st == nil || st.DiffBase != nil {
 		add(loc.CmdGo(), loc.CmdNextChange(), editor.NextHunk, "下一处差异 Next Change")
 		add(loc.CmdGo(), loc.CmdPrevChange(), editor.PreviousHunk, "上一处差异 Previous Change")
 	}
