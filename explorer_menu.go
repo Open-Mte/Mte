@@ -55,6 +55,7 @@ func (t *treeActions) menu(e workspace.Entry) func(*ui.Menu) {
 		if e.Dir {
 			m.Item(loc.FilesNewFileMenu()).Disabled(t.app.files.busy).OnClick(func() { t.startCreate(e.Path, false) })
 			m.Item(loc.FilesNewFolderMenu()).Disabled(t.app.files.busy).OnClick(func() { t.startCreate(e.Path, true) })
+			m.Item(loc.OpenInTerminal()).OnClick(func() { t.app.openTerminal(filepath.Join(t.root, e.Path), false) })
 			m.Separator()
 		} else if isMarkdown(e.Path) {
 			m.Item(loc.FilesPreview()).OnClick(func() {

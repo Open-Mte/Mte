@@ -39,6 +39,7 @@ func (a *app) view() {
 		if c.Locale() != language {
 			return
 		}
+		a.terminals.closeAll()
 		a.history.wait()
 		if a.cancelLoad != nil {
 			a.cancelLoad()
@@ -55,7 +56,7 @@ func (a *app) view() {
 		a.titlebar()
 		ui.Row().Style(fill, s.Align(s.Stretch)).Children(func() {
 			a.activityBar()
-			ui.Split(a.width, a.sidebar, a.editors).Collapsed(a.hidden).Reset(252).
+			ui.Split(a.width, a.sidebar, a.editorArea).Collapsed(a.hidden).Reset(252).
 				Limits(ui.SplitLimits{FirstMin: 190, FirstMax: 520, SecondMin: 420}).Gap(1).
 				Style(flex, s.Height(s.Fill), s.Background(line))
 		})

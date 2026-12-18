@@ -178,6 +178,18 @@ func (msgs Messages) KeyGit() string {
 	return Catalog.Format(msgs.locale, "keyGit", nil)
 }
 
+// KeyTerminal says "终端"
+// in the language the app shows.
+func KeyTerminal() string {
+	return Catalog.Say("keyTerminal", nil)
+}
+
+// KeyTerminal says "终端"
+// in the language of msgs.
+func (msgs Messages) KeyTerminal() string {
+	return Catalog.Format(msgs.locale, "keyTerminal", nil)
+}
+
 // KeySearchPlaceholder says "搜索快捷键"
 // in the language the app shows.
 func KeySearchPlaceholder() string {
@@ -656,6 +668,174 @@ func ToggleSidebar() string {
 // in the language of msgs.
 func (msgs Messages) ToggleSidebar() string {
 	return Catalog.Format(msgs.locale, "toggleSidebar", nil)
+}
+
+// Terminal says "终端"
+// in the language the app shows.
+func Terminal() string {
+	return Catalog.Say("terminal", nil)
+}
+
+// Terminal says "终端"
+// in the language of msgs.
+func (msgs Messages) Terminal() string {
+	return Catalog.Format(msgs.locale, "terminal", nil)
+}
+
+// ToggleTerminal says "切换终端"
+// in the language the app shows.
+func ToggleTerminal() string {
+	return Catalog.Say("toggleTerminal", nil)
+}
+
+// ToggleTerminal says "切换终端"
+// in the language of msgs.
+func (msgs Messages) ToggleTerminal() string {
+	return Catalog.Format(msgs.locale, "toggleTerminal", nil)
+}
+
+// NewTerminal says "新建终端"
+// in the language the app shows.
+func NewTerminal() string {
+	return Catalog.Say("newTerminal", nil)
+}
+
+// NewTerminal says "新建终端"
+// in the language of msgs.
+func (msgs Messages) NewTerminal() string {
+	return Catalog.Format(msgs.locale, "newTerminal", nil)
+}
+
+// SplitTerminal says "拆分终端"
+// in the language the app shows.
+func SplitTerminal() string {
+	return Catalog.Say("splitTerminal", nil)
+}
+
+// SplitTerminal says "拆分终端"
+// in the language of msgs.
+func (msgs Messages) SplitTerminal() string {
+	return Catalog.Format(msgs.locale, "splitTerminal", nil)
+}
+
+// KillTerminal says "终止终端"
+// in the language the app shows.
+func KillTerminal() string {
+	return Catalog.Say("killTerminal", nil)
+}
+
+// KillTerminal says "终止终端"
+// in the language of msgs.
+func (msgs Messages) KillTerminal() string {
+	return Catalog.Format(msgs.locale, "killTerminal", nil)
+}
+
+// ClearTerminal says "清除终端"
+// in the language the app shows.
+func ClearTerminal() string {
+	return Catalog.Say("clearTerminal", nil)
+}
+
+// ClearTerminal says "清除终端"
+// in the language of msgs.
+func (msgs Messages) ClearTerminal() string {
+	return Catalog.Format(msgs.locale, "clearTerminal", nil)
+}
+
+// FindInTerminal says "在终端中查找"
+// in the language the app shows.
+func FindInTerminal() string {
+	return Catalog.Say("findInTerminal", nil)
+}
+
+// FindInTerminal says "在终端中查找"
+// in the language of msgs.
+func (msgs Messages) FindInTerminal() string {
+	return Catalog.Format(msgs.locale, "findInTerminal", nil)
+}
+
+// OpenInTerminal says "在集成终端中打开"
+// in the language the app shows.
+func OpenInTerminal() string {
+	return Catalog.Say("openInTerminal", nil)
+}
+
+// OpenInTerminal says "在集成终端中打开"
+// in the language of msgs.
+func (msgs Messages) OpenInTerminal() string {
+	return Catalog.Format(msgs.locale, "openInTerminal", nil)
+}
+
+// HideTerminal says "隐藏终端面板"
+// in the language the app shows.
+func HideTerminal() string {
+	return Catalog.Say("hideTerminal", nil)
+}
+
+// HideTerminal says "隐藏终端面板"
+// in the language of msgs.
+func (msgs Messages) HideTerminal() string {
+	return Catalog.Format(msgs.locale, "hideTerminal", nil)
+}
+
+// MaximizeTerminal says "最大化终端面板"
+// in the language the app shows.
+func MaximizeTerminal() string {
+	return Catalog.Say("maximizeTerminal", nil)
+}
+
+// MaximizeTerminal says "最大化终端面板"
+// in the language of msgs.
+func (msgs Messages) MaximizeTerminal() string {
+	return Catalog.Format(msgs.locale, "maximizeTerminal", nil)
+}
+
+// RestoreTerminal says "还原终端面板"
+// in the language the app shows.
+func RestoreTerminal() string {
+	return Catalog.Say("restoreTerminal", nil)
+}
+
+// RestoreTerminal says "还原终端面板"
+// in the language of msgs.
+func (msgs Messages) RestoreTerminal() string {
+	return Catalog.Format(msgs.locale, "restoreTerminal", nil)
+}
+
+// TerminalMore says "更多终端操作"
+// in the language the app shows.
+func TerminalMore() string {
+	return Catalog.Say("terminalMore", nil)
+}
+
+// TerminalMore says "更多终端操作"
+// in the language of msgs.
+func (msgs Messages) TerminalMore() string {
+	return Catalog.Format(msgs.locale, "terminalMore", nil)
+}
+
+// TerminalStarting says "正在启动终端…"
+// in the language the app shows.
+func TerminalStarting() string {
+	return Catalog.Say("terminalStarting", nil)
+}
+
+// TerminalStarting says "正在启动终端…"
+// in the language of msgs.
+func (msgs Messages) TerminalStarting() string {
+	return Catalog.Format(msgs.locale, "terminalStarting", nil)
+}
+
+// TerminalFailed says "无法启动终端 · {reason}"
+// in the language the app shows.
+func TerminalFailed(reason string) string {
+	return Catalog.Say("terminalFailed", map[string]any{"reason": reason})
+}
+
+// TerminalFailed says "无法启动终端 · {reason}"
+// in the language of msgs.
+func (msgs Messages) TerminalFailed(reason string) string {
+	return Catalog.Format(msgs.locale, "terminalFailed", map[string]any{"reason": reason})
 }
 
 // FindInFiles says "搜索文件内容"

@@ -243,7 +243,7 @@ func validBinding(id string, h hotkey) bool {
 	if h.first.Mods&^ui.Shift != 0 || (h.first.Key >= ui.KeyF1 && h.first.Key <= ui.KeyF12) {
 		return true
 	}
-	if strings.HasPrefix(id, "workbench.") {
+	if strings.HasPrefix(id, "workbench.") || strings.HasPrefix(id, "terminal.") {
 		return false
 	}
 	// Never take the first character of ordinary typing as a command.

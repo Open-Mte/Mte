@@ -52,7 +52,7 @@ func TestWorkbenchShortcutEditAndRestart(t *testing.T) {
 	doc := openPreferenceFile(t, a, tt, "test.txt")
 	tt.Type("draft ")
 	tt.Key(ui.Cmd, ui.KeyK)
-	if a.menuAccelerator("workbench.save") != "" {
+	if a.menuAccelerator("workbench.save", false) != "" {
 		t.Fatal("save accelerator still intercepts the chord")
 	}
 	tt.Key(ui.Cmd, ui.KeyS)
@@ -64,7 +64,7 @@ func TestWorkbenchShortcutEditAndRestart(t *testing.T) {
 	tt.Key(ui.Cmd, ui.KeyF6)
 	tt.Key(0, ui.KeyEnter)
 	tt.Key(0, ui.KeyEscape)
-	if !doc.edit.Focused() || a.menuAccelerator("workbench.save") != "CmdOrCtrl+F6" {
+	if !doc.edit.Focused() || a.menuAccelerator("workbench.save", false) != "CmdOrCtrl+F6" {
 		t.Fatal("changed shortcut not active", tt.Texts())
 	}
 	tt.Key(ui.Cmd, ui.KeyS)
@@ -169,5 +169,36 @@ func TestNativeMenuShortcutsWhileRecording(t *testing.T) {
 				t.Fatal("unrelated edit action lost its accelerator")
 			}
 		}
+	}
+}
+
+func TestCustomChordsInQuickOpenAndTerminal(t *testing.T) {
+	a, tt, _ := openStatusFile(t, "file.txt", "one\ntwo")
+	chord := keyOf(ui.Cmd, ui.KeyK)
+	chord.second = ui.KeyShortcut{Key: ui.KeyF7}
+	if err := a.changeKey(keyRow{id: "editor.goToLine"}, chord); err != nil {
+		t.Fatal(err)
+	}
+	tt.Key(ui.Cmd, ui.KeyP)
+	tt.Key(ui.Cmd, ui.KeyK)
+	tt.Key(0, ui.KeyF7)
+	if !tt.Focused(loc.QuickJump()) {
+		t.Fatal("custom chord missed Quick Open", tt.Texts())
+	}
+	tt.Key(0, ui.KeyEscape)
+	sessions := fakeTerminals(a)
+	if err := a.changeKey(keyRow{id: "terminal.find"}, chord); err != nil {
+		t.Fatal(err)
+	}
+	tt.Key(ui.Ctrl, ui.KeyBackquote)
+	until(t, tt, func() bool { return a.terminalFocused() })
+	tt.Key(terminalFindMods(), ui.KeyF)
+	if (*sessions)[0].found != 0 {
+		t.Fatal("terminal still handled old Find")
+	}
+	tt.Key(ui.Cmd, ui.KeyK)
+	tt.Key(0, ui.KeyF7)
+	if (*sessions)[0].found != 1 {
+		t.Fatal("terminal did not handle custom Find")
 	}
 }

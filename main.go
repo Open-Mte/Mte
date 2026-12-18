@@ -50,6 +50,7 @@ type app struct {
 	refresh            *ui.Signal[int]
 
 	tabs       editorTabs
+	terminals  terminalPanel
 	loading    *ui.Signal[bool]
 	cancelLoad context.CancelFunc
 	picker     *ui.Signal[*statusPicker]
@@ -81,7 +82,7 @@ func newWorkbench(root string, history *openHistory) *app {
 		query: ui.NewSignal(""), mode: ui.NewSignal(1), searchOptions: newSearchControls(), refresh: ui.NewSignal(0),
 		editorPreserveCase: ui.NewSignal(false),
 		git:                ui.NewSignal[*gitview.Status](nil), gitError: ui.NewSignal[error](nil), scm: newGitControls(),
-		tabs:    newEditorTabs(),
+		tabs: newEditorTabs(), terminals: newTerminalPanel(),
 		loading: ui.NewSignal(false), picker: ui.NewSignal[*statusPicker](nil),
 		confirm: ui.NewSignal(false), question: ui.NewSignal(""),
 	}
@@ -148,6 +149,7 @@ func (a *app) openPath(path string) {
 // Only a workspace change resets Quick Open history and Git state.
 // The same workbench can be mounted again when its language changes.
 func (a *app) switchWorkspace(path string) {
+	a.terminals.closeAll()
 	a.root.Set(pathutil.Spelling(path))
 	a.quick.recent = nil
 	a.searchOptions.include.Set("")
@@ -199,8 +201,9 @@ func (a *app) canRunMenu(allowQuickOpen bool) bool {
 
 // With a hidden title bar, MyGo opens the Windows and Linux menus on Alt or F10.
 func (a *app) menu(goos string) *mygo.Menu {
+	inTerminal := goos != "darwin" && a.terminalFocused()
 	item := func(label, id string) *mygo.MenuItem {
-		acc := a.menuAccelerator(id)
+		acc := a.menuAccelerator(id, inTerminal)
 		return &mygo.MenuItem{Label: label, Accelerator: acc, Click: func(_ *mygo.MenuItem, _ *mygo.Window) {
 			a.win.Update(func() { a.runWorkbench(id) })
 		}}
@@ -221,8 +224,12 @@ func (a *app) menu(goos string) *mygo.Menu {
 			item(loc.FindByName(), "workbench.quickOpen"),
 			item(loc.FindInFiles(), "workbench.find"),
 			item(loc.SourceControl(), "workbench.git"),
+			item(loc.Terminal(), "workbench.terminal"),
 			item(loc.ToggleSidebar(), "workbench.sidebar"),
 			mygo.Separator(), {Role: mygo.RoleToggleFullScreen},
+		}},
+		{Label: loc.Terminal(), Submenu: []*mygo.MenuItem{
+			item(loc.NewTerminal(), "workbench.newTerminal"),
 		}},
 	}
 	switch goos {

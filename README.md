@@ -42,6 +42,7 @@ go run .              # Restore the last workspace
 | Code editing | Syntax highlighting, multiple cursors, bracket matching, line and block comments, folding, word wrap, minimap |
 | Text tools | Move, copy, sort, or deduplicate lines. Convert case and naming styles. Trim trailing whitespace. |
 | Workspace | Drag and drop, recent files and folders, workspace restore, exclusion rules |
+| Integrated terminal | Choose **View → Terminal** or press <kbd>Ctrl</kbd> + <kbd>&#96;</kbd> to toggle the terminal. Choose **Terminal → New Terminal** or add <kbd>Shift</kbd> to create a session. Split panes, search output, or open a terminal from a folder’s context menu. |
 | File management | Create, copy, move, rename, or trash files and folders. Copy paths. |
 | Previews | Single-click to preview, double-click to keep a tab open. Render Markdown, view images, edit SVG source. |
 | Quick Open | Fuzzy file search, `:` line and column, `@` file symbols, `#` workspace symbols, `%` text search, `>` commands |

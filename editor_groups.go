@@ -214,6 +214,9 @@ func (a *app) current() *document { return a.tabs.active.Get().current() }
 func (a *app) activeEditor() ui.Element { return a.tabs.active.Peek().editor }
 
 func (a *app) selectGroup(g *editorGroup) {
+	if a.terminals.maximized.Peek() {
+		a.restoreEditorArea(g)
+	}
 	if a.tabs.active.Peek() != g {
 		a.stopLoad()
 		a.tabs.active.Set(g)

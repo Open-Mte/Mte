@@ -17,6 +17,9 @@ func workbenchKeySpecs() []keySpec {
 	var list []keySpec
 	add := func(group, id, title, aliases string, keys ...hotkey) {
 		when := loc.KeyWorkbench()
+		if strings.HasPrefix(id, "terminal.") {
+			when = loc.KeyTerminal()
+		}
 		list = append(list, keySpec{id: id, group: group, title: title, aliases: aliases, when: when, defaults: keys})
 	}
 	add(loc.CmdPreferences(), "workbench.keys", loc.KeyboardShortcuts(), "keyboard shortcuts keybindings", hotkey{
@@ -39,6 +42,12 @@ func workbenchKeySpecs() []keySpec {
 		n := strconv.Itoa(i + 1)
 		add(loc.View(), "workbench.group"+n, loc.KeyFocusGroup(n), "focus editor group "+n, keyOf(ui.Cmd, key))
 	}
+	add(loc.View(), "workbench.terminal", loc.ToggleTerminal(), "toggle terminal", keyOf(ui.Ctrl, ui.KeyBackquote))
+	add(loc.Terminal(), "workbench.newTerminal", loc.NewTerminal(), "new terminal", keyOf(ui.Ctrl|ui.Shift, ui.KeyBackquote))
+	add(loc.Terminal(), "terminal.find", loc.FindInTerminal(), "find in terminal", keyOf(terminalFindMods(), ui.KeyF))
+	if ui.Cmd == ui.Ctrl {
+		add(loc.Terminal(), "terminal.split", loc.SplitTerminal(), "split terminal", keyOf(ui.Ctrl|ui.Shift, ui.Key5))
+	}
 	return list
 }
 
@@ -58,7 +67,7 @@ func (a *app) runWorkbench(id string) {
 	case "workbench.save":
 		a.saveCurrent()
 	case "workbench.close":
-		a.closeCurrent()
+		a.closeFocused()
 	case "workbench.quickOpen":
 		a.quickOpen()
 	case "workbench.commands":
@@ -75,6 +84,10 @@ func (a *app) runWorkbench(id string) {
 	case "workbench.sidebar":
 		a.toggleSidebar()
 	case "workbench.splitRight", "workbench.splitDown":
+		if a.terminalFocused() {
+			a.splitTerminal()
+			return
+		}
 		side := dropRight
 		if id == "workbench.splitDown" {
 			side = dropBottom
@@ -87,6 +100,10 @@ func (a *app) runWorkbench(id string) {
 			a.selectGroup(groups[i])
 			groups[i].focus()
 		}
+	case "workbench.terminal":
+		a.toggleTerminal()
+	case "workbench.newTerminal":
+		a.newTerminal()
 	}
 }
 
@@ -154,11 +171,11 @@ func (a *app) shortcuts() {
 		// Menu accelerators may win before the focused view, especially on
 		// Windows and Linux. Let the recorder or pending chord see those keys.
 		type menuState struct {
-			sub       subscription
-			recording bool
+			sub                 subscription
+			terminal, recording bool
 		}
 		ui.Watch(func() menuState {
-			return menuState{subscription{k.version.Get(), k.prefix.Get()}, k.recording.Get()}
+			return menuState{subscription{k.version.Get(), k.prefix.Get()}, a.terminalFocused(), k.recording.Get()}
 		}, func(_, _ menuState) { mygo.App.SetMenu(a.menu(runtime.GOOS)) })
 	}
 }
@@ -274,14 +291,17 @@ func (a *app) editorChord(e ui.KeyEvent) bool {
 	return false
 }
 
-func (a *app) menuAccelerator(id string) string {
+func (a *app) menuAccelerator(id string, terminal bool) string {
 	keys := a.keys.peek(id)
 	if len(keys) == 0 || !keys[0].second.IsZero() || a.keys.recording.Peek() || !a.keys.prefix.Peek().IsZero() {
 		return ""
 	}
 	stroke := keys[0].first
+	if terminal && (stroke.Mods == ui.Cmd || id == "workbench.find") && id != "workbench.terminal" {
+		return ""
+	}
 	acc := keys[0].accelerator()
-	if stroke.Mods&ui.Cmd != 0 {
+	if stroke.Mods&ui.Cmd != 0 && id != "workbench.terminal" && id != "workbench.newTerminal" {
 		name := "Ctrl+"
 		if ui.Cmd == ui.Super {
 			name = "Super+"

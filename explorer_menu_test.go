@@ -39,7 +39,7 @@ func TestExplorerContextMenu(t *testing.T) {
 		relativeLabel := "复制相对路径 [" + relativePathKey(ui.Cmd).String() + "]"
 		want := []string{revealLabel(), "-", "剪切", "复制", "-", "复制路径", relativeLabel, "-", "重命名…", "删除"}
 		if target == "src" {
-			want = append([]string{"新建文件…", "新建文件夹…", "-"}, want...)
+			want = append([]string{"新建文件…", "新建文件夹…", "在集成终端中打开", "-"}, want...)
 		}
 		if !slices.Equal(menu, want) {
 			t.Fatalf("unexpected groups on %q: %q", target, menu)
@@ -103,7 +103,7 @@ func TestExplorerCutPaste(t *testing.T) {
 			t.Fatalf("cut moved source before paste: %v", err)
 		}
 		menu := explorerMenu(t, tt, target)
-		if target == "文件树" && !slices.Equal(menu, []string{"新建文件…", "新建文件夹…", "-", revealLabel(), "-", "粘贴", "-", "复制路径"}) {
+		if target == "文件树" && !slices.Equal(menu, []string{"新建文件…", "新建文件夹…", "在集成终端中打开", "-", revealLabel(), "-", "粘贴", "-", "复制路径"}) {
 			t.Fatalf("workspace menu: %q", menu)
 		}
 		chooseExplorerItem(t, tt, "粘贴")
