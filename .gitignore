@@ -1,0 +1,18 @@
+# MyGo 构建产物和缓存
+/build/
+/.mygo/
+mygo_windows_*.syso
+
+# Go 可执行文件、测试和覆盖率报告
+/mte
+/mte.exe
+*.test
+*.test.exe
+/coverage.out
+/coverage.html
+
+# MTE 保存文件时生成的临时文件
+.mte-[0-9]*
+
+# macOS 目录元数据
+.DS_Store

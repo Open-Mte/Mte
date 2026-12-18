@@ -1,0 +1,168 @@
+package gitview
+
+import (
+	"context"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func repository(t *testing.T) (string, func(...string), func(string, string)) {
+	t.Helper()
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git unavailable")
+	}
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	dir := t.TempDir()
+	git := func(args ...string) {
+		t.Helper()
+		cmd := exec.CommandContext(t.Context(), "git", args...)
+		cmd.Dir = dir
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("%q: %s %v", args, out, err)
+		}
+	}
+	write := func(name, text string) {
+		t.Helper()
+		path := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	git("init", "-b", "main")
+	git("config", "user.email", "test@example.invalid")
+	git("config", "user.name", "MTE tests")
+	return dir, git, write
+}
+
+func TestReadCompare(t *testing.T) {
+	dir, git, write := repository(t)
+	write("src/original", "first\n")
+	write("src/gone", "delete me")
+	write("src/文件 1", "base")
+	git("add", ".")
+	s, err := Read(t.Context(), dir)
+	if err != nil || s.Branch != "main" || len(s.Changes) != 3 {
+		t.Fatalf("unborn branch: %+v, %v", s, err)
+	}
+	git("commit", "-m", "base")
+	git("mv", "src/original", "src/renamed")
+	write("src/added", "new")
+	write("src/文件 1", "index")
+	git("add", ".")
+	write("src/renamed", "changed after rename")
+	write("src/文件 1", "disk")
+	write("src/-new", "untracked")
+	write("outside", "not visible")
+	if err := os.Remove(filepath.Join(dir, "src", "gone")); err != nil {
+		t.Fatal(err)
+	}
+
+	want := map[Change][2]string{
+		{Path: "renamed", OldPath: "original", Staged: true, Status: "R"}: {"first\n", "first\n"},
+		{Path: "renamed", Status: "M"}:                                    {"first\n", "changed after rename"},
+		{Path: "文件 1", Staged: true, Status: "M"}:                         {"base", "index"},
+		{Path: "文件 1", Status: "M"}:                                       {"index", "disk"},
+		{Path: "-new", Status: "?"}:                                       {"", "untracked"},
+		{Path: "added", Staged: true, Status: "A"}:                        {"", "new"},
+		{Path: "gone", Status: "D"}:                                       {"delete me", ""},
+	}
+	root := filepath.Join(dir, "src")
+	s, err = Read(t.Context(), root)
+	if err != nil || s.Branch != "main" {
+		t.Fatalf("status: %+v, %v", s, err)
+	}
+	for _, c := range s.Changes {
+		pair, ok := want[c]
+		if !ok {
+			t.Fatalf("unexpected change: %+v", c)
+		}
+		before, after, err := Compare(t.Context(), root, c)
+		if err != nil || before != pair[0] || after != pair[1] {
+			t.Errorf("%+v: %q -> %q, %v", c, before, after, err)
+		}
+		delete(want, c)
+	}
+	if len(want) != 0 {
+		t.Errorf("missing entries: %+v", want)
+	}
+}
+
+func TestReadDisablesFilters(t *testing.T) {
+	dir, git, write := repository(t)
+	write(".gitattributes", "a filter=guard")
+	write("a", "one")
+	git("add", ".")
+	git("commit", "-m", "base")
+	git("config", "filter.guard.clean", "touch invoked && cat")
+	git("config", "filter.guard.required", "true")
+	write("a", "two")
+	s, err := Read(t.Context(), dir)
+	if err != nil || len(s.Changes) != 1 || s.Changes[0].Status != "M" {
+		t.Fatalf("status: %+v, %v", s, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "invoked")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("filter was invoked: %v", err)
+	}
+}
+
+func TestConflict(t *testing.T) {
+	dir, git, write := repository(t)
+	write("a", "base\n")
+	git("add", ".")
+	git("commit", "-m", "base")
+	git("checkout", "-b", "other")
+	write("a", "incoming\n")
+	git("commit", "-am", "other")
+	git("checkout", "main")
+	write("a", "local\n")
+	git("commit", "-am", "local")
+	cmd := exec.CommandContext(t.Context(), "git", "merge", "other")
+	cmd.Dir = dir
+	if err := cmd.Run(); err == nil {
+		t.Fatal("expected conflict")
+	}
+	s, err := Read(t.Context(), dir)
+	if err != nil || len(s.Changes) != 1 || s.Changes[0].Status != "U" {
+		t.Fatalf("status: %+v, %v", s, err)
+	}
+	before, after, err := Compare(t.Context(), dir, s.Changes[0])
+	if err != nil || before != "local\n" || !strings.Contains(after, "<<<<<<<") {
+		t.Fatalf("conflict: %q -> %q, %v", before, after, err)
+	}
+}
+
+func TestLimits(t *testing.T) {
+	dir, git, write := repository(t)
+	write("binary", "text\x00more")
+	write("invalid", "\xff")
+	write("large", strings.Repeat("x", maxBytes+1))
+	write("nested/a", "test")
+	git("add", "large")
+	if err := os.Symlink("nested", filepath.Join(dir, "link")); err != nil {
+		t.Log(err)
+	}
+	for _, p := range []string{"binary", "invalid", "large", "link", "link/a", ".git/config", "nested/../nested/a", "/etc/passwd"} {
+		if _, _, err := Compare(t.Context(), dir, Change{Path: p, Status: "?"}); err == nil {
+			t.Errorf("accepted %q", p)
+		}
+	}
+	if _, _, err := Compare(t.Context(), dir, Change{Path: "large", Status: "A", Staged: true}); err == nil {
+		t.Error("accepted large index blob")
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := Read(ctx, dir); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled read: %v", err)
+	}
+	if _, err := Read(t.Context(), t.TempDir()); !errors.Is(err, ErrNotRepository) {
+		t.Fatalf("non-repository: %v", err)
+	}
+}
