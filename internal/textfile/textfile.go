@@ -13,6 +13,7 @@ import (
 	"sync/atomic"
 
 	"mte/internal/loc"
+	"mte/internal/workspace"
 )
 
 const maxBytes = 8 << 20
@@ -92,6 +93,18 @@ func Open(path string) (string, *File, error) {
 	return OpenAs(path, "")
 }
 
+// Untitled has an encoding but no backing file until a destination is chosen.
+func Untitled(enc Encoding) *File {
+	if enc == "" {
+		enc = UTF8
+	}
+	f := &File{}
+	f.enc.Store(&enc)
+	return f
+}
+
+func (f *File) IsUntitled() bool { return f.path == "" }
+
 // OpenAs reads the file with a specified encoding. An empty choice means
 // BOM detection with a strict UTF-8 fallback, never a guessed legacy code page.
 func OpenAs(path string, enc Encoding) (string, *File, error) {
@@ -126,6 +139,42 @@ func (f *File) Save(src io.WriterTo) error {
 
 // SaveAs changes the file's encoding only after the atomic replacement succeeds.
 func (f *File) SaveAs(src io.WriterTo, enc Encoding) error {
+	if f.IsUntitled() {
+		return os.ErrInvalid
+	}
+	return f.write(src, enc, false)
+}
+
+// SaveTo writes to the destination approved in a native Save As dialog.
+// A destination chosen over the original file must still match the revision
+// we opened. Returning a separate File keeps the original intact on failure.
+func (f *File) SaveTo(path string, src io.WriterTo, enc Encoding) (*File, error) {
+	if path == "" {
+		return nil, os.ErrInvalid
+	}
+	dst := &File{path: path}
+	_, err := os.Lstat(path)
+	create := errors.Is(err, os.ErrNotExist)
+	switch {
+	case create:
+	case err != nil:
+		return nil, err
+	case path == f.path:
+		dst.sum, dst.size = f.sum, f.size
+	default:
+		old, err := ReadBytes(path)
+		if err != nil {
+			return nil, err
+		}
+		dst.sum, dst.size = sha256.Sum256(old), len(old)
+	}
+	if err := dst.write(src, enc, create); err != nil {
+		return nil, err
+	}
+	return dst, nil
+}
+
+func (f *File) write(src io.WriterTo, enc Encoding, create bool) error {
 	b := make(text, 0, f.size)
 	if err := encode(&b, src, enc); err != nil {
 		return err
@@ -137,11 +186,13 @@ func (f *File) SaveAs(src io.WriterTo, enc Encoding) error {
 	}
 	defer os.Remove(tmp.Name())
 	defer tmp.Close()
-	if err := prepareReplacement(tmp, f.path); err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return ErrChanged
+	if !create {
+		if err := prepareReplacement(tmp, f.path); err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				return ErrChanged
+			}
+			return fmt.Errorf("%s%w", loc.FilesPermissionsFailed(), err)
 		}
-		return fmt.Errorf("%s%w", loc.FilesPermissionsFailed(), err)
 	}
 	if _, err := tmp.Write(b); err != nil {
 		return fmt.Errorf("%s%w", loc.FilesWriteTempFailed(), err)
@@ -153,20 +204,34 @@ func (f *File) SaveAs(src io.WriterTo, enc Encoding) error {
 	// Reuse the serialized buffer to check the original just before replacing
 	// it. A change to the contents may leave both size and mtime unchanged.
 	sum := sha256.Sum256(b)
-	old, mode, err := read(f.path, b)
-	if err != nil || sha256.Sum256(old) != f.sum {
-		return ErrChanged
-	}
-	if mode&0222 == 0 {
-		return errors.New(loc.FilesReadOnly())
-	}
-	if err := tmp.Chmod(mode); err != nil {
-		return fmt.Errorf("%s%w", loc.FilesPermissionsFailed(), err)
+	if !create {
+		old, mode, err := read(f.path, b)
+		if err != nil || sha256.Sum256(old) != f.sum {
+			return ErrChanged
+		}
+		if mode&0222 == 0 {
+			return errors.New(loc.FilesReadOnly())
+		}
+		if err := tmp.Chmod(mode); err != nil {
+			return fmt.Errorf("%s%w", loc.FilesPermissionsFailed(), err)
+		}
 	}
 	if err := tmp.Close(); err != nil {
 		return fmt.Errorf("%s%w", loc.FilesCloseTempFailed(), err)
 	}
-	if err := os.Rename(tmp.Name(), f.path); err != nil {
+	if create {
+		// Publish the fully written file only if the name is still free.
+		// Rename would silently replace a concurrently created file.
+		err = workspace.PublishNew(tmp.Name(), f.path)
+		if err != nil && !errors.Is(err, os.ErrExist) {
+			// Some older filesystems support hard links but not an
+			// exclusive rename. A link still never replaces a new entry.
+			err = os.Link(tmp.Name(), f.path)
+		}
+	} else {
+		err = os.Rename(tmp.Name(), f.path)
+	}
+	if err != nil {
 		return fmt.Errorf("%s%w", loc.FilesReplaceFailed(), err)
 	}
 	f.sum, f.size = sum, len(b)

@@ -105,3 +105,19 @@ func createEmpty(r *os.Root, path string, folder bool) error {
 	}
 	return f.Close()
 }
+
+// PublishNew moves a completed temporary file into place without replacing
+// an entry created since the Save As dialog closed. Both names must be in
+// the same directory. This also works on volumes without hard links.
+func PublishNew(tmp, dest string) error {
+	dir := filepath.Dir(tmp)
+	if dir != filepath.Dir(dest) {
+		return os.ErrInvalid
+	}
+	r, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	defer r.Close()
+	return renameExclusive(r, filepath.Base(tmp), filepath.Base(dest))
+}
