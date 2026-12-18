@@ -4,141 +4,218 @@
 
 <h1 align="center">MTE</h1>
 
-<p align="center">一款面向本地项目的轻量原生代码编辑器。</p>
+<p align="center"><strong>English</strong> · <a href="README.zh-CN.md">简体中文</a></p>
+
+<p align="center">A lightweight native code editor for local projects.</p>
 
 <p align="center">
   <a href="mygo.json"><img src="https://img.shields.io/badge/MTE-0.1.0-4F6EF7" alt="MTE 0.1.0"></a>
   <a href="go.mod"><img src="https://img.shields.io/badge/Go-1.27.3-00ADD8" alt="Go 1.27.3"></a>
   <a href="https://github.com/egoist/mygo/releases/tag/v1.0.0-beta.14"><img src="https://img.shields.io/badge/MyGo-v1.0.0--beta.14-6E40C9" alt="MyGo v1.0.0-beta.14"></a>
-  <a href="#平台"><img src="https://img.shields.io/badge/macOS-13%2B-555" alt="macOS 13 及以上"></a>
+  <a href="#platforms"><img src="https://img.shields.io/badge/macOS-13%2B-555" alt="macOS 13 or later"></a>
+  <a href="#platforms"><img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4" alt="Windows 10 and 11"></a>
+  <a href="#platforms"><img src="https://img.shields.io/badge/Linux-GTK%204.14%2B-555" alt="Linux with GTK 4.14 or later"></a>
 </p>
 
 <p align="center">
-  <a href="#功能">功能</a> ·
-  <a href="#设置">设置</a> ·
-  <a href="#快捷键">快捷键</a> ·
-  <a href="#命令行">命令行</a> ·
-  <a href="#从源代码构建">从源代码构建</a> ·
-  <a href="#开发">开发</a>
+  <a href="#features">Features</a> ·
+  <a href="#settings">Settings</a> ·
+  <a href="#keyboard-shortcuts">Keyboard shortcuts</a> ·
+  <a href="#command-line">Command line</a> ·
+  <a href="#build-from-source">Build from source</a> ·
+  <a href="#development">Development</a>
 </p>
 
-## 概述
+## Overview
 
-MTE 用 Go 编写，界面布局参考 VS Code。窗口、文件树、编辑器和 Git 差异视图都使用 [MyGo](https://github.com/egoist/mygo) 的原生组件，无需 Node.js、浏览器或 WebView。
+MTE is written in Go and has a layout inspired by VS Code. It uses native [MyGo](https://github.com/egoist/mygo) components for the window, file tree, editor, and Git diff viewer. It runs without Node.js, a browser, or a WebView.
 
-在文件树中单击文件即可预览，标签页上的文件名会显示为斜体。继续浏览时，MTE 会复用这个标签页。双击文件名、双击标签页或开始编辑，都能保留当前标签页。
+By default, a single click in the file tree opens a preview tab with the file name in italics. MTE reuses this tab as you browse. Double-click the file name or the tab to keep it open. For editable text files, you can also start typing or press Save. Saving an unchanged file keeps the tab open without rewriting the file.
 
-## 功能
+## Features
 
-| 方面 | 能力 |
+| Area | What you can do |
 | --- | --- |
-| 工作区 | 拖入文件或文件夹，展开目录时才读取子项。可拖动分隔线调整侧边栏宽度，也可隐藏或刷新侧边栏 |
-| 编辑 | 多光标、括号配对、行注释、代码折叠和自动换行。每个标签页独立保留光标、选区、滚动位置和撤销历史 |
-| 语法高亮 | 根据文件名和首行识别语言，也可手动切换语言或使用纯文本模式 |
-| 文件内查找 | 查找和替换，支持区分大小写、整词匹配、正则表达式和仅在选区内查找 |
-| 工作区搜索 | 按文件名、相对路径或正文查找。用方向键选择结果，按回车跳到匹配位置 |
-| 状态栏 | 查看当前内容按所选编码保存后的大小，点击行列号跳转，切换缩进、编码、换行符和语言 |
-| Git | 按已暂存和未暂存分组，显示分支、文件状态和增删行数。支持并排和行内两种只读视图，可查看未跟踪、已删除或重命名的文件 |
+| Workspace | Drag files or folders into the window. MTE reads each directory as you expand it. Drag the divider to resize the sidebar. You can also hide or refresh the sidebar. |
+| Image preview | Click an image to preview it at its original aspect ratio. MTE supports PNG, JPEG, the first frame of a GIF, static WebP, BMP, and SVG. You can also edit SVG source. |
+| Markdown preview | Right-click a `.md` or `.markdown` file in Explorer and choose **Preview**. The preview includes unsaved edits and loads workspace images from relative paths. Click **Edit Source** in the upper right to return to the editor. |
+| Editing | Use multiple cursors, bracket matching, line comments, code folding, and word wrap. Each tab keeps its own cursor, selection, scroll position, and undo history. |
+| Syntax highlighting | MTE detects the language from the file name and first line. You can choose another language or switch to plain text. |
+| Find in file | See the match count in the upper right. Press Enter or Shift+Enter to move to the next or previous match. Click the arrow on the left to show the replacement field. Search options include case sensitivity, whole words, regular expressions, and the current selection. |
+| Workspace search | Browse matches grouped by file, filter by path, search only open files, or replace across files. Use the arrow keys to select a result and press Enter to jump to it. |
+| Status bar | Check how large the file would be in the selected encoding. Click the line and column numbers to jump to a position, or change indentation, encoding, line endings, and language. |
+| Git | Initialize repositories, review side-by-side or inline diffs, stage, unstage, discard, and commit changes. Create, switch, and publish branches, or fetch, pull, push, and sync. |
 
-**工作区搜索包含尚未保存的修改。** Git 差异只反映已保存的内容。在 Git 仓库中，先按 <kbd>⌘S</kbd> 保存，再按 <kbd>⇧⌘G</kbd> 打开「源代码管理」，就能检查刚才的改动。
-
-## 设置
-
-点击顶部搜索框右侧的设置图标，或按 <kbd>⌘,</kbd> 打开统一设置弹窗。可按名称、说明或配置键搜索，使用漏斗按钮筛选已修改项，点击「重置」恢复继承值。
-
-- 在「常用设置」或「工作台」的「颜色主题」中选择浅色、深色（默认）或跟随系统。主题立即应用于编辑器、Git 差异、设置弹窗、状态栏选择框和「转到行」等界面。
-- **用户**设置适用于所有工作区。**工作区**设置仅覆盖当前文件夹的同名选项。
-- 设置会自动保存，启动和切换工作区时自动加载。macOS 下，用户配置位于 `~/Library/Application Support/MTE/settings.json`，工作区配置按文件夹路径分别存放在同目录的 `workspaces/` 下。
-- 字体、自动换行、行号和缩进默认值会作用于已打开的编辑器。文件编码、首次换行和默认语言用于之后打开的文件，不会批量重写已有文件。
+**Workspace search includes unsaved edits.** Git diffs reflect saved content only. Save your files and open **Source Control** to review changes in a Git repository. See [Keyboard shortcuts](#keyboard-shortcuts) for each platform.
 
 <details>
-<summary>在状态栏调整当前文件的缩进、编码、换行符和语言</summary>
+<summary>Using Source Control</summary>
 
-点击状态栏中的选项，输入关键词筛选，按回车确认或 Esc 取消。设置只作用于当前文件。
+- Explorer dims files and folders that Git ignores. You can still expand the folders and open the files. Save `.gitignore` or refresh the file tree to update the colors.
+- If the workspace has multiple repositories or linked worktrees, use the **Repositories** tree in **Source Control** to select the main repository, a linked worktree, a nested repository, or an initialized submodule. Each row shows the branch name. With a detached HEAD, it shows a tag or a short commit ID. Hover over a row to see the full path.
+- **Repositories** hides repositories and linked worktrees under directories that Git ignores in the workspace. Saving `.gitignore` updates the list. If you change ignore rules or add or remove a repository outside MTE, return to **Source Control** to refresh the list.
+- The selected repository determines which changes and history you see and where you commit. Each worktree keeps its own draft commit message. Explorer continues to show the original workspace.
+- Click the icon on the right of **Workspace Changes** to switch between a flat list and a tree. The default list shows each file alongside its directory. The tree collapses a chain of single-child directories into one row. Expand or collapse folders independently in each group.
+- Click a file to review its diff. Hover over a file and click **+** to stage it or **−** to unstage it. The buttons in each group header act on the whole group. Resolve conflicts manually and confirm staging for each conflicted file.
+- Enter a message and press <kbd>⌘Enter</kbd> on macOS or <kbd>Ctrl+Enter</kbd> on Windows and Linux to commit staged changes. If nothing is staged, MTE asks whether to stage and commit all listed changes, including untracked files. If the commit fails, MTE keeps the message and staged changes.
+- Right-click a file, choose **Discard Changes…**, and confirm. MTE restores tracked files to their staged versions and moves untracked regular files to the system Trash or Recycle Bin.
+- Click the branch name in the panel or status bar to create or switch local branches. Open the **…** menu for remote operations. **Sync Changes…** pulls with fast-forward only, then pushes if the pull succeeds. If the branches have diverged, sync stops and keeps your local commits.
+- **Timeline** shows the commit history and branch graph. Switch between **All Branches** and **Current Branch**, use **Go to Current Commit**, or load more commits at the bottom. Hover over a commit to see its author, timestamp, full ID, branches, and tags.
+- Click a commit to expand its file tree, then click a file to compare it with its parent version. MTE compares the first commit with an empty tree and merge commits with their first parent by default. Use the button at the end of the row to choose another parent. Historical diffs use only the versions stored in Git, so current edits and staged changes have no effect on them.
 
-- **缩进**可选空格或制表符，宽度为 1–8 列，也可从内容重新检测。「更改制表符显示大小」保留当前缩进类型，MyGo 使用相同的列数显示制表符和输入缩进。转换现有行的缩进或裁剪尾随空格后，均可一步撤销。
-- **编码**菜单中的「通过编码重新打开」会从磁盘重新读取文件，「通过编码保存」会立即写入磁盘。MTE 自动识别 UTF-8、UTF-8 BOM 和带 BOM 的 UTF-16 LE/BE，也支持手动选择 GBK、GB18030、Big5 和 Windows 1252。保存为 UTF-16 时会写入 BOM。
-- **换行符**可统一为 LF、CRLF 或 CR，保存时写入磁盘。单行文件也会将所选格式用于新插入的换行。
-- **语言**可按名称或扩展名搜索。切换语言会立即更新高亮，文件名和内容保持不变。
+Remote operations use your configured HTTP(S) or SSH credentials. MTE skips local Git hooks. Use a terminal for operations that require hooks, signing, or custom filters such as Git LFS.
+
+</details>
+
+## Settings
+
+Click the settings icon to the right of the top search box, or press <kbd>⌘,</kbd> on macOS or <kbd>Ctrl+,</kbd> on Windows and Linux. Search by name, description, or configuration key. Use the filter button to show only modified settings and **Reset** to restore the inherited value.
+
+- Under **User → Common Settings → Display Language**, choose **Follow System** (the default), **简体中文**, or **English**. The corresponding values for `workbench.displayLanguage` are `system`, `zh-Hans`, and `en`. The interface switches immediately. Some system text in macOS file dialogs updates after you restart MTE.
+- **Color Theme** follows the system by default. Choose **Light** or **Dark** under **Common Settings** or **Workbench** to keep that theme across restarts. The editor, Git diffs, Settings dialog, status bar menus, and Go to Line picker update immediately.
+- **User** settings apply to all workspaces. **Workspace** settings override the corresponding user settings for the current folder.
+- Under **Files → Exclude Files and Folders**, add, edit, or remove glob patterns. Changes take effect immediately in Explorer, Quick Open, and workspace search. You can still edit files that are already open. MTE merges user and workspace entries in `files.exclude` by pattern. Set a pattern to `false` to disable an inherited rule. For example, `"**/cache": true` hides cache directories at every level, and `"!node_modules/@types": true` reveals type definitions in the root `node_modules` directory.
+- MTE loads settings at startup and when you switch workspaces. It stores user settings in `settings.json` in the [configuration directory](#platforms) and keeps separate settings for each workspace path under `workspaces/`.
+- Font size, word wrap, line numbers, and indentation defaults apply to open editors. The default encoding, initial line ending, and fallback language apply to files you open later. Changing these defaults leaves existing files on disk untouched.
+
+<details>
+<summary>Change indentation, encoding, line endings, or language for the current file</summary>
+
+Click an option in the status bar and type to filter the list. Press Enter to confirm or Esc to cancel. These options apply only to the current file.
+
+- **Indentation** — Choose spaces or tabs, set a width of 1–8 columns, or detect indentation from the file. **Change Tab Display Size** keeps your current choice of spaces or tabs. MyGo uses the same width for displayed tabs and indentation as you type. Converting existing indentation or trimming trailing whitespace takes one undo step per operation.
+- **Encoding** — **Reopen with Encoding** reloads the file from disk. **Save with Encoding** writes it immediately. MTE detects UTF-8 with or without a byte order mark (BOM) and UTF-16 LE or BE with a BOM. You can also select GBK, GB18030, Big5, or Windows 1252. MTE writes a BOM when saving as UTF-16.
+- **Line endings** — Choose LF, CRLF, or CR to normalize line endings on save. In single-line files, the selected format also applies to new line breaks.
+- **Language** — Search by name or extension. Switching languages updates highlighting immediately and leaves the file name and contents unchanged.
 
 </details>
 
 <details>
-<summary>文件大小与保存保护</summary>
+<summary>File size limits and save safeguards</summary>
 
-打开和保存单个文件的上限均为 **8 MiB**。标签页上的圆点表示有修改需要手动保存。关闭标签页、切换工作区或退出时，可选择「保存」「不保存」或「取消」。
+MTE opens and saves files up to **8 MiB** each. A dot on a tab marks unsaved edits. When you close a tab, switch workspaces, or quit, you can choose **Save**, **Don’t Save**, or **Cancel**.
 
-保存时默认保留编码、换行符和文件权限。MTE 先写入同目录的临时文件，再核对磁盘上的原文件。检测到外部修改或目标编码无法表示某个字符时，MTE 会停止保存，保留编辑区内容和磁盘文件。如需保留两版，请先复制编辑区内容，再重新打开文件。
+Bitmap previews support up to 33,554,432 pixels. Markdown previews never download remote images automatically.
+
+By default, MTE preserves the encoding, line endings, and file permissions. It writes a temporary file in the same directory and checks the original on disk before replacing it. If another application has changed the file or the selected encoding cannot represent a character, MTE cancels the save and preserves both the editor contents and the file on disk. To keep both versions, copy your edits before reopening the file.
 
 </details>
 
 <details>
-<summary>工作区搜索与 Git 差异范围</summary>
+<summary>Workspace search and Git diff scope</summary>
 
-- 工作区搜索按字面匹配，忽略大小写，最多显示 300 条结果。正文搜索每行只显示第一处匹配，读取磁盘时仅搜索不超过 8 MiB 的 UTF-8 文本。
-- 文件树和搜索都会跳过符号链接及 `.git`。搜索还会跳过 `node_modules`、`vendor`、`.venv`、`__pycache__`、`dist`、`build`、`target`、`out` 和 `.next`，不解析 `.gitignore`。
-- 已暂存的更改比较 `HEAD` 与暂存区，未暂存的更改比较暂存区与磁盘文件。差异预览仅支持 UTF-8 文本，每侧上限为 8 MiB。
-- Git 视图只显示当前目录及其子目录内的更改，忽略子模块。可手动刷新差异或打开工作区文件。视图只读，暂存、提交和回退需在外部完成。
+- The sidebar searches file contents and ignores case by default. Use the controls in the search box to match case, match whole words, or enable regular expressions. MTE applies Go regular expressions one line at a time. To search file names or paths, open **More Search Actions** in the header.
+- Click **…** below the search box to search only open editors or include and exclude files with patterns such as `*.go, src` or `**/test/**`. Both sidebar text search and `%` in Quick Open list multiple matches per line and show up to 300 results. When reading from disk, MTE searches only UTF-8 text files up to 8 MiB.
+- Click the arrow to the left of the search box to replace a single match, all matches in one file, or all results. Regular expression replacements support capture groups such as `$1`. After you confirm, you can undo changes separately in each file. MTE writes the changes to disk when you save. If there are more than 300 matches, narrow the search before replacing all.
+- Both the editor and workspace replacement fields have a **Preserve Case** button (AB). With it enabled, replacing `cat` with `dog` changes `cat`, `Cat`, and `CAT` to `dog`, `Dog`, and `DOG` respectively. **Match Case** independently controls which occurrences the search finds.
+- The file tree and search always skip symbolic links and `.git`. By default, they also hide `.svn`, `.hg`, `.jj`, `.DS_Store`, `Thumbs.db`, and `node_modules`. Search and Quick Open also skip the `vendor`, `.venv`, `__pycache__`, `dist`, `build`, `target`, `out`, and `.next` directories by default. They do not use `.gitignore` to filter results.
+- Staged diffs compare `HEAD` with the index. Unstaged diffs compare the index with files on disk. Diff previews support UTF-8 text up to 8 MiB per side.
+- The timeline shows commit relationships in the selected repository. Open a submodule’s repository to review its changes. If you open a subfolder of a repository, the changes list covers only that folder and its descendants. MTE blocks the commit if the index also contains files outside this list. Select the repository root to create or switch branches, pull, or sync.
 
 </details>
 
-## 快捷键
+## Keyboard shortcuts
 
-| 操作 | macOS | 操作 | macOS |
-| --- | --- | --- | --- |
-| 打开文件 | <kbd>⌘O</kbd> | 打开文件夹 | <kbd>⇧⌘O</kbd> |
-| 资源管理器 | <kbd>⇧⌘E</kbd> | 切换侧边栏 | <kbd>⌘B</kbd> |
-| 按文件名或路径查找 | <kbd>⌘P</kbd> | 搜索工作区内容 | <kbd>⇧⌘F</kbd> |
-| 文件内查找 | <kbd>⌘F</kbd> | 替换 | <kbd>⌥⌘F</kbd> |
-| 转到行 | <kbd>⌃G</kbd> | 源代码管理 | <kbd>⇧⌘G</kbd> |
-| 选中下一个相同文本 | <kbd>⌘D</kbd> | 切换行注释 | <kbd>⌘/</kbd> |
-| 撤销 | <kbd>⌘Z</kbd> | 重做 | <kbd>⇧⌘Z</kbd> |
-| 保存 | <kbd>⌘S</kbd> | 关闭当前标签页 | <kbd>⌘W</kbd> |
-| 打开设置 | <kbd>⌘,</kbd> | 关闭设置或当前下拉菜单 | <kbd>Esc</kbd> |
+Click the top search box or press <kbd>⌘P</kbd> on macOS or <kbd>Ctrl+P</kbd> on Windows and Linux to open **Quick Open**. Type part of a file name or relative path for a fuzzy search. Use the arrow keys to select a file and press Enter to open it. Enter `main.go:25:3` to open `main.go` at line 25, column 3.
 
-## 平台
+Use a prefix in the same box to change modes. Remove the prefix to return to file search. Press Esc to cancel.
 
-| 平台 | 系统要求 | 构建产物 |
+- **`>` Commands** — Type `>` or press <kbd>⇧⌘P</kbd> on macOS or <kbd>Ctrl+Shift+P</kbd> on Windows and Linux to list available commands. Search by command name, keyword, or category. Try `>word wrap`, `>toggle line comment`, or `>Git`. Click a command or select it with the arrow keys and press Enter. Commands keep their usual confirmation prompts for unsaved work and destructive actions.
+- **`%` Workspace text** — Type `%keyword` to search file contents, including unsaved edits. Each result shows a highlighted excerpt, file path, line, and column. Click a result or select it and press Enter to jump to the start of the match.
+- **`:` Line and column** — Enter `:25:3` to go to line 25, column 3 in the current file. Click the line and column numbers in the status bar or press <kbd>Ctrl+G</kbd> to start with `:` already filled in. Press Esc to cancel the preview.
+- **`@` File symbols** — Type `@` to list symbols in the current file, including unsaved declarations. Filter by name with `@start` or distinguish methods with the same name using `@Service.Start`. Use the arrow keys to preview a location, click or press Enter to jump there, or press Esc to return to your original position.
+- **`#` Workspace symbols** — Browse declarations without opening files first. Type `#start` for a fuzzy name search or `#Service.Start` to find a method on a specific type. Results show the enclosing type, relative path, line, and column. Click a result or select it and press Enter to open the file at the declaration. MTE uses the current text and language of open files. Other files follow the same search scope and size limits as `%`.
+
+MTE uses Go’s syntax tree to find Go symbols. For JavaScript, TypeScript, Python, and other languages, it uses local rules that can miss complex multiline declarations. It also recognizes Markdown headings and common configuration keys in JSON, YAML, and TOML.
+
+| Action | macOS | Windows and Linux |
 | --- | --- | --- |
-| macOS（Apple 芯片） | macOS 13 或更高版本 | `build/darwin-arm64/MTE.app` |
+| Open file | ⌘O | Ctrl+O |
+| Open folder | ⇧⌘O | Ctrl+Shift+O |
+| Show Explorer | ⇧⌘E | Ctrl+Shift+E |
+| Toggle sidebar | ⌘B | Ctrl+B |
+| Find by file name or path | ⌘P | Ctrl+P |
+| Show and run commands | ⇧⌘P | Ctrl+Shift+P |
+| Search workspace contents | ⇧⌘F | Ctrl+Shift+F |
+| Show the workspace replace field | ⇧⌘H in the search sidebar | Ctrl+Shift+H |
+| Toggle search details with the search box focused | ⇧⌘J | Ctrl+Shift+J |
+| Find in file | ⌘F | Ctrl+F |
+| Replace in file | ⌥⌘F | Ctrl+H |
+| Toggle Preserve Case with the replace field open | ⌥⌘P | Alt+P |
+| Go to line | ⌃G | Ctrl+G |
+| Show Source Control | ⇧⌘G | Ctrl+Shift+G |
+| Add next occurrence to selection | ⌘D | Ctrl+D |
+| Toggle line comment | ⌘/ | Ctrl+/ |
+| Undo | ⌘Z | Ctrl+Z |
+| Redo | ⇧⌘Z | Ctrl+Shift+Z or Ctrl+Y |
+| Save | ⌘S | Ctrl+S |
+| Close current tab | ⌘W | Ctrl+W |
+| Open Settings | ⌘, | Ctrl+, |
+| Close Settings or the active dropdown | Esc | Esc |
 
-查看差异需要系统提供 `git` 命令。浏览文件、编辑和搜索无需 Git。
+## Platforms
 
-## 命令行
+MTE builds for x64 (`amd64`) and ARM64 (`arm64`) on all three desktop platforms. Replace `<arch>` with the target architecture.
 
-安装 [Go](https://go.dev/dl/) 1.27.3 后，在项目根目录任选一条命令运行 MTE。
+| Platform | Requirements | Build output | Configuration directory |
+| --- | --- | --- | --- |
+| macOS | macOS 13 or later | `build/darwin-<arch>/MTE.app` | `~/Library/Application Support/MTE` |
+| Windows | Windows 10 or 11 | `build/windows-<arch>/MTE.exe` | `%APPDATA%\MTE` |
+| Linux | GTK 4.14 or later | `build/linux-<arch>/mte` | `$XDG_CONFIG_HOME/MTE`, defaulting to `~/.config/MTE` |
+
+On macOS, MTE uses the system menu bar. On Windows and Linux, press <kbd>Alt</kbd> or <kbd>F10</kbd> to open the main menu. Right-click a file in Explorer or the Git panel to reveal it in the system file manager.
+
+Source Control requires the `git` command. You can browse, edit, and search files without Git.
+
+## Command line
+
+Install [Go](https://go.dev/dl/) 1.27.3 and run any of these commands from the project root.
 
 ```sh
-go run .              # 打开当前目录
-go run . ./internal   # 打开指定文件夹
-go run . ./main.go    # 打开文件，以所在目录作为工作区
+go run .              # Restore the last workspace folder
+go run . .            # Open the current directory
+go run . ./internal   # Open a specific folder
+go run . ./main.go    # Open a file and use its parent folder as the workspace
 ```
 
-## 从源代码构建
+With no path argument, MTE restores the last workspace folder. On first launch, or if that folder is no longer available, MTE opens the current directory. If that directory is your home directory or the root of a volume, MTE starts with an empty workspace.
 
-项目在 [go.mod](go.mod) 中固定了 MyGo v1.0.0-beta.14 和配套命令行工具，无需单独安装 MyGo。
+Close all tabs to see **Recent** on the right of the welcome page. Click an entry to reopen a file or folder. MTE stores up to 20 unique paths in `history.json` in the local [configuration directory](#platforms). On macOS, you can also right-click the MTE icon in the Dock to see recent items.
+
+When the list has entries, click **Clear History** below it to clear the list and MTE’s recent items in the Dock. The panel then reads **No recent files or folders**. Your files and the last workspace folder are preserved.
+
+## Build from source
+
+[go.mod](go.mod) pins MyGo v1.0.0-beta.14 and its CLI. Go runs the pinned tool directly, so you can skip a separate MyGo installation.
 
 ```sh
-go tool mygo build -skip-dmg     # 仅构建 macOS 应用
-open build/darwin-arm64/MTE.app  # 在 Apple 芯片 Mac 上启动
+go tool mygo build -skip-dmg -skip-installer  # Build for the current OS and architecture
+go tool mygo build -platform darwin/universal -skip-dmg
+go tool mygo build -platform windows/amd64,windows/arm64 -skip-installer
+go tool mygo build -platform linux/amd64,linux/arm64
 ```
 
-从访达启动后，可用「文件」→「打开文件夹…」选择工作区。
+The universal macOS app is at `build/darwin-universal/MTE.app`. On Windows, launch `MTE.exe` for your architecture. On Linux, run `mte`. Choose **File → Open Folder…** to select a workspace.
 
-## 开发
+## Development
 
 ```sh
-go tool mygo dev              # 启动开发模式，文件变更时自动重载
-CGO_ENABLED=0 go test ./...   # 运行全部测试
-go test -race ./...           # 检查数据竞争
-go tool mygo vet .            # 检查原生界面代码
+go tool mygo dev              # Reload automatically when files change
+go test ./...                 # Run all tests
+go test -race ./...           # Check for data races
+go tool mygo vet .            # Check native UI code
 ```
 
-| Go 包 | 职责 |
+| Go package | Responsibilities |
 | --- | --- |
-| [main](main.go) | 应用入口、窗口、侧边栏、标签页、编辑器和状态栏 |
-| [internal/workspace](internal/workspace) | 读取目录，搜索文件路径和正文 |
-| [internal/textfile](internal/textfile) | 编码转换、文件读写和外部修改检测 |
-| [internal/gitview](internal/gitview) | 读取 Git 状态，获取差异两侧的文本 |
+| [main](main.go) | App entry point, window, sidebar, tabs, editor, and status bar |
+| [internal/workspace](internal/workspace) | Directory listing, file operations, exclusions, search, and replace |
+| [internal/pathutil](internal/pathutil) | Path comparison and on-disk names across file systems with different case rules |
+| [internal/textfile](internal/textfile) | Encoding conversion, file I/O, and detection of external changes |
+| [internal/symbols](internal/symbols) | Code declarations, document headings, and configuration keys |
+| [internal/replacecase](internal/replacecase) | Preserving capitalization in replacement text |
+| [internal/gitview](internal/gitview) | Repository discovery, status, diffs, history, staging, commits, branches, and remote operations |
+| [internal/settings](internal/settings) | User settings, workspace settings, and recent history |
+| [internal/loc](internal/loc) | English and Simplified Chinese interface text and localized error messages |
 
-文件和文件夹图标来自 [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme) 5.41.0，遵循该主题的 [MIT 许可证](resources/material-icon-theme-LICENSE.txt)。
+File and folder icons come from [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme) 5.41.0 and are distributed under its [MIT license](resources/material-icon-theme-LICENSE.txt).
