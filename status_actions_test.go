@@ -175,7 +175,7 @@ func TestPickEncoding(t *testing.T) {
 	click(t, tt, "GBK")
 	until(t, tt, func() bool { return !d.saving.Peek() && tt.HasExactText("5 B") })
 	checkBytes(t, d, "\xd6\xd0\xce\xc4\n")
-	if !tt.HasExactText("GBK") || d.modified() {
+	if !tt.HasExactText("GBK") || d.modified() || d.preview.Peek() {
 		t.Fatal(tt.Texts())
 	}
 	click(t, tt, "GBK")

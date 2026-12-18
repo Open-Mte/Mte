@@ -5,8 +5,11 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo/i18n"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+
+	"mte/internal/loc"
 )
 
 var (
@@ -21,11 +24,24 @@ var (
 	settingsChanged     = themed("#e3b780", "#cca700")
 )
 
-const commonSettings = "常用设置"
+// MyGo may rebuild the view on a locale change. Keep the open dialog's
+// search, selection and size until the next time the user opens it.
+type settingsDialog struct {
+	large, modified *ui.Signal[bool]
+	scope, group    *ui.Signal[int]
+	query           *ui.Signal[string]
+}
 
-func (a *app) openSettings() {
+func (a *app) openSettings() { a.openSettingsAt("") }
+
+func (a *app) openSettingsAt(key string) {
 	if a.confirm.Peek() || a.picker.Peek() != nil {
 		return
+	}
+	a.prefs.dialog = settingsDialog{
+		large: ui.NewSignal(false), modified: ui.NewSignal(false),
+		scope: ui.NewSignal(userScope), group: ui.NewSignal(commonSettings),
+		query: ui.NewSignal(key),
 	}
 	a.prefs.open.Set(true)
 }
@@ -40,11 +56,8 @@ func (a *app) settingsView() {
 	size := ui.Current().Size()
 	bar := ui.Current().TitleBar()
 	ui.DialogBase(state.open, func(back, panel ui.Element) {
-		large := ui.NewSignal(false)
-		scope := ui.NewSignal(userScope)
-		query := ui.NewSignal("")
-		group := ui.NewSignal(commonSettings)
-		modified := ui.NewSignal(false)
+		d := state.dialog
+		large, scope, query, group, modified := d.large, d.scope, d.query, d.group, d.modified
 		back.Style(s.Background(s.RGBA(0, 0, 0, 0.48)))
 		// Handle Escape while focus is inside the panel even if a tooltip
 		// is showing. An open select owns focus in its own popup layer.
@@ -55,7 +68,7 @@ func (a *app) settingsView() {
 			state.open.Set(false)
 			return true
 		})
-		panel.Label("设置").Style(s.Dynamic(func() s.Attr {
+		panel.Label(loc.Settings()).Style(s.Dynamic(func() s.Attr {
 			v := size.Get()
 			top := max(bar.Get().Height, 38)
 			w, h := min(1152, max(692, v.Width*0.90)), min(v.Height-top*2-8, 786)
@@ -69,28 +82,28 @@ func (a *app) settingsView() {
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.TextColor(ink), s.FontSize(13)).Children(func() {
 			ui.Row().Style(fixedRow, s.Height(34), s.PaddingX(10), s.Gap(5), settingsRule, s.Background(panelBG)).Children(func() {
 				icon(settingsIcon, 14)
-				ui.Text("设置").Style(s.FontWeight(s.Semibold), s.TextColor(pickStrong))
+				ui.Text(loc.Settings()).Style(s.FontWeight(s.Semibold), s.TextColor(pickStrong))
 				ui.Box().Style(flex)
 				ui.Text(state.saveNote).Style(s.FontSize(12), s.TextColor(pickMuted), s.PaddingRight(8))
 				ui.DynamicOn(large.Get, func(full bool) {
-					svg, title := expandIcon, "最大化设置"
+					svg, title := expandIcon, loc.MaximizeSettings()
 					if full {
-						svg, title = shrinkIcon, "还原设置"
+						svg, title = shrinkIcon, loc.RestoreSettings()
 					}
 					settingsTool(svg, title, func() { large.Set(!full) })
 				})
-				settingsTool(closeIcon, "关闭设置", func() { state.open.Set(false) })
+				settingsTool(closeIcon, loc.CloseSettings(), func() { state.open.Set(false) })
 			})
 			ui.Column().Style(fill, s.Padding(14, 24, 0, 24)).Children(func() {
 				ui.Row().Style(fixedRow, s.Height(27), s.Gap(4), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(4), s.PaddingX(3)).Children(func() {
-					in := ui.TextInputBase(query).Placeholder("搜索设置")
-					in.Label("搜索设置").Style(flex, s.Height(s.Fill), s.PaddingX(5), s.FontSize(13), s.PlaceholderColor(pickMuted)).FocusRing(false).Focus()
-					settingsTool(closeIcon, "清空搜索", func() { query.Set(""); in.Focus() }).Hidden(func() bool { return query.Get() == "" })
-					settingsTool(filterIcon, "仅显示已修改的设置", func() { modified.Set(!modified.Peek()) }).
+					in := ui.TextInputBase(query).Placeholder(loc.SearchSettings())
+					in.Label(loc.SearchSettings()).Style(flex, s.Height(s.Fill), s.PaddingX(5), s.FontSize(13), s.PlaceholderColor(pickMuted)).FocusRing(false).Focus()
+					settingsTool(closeIcon, loc.ClearSearch(), func() { query.Set(""); in.Focus() }).Hidden(func() bool { return query.Get() == "" })
+					settingsTool(filterIcon, loc.ShowModifiedSettings(), func() { modified.Set(!modified.Peek()) }).
 						Checked(modified).Style(s.Checked(s.Background(chosen), s.TextColor(link)))
 				})
 				ui.Row().Style(fixedRow, s.Height(43), s.Gap(3), settingsRule, s.Align(s.End)).Children(func() {
-					for i, label := range []string{"用户", "工作区"} {
+					for i, label := range []string{loc.User(), loc.Workspace()} {
 						btn := ui.ButtonBase().Label(label).Checked(func() bool { return scope.Get() == i }).
 							Style(fixedRow, s.Height(32), s.PaddingX(9), s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Transparent),
 								s.Checked(s.BorderColor(pickStrong), s.TextColor(pickStrong)), settingsHover).
@@ -103,30 +116,24 @@ func (a *app) settingsView() {
 					ui.Box().Style(flex)
 					ui.Text(func() string {
 						if scope.Get() == workspaceScope {
-							return filepath.Base(a.root.Get()) + " · 优先于用户设置"
+							return loc.WorkspaceScope(filepath.Base(a.root.Get()))
 						}
-						return "适用于所有工作区"
+						return loc.UserScope()
 					}).Style(single, s.TextColor(pickMuted), s.FontSize(12), s.PaddingBottom(9))
 				})
 				ui.Row().Style(fill, s.Align(s.Stretch), s.PaddingTop(14)).Children(func() {
 					ui.Column().Style(s.Width(172), s.NoShrink(true), s.BorderWidth(0, 1, 0, 0), s.BorderColor(pickBorder)).Children(func() {
-						for _, name := range []string{commonSettings, "文本编辑器", "文件", "工作台", "窗口"} {
-							ui.ButtonBase().Label(name).Checked(func() bool { return group.Get() == name && query.Get() == "" && !modified.Get() }).
-								Style(fixedRow, s.Justify(s.Start), s.PaddingX(11), s.Gap(6), s.Height(25), s.BorderWidth(1), s.BorderColor(s.Transparent),
+						for id, name := range settingGroups {
+							ui.ButtonBase().Label(name()).Checked(func() bool { return group.Get() == id && query.Get() == "" && !modified.Get() }).
+								Style(fixedRow, s.Justify(s.Start), s.PaddingX(11), s.Height(25), s.BorderWidth(1), s.BorderColor(s.Transparent),
 									settingsHover, s.Checked(s.TextColor(pickStrong), s.FontWeight(s.Semibold), s.BorderColor(s.Palette.Focus))).
-								OnClick(func() { group.Set(name); query.Set(""); modified.Set(false) }).Children(func() {
-								if name == commonSettings {
-									ui.Box().Style(s.Width(12))
-								} else {
-									icon(rightIcon, 12)
-								}
-								ui.Text(name)
-							})
+								OnClick(func() { group.Set(id); query.Set(""); modified.Set(false) }).
+								Children(func() { ui.Text(name()) })
 						}
 					})
 					ui.DynamicOn(scope.Get, func(layer int) {
 						if err := state.loadErr[layer]; err != nil {
-							ui.Text("设置文件读取失败，已保留原文件。"+err.Error()).Style(flex, s.Padding(20), s.TextColor(red))
+							ui.Text(loc.SettingsReadFailure(err.Error())).Style(flex, s.Padding(20), s.TextColor(red))
 							return
 						}
 						a.preferenceList(layer, group, query, modified)
@@ -137,28 +144,38 @@ func (a *app) settingsView() {
 	})
 }
 
-func (a *app) preferenceList(scope int, group, query *ui.Signal[string], modified *ui.Signal[bool]) {
+func (a *app) preferenceList(scope int, group *ui.Signal[int], query *ui.Signal[string], modified *ui.Signal[bool]) {
 	layer := a.prefs.layers[scope]
 	scroll := ui.ScrollView().Style(flex, s.Padding(4, 14, 18, 25))
 	scroll.Children(func() {
 		ui.Text(func() string {
 			if query.Get() != "" {
-				return "搜索结果"
+				return loc.SearchResults()
 			}
 			if modified.Get() {
-				return "已修改的设置"
+				return loc.ModifiedSettings()
 			}
-			return group.Get()
+			return settingGroups[group.Get()]()
 		}).Style(s.Padding(0, 12, 12, 12), s.FontSize(24), s.FontWeight(s.Semibold), s.TextColor(pickStrong))
 		var matches []*ui.Memo[bool]
 		for _, def := range preferences {
+			if scope == workspaceScope && def.key == displayLanguage {
+				continue
+			}
+			terms := []string{def.key, settingGroups[def.category](), def.name(loc.In("zh-Hans")), def.name(loc.In("en")), def.description()}
+			switch def.key {
+			case displayLanguage:
+				terms = append(terms, "简体中文 English locale")
+			case filesExclude:
+				terms = append(terms, "忽略目录 排除 文件 文件夹 ignore glob")
+			}
+			text := strings.ToLower(strings.Join(terms, " "))
 			show := ui.NewMemo(func() bool {
 				q := strings.ToLower(strings.TrimSpace(query.Get()))
 				if modified.Get() && layer.Get()[def.key] == "" {
 					return false
 				}
 				if q != "" {
-					text := strings.ToLower(strings.Join([]string{def.key, def.category, def.name, def.title, def.description}, " "))
 					for _, term := range strings.Fields(q) {
 						if !strings.Contains(text, term) {
 							return false
@@ -170,7 +187,7 @@ func (a *app) preferenceList(scope int, group, query *ui.Signal[string], modifie
 					return true
 				}
 				if group.Get() == commonSettings {
-					return def.key != lineNumbers && def.key != sidebarVisible && def.key != previewMode
+					return def.key != lineNumbers && def.key != sidebarVisible && def.key != previewMode && def.key != filesExclude
 				}
 				return group.Get() == def.category
 			})
@@ -184,44 +201,54 @@ func (a *app) preferenceList(scope int, group, query *ui.Signal[string], modifie
 				}
 			}
 			return true
-		}, func() { ui.Text("没有匹配的设置").Style(s.Padding(12), s.TextColor(pickMuted)) })
+		}, func() { ui.Text(loc.NoSettings()).Style(s.Padding(12), s.TextColor(pickMuted)) })
 	})
 	type filter struct {
-		query, group string
-		modified     bool
+		query    string
+		group    int
+		modified bool
 	}
 	ui.Watch(func() filter { return filter{query.Get(), group.Get(), modified.Get()} }, func(_, _ filter) { scroll.ScrollTo(0, 0) })
 }
 
 func (a *app) preferenceRow(scope int, def preference) {
 	p := a.prefs
+	name := def.name(loc.In(i18n.Locale()))
 	override := func() bool { return p.layers[scope].Get()[def.key] != "" }
 	ui.Column().Style(s.NoShrink(true), s.Padding(11, 12, 17, 10), s.Gap(6), s.BorderWidth(0, 0, 0, 2), s.BorderColor(s.Transparent),
 		s.When(override, s.BorderColor(settingsChanged)), settingsRowHover).Children(func() {
 		ui.Row().Style(fixedRow, s.Height(22), s.Gap(9)).Children(func() {
-			ui.Text(def.title).Style(s.FontWeight(s.Semibold), s.TextColor(pickStrong)).Tooltip(def.key)
-			ui.Text(def.name).Style(single, s.TextColor(pickMuted), s.FontSize(12))
+			ui.Text(name).Style(s.FontWeight(s.Semibold), s.TextColor(pickStrong)).Tooltip(def.key)
 			ui.Box().Style(flex)
-			if scope == userScope {
-				ui.Text("工作区已覆盖").Style(s.FontSize(11), s.TextColor(pickMuted)).Hidden(func() bool { return p.layers[workspaceScope].Get()[def.key] == "" })
+			if scope == userScope && def.key != displayLanguage {
+				note := loc.WorkspaceOverride()
+				if def.key == filesExclude {
+					note = loc.ExcludeWorkspaceOverrides()
+				}
+				ui.Text(note).Style(single, s.FontSize(11), s.TextColor(pickMuted)).Hidden(func() bool { return p.layers[workspaceScope].Get()[def.key] == "" })
 			}
 			ui.Show(override, func() {
-				ui.ButtonBase().Label("重置"+def.name).Style(s.Padding(3, 6), s.TextColor(link), s.Radius(3), settingsHover).
-					OnClick(func() { a.changePreference(scope, def.key, "") }).Children(func() { ui.Text("重置").Style(s.FontSize(12)) })
+				ui.ButtonBase().Label(loc.ResetNamed(name)).Style(s.Padding(3, 6), s.TextColor(link), s.Radius(3), settingsHover).
+					OnClick(func() { a.changePreference(scope, def.key, "") }).Children(func() { ui.Text(loc.Reset()).Style(s.FontSize(12)) })
 			})
 		})
 		// A change or reset remounts only the affected control.
 		ui.DynamicOn(func() string { return p.layers[scope].Get()[def.key] }, func(_ string) {
+			if def.key == filesExclude {
+				ui.Text(def.description()).Style(s.LineHeight(1.45), s.TextColor(settingsDescription))
+				a.exclusionEditor(scope)
+				return
+			}
 			value := p.value(def.key, scope)
 			if def.options == nil {
 				on := ui.NewSignal(value == "true")
-				ui.Checkbox(on, def.description).Label(def.name).OnChange(func() {
+				ui.Checkbox(on, def.description()).Label(name).OnChange(func() {
 					a.changePreference(scope, def.key, strconv.FormatBool(on.Peek()))
 				})
 			} else {
-				ui.Text(def.description).Style(s.LineHeight(1.45), s.TextColor(settingsDescription))
+				ui.Text(def.description()).Style(s.LineHeight(1.45), s.TextColor(settingsDescription))
 				selected := ui.NewSignal(value)
-				ui.SelectNamed(selected, def.options, preferenceName).Label(def.name).Style(s.Width(292), s.MaxWidth(s.Fill),
+				ui.SelectNamed(selected, def.options, preferenceName).Label(name).Style(s.Width(292), s.MaxWidth(s.Fill),
 					s.Height(27), s.Radius(3), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).
 					OnChange(func() { a.changePreference(scope, def.key, selected.Peek()) })
 			}

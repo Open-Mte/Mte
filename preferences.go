@@ -8,8 +8,10 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
+	"mte/internal/loc"
 	"mte/internal/settings"
 	"mte/internal/textfile"
+	"mte/internal/workspace"
 )
 
 const (
@@ -25,29 +27,47 @@ const (
 	lineNumbers     = "editor.lineNumbers"
 	fileEncoding    = "files.encoding"
 	fileEOL         = "files.eol"
+	filesExclude    = settings.FilesExclude
 	defaultLanguage = "files.defaultLanguage"
+	displayLanguage = "workbench.displayLanguage"
 	colorTheme      = "workbench.colorTheme"
 	previewMode     = "workbench.editor.enablePreview"
 	sidebarVisible  = "window.showSidebar"
 )
 
+const (
+	commonSettings = iota
+	editorSettings
+	fileSettings
+	workbenchSettings
+	windowSettings
+)
+
+var settingGroups = [...]func() string{loc.CommonSettings, loc.TextEditor, loc.Files, loc.Workbench, loc.Window}
+
 type preference struct {
-	key, category, title, name, description, initial string
-	options                                          []string // nil for checkboxes
+	key         string
+	category    int
+	name        func(loc.Messages) string
+	description func() string
+	initial     string
+	options     []string // nil for checkboxes and the pattern list
 }
 
 var preferences = []preference{
-	{colorTheme, "工作台", "Color Theme", "颜色主题", "切换编辑器、工作台和弹窗的配色。选择「跟随系统」后，外观会随系统实时切换。", "dark", []string{"light", "dark", "system"}},
-	{fontSize, "文本编辑器", "Font Size", "字体大小", "设置编辑区的字体大小，单位为像素。", "14", []string{"10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "22", "24", "26", "28", "32"}},
-	{wordWrap, "文本编辑器", "Word Wrap", "自动换行", "长行在编辑器边缘自动折行，不插入换行符。", "false", nil},
-	{indentMode, "文本编辑器", "Insert Spaces", "缩进方式", "选择按下 Tab 时插入空格或制表符。自动模式会检测文件内容。", "auto", []string{"auto", "spaces", "tabs"}},
-	{tabSize, "文本编辑器", "Tab Size", "制表符宽度", "设置制表符和一级缩进占用的列数。", "auto", []string{"auto", "1", "2", "3", "4", "5", "6", "7", "8"}},
-	{lineNumbers, "文本编辑器", "Line Numbers", "行号", "设置行号的显示方式。", "on", []string{"on", "relative", "off"}},
-	{fileEncoding, "文件", "Encoding", "文件编码", "打开无 BOM 文件时使用的编码。自动模式优先使用 UTF-8，无法识别时询问。", "auto", encodingOptions()},
-	{fileEOL, "文件", "End of Line", "换行符", "设置尚无换行符的文件在首次换行时使用的格式。已有换行符保持原样。", "auto", []string{"auto", "LF", "CRLF", "CR"}},
-	{defaultLanguage, "文件", "Default Language", "默认语言", "文件名和首行均无法识别语言时，使用此语言高亮。", "plain", languageOptions()},
-	{previewMode, "工作台", "Enable Preview", "预览标签", "单击文件时复用未修改的预览标签。双击或编辑会保留该标签。", "true", nil},
-	{sidebarVisible, "窗口", "Show Sidebar", "显示侧边栏", "启动或打开工作区时显示侧边栏。", "true", nil},
+	{displayLanguage, workbenchSettings, loc.Messages.DisplayLanguage, loc.DisplayLanguageDescription, "system", []string{"system", "zh-Hans", "en"}},
+	{colorTheme, workbenchSettings, loc.Messages.ColorTheme, loc.ColorThemeDescription, "system", []string{"light", "dark", "system"}},
+	{fontSize, editorSettings, loc.Messages.FontSize, loc.FontSizeDescription, "14", []string{"10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "22", "24", "26", "28", "32"}},
+	{wordWrap, editorSettings, loc.Messages.WordWrap, loc.WordWrapDescription, "false", nil},
+	{indentMode, editorSettings, loc.Messages.InsertSpaces, loc.InsertSpacesDescription, "auto", []string{"auto", "spaces", "tabs"}},
+	{tabSize, editorSettings, loc.Messages.TabSize, loc.TabSizeDescription, "auto", []string{"auto", "1", "2", "3", "4", "5", "6", "7", "8"}},
+	{lineNumbers, editorSettings, loc.Messages.LineNumbers, loc.LineNumbersDescription, "on", []string{"on", "relative", "off"}},
+	{filesExclude, fileSettings, loc.Messages.FilesExclude, loc.FilesExcludeDescription, "", nil},
+	{fileEncoding, fileSettings, loc.Messages.Encoding, loc.EncodingDescription, "auto", encodingOptions()},
+	{fileEOL, fileSettings, loc.Messages.EndOfLine, loc.EndOfLineDescription, "auto", []string{"auto", "LF", "CRLF", "CR"}},
+	{defaultLanguage, fileSettings, loc.Messages.DefaultLanguage, loc.DefaultLanguageDescription, "plain", languageOptions()},
+	{previewMode, workbenchSettings, loc.Messages.EnablePreview, loc.EnablePreviewDescription, "true", nil},
+	{sidebarVisible, windowSettings, loc.Messages.ShowSidebar, loc.ShowSidebarDescription, "true", nil},
 }
 
 func encodingOptions() []string {
@@ -69,41 +89,49 @@ func languageOptions() []string {
 
 func preferenceName(v string) string {
 	switch v {
+	case "zh-Hans":
+		return "简体中文"
+	case "en":
+		return "English"
 	case "light":
-		return "浅色"
+		return loc.Light()
 	case "dark":
-		return "深色"
+		return loc.Dark()
 	case "system":
-		return "跟随系统"
+		return loc.FollowSystem()
 	case "auto":
-		return "自动检测"
+		return loc.AutoDetect()
 	case "spaces":
-		return "空格"
+		return loc.Spaces()
 	case "tabs":
-		return "制表符"
+		return loc.Tabs()
 	case "on":
-		return "显示"
+		return loc.Show()
 	case "off":
-		return "隐藏"
+		return loc.Hide()
 	case "relative":
-		return "相对行号"
+		return loc.Relative()
 	case "plain":
-		return "纯文本"
+		return loc.PlainText()
 	}
 	return v
 }
 
 type preferenceState struct {
-	store    settings.Store
-	open     *ui.Signal[bool]
-	layers   [2]*ui.Signal[settings.Values]
-	loadErr  [2]error
-	pending  chan struct{}
-	saveNote *ui.Signal[string]
+	exclusions, searchExclusions *ui.Signal[*workspace.Exclusions]
+	dialog                       settingsDialog
+	store                        settings.Store
+	open                         *ui.Signal[bool]
+	layers                       [2]*ui.Signal[settings.Values]
+	loadErr                      [2]error
+	pending                      chan struct{}
+	saveNote                     *ui.Signal[string]
 }
 
 func newPreferences(store settings.Store, root string) *preferenceState {
 	p := &preferenceState{store: store, open: ui.NewSignal(false), saveNote: ui.NewSignal("")}
+	p.exclusions = ui.NewSignal[*workspace.Exclusions](nil)
+	p.searchExclusions = ui.NewSignal[*workspace.Exclusions](nil)
 	p.load(userScope, "")
 	p.load(workspaceScope, root)
 	return p
@@ -123,6 +151,9 @@ func (p *preferenceState) load(scope int, root string) {
 	}
 	// Ignore unknown values without changing the user's configuration file.
 	for _, def := range preferences {
+		if def.key == filesExclude {
+			continue // Store.Load validates the pattern object.
+		}
 		if x, ok := v[def.key]; ok {
 			valid := slices.Contains(def.options, x)
 			if def.options == nil {
@@ -134,9 +165,15 @@ func (p *preferenceState) load(scope int, root string) {
 		}
 	}
 	p.layers[scope] = ui.NewSignalFunc(v, maps.Equal[settings.Values])
+	if scope == workspaceScope {
+		p.refreshExclusions()
+	}
 }
 
 func (p *preferenceState) value(key string, scope int) string {
+	if key == displayLanguage {
+		scope = userScope
+	}
 	for i := scope; i >= userScope; i-- {
 		if x, ok := p.layers[i].Peek()[key]; ok {
 			return x
@@ -165,6 +202,9 @@ func (a *app) changePreference(scope int, key, value string) {
 	p := a.prefs
 	root := ""
 	if scope == workspaceScope {
+		if key == displayLanguage {
+			return
+		}
 		root = a.root.Peek()
 		if root == "" {
 			return
@@ -181,16 +221,20 @@ func (a *app) changePreference(scope int, key, value string) {
 		next[key] = value
 	}
 	p.layers[scope].Set(next)
-	if a.pref(key) != before {
+	if key == filesExclude {
+		// Pattern objects merge by key, so a user edit can still affect a
+		// workspace that has its own exclusions.
+		p.refreshExclusions()
+	} else if a.pref(key) != before {
 		a.applyPreference(key)
 	}
 	if p.store.Dir == "" {
-		p.saveNote.Set("仅在本次运行中生效")
+		p.saveNote.Set(loc.SessionOnly())
 		return
 	}
 	prev, done := p.pending, make(chan struct{})
 	p.pending = done
-	p.saveNote.Set("正在保存…")
+	p.saveNote.Set(loc.Saving())
 	c := ui.Current()
 	go func() {
 		if prev != nil {
@@ -200,13 +244,13 @@ func (a *app) changePreference(scope int, key, value string) {
 		close(done)
 		c.Post(func() {
 			if err != nil {
-				c.Toast("设置保存失败 · " + err.Error())
+				c.Toast(loc.SettingsSaveError(err.Error()))
 			}
 			if p.pending == done {
 				if err != nil {
-					p.saveNote.Set("保存失败")
+					p.saveNote.Set(loc.SaveFailed())
 				} else {
-					p.saveNote.Set("已自动保存")
+					p.saveNote.Set(loc.Saved())
 				}
 			}
 		})
@@ -225,6 +269,15 @@ func (a *app) switchPreferences(root string) {
 
 func (a *app) applyPreference(key string) {
 	switch key {
+	case displayLanguage:
+		tag := a.pref(displayLanguage)
+		if tag == "system" {
+			tag = ""
+		}
+		if a.setLocale != nil {
+			a.setLocale(tag)
+		}
+		return
 	case colorTheme:
 		a.applyTheme()
 		return
@@ -233,6 +286,9 @@ func (a *app) applyPreference(key string) {
 		return
 	}
 	for _, d := range a.tabs.Peek() {
+		if key == previewMode && a.pref(previewMode) == "false" {
+			d.preview.Set(false)
+		}
 		if d.edit == nil {
 			continue
 		}
@@ -244,10 +300,6 @@ func (a *app) applyPreference(key string) {
 		case lineNumbers, fontSize:
 			a.configureText(d.edit)
 			d.edit.Refresh()
-		case previewMode:
-			if a.pref(previewMode) == "false" {
-				d.preview.Set(false)
-			}
 		}
 	}
 }

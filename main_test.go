@@ -238,6 +238,52 @@ func TestExternalChangeAndWorkspaceGuard(t *testing.T) {
 	}
 }
 
+func TestSaveCleanPreview(t *testing.T) {
+	for _, action := range []string{"shortcut", "toolbar", "palette"} {
+		t.Run(action, func(t *testing.T) {
+			root := t.TempDir()
+			write(t, root, "a.txt", "first")
+			write(t, root, "b.txt", "second")
+			a, tt := testApp(t, root)
+			d := openPreferenceFile(t, a, tt, "a.txt")
+			if !d.preview.Peek() || d.modified() {
+				t.Fatal("expected an unmodified preview")
+			}
+			before, err := os.Stat(d.path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			switch action {
+			case "shortcut":
+				tt.Key(ui.Cmd, ui.KeyS)
+			case "toolbar":
+				click(t, tt, "保存")
+			case "palette":
+				tt.Key(ui.Cmd|ui.Shift, ui.KeyP)
+				tt.Type("save")
+				if _, ok := tt.AccessByRole(ui.RoleListItem, "文件：保存"); !ok {
+					t.Fatal("missing Save command for preview")
+				}
+				tt.Key(0, ui.KeyEnter)
+				until(t, tt, func() bool { return !a.quick.open.Peek() && !d.preview.Peek() })
+			}
+			if a.current() != d || d.preview.Peek() || d.modified() || d.saving.Peek() {
+				t.Fatal("save should keep the clean tab open without starting a write")
+			}
+			if after, err := os.Stat(d.path); err != nil || !os.SameFile(before, after) || !before.ModTime().Equal(after.ModTime()) {
+				t.Fatal("save rewrote an unmodified file", err)
+			}
+			if button, ok := tt.AccessByRole(ui.RoleButton, "保存"); !ok || !button.Disabled {
+				t.Fatal("save should be disabled after keeping an unmodified tab open")
+			}
+			next := openPreferenceFile(t, a, tt, "b.txt")
+			if len(a.tabs.Peek()) != 2 || a.tabs.Peek()[0] != d || !next.preview.Peek() {
+				t.Fatal("opening the next preview replaced the saved tab")
+			}
+		})
+	}
+}
+
 func TestPreviewPinAndSaveAll(t *testing.T) {
 	root := t.TempDir()
 	next := t.TempDir()

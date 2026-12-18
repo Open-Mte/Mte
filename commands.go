@@ -1,0 +1,208 @@
+package main
+
+import (
+	"slices"
+	"strings"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+
+	"mte/internal/loc"
+)
+
+type paletteCommand struct {
+	group, title, aliases, shortcut string
+	run                             func()
+}
+
+type commandList []paletteCommand
+
+func (cmds *commandList) add(group, title, aliases, shortcut string, run func()) {
+	*cmds = append(*cmds, paletteCommand{group, title, aliases, shortcut, run})
+}
+
+func (cmd paletteCommand) id() string { return cmd.group + "：" + cmd.title }
+
+// Build from the same actions and context as the menus. Commands are never
+// evaluated as shell text, even when no command matches what was typed.
+func (a *app) availableCommands() commandList {
+	var cmds commandList
+	d := a.current()
+	cmds.add(loc.CmdPreferences(), loc.CmdSettings(), "settings preferences", ui.ShortcutText(ui.Cmd, ui.KeyComma), a.openSettings)
+	cmds.add(loc.CmdPreferences(), loc.ColorTheme(), "color theme 切换主题", "", func() { a.openSettingsAt(colorTheme) })
+	cmds.add(loc.File(), loc.OpenFileMenu(), "open file", ui.ShortcutText(ui.Cmd, ui.KeyO), func() { a.choosePath(false) })
+	cmds.add(loc.File(), loc.OpenFolderMenu(), "open folder workspace 打开工作区", ui.ShortcutText(ui.Cmd|ui.Shift, ui.KeyO), func() { a.choosePath(true) })
+	cmds.add(loc.CmdNavigation(), loc.QuickFiles(), "quick open 按文件名查找 搜索文件", ui.ShortcutText(ui.Cmd, ui.KeyP), a.quickOpen)
+	if d != nil && !d.showingPreview() {
+		cmds.add(loc.CmdNavigation(), loc.QuickJump(), "go to line 跳转到行", ui.ShortcutText(ui.Ctrl, ui.KeyG), a.startJump)
+		cmds.add(loc.CmdNavigation(), loc.QuickSymbol(), "go to symbol 搜索当前文件的符号", "", func() { a.quickMode("@") })
+	}
+	if d != nil {
+		if d.canSave() && !pathInside(d.path, a.files.moving) {
+			cmds.add(loc.File(), loc.Save(), "save", ui.ShortcutText(ui.Cmd, ui.KeyS), a.saveCurrent)
+		}
+		cmds.add(loc.File(), loc.CloseTab(), "close editor 关闭当前文件", ui.ShortcutText(ui.Cmd, ui.KeyW), a.closeCurrent)
+	}
+	cmds.add(loc.View(), loc.ToggleSidebar(), "toggle sidebar 显示侧边栏 隐藏侧边栏", ui.ShortcutText(ui.Cmd, ui.KeyB), a.toggleSidebar)
+	cmds.add(loc.View(), loc.ShowExplorer(), "show explorer", ui.ShortcutText(ui.Cmd|ui.Shift, ui.KeyE), func() { a.showPanel(explorer) })
+	cmds.add(loc.View(), loc.CmdShowSource(), "source control git", ui.ShortcutText(ui.Cmd|ui.Shift, ui.KeyG), func() { a.showPanel(source) })
+	if a.root.Get() != "" {
+		cmds.add(loc.CmdNavigation(), loc.QuickWorkspaceSymbol(), "go to symbol in workspace # 搜索工作区的符号", "", func() { a.quickMode("#") })
+		cmds.add(loc.Search(), loc.QuickText(), "quick text search % 快速搜索工作区内容", "", func() { a.quickMode("%") })
+		cmds.add(loc.Search(), loc.FindInFiles(), "find in files 全局搜索 工作区搜索", ui.ShortcutText(ui.Cmd|ui.Shift, ui.KeyF), func() { a.find(1) })
+		cmds.add(loc.Search(), loc.CmdSearchByName(), "search files by name", "", func() { a.find(0) })
+		cmds.add(loc.View(), loc.CmdRefreshExplorer(), "refresh explorer 重新加载工作区", "", a.reload)
+	}
+	if a.win != nil {
+		cmds.add(loc.Window(), loc.CmdCloseWindow(), "close window", "", a.win.Close)
+		cmds.add(loc.View(), loc.CmdFullScreen(), "toggle full screen", "", a.win.ToggleFullScreen)
+	}
+	if d != nil && !d.showingPreview() {
+		if d.edit != nil {
+			a.documentCommands(&cmds, d)
+		}
+		a.editorCommands(&cmds, d)
+	}
+	if a.panel.Get() == explorer && !a.hidden.Get() && a.explorerCommands != nil {
+		a.explorerCommands(&cmds)
+	}
+	a.gitCommands(&cmds, d)
+	return cmds
+}
+
+func (a *app) documentCommands(cmds *commandList, d *document) {
+	cmds.add(loc.CmdEditor(), loc.CmdChangeLanguage(), "选择语言 change language mode", "", func() { a.pickLanguage(d) })
+	if d.edit.ReadOnly {
+		return
+	}
+
+	cmds.add(loc.CmdEditor(), loc.StatusIndent(), "indentation 更改缩进", "", func() { a.pickIndent(d) })
+	if !d.saving.Get() {
+		cmds.add(loc.File(), loc.CmdChangeEncoding(), "选择编码 change file encoding", "", func() { a.encodingAction(d) })
+		cmds.add(loc.File(), loc.CmdChangeEnding(), "选择换行符 change end of line sequence eol crlf", "", func() { a.pickEnding(d) })
+		for _, item := range encodingActions() {
+			cmds.add(loc.File(), item.Title, item.Keywords, "", func() { a.runEncoding(d, item.ID) })
+		}
+	}
+	for _, item := range indentActions() {
+		if item.ID != "trim" { // Also registered by the editor.
+			cmds.add(loc.CmdEditor(), item.Title, item.Keywords, "", func() { a.runIndent(d, item.ID) })
+		}
+	}
+}
+
+func compactCommand(text string) string {
+	return strings.Join(strings.Fields(strings.ToLower(text)), "")
+}
+
+// Retain the menu order within a rank, preferring an exact title to a
+// substring and a contiguous match to a fuzzy one.
+func (cmds commandList) filter(text string) commandList {
+	query := compactCommand(strings.TrimPrefix(text, ">"))
+	query = strings.ReplaceAll(strings.ReplaceAll(query, "：", ""), ":", "")
+	if query == "" {
+		return cmds
+	}
+	var ranks [5]commandList
+	for _, cmd := range cmds {
+		title := compactCommand(strings.TrimSuffix(cmd.title, "…"))
+		group := compactCommand(cmd.group)
+		full := group + title
+		aliases := compactCommand(cmd.aliases)
+		rank := 0
+		switch {
+		case query == title || query == full || query == aliases || query == group:
+		case strings.HasPrefix(title, query) || strings.HasPrefix(aliases, query):
+			rank = 1
+		case strings.Contains(full, query) || strings.Contains(group+aliases, query) || strings.Contains(compactCommand(cmd.shortcut), query):
+			rank = 2
+		case fuzzyMatch(full, query):
+			rank = 3
+		case slices.ContainsFunc(strings.Fields(strings.ToLower(cmd.aliases)), func(alias string) bool { return fuzzyMatch(alias, query) }):
+			rank = 4
+		default:
+			continue
+		}
+		ranks[rank] = append(ranks[rank], cmd)
+	}
+	// Do not pad precise results (e.g. Git) with unrelated abbreviations.
+	if len(ranks[0])+len(ranks[1])+len(ranks[2]) > 0 {
+		return slices.Concat(ranks[:3]...)
+	}
+	return slices.Concat(ranks[3:]...)
+}
+
+// Let the modal restore focus before the action opens another dialog or
+// edits text. Re-check availability against the current buffer and workspace.
+func (a *app) executeCommand(id string) {
+	if id == "" || !a.quick.open.Peek() {
+		return
+	}
+	root, repo, doc, c := a.root.Peek(), a.gitRoot(), a.current(), ui.Current()
+	a.quick.open.Set(false)
+	c.Post(func() {
+		if a.quick.open.Peek() || a.confirm.Peek() || a.prefs.open.Peek() || a.files.confirm.Peek() || a.scm.dialogOpen() || a.picker.Peek() != nil {
+			return
+		}
+		if a.root.Peek() == root && a.gitRoot() == repo && a.current() == doc {
+			for _, cmd := range a.availableCommands() {
+				if cmd.id() == id {
+					cmd.run()
+					return
+				}
+			}
+		}
+		c.Toast(loc.CmdUnavailable())
+	})
+}
+
+func (a *app) commandInput(query *ui.Signal[string], input *ui.TextInputElement) {
+	c := ui.Current()
+	commands := ui.NewMemoFunc(a.availableCommands, nil)
+	results := ui.NewMemoFunc(func() commandList { return commands.Get().filter(query.Get()) }, nil)
+	selected := ui.NewSignal("")
+	key := paletteCommand.id
+	var list *ui.ListElement[paletteCommand, string]
+	input.OnSubmit(func() { a.executeCommand(selected.Peek()) }).OnTextKey(func(k ui.TextKey) bool {
+		return movePick(k, results.Peek(), key, selected, list)
+	})
+	list = ui.List(func() []paletteCommand { return results.Get() }, key, func(cmd paletteCommand, row ui.ListRow) {
+		r := row.Element().OnClick(func() { a.executeCommand(cmd.id()) })
+		ui.Effect(func() {
+			if row.Selected() {
+				input.ActiveDescendant(r)
+			}
+		})
+		ui.Text(loc.CmdGroup(cmd.group)).Style(s.TextColor(muted), s.When(row.Selected, s.TextColor(pickStrong)))
+		ui.Text(cmd.title).Style(single, flex)
+		for _, key := range strings.Fields(cmd.shortcut) {
+			ui.Text(key).Style(s.FontSize(11), s.Radius(3), s.Padding(1, 5), s.Background(s.Palette.SurfaceHover), s.BorderWidth(1), s.BorderColor(s.Palette.Border))
+		}
+	}).Select(selected).KeepFocus().SelectionColor(pickSelected).SelectionTextColor(pickStrong).
+		RowHeight(22).RowStyle(s.Of(pickRow, s.Gap(2))).RowLabel(func(cmd paletteCommand) string { return loc.CmdGroup(cmd.group) + cmd.title }).Label(loc.CmdAvailable())
+	size, bar := c.Size(), c.TitleBar()
+	list.Style(s.Width(s.Fill), s.Height(func() float32 {
+		return min(22*float32(min(16, len(results.Get()))), max(0, size.Get().Height-max(38, bar.Get().Height)-80))
+	}))
+	input.Controls(list.Element)
+	ui.OnCleanup(func() { input.ActiveDescendant(ui.Element{}); input.Controls(ui.Element{}) })
+	type matchSet struct {
+		query string
+		items commandList
+	}
+	ui.WatchFunc(func() matchSet { return matchSet{query.Get(), results.Get()} }, func(now, last matchSet) {
+		if now.query == last.query && slices.ContainsFunc(now.items, func(cmd paletteCommand) bool { return cmd.id() == selected.Peek() }) {
+			return
+		}
+		if len(now.items) == 0 {
+			selected.Set("")
+			input.ActiveDescendant(ui.Element{})
+		} else {
+			selected.Set(now.items[0].id())
+			list.ScrollTo(0, s.Start)
+		}
+	}, nil)
+	ui.Show(func() bool { return len(results.Get()) == 0 }, func() {
+		ui.Text(loc.CmdNone()).Role(ui.RoleStatus).Style(small, s.Padding(3, 10))
+	})
+}

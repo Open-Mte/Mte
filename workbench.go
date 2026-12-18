@@ -2,23 +2,44 @@ package main
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
+
+	"mte/internal/loc"
+	"mte/internal/pathutil"
+	"mte/internal/settings"
 )
 
 func (a *app) view() {
+	c := ui.Current()
+	language := c.Locale()
 	a.applyTheme()
 	a.shortcuts()
 	ui.Watch(a.root.Get, func(root, _ string) {
-		a.git.Set(nil)
+		if !pathutil.Same(root, a.history.lastDir) {
+			a.history.remember(root, true)
+		}
 		a.readGit()
 	})
+	ui.Watch(c.WindowActive().Get, func(active, wasActive bool) {
+		if active && !wasActive && (a.git.Peek() != nil || a.panel.Peek() == source) && !a.scm.dialogOpen() {
+			a.refreshGit()
+		}
+	})
 	ui.OnCleanup(func() {
+		// Rebuilding the view in another language keeps the same window
+		// and its in-flight document loads and Git operations.
+		if c.Locale() != language {
+			return
+		}
+		a.history.wait()
 		if a.cancelLoad != nil {
 			a.cancelLoad()
 		}
@@ -41,8 +62,10 @@ func (a *app) view() {
 		a.statusbar()
 	})
 	a.pickerView()
+	a.quickOpenView()
 	a.settingsView()
 	a.confirmation()
+	a.gitDialogs()
 }
 
 func (a *app) titlebar() {
@@ -53,11 +76,11 @@ func (a *app) titlebar() {
 			return s.Of(s.Height(max(38, b.Height)), s.Padding(0, b.Right+10, 0, b.Left+10))
 		})).Children(func() {
 		ui.Row().Style(flex, s.Width(0), s.Align(s.Center)).Children(func() {
-			iconButton(layoutIcon, "切换侧边栏", a.toggleSidebar)
+			iconButton(layoutIcon, loc.ToggleSidebar(), a.toggleSidebar)
 		})
 		ui.ButtonBase().Style(action, s.Width(410), s.Height(25), s.Gap(7), s.Radius(6), s.Background(themed("#ffffff", "#242424")),
 			s.BorderWidth(1), s.BorderColor(themed("#d4d4d4", "#3c3c3c")), s.Hover(s.BorderColor(themed("#a8a8a8", "#555555")))).
-			Label("快速打开").Tooltip("按文件名查找  " + ui.ShortcutText(ui.Cmd, ui.KeyP)).OnClick(func() { a.find(0) }).Children(func() {
+			Label(loc.QuickOpen()).Tooltip(loc.FindByName() + "  " + ui.ShortcutText(ui.Cmd, ui.KeyP)).KeepFocus().OnClick(a.quickOpen).Children(func() {
 			icon(searchIcon, 14).Style(s.TextColor(muted))
 			ui.Text(func() string {
 				if root := a.root.Get(); root != "" {
@@ -67,20 +90,22 @@ func (a *app) titlebar() {
 			}).Style(single, s.FontSize(12))
 		})
 		ui.Row().Style(flex, s.Width(0), s.Align(s.Center), s.PaddingLeft(7)).Children(func() {
-			iconButton(settingsIcon, "设置", a.openSettings).Tooltip("设置  " + ui.ShortcutText(ui.Cmd, ui.KeyComma))
+			iconButton(settingsIcon, loc.Settings(), a.openSettings).Tooltip(loc.Settings() + "  " + ui.ShortcutText(ui.Cmd, ui.KeyComma))
 		})
 	})
 }
 
+const activityBarWidth = 48
+
 func (a *app) activityBar() {
-	ui.Column().Style(s.Width(48), s.NoShrink(true), s.BorderWidth(0, 1, 0, 0), s.BorderColor(line)).Children(func() {
+	ui.Column().Style(s.Width(activityBarWidth), s.NoShrink(true), s.BorderWidth(0, 1, 0, 0), s.BorderColor(line)).Children(func() {
 		for _, it := range []struct {
 			p     panel
 			label string
 			svg   *ui.SVG
 			key   ui.Key
 		}{
-			{explorer, "资源管理器", filesIcon, ui.KeyE}, {search, "搜索", searchIcon, ui.KeyF}, {source, "源代码管理", gitIcon, ui.KeyG},
+			{explorer, loc.Explorer(), filesIcon, ui.KeyE}, {search, loc.Search(), searchIcon, ui.KeyF}, {source, loc.SourceControl(), gitIcon, ui.KeyG},
 		} {
 			on := func() bool { return !a.hidden.Get() && a.panel.Get() == it.p }
 			ui.ButtonBase().Label(it.label).Tooltip(it.label+"  "+ui.ShortcutText(ui.Cmd|ui.Shift, it.key)).
@@ -119,7 +144,8 @@ func (a *app) editors() {
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.MinWidth(0), s.Background(canvas)).Children(func() {
 		ui.Show(func() bool { return len(a.tabs.Get()) > 0 }, func() {
 			a.tabbar()
-			ui.DynamicOn(a.current, func(d *document) {
+			ui.DynamicOn(a.currentView, func(view documentView) {
+				d := view.doc
 				if d == nil {
 					return
 				}
@@ -136,7 +162,14 @@ func (a *app) editors() {
 					fileMark(d.path)
 					ui.Text(filepath.Base(p)).Style(single, s.FontSize(12))
 				})
-				editor.View(d.edit).Style(fill).Ref(&a.editor).Focus()
+				if view.rendered {
+					a.previewPage(d)
+					return
+				}
+				ui.Row().Style(fill).Children(func() {
+					editor.View(d.edit).Style(flex, s.Height(s.Fill)).Ref(&a.editor).Focus()
+					editor.Minimap(d.edit).Style(s.Width(86), s.MaxWidth(s.Percent(15)), s.Height(s.Fill))
+				})
 			})
 		}, a.welcome)
 	})
@@ -165,12 +198,14 @@ func (a *app) tabbar() {
 					}
 				})
 				if d.edit != nil {
-					ui.Watch(d.edit.Version, func(_, _ uint64) { d.syncEnding() })
+					ui.Watch(d.contentVersion, func(_, _ uint64) { d.syncEnding() })
 					ui.Watch(d.dirty, func(dirty, _ bool) {
 						if dirty {
 							d.preview.Set(false)
 						}
 					})
+				}
+				if d.diff == nil {
 					tab.OnPointer(func(ev ui.PointerEvent) {
 						if ev.Kind == ui.PointerPress && ev.Clicks == 2 {
 							d.preview.Set(false)
@@ -187,45 +222,71 @@ func (a *app) tabbar() {
 					}
 					ui.Text(d.title()).Style(single, s.MaxWidth(205), s.Italic(d.preview))
 					// Delay all selection changes until the unsaved-file alert resolves.
-					ui.ButtonBase().TabStop(false).KeepFocus().Label("关闭 "+d.title()).Tooltip("关闭").
+					ui.ButtonBase().TabStop(false).KeepFocus().Label(loc.CloseNamed(d.title())).Tooltip(loc.Close()).
 						Style(action, s.Width(18), s.Height(18)).OnClick(func() { a.closeTab(d) }).Children(func() {
 						ui.Show(d.dirty, func() {
-							ui.Box().Label("未保存").Style(s.Width(9), s.Height(9), s.Radius(5), s.Background(ink))
+							ui.Box().Label(loc.Unsaved()).Style(s.Width(9), s.Height(9), s.Radius(5), s.Background(ink))
 						}, func() { icon(closeIcon, 16) })
 					})
 				})
 			})
 		})
 		ui.Row().Style(fixedRow, s.PaddingX(8), s.Gap(2)).Children(func() {
-			iconButton(searchIcon, "在文件中查找", func() {
-				if d := a.current(); d != nil {
+			ui.DynamicOn(a.currentView, func(view documentView) {
+				d := view.doc
+				if d == nil || d.image != nil {
+					return
+				}
+				if view.rendered {
+					ui.ButtonBase().Label(loc.FilesEditSource()).Style(action, s.Height(25), s.PaddingX(7), s.Gap(5)).
+						OnClick(func() { d.rendered.Set(false) }).Children(func() {
+						icon(codeIcon, 16)
+						ui.Text(loc.FilesEditSource()).Style(s.FontSize(12))
+					})
+					return
+				}
+				if d.edit != nil && (isMarkdown(d.path) || isSVG(d.path)) {
+					iconButton(previewIcon, loc.FilesPreview(), func() { d.rendered.Set(true) })
+				}
+				iconButton(searchIcon, loc.FindInFile(), func() {
 					if d.edit != nil {
 						d.edit.Run(editor.Find)
 					} else {
 						d.diff.Run(editor.Find)
 					}
-				}
-			})
-			ui.DynamicOn(a.current, func(d *document) {
-				if d == nil || d.edit == nil {
+				})
+				if d.edit == nil {
 					return
 				}
-				iconButton(wrapIcon, "自动换行", func() {
+				iconButton(wrapIcon, loc.WordWrap(), func() {
 					d.setWrap(!d.edit.SoftWrap)
 				}).Style(s.When(d.wrap, s.Background(chosen), s.TextColor(link)))
-				iconButton(saveIcon, "保存", a.saveCurrent).Disabled(func() bool { return d.saving.Get() || !d.dirty() })
+				iconButton(saveIcon, loc.Save(), a.saveCurrent).Disabled(func() bool { return !d.canSave() })
 			})
 		})
 	})
 }
 
 func (a *app) welcome() {
-	ui.Column().Style(fill, s.Justify(s.Center), s.Align(s.Center), s.Gap(18)).Children(func() {
+	page := ui.Column().Style(fill, s.Justify(s.Center), s.Align(s.Center), s.PaddingX(16))
+	size := page.Size()
+	compact := func() bool { return size.Get().Width < 570 }
+	page.Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.MaxWidth(760), s.Height(316), s.Justify(s.Center), s.Align(s.Start),
+			s.Gap(72), s.When(func() bool { return size.Get().Width < 700 }, s.Gap(20))).Children(func() {
+			a.welcomeActions(compact)
+			a.recentPaths()
+		})
+	})
+}
+
+func (a *app) welcomeActions(compact func() bool) {
+	ui.Column().Style(s.Width(285), s.When(compact, s.Width(155)), s.NoShrink(true), s.Align(s.Center), s.Gap(18)).Children(func() {
 		ui.Row().Style(fixedRow, s.Gap(12)).Children(func() {
 			icon(codeIcon, 52).Style(s.TextColor(link))
 			ui.Text("MTE").Style(s.FontSize(39), s.FontWeight(s.Semibold), s.TextColor(bright))
 		})
-		ui.Column().Style(s.Width(285), s.Gap(2)).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
 			for _, item := range []struct {
 				label string
 				svg   *ui.SVG
@@ -233,64 +294,120 @@ func (a *app) welcome() {
 				key   ui.Key
 				fn    func()
 			}{
-				{"打开文件…", fileIcon, ui.Cmd, ui.KeyO, func() { a.choosePath(false) }},
-				{"打开文件夹…", openIcon, ui.Cmd | ui.Shift, ui.KeyO, func() { a.choosePath(true) }},
-				{"按文件名查找", filesIcon, ui.Cmd, ui.KeyP, func() { a.find(0) }},
-				{"搜索文件内容", searchIcon, ui.Cmd | ui.Shift, ui.KeyF, func() { a.find(1) }},
+				{loc.OpenFileMenu(), fileIcon, ui.Cmd, ui.KeyO, func() { a.choosePath(false) }},
+				{loc.OpenFolderMenu(), openIcon, ui.Cmd | ui.Shift, ui.KeyO, func() { a.choosePath(true) }},
+				{loc.FindByName(), filesIcon, ui.Cmd, ui.KeyP, a.quickOpen},
+				{loc.FindInFiles(), searchIcon, ui.Cmd | ui.Shift, ui.KeyF, func() { a.find(1) }},
 			} {
 				ui.ButtonBase().Label(item.label).Style(action, s.Height(36), s.PaddingX(12), s.Gap(10), s.TextColor(link)).OnClick(item.fn).Children(func() {
 					icon(item.svg, 17)
 					ui.Text(item.label).Style(s.FontSize(14))
 					ui.Box().Style(flex)
-					ui.Text(ui.ShortcutText(item.mods, item.key)).Style(s.TextColor(muted), s.FontSize(13))
+					ui.Text(ui.ShortcutText(item.mods, item.key)).Style(s.TextColor(muted), s.FontSize(13)).Hidden(compact)
 				})
 			}
 		})
-		ui.Box().Style(s.Height(42))
+	})
+}
+
+func (a *app) recentPaths() {
+	ui.Column().Style(flex, s.Width(0), s.Height(s.Fill), s.Gap(8)).Children(func() {
+		ui.Row().Style(fixedRow, s.Height(52), s.PaddingLeft(10)).Children(func() {
+			ui.Text(loc.QuickRecent()).Style(s.FontSize(19), s.FontWeight(s.Semibold), s.TextColor(bright))
+		})
+		ui.Show(func() bool { return len(a.history.recent.Get()) > 0 }, a.recentList, func() {
+			ui.Row().Style(fixedRow, s.Height(44), s.PaddingX(10)).Children(func() {
+				ui.Text(loc.EmptyHistory()).Style(s.TextColor(muted), s.FontSize(13))
+			})
+		})
+	})
+}
+
+func (a *app) recentList() {
+	home, _ := os.UserHomeDir()
+	ui.Column().Style(s.Width(s.Fill), s.MaxHeight(220), s.Overflow(s.Scroll)).Children(func() {
+		ui.For(a.history.recent, func(item settings.RecentPath) string { return item.Path }, func(item settings.RecentPath) {
+			path := item.Path
+			dir := filepath.Dir(path)
+			if pathInside(dir, home) {
+				dir = "~" + strings.TrimPrefix(dir, home)
+			}
+			ui.ButtonBase().Label(loc.ReopenPath(path)).Tooltip(path).OnClick(func() { a.openPath(path) }).
+				Style(action, s.Height(44), s.PaddingX(10), s.Gap(10), s.TextColor(link)).Children(func() {
+				if item.Dir {
+					folderMark(path, func() bool { return a.root.Get() == path })
+				} else {
+					fileMark(path)
+				}
+				ui.Column().Style(flex, s.Width(0), s.Gap(2)).Children(func() {
+					ui.Text(filepath.Base(path)).Style(single, s.FontSize(14))
+					ui.Text(dir).Style(single, small)
+				})
+			})
+		})
+	})
+	ui.Row().Style(fixedRow).Children(func() {
+		ui.ButtonBase().Label(loc.ClearHistory()).Style(action, s.Height(28), s.PaddingX(10), s.Gap(10), s.TextColor(link)).
+			OnClick(a.clearHistory).Children(func() {
+			icon(clearResultsIcon, 16)
+			ui.Text(loc.ClearHistory()).Style(single, s.FontSize(13))
+		})
 	})
 }
 
 func (a *app) statusbar() {
 	ui.Row().Style(fixedRow, s.Height(24), s.PaddingRight(13), s.Gap(14), s.FontSize(12),
 		s.BorderWidth(1, 0, 0, 0), s.BorderColor(line)).Children(func() {
-		ui.ButtonBase().Style(fixedRow, s.Background(blue), s.TextColor(s.Palette.AccentText), s.Height(s.Fill), s.PaddingX(10), s.Gap(6)).
-			Label("显示资源管理器").OnClick(func() { a.showPanel(explorer) }).Children(func() {
-			icon(codeIcon, 15)
-			ui.Text("MTE").Style(s.FontWeight(s.Semibold))
+		ui.ButtonBase().Style(fixedRow, s.Width(activityBarWidth), s.Height(s.Fill), s.Justify(s.Center),
+			s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText)).
+			Label(loc.ShowExplorer()).Tooltip("MTE · " + loc.ShowExplorer()).OnClick(func() { a.showPanel(explorer) }).Children(func() {
+			icon(appIcon, 16)
 		})
 		ui.Show(func() bool { return a.git.Get() != nil }, func() {
 			ui.ButtonBase().Style(action, s.NoShrink(false), s.MinWidth(0), s.Gap(5), s.PaddingX(4), s.Height(s.Fill), s.MaxWidth(175)).
-				Label("查看 Git 更改").OnClick(func() { a.showPanel(source) }).Children(func() {
+				Label(loc.SwitchGitBranch()).Tooltip(loc.SwitchBranch()).Disabled(a.scm.busy).OnClick(a.chooseBranch).Children(func() {
 				icon(gitIcon, 14)
-				ui.Text(func() string {
-					if g := a.git.Get(); g != nil {
-						return g.Branch
-					}
-					return ""
-				}).Style(single)
+				ui.Text(func() string { return branchLabel(a.git.Get()) }).Style(single)
 			})
 		})
-		ui.Text("正在打开…").Hidden(func() bool { return !a.loading.Get() })
-		ui.DynamicOn(a.current, func(d *document) {
+		ui.Text(loc.Opening()).Hidden(func() bool { return !a.loading.Get() })
+		ui.DynamicOn(a.currentView, func(view documentView) {
+			d := view.doc
 			if d == nil {
 				return
 			}
 			if d.diff != nil {
 				ui.Box().Style(flex)
 				icon(lockIcon, 13)
-				ui.Text("只读差异")
+				ui.Text(loc.ReadOnlyDiff())
+				return
+			}
+			if d.image != nil {
+				ui.Text(formatSize(d.image.size))
+				ui.Text(fmt.Sprintf("%d × %d px", d.image.width, d.image.height))
+			} else {
+				fileSizeView(d)
+			}
+			ui.Box().Style(flex)
+			if d.edit != nil {
+				ui.Text(loc.Saving()).Hidden(func() bool { return !d.saving.Get() })
+			}
+			if view.rendered {
+				icon(lockIcon, 13)
+				if d.image != nil || isSVG(d.path) {
+					ui.Text(loc.FilesImagePreview())
+				} else {
+					ui.Text(loc.FilesMarkdownPreview())
+				}
 				return
 			}
 			st := d.edit
 			buf := st.Buffer
-			fileSizeView(d)
-			ui.Box().Style(flex)
-			ui.Text("正在保存…").Hidden(func() bool { return !d.saving.Get() })
-			ui.ButtonBase().Style(action, s.Height(s.Fill), s.PaddingX(4)).Tooltip("转到行").OnClick(func() { st.Run(editor.GoToLine) }).Children(func() {
+			ui.ButtonBase().Style(action, s.Height(s.Fill), s.PaddingX(4)).Tooltip(loc.GoToLine()).KeepFocus().OnClick(func() { st.Run(editor.GoToLine) }).Children(func() {
 				ui.Text(func() string {
 					p := st.CursorPos()
 					col := utf8.RuneCountInString(buf.Slice(st.Cursor()-p.Col, st.Cursor()))
-					return fmt.Sprintf("行 %d，列 %d", p.Line+1, col+1)
+					return loc.Location(strconv.Itoa(p.Line+1), strconv.Itoa(col+1))
 				}).Style(s.NoWrap(true))
 			})
 			a.statusActions(d)

@@ -1,0 +1,463 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+
+	"github.com/egoist/mygo/transfer"
+	"github.com/egoist/mygo/ui"
+)
+
+func explorerMenu(t *testing.T, tt *ui.Tester, target string) []string {
+	t.Helper()
+	if err := tt.RightClick(target); err != nil {
+		t.Fatal(err)
+	}
+	if len(tt.Menu()) == 0 {
+		t.Fatalf("missing context menu on %q", target)
+	}
+	return tt.Menu()
+}
+
+func chooseExplorerItem(t *testing.T, tt *ui.Tester, label string) {
+	t.Helper()
+	if err := tt.ChooseMenuItem(label); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestExplorerContextMenu(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, filepath.Join("src", "文 件.go"), "package main")
+	a, tt := testApp(t, root)
+	until(t, tt, func() bool { return tt.HasExactText("src") })
+	for _, rel := range []string{"src", filepath.Join("src", "文 件.go")} {
+		target := filepath.Base(rel)
+		menu := explorerMenu(t, tt, target)
+		relativeLabel := "复制相对路径 [" + relativePathShortcut() + "]"
+		want := []string{revealLabel(), "-", "剪切", "复制", "-", "复制路径", relativeLabel, "-", "重命名…", "删除"}
+		if target == "src" {
+			want = append([]string{"新建文件…", "新建文件夹…", "-"}, want...)
+		}
+		if !slices.Equal(menu, want) {
+			t.Fatalf("unexpected groups on %q: %q", target, menu)
+		}
+		copyKey := ui.KeyShortcut{Mods: ui.Cmd, Key: ui.KeyC}
+		if got := tt.SystemMenu().Items[slices.Index(menu, "复制")].Accelerator; got != copyKey.Accelerator() {
+			t.Fatalf("copy shortcut = %q, want %q", got, copyKey.Accelerator())
+		}
+		row, ok := tt.AccessByRole(ui.RoleTreeItem, target)
+		if !ok || !row.Selected || row.Expanded || a.current() != nil || a.loading.Peek() {
+			t.Fatalf("right-click should select %q without opening it", target)
+		}
+		chooseExplorerItem(t, tt, "复制路径")
+		if got := tt.Clipboard(); got != filepath.Join(root, rel) {
+			t.Fatalf("absolute path for %q: %q", target, got)
+		}
+		explorerMenu(t, tt, target)
+		chooseExplorerItem(t, tt, relativeLabel)
+		if got := tt.Clipboard(); got != rel {
+			t.Fatalf("relative path for %q: %q", target, got)
+		}
+		if target == "src" {
+			click(t, tt, "src")
+			until(t, tt, func() bool { return tt.HasExactText("文 件.go") })
+		}
+	}
+	explorerMenu(t, tt, "文 件.go")
+	chooseExplorerItem(t, tt, "复制")
+	data := tt.ClipboardData()
+	paths, err := data.Files()
+	if err != nil || !slices.Contains(data.Formats(), transfer.FileList) || !slices.Equal(paths, []string{filepath.Join(root, "src", "文 件.go")}) {
+		t.Fatalf("clipboard files: %q, %v", paths, err)
+	}
+	if !slices.Contains(explorerMenu(t, tt, "src"), "粘贴") {
+		t.Fatal("missing paste after copy")
+	}
+	tt.CloseMenu()
+	tt.SetClipboard("unrelated text")
+	explorerMenu(t, tt, "src")
+	for _, item := range tt.SystemMenu().Items {
+		if item.Label == "粘贴" && item.Enabled {
+			t.Fatal("clipboard text should invalidate the previous file copy")
+		}
+	}
+}
+
+func TestExplorerCutPaste(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, filepath.Join("folder", "other.txt"), "other")
+	write(t, root, "move.txt", "content")
+	_, tt := testApp(t, root)
+	until(t, tt, func() bool { return tt.HasExactText("move.txt") })
+	click(t, tt, "folder")
+	until(t, tt, func() bool { return tt.HasExactText("other.txt") })
+	src, dst := filepath.Join(root, "move.txt"), filepath.Join(root, "folder", "move.txt")
+	// With only three rows, the center of the tree is blank space.
+	for i, target := range []string{"folder", "文件树"} {
+		explorerMenu(t, tt, "move.txt")
+		chooseExplorerItem(t, tt, "剪切")
+		if _, err := os.Stat(src); err != nil {
+			t.Fatalf("cut moved source before paste: %v", err)
+		}
+		menu := explorerMenu(t, tt, target)
+		if target == "文件树" && !slices.Equal(menu, []string{"新建文件…", "新建文件夹…", "-", revealLabel(), "-", "粘贴", "-", "复制路径"}) {
+			t.Fatalf("workspace menu: %q", menu)
+		}
+		chooseExplorerItem(t, tt, "粘贴")
+		until(t, tt, func() bool {
+			row, ok := tt.AccessByRole(ui.RoleTreeItem, "move.txt")
+			return ok && row.Level == 2-i
+		})
+		if _, err := os.Stat(src); !os.IsNotExist(err) {
+			t.Fatalf("source still exists after move: %v", err)
+		}
+		if b, err := os.ReadFile(dst); err != nil || string(b) != "content" {
+			t.Fatalf("destination %q: %q, %v", dst, b, err)
+		}
+		src, dst = dst, src
+	}
+}
+
+func TestExplorerCreateFileInCollapsedFolder(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, filepath.Join("src", "existing.txt"), "existing")
+	a, tt := testApp(t, root)
+	until(t, tt, func() bool { return tt.HasExactText("src") })
+	explorerMenu(t, tt, "src")
+	chooseExplorerItem(t, tt, "新建文件…")
+	until(t, tt, func() bool { return tt.Focused("新建文件") })
+	if !a.expanded.PeekHas("src") {
+		t.Fatal("creating a file did not expand its parent")
+	}
+	tt.Type("新 文件.txt")
+	tt.Key(0, ui.KeyEnter)
+	until(t, tt, func() bool { return a.current() != nil })
+	path := filepath.Join(root, "src", "新 文件.txt")
+	if d := a.current(); d.path != path || d.preview.Peek() {
+		t.Fatalf("new tab: %q, preview=%v", d.path, d.preview.Peek())
+	}
+	if data, err := os.ReadFile(path); err != nil || len(data) != 0 {
+		t.Fatalf("new file: %q, %v", data, err)
+	}
+}
+
+func TestExplorerCreateFolderAtRoot(t *testing.T) {
+	root := t.TempDir()
+	a, tt := testApp(t, root)
+	until(t, tt, func() bool { return tt.HasExactText("文件夹为空") })
+	for _, target := range []string{"工作区目录", "文件树"} {
+		start := func(name string) {
+			t.Helper()
+			explorerMenu(t, tt, target)
+			chooseExplorerItem(t, tt, "新建文件夹…")
+			until(t, tt, func() bool { return tt.Focused("新建文件夹") })
+			tt.Type(name)
+		}
+		start("cancelled")
+		tt.Key(0, ui.KeyEscape)
+		if tt.HasExactText("新建文件夹") || a.files.busy {
+			t.Fatal("Escape did not cancel folder creation")
+		}
+		name := "from-" + target
+		start(name)
+		tt.Key(0, ui.KeyEnter)
+		until(t, tt, func() bool {
+			row, ok := tt.AccessByRole(ui.RoleTreeItem, name)
+			return ok && row.Level == 1 && row.Expandable
+		})
+		if info, err := os.Stat(filepath.Join(root, name)); err != nil || !info.IsDir() {
+			t.Fatalf("folder from %q: %v", target, err)
+		}
+		if _, err := os.Stat(filepath.Join(root, "cancelled")); !os.IsNotExist(err) {
+			t.Fatalf("cancelled creation reached disk: %v", err)
+		}
+	}
+}
+
+func TestExplorerRename(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, filepath.Join("dir.v1", "旧名.txt"), "original")
+	a, tt := testApp(t, root)
+	until(t, tt, func() bool { return tt.HasExactText("dir.v1") })
+	click(t, tt, "dir.v1")
+	until(t, tt, func() bool { return tt.HasExactText("旧名.txt") })
+	click(t, tt, "旧名.txt")
+	until(t, tt, func() bool { return a.current() != nil })
+	tt.Type("edited ")
+	edit := a.current().edit
+	explorerMenu(t, tt, "旧名.txt")
+	chooseExplorerItem(t, tt, "重命名…")
+	tt.Type("cancel")
+	tt.Key(0, ui.KeyEscape)
+	if !tt.Focused("文件树") || a.files.busy {
+		t.Fatalf("cancel rename: %q", tt.Texts())
+	}
+	tt.Key(0, ui.KeyF2)
+	tt.Type("renamed")
+	tt.Key(0, ui.KeyEnter)
+	until(t, tt, func() bool { return tt.HasExactText("关闭 renamed.txt") })
+	if _, err := os.Stat(filepath.Join(root, "dir.v1", "旧名.txt")); !os.IsNotExist(err) {
+		t.Fatalf("old file: %v", err)
+	}
+	explorerMenu(t, tt, "dir.v1")
+	chooseExplorerItem(t, tt, "重命名…")
+	tt.Type("new")
+	tt.Key(0, ui.KeyEnter)
+	until(t, tt, func() bool {
+		row, ok := tt.AccessByRole(ui.RoleTreeItem, "new")
+		return ok && row.Selected && row.Expanded && tt.Focused("文件树")
+	})
+	want := filepath.Join(root, "new", "renamed.txt")
+	if a.current().path != want || a.current().edit != edit || !a.current().modified() || a.expanded.PeekHas("dir.v1") {
+		t.Fatalf("lost buffer or expansion after rename: %s, %q", a.current().path, tt.Texts())
+	}
+	tt.Key(ui.Cmd, ui.KeyS)
+	until(t, tt, func() bool { return !a.current().modified() })
+	if data, err := os.ReadFile(want); err != nil || string(data) != "edited original" {
+		t.Fatalf("save after rename: %q, %v", data, err)
+	}
+}
+
+func TestExplorerShortcuts(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "note.txt", "original")
+	a, tt := testApp(t, root)
+	until(t, tt, func() bool { return tt.HasExactText("note.txt") })
+	var revealed string
+	a.files.reveal = func(path string) { revealed = path }
+	explorerMenu(t, tt, "note.txt")
+	chooseExplorerItem(t, tt, revealLabel())
+	if revealed != filepath.Join(root, "note.txt") {
+		t.Fatal(revealed)
+	}
+	tt.Key(ui.Alt|ui.Shift, ui.KeyC)
+	if tt.Clipboard() != revealed {
+		t.Fatalf("copy path: %s", tt.Clipboard())
+	}
+	for _, mods := range slices.Compact([]ui.Modifiers{ui.Cmd, ui.Ctrl}) {
+		tt.SetClipboard("")
+		tt.Key(mods, ui.KeyK)
+		tt.CodeDown(mods|ui.Shift, ui.CodeShiftLeft)
+		tt.Key(mods|ui.Shift, ui.KeyC)
+		tt.CodeUp(0, ui.CodeShiftLeft)
+		if tt.Clipboard() != "note.txt" {
+			t.Fatalf("copy relative path (%v): %s", mods, tt.Clipboard())
+		}
+	}
+	if ui.Cmd != ui.Super {
+		tt.Key(ui.Super, ui.KeyX)
+		if a.files.clip.Peek().cut {
+			t.Fatal("file tree intercepted a system shortcut")
+		}
+	}
+	tt.Key(ui.Ctrl, ui.KeyX)
+	if !a.files.clip.Peek().cut {
+		t.Fatal("cut shortcut ignored")
+	}
+	tt.Key(0, ui.KeyEscape)
+	if a.files.clip.Peek().cut {
+		t.Fatal("cut not cancelled")
+	}
+	tt.Key(ui.Cmd, ui.KeyC)
+	tt.Key(ui.Cmd, ui.KeyV)
+	until(t, tt, func() bool { return tt.HasExactText("note copy.txt") })
+	click(t, tt, "note.txt")
+	until(t, tt, func() bool { return a.current() != nil })
+	tt.Key(ui.Cmd, ui.KeyA)
+	tt.Key(ui.Cmd, ui.KeyC)
+	if tt.Clipboard() != "original" {
+		t.Fatalf("file shortcut took over editor copy: %q", tt.Clipboard())
+	}
+}
+
+func TestExplorerTrash(t *testing.T) {
+	root, trash := t.TempDir(), t.TempDir()
+	write(t, root, filepath.Join("src", "f"), "file")
+	write(t, root, "src-other", "other")
+	a, tt := testApp(t, root)
+	until(t, tt, func() bool { return tt.HasExactText("src") })
+	click(t, tt, "src-other")
+	until(t, tt, func() bool { return a.current() != nil })
+	tt.Type("keep ")
+	click(t, tt, "src")
+	until(t, tt, func() bool { return tt.HasExactText("f") })
+	click(t, tt, "f")
+	until(t, tt, func() bool { return len(a.tabs.Peek()) == 2 })
+	tt.Type("dirty ")
+	a.files.trash = func(path string) error { return os.Rename(path, filepath.Join(trash, filepath.Base(path))) }
+	explorerMenu(t, tt, "src")
+	chooseExplorerItem(t, tt, "删除")
+	if !tt.HasText("1 个文件尚未保存") {
+		t.Fatalf("missing warning: %q", tt.Texts())
+	}
+	click(t, tt, "取消")
+	if len(a.tabs.Peek()) != 2 || a.files.busy {
+		t.Fatal("cancel removed tab or started delete")
+	}
+	tt.Key(0, ui.KeyDelete)
+	click(t, tt, "移到"+trashName())
+	until(t, tt, func() bool { return len(a.tabs.Peek()) == 1 && !a.expanded.PeekHas("src") })
+	if data, err := os.ReadFile(filepath.Join(trash, "src", "f")); err != nil || string(data) != "file" {
+		t.Fatalf("trash: %q, %v", data, err)
+	}
+	if a.current().title() != "src-other" || !a.current().modified() {
+		t.Fatal("unrelated tab affected")
+	}
+}
+
+func TestExplorerPasteboardReplacement(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "a.txt", "data")
+	write(t, root, filepath.Join("dir", "b.txt"), "other")
+	a, tt := testApp(t, root)
+	until(t, tt, func() bool { return tt.HasExactText("a.txt") })
+	explorerMenu(t, tt, "a.txt")
+	chooseExplorerItem(t, tt, "剪切")
+	tt.SetWindowActive(false)
+	// A normal Finder copy of the same path must never cause a move.
+	data, err := transfer.FileData(filepath.Join(root, "a.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tt.SetClipboardData(data)
+	tt.SetWindowActive(true)
+	explorerMenu(t, tt, "dir")
+	if a.files.clip.Peek().cut || slices.Contains(tt.Menu(), "粘贴") {
+		t.Fatal("stale cut after clipboard replacement")
+	}
+}
+
+func TestExplorerFailedOperations(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "a.txt", "a")
+	write(t, root, "b.txt", "b")
+	a, tt := testApp(t, root)
+	until(t, tt, func() bool { return tt.HasExactText("a.txt") })
+	click(t, tt, "a.txt")
+	until(t, tt, func() bool { return a.current() != nil })
+	doc := a.current()
+	tt.Type("edit ")
+	explorerMenu(t, tt, "a.txt")
+	chooseExplorerItem(t, tt, "重命名…")
+	tt.Type("b")
+	tt.Key(0, ui.KeyEnter)
+	until(t, tt, func() bool { return tt.HasText("已存在同名") })
+	a.files.trash = func(string) error { return os.ErrPermission }
+	explorerMenu(t, tt, "a.txt")
+	chooseExplorerItem(t, tt, "删除")
+	click(t, tt, "移到"+trashName())
+	until(t, tt, func() bool { return !a.files.busy })
+	if a.current() != doc || !doc.modified() || doc.path != filepath.Join(root, "a.txt") || a.files.moving != "" {
+		t.Fatal("failed operation changed document state")
+	}
+	tt.Key(ui.Cmd, ui.KeyS)
+	until(t, tt, func() bool { return !doc.modified() })
+	for name, want := range map[string]string{"a.txt": "edit a", "b.txt": "b"} {
+		if got, err := os.ReadFile(filepath.Join(root, name)); err != nil || string(got) != want {
+			t.Fatalf("%s = %q, %v", name, got, err)
+		}
+	}
+}
+
+func TestExplorerTrashKeepsInterveningEdits(t *testing.T) {
+	root, trash := t.TempDir(), t.TempDir()
+	write(t, root, "a.txt", "a")
+	a, tt := testApp(t, root)
+	until(t, tt, func() bool { return tt.HasExactText("a.txt") })
+	click(t, tt, "a.txt")
+	until(t, tt, func() bool { return a.current() != nil })
+	d := a.current()
+	resume := make(chan struct{})
+	a.files.trash = func(path string) error { <-resume; return os.Rename(path, filepath.Join(trash, "a.txt")) }
+	explorerMenu(t, tt, "a.txt")
+	chooseExplorerItem(t, tt, "删除")
+	click(t, tt, "移到"+trashName())
+	d.edit.Insert("keep ")
+	close(resume)
+	until(t, tt, func() bool { return !a.files.busy })
+	if a.current() != d || d.edit.Buffer.String() != "keep a" {
+		t.Fatal("lost edit after confirmation")
+	}
+}
+
+func TestExplorerNewNameRetry(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "go.mod", "keep")
+	a, tt := testApp(t, root)
+	until(t, tt, func() bool { return tt.HasExactText("go.mod") })
+	click(t, tt, "工作区目录")
+	explorerMenu(t, tt, "工作区目录")
+	chooseExplorerItem(t, tt, "新建文件…")
+	until(t, tt, func() bool { return tt.Focused("新建文件") })
+	tt.Key(0, ui.KeyEnter)
+	if !tt.HasText("名称不能为空") || !tt.Focused("新建文件") {
+		t.Fatal(tt.Texts())
+	}
+	tt.Type("go.mod")
+	if !tt.HasText("已存在同名") {
+		t.Fatal("missing inline conflict warning")
+	}
+	tt.Key(0, ui.KeyEnter)
+	until(t, tt, func() bool { return !a.files.busy && tt.HasText("已存在同名") })
+	if !tt.Focused("新建文件") || a.current() != nil {
+		t.Fatalf("name conflict: %q", tt.Texts())
+	}
+	tt.Key(ui.Cmd, ui.KeyA)
+	tt.Type("lib/src/新建.go")
+	tt.Key(0, ui.KeyEnter)
+	until(t, tt, func() bool {
+		row, ok := tt.AccessByRole(ui.RoleTreeItem, "新建.go")
+		return a.current() != nil && ok && row.Level == 3 && row.Selected
+	})
+	if a.current().path != filepath.Join(root, "lib", "src", "新建.go") || !a.current().edit.Focused() {
+		t.Fatal("new file was not focused")
+	}
+	if got, err := os.ReadFile(filepath.Join(root, "go.mod")); err != nil || string(got) != "keep" {
+		t.Fatalf("existing file changed: %q %v", got, err)
+	}
+}
+
+func TestExplorerNewFolderWithinFolder(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "src/readme", "keep")
+	a, tt := testApp(t, root)
+	until(t, tt, func() bool { return tt.HasExactText("src") })
+	explorerMenu(t, tt, "src")
+	chooseExplorerItem(t, tt, "新建文件夹…")
+	tt.Type("nested")
+	tt.Key(0, ui.KeyEnter)
+	until(t, tt, func() bool {
+		row, ok := tt.AccessByRole(ui.RoleTreeItem, "nested")
+		return ok && row.Expandable && row.Level == 2 && row.Selected
+	})
+	if !tt.Focused("文件树") || a.current() != nil {
+		t.Fatalf("new folder: %q", tt.Texts())
+	}
+}
+
+func TestExplorerNewFileFromEmptyHint(t *testing.T) {
+	root := t.TempDir()
+	a, tt := testApp(t, root)
+	until(t, tt, func() bool { return tt.HasExactText("文件夹为空") })
+	explorerMenu(t, tt, "文件夹为空")
+	chooseExplorerItem(t, tt, "新建文件…")
+	tt.Type("note.txt")
+	if tt.HasExactText("文件夹为空") {
+		t.Fatal("empty hint overlaps input")
+	}
+	// A right-click in the field should edit its text, never submit it.
+	menu := explorerMenu(t, tt, "新建文件")
+	if slices.Contains(menu, "新建文件…") || !tt.Focused("新建文件") || a.files.busy {
+		t.Fatalf("unexpected input menu: %q", menu)
+	}
+	tt.CloseMenu()
+	tt.Key(0, ui.KeyEnter)
+	until(t, tt, func() bool { return a.current() != nil })
+	tt.Type("abc")
+	if !a.current().modified() || a.current().path != filepath.Join(root, "note.txt") {
+		t.Fatal("new file was not editable")
+	}
+}

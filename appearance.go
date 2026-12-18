@@ -108,6 +108,7 @@ func glyph(paths string) *ui.SVG {
 }
 
 var (
+	appIcon     = glyph(`<path fill="currentColor" stroke="none" d="M1 8Q1 7.3 1.6 6.9L5.2 4.3Q6.1 3.6 7 4.6L12 10.7L17 4.6Q17.9 3.6 18.8 4.3L22.4 6.9Q23 7.3 23 8V19Q23 20 22 20H19.5Q18.5 20 18.5 19V12.2L13 18.1Q12 19.1 11 18.1L5.5 12.2V19Q5.5 20 4.5 20H2Q1 20 1 19Z"/>`)
 	filesIcon   = glyph(`<path d="M14 3H4v14h3m2-10h7l4 4v10H9z M16 7v5h4"/>`)
 	searchIcon  = glyph(`<circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/>`)
 	gitIcon     = glyph(`<circle cx="6" cy="5" r="2.5"/><circle cx="18" cy="7" r="2.5"/><circle cx="6" cy="19" r="2.5"/><path d="M6 8v8m12-6c0 6-10 2-12 6"/>`)

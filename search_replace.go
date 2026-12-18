@@ -1,0 +1,232 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
+
+	"mte/internal/loc"
+	"mte/internal/pathutil"
+	"mte/internal/textfile"
+	"mte/internal/workspace"
+)
+
+var errSearchStale = loc.Error(loc.SearchReplaceStale)
+
+type searchReplacement struct {
+	name string
+	hits map[workspace.ContentMatch]bool
+
+	// The worker uses only immutable copies of live editor state.
+	live     *document
+	before   fileRevision
+	snapshot editor.Snapshot
+	encoding textfile.Encoding
+
+	disk   *textfile.File
+	opened *document
+	edits  []editor.Edit
+}
+
+// Validate the entire selection before changing any buffer. A closed file is
+// opened as an unsaved editor tab, with the normal save and undo semantics.
+func (a *app) replaceSearchMatches(root, query, replacement string, opts workspace.SearchOptions, hits []workspace.ContentMatch, done func(error)) {
+	if root == "" || query == "" || len(hits) == 0 || len(hits) > resultLimit {
+		done(errSearchStale)
+		return
+	}
+	var targets []*searchReplacement
+	byPath := make(map[string]*searchReplacement)
+	for _, hit := range hits {
+		p := byPath[hit.Path]
+		if p == nil {
+			p = &searchReplacement{name: hit.Path, hits: make(map[workspace.ContentMatch]bool)}
+			byPath[hit.Path] = p
+			targets = append(targets, p)
+		}
+		hit.Path = ""
+		p.hits[hit] = true
+	}
+	tabs, refresh := a.tabs.Peek(), a.refresh.Peek()
+	layer := a.prefs.layers[workspaceScope]
+	for _, d := range tabs {
+		if d.edit == nil {
+			continue
+		}
+		if p := byPath[a.relative(d.path)]; p != nil {
+			p.live, p.before = d, revision(d)
+			p.snapshot, p.encoding = d.edit.Buffer.Snapshot(), d.encoding.Peek()
+		}
+	}
+	// Run this check on the UI thread both before and after the worker.
+	check := func() error {
+		if a.files.busy || a.loading.Peek() {
+			return errors.New(loc.FileBusy())
+		}
+		if a.root.Peek() != root || layer != a.prefs.layers[workspaceScope] || refresh != a.refresh.Peek() ||
+			!slices.Equal(tabs, a.tabs.Peek()) || a.confirm.Peek() || a.files.confirm.Peek() {
+			return errSearchStale
+		}
+		for _, p := range targets {
+			d := p.live
+			if d == nil {
+				if opts.OpenFilesOnly {
+					return errSearchStale
+				}
+				continue
+			}
+			if d.saving.Peek() {
+				return errors.New(loc.SavingBusy())
+			}
+			if d.edit.ReadOnly {
+				return errors.New(loc.FilesReadOnly())
+			}
+			if d.edit.Composing() || p.before != revision(d) || d.encoding.Peek() != p.encoding {
+				return errSearchStale
+			}
+			if p.disk != nil && !d.file.SameContent(p.disk) {
+				return textfile.ErrChanged
+			}
+		}
+		return nil
+	}
+	if err := check(); err != nil {
+		done(err)
+		return
+	}
+	c, preferred := ui.Current(), a.preferredEncoding()
+	go func() {
+		// Bound the input and expanded text retained across a batch, even
+		// when each of the 300 matches is in a different large file.
+		budget := 64 << 20
+		var err error
+		for _, p := range targets {
+			if err = a.prepareSearchReplacement(root, query, replacement, opts, preferred, p, &budget); err != nil {
+				err = fmt.Errorf("%s · %w", p.name, err)
+				break
+			}
+		}
+		c.Post(func() {
+			if err == nil {
+				err = check()
+			}
+			if err == nil {
+				a.applySearchReplacements(targets)
+			}
+			done(err)
+		})
+	}()
+}
+
+func (a *app) prepareSearchReplacement(root, query, replacement string, opts workspace.SearchOptions, preferred textfile.Encoding, p *searchReplacement, budget *int) error {
+	if err := workspace.CheckEntry(root, workspace.Entry{Path: p.name}); err != nil {
+		return err
+	}
+	path := filepath.Join(root, p.name)
+	if pathutil.Spelling(path) != path {
+		return errSearchStale
+	}
+	info, err := os.Lstat(path)
+	if err != nil {
+		return err
+	}
+	if info.Mode().Perm()&0222 == 0 {
+		return errors.New(loc.FilesReadOnly())
+	}
+	original, f, err := textfile.OpenPreferred(path, p.encoding, preferred)
+	if err != nil {
+		return err
+	}
+	p.disk = f
+	if p.live != nil {
+		if p.snapshot.Len() > *budget {
+			return errors.New(loc.SearchReplaceTooLarge())
+		}
+		// Preserve the snapshot's individual line endings in the trial
+		// edit used to check the final encoded size and representability.
+		var raw strings.Builder
+		raw.Grow(p.snapshot.Len())
+		if _, err := p.snapshot.WriteTo(&raw); err != nil {
+			return err
+		}
+		original = raw.String()
+	}
+	*budget -= len(original)
+	if *budget < 0 {
+		return errors.New(loc.SearchReplaceTooLarge())
+	}
+	trial := editor.NewBuffer(original)
+	text := trial.String()
+	edits, _, err := workspace.ReplacementEdits(context.Background(), text, query, replacement, opts, resultLimit)
+	if errors.Is(err, workspace.ErrReplacementTooLarge) {
+		return errors.New(loc.SearchReplaceTooLarge())
+	}
+	if err != nil {
+		return err
+	}
+	for _, e := range edits {
+		// The hit includes the snapshot fingerprint, line, byte column,
+		// length and preview. Apply only the selected occurrences.
+		if !p.hits[e.Match] {
+			continue
+		}
+		delete(p.hits, e.Match)
+		if text[e.Start:e.End] == e.Text {
+			continue
+		}
+		*budget -= len(e.Text)
+		if *budget < 0 {
+			return errors.New(loc.SearchReplaceTooLarge())
+		}
+		p.edits = append(p.edits, editor.Edit{Start: e.Start, End: e.End, Text: e.Text})
+	}
+	if len(p.hits) > 0 {
+		return errSearchStale
+	}
+	if len(p.edits) == 0 {
+		return nil
+	}
+	trial.Edit(p.edits...)
+	if p.before.ending != "" {
+		trial.SetLineEnding(p.before.ending)
+	}
+	if _, err := textfile.EncodedSize(trial, f.Encoding()); err != nil {
+		return err
+	}
+	if p.live == nil {
+		p.opened = a.textDocument(path, original, f)
+	}
+	return nil
+}
+
+func (a *app) applySearchReplacements(targets []*searchReplacement) {
+	var opened []*document
+	for _, p := range targets {
+		if len(p.edits) == 0 {
+			continue
+		}
+		d := p.live
+		if d == nil {
+			d = p.opened
+			a.initTextDocument(d, nil)
+			d.preview = ui.NewSignal(false)
+			opened = append(opened, d)
+		} else {
+			d.preview.Set(false)
+		}
+		d.edit.Buffer.Edit(p.edits...)
+		d.refreshBuffer()
+	}
+	if len(opened) > 0 {
+		tabs := a.tabs.Peek()
+		a.tabs.Set(slices.Concat(tabs, opened))
+		a.activate(len(tabs), 0, 0)
+	}
+}

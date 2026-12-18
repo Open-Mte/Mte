@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"fmt"
 	"path/filepath"
 	"slices"
 
@@ -11,6 +10,8 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 
 	"mte/internal/gitview"
+	"mte/internal/loc"
+	"mte/internal/pathutil"
 	"mte/internal/textfile"
 )
 
@@ -26,29 +27,49 @@ type document struct {
 	encoding *ui.Signal[textfile.Encoding]
 	ending   *ui.Signal[string]
 	saving   *ui.Signal[bool]
-	preview  *ui.Signal[bool]
+	preview  *ui.Signal[bool] // Temporary tab, independent of its content.
+	rendered *ui.Signal[bool] // Show the text buffer as Markdown or SVG.
+	external *ui.Signal[uint64]
+	image    *imagePreview // Raster images have no text buffer.
 	diverged bool
 	change   gitview.Change
 	status   *gitview.Status
+	commit   *gitview.Commit
+	parent   string
 	diff     *editor.DiffState
 }
 
 func (d *document) title() string {
 	name := filepath.Base(d.path)
+	if d.commit != nil {
+		return loc.FilesCommitTab(name, shortCommitHash(d.commit.Hash))
+	}
 	if d.diff != nil {
 		if d.change.Staged {
-			return name + "（暂存区）"
+			return loc.FilesStagedTab(name)
 		}
-		return name + "（工作区）"
+		return loc.FilesWorkingTreeTab(name)
 	}
 	return name
+}
+
+// State.Version only notifies bindings while the source editor is mounted.
+// A Git reload or workspace replacement can also change a preview's buffer.
+func (d *document) contentVersion() uint64 {
+	d.external.Get()
+	return d.edit.Version()
+}
+
+func (d *document) refreshBuffer() {
+	d.edit.Refresh()
+	d.external.Set(d.edit.Buffer.Version())
 }
 
 func (d *document) dirty() bool {
 	if d.edit == nil {
 		return false
 	}
-	d.edit.Version()
+	d.contentVersion()
 	d.ending.Get() // A line-ending change does not bump MyGo's text version.
 	d.saving.Get() // MarkSaved does not itself change the buffer version.
 	return d.modified()
@@ -112,11 +133,14 @@ func (a *app) addTab(doc *document, line, col int, preview bool, replace *docume
 		if i < 0 {
 			return
 		}
+	case doc.commit != nil:
+		// Browsing history must not replace the live comparison and vice versa.
+		i = slices.IndexFunc(tabs, func(d *document) bool { return d.commit != nil })
 	case doc.diff != nil:
-		i = slices.IndexFunc(tabs, func(d *document) bool { return d.diff != nil })
+		i = slices.IndexFunc(tabs, func(d *document) bool { return d.diff != nil && d.commit == nil })
 	case preview:
 		i = slices.IndexFunc(tabs, func(d *document) bool {
-			return d.preview.Peek() && !d.saving.Peek() && !d.modified()
+			return d.preview.Peek() && (d.edit == nil || !d.saving.Peek() && !d.modified())
 		})
 	}
 	if i < 0 {
@@ -131,45 +155,126 @@ func (a *app) addTab(doc *document, line, col int, preview bool, replace *docume
 
 func (a *app) activate(index, line, col int) {
 	d := a.tabs.Peek()[index]
+	if d.diff == nil {
+		a.history.remember(d.path, false)
+	}
 	same := a.index.Peek() == index
 	a.index.Set(index)
 	if d.edit != nil && line > 0 {
 		d.edit.GoTo(editor.Pos{Line: line - 1, Col: max(0, col-1)})
 	}
-	if same && d.edit != nil {
+	if same && d.edit != nil && !d.rendered.Peek() {
 		a.editor.Focus()
 	}
 }
 
 func (a *app) openFile(path string, line, col int) {
-	a.showFile(path, line, col, false)
+	a.showFile(path, fileOpen{pos: filePosition{line: line, byteColumn: col}})
 }
 
-func (a *app) showFile(path string, line, col int, preview bool) {
+// Search results carry byte columns. Quick Open counts characters, so defer
+// conversion until we have the decoded buffer (including any unsaved edits).
+type filePosition struct {
+	line, byteColumn, characterColumn int // one-based, zero if unspecified
+}
+
+func (p filePosition) column(buf *editor.Buffer) int {
+	if p.characterColumn == 0 {
+		return p.byteColumn
+	}
+	if p.characterColumn <= 1 || p.line < 1 || p.line > buf.LineCount() {
+		return 1
+	}
+	text := buf.Line(p.line - 1)
+	for i := range text {
+		if p.characterColumn == 1 {
+			return i + 1
+		}
+		p.characterColumn--
+	}
+	return len(text) + 1
+}
+
+func (a *app) openFileAt(path string, line, column int) {
+	a.showFile(path, fileOpen{pos: filePosition{line: line, characterColumn: column}})
+}
+
+type fileOpen struct {
+	pos       filePosition
+	temporary bool
+	render    bool
+}
+
+func (a *app) showFile(path string, opt fileOpen) {
 	a.stopLoad()
+	path = filepath.Clean(path)
+	// SVG remains editable. A search hit must land in the source.
+	if isSVG(path) && opt.pos.line == 0 {
+		opt.render = true
+	}
 	for i, d := range a.tabs.Peek() {
-		if d.path == path && d.edit != nil {
-			if !preview {
+		if d.diff == nil && pathutil.Same(d.path, path) {
+			if !opt.temporary {
 				d.preview.Set(false)
 			}
-			a.activate(i, line, col)
+			col := 0
+			if d.edit != nil {
+				d.rendered.Set(opt.render)
+				col = opt.pos.column(d.edit.Buffer)
+			}
+			a.activate(i, opt.pos.line, col)
 			return
 		}
 	}
-	a.readText(path, line, col, preview && a.pref(previewMode) == "true", "", nil)
+	opt.temporary = opt.temporary && a.pref(previewMode) == "true"
+	a.readDocument(path, opt, "", nil)
 }
 
-func (a *app) readText(path string, line, col int, preview bool, enc textfile.Encoding, old *document) {
+func (a *app) preferredEncoding() textfile.Encoding {
 	preferred := textfile.Encoding(a.pref(fileEncoding))
 	if preferred == "auto" {
-		preferred = ""
+		return ""
 	}
+	return preferred
+}
+
+func (a *app) textDocument(path, text string, f *textfile.File) *document {
+	buf := editor.NewBuffer(text)
+	buf.SetLanguage(editor.LanguageForText(path, text))
+	st := &editor.State{Buffer: buf, Label: filepath.Base(path), Theme: codeTheme, Font: codeFont,
+		BracketColors: true, GutterDigits: 3, GutterPadding: 10, Indent: editor.IndentDetect,
+		Bindings: appKeys, Scrollbar: codeScrollbar, RenderGoToLine: a.renderGoToLine}
+	st.RenderFindBar = editorFind{state: st, preserveCase: a.editorPreserveCase}.render
+	return &document{path: path, file: f, edit: st}
+}
+
+func (a *app) initTextDocument(doc, old *document) {
+	doc.rendered = ui.NewSignal(false)
+	doc.external = ui.NewSignal(doc.edit.Buffer.Version())
+	doc.saving = ui.NewSignal(false)
+	doc.encoding = ui.NewSignal(doc.file.Encoding())
+	doc.ending = ui.NewSignal("")
+	a.configureDocument(doc, old)
+}
+
+func (a *app) readDocument(path string, opt fileOpen, enc textfile.Encoding, old *document) {
+	preferred := a.preferredEncoding()
 	var version uint64
 	var ending string
 	if old != nil {
 		version, ending = old.edit.Buffer.Version(), old.ending.Peek()
 	}
 	a.load(func(ctx context.Context) (*document, error) {
+		// Use the same spelling as the tree and search index for unsaved
+		// buffers, moves and saves, even when opened via a command-line alias.
+		path := pathutil.Spelling(path)
+		if old == nil && isImagePath(path) && !isSVG(path) {
+			img, err := readImage(path)
+			if err != nil {
+				return nil, err
+			}
+			return &document{path: path, image: img}, nil
+		}
 		text, f, err := textfile.OpenPreferred(path, enc, preferred)
 		if err != nil {
 			return nil, err
@@ -177,16 +282,11 @@ func (a *app) readText(path string, line, col int, preview bool, enc textfile.En
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		buf := editor.NewBuffer(text)
-		buf.SetLanguage(editor.LanguageForText(path, text))
-		st := &editor.State{Buffer: buf, Label: filepath.Base(path), Theme: codeTheme, Font: codeFont,
-			BracketColors: true, GutterDigits: 3, GutterPadding: 10, Indent: editor.IndentDetect,
-			Bindings: appKeys, Scrollbar: codeScrollbar, RenderGoToLine: renderGoToLine}
-		return &document{path: path, file: f, edit: st}, nil
+		return a.textDocument(path, text, f), nil
 	}, func(doc *document, err error) {
 		if enc == "" && errors.Is(err, textfile.ErrEncoding) {
-			a.pickEncoding("选择打开编码 · "+filepath.Base(path), "", func(chosen textfile.Encoding) {
-				a.readText(path, line, col, preview, chosen, nil)
+			a.pickEncoding(loc.FilesChooseEncoding(filepath.Base(path)), "", func(chosen textfile.Encoding) {
+				a.readDocument(path, opt, chosen, nil)
 			})
 			return
 		}
@@ -194,27 +294,40 @@ func (a *app) readText(path string, line, col int, preview bool, enc textfile.En
 			ui.Current().Toast(err.Error())
 			return
 		}
+		if doc.image != nil {
+			a.addTab(doc, 0, 0, opt.temporary, nil)
+			return
+		}
 		if old != nil {
 			if a.current() != old || old.saving.Peek() || old.edit.Buffer.Version() != version || old.ending.Peek() != ending {
-				ui.Current().Toast("文件状态已变化，已取消重新打开")
+				ui.Current().Toast(loc.FilesReopenCanceled())
 				return
 			}
 			doc.edit.SoftWrap = old.edit.SoftWrap
 			doc.edit.Buffer.SetLanguage(old.language.Peek())
 			doc.edit.Indent, doc.edit.TabSize = old.edit.Indent, old.edit.TabSize
 		}
-		doc.saving = ui.NewSignal(false)
-		doc.encoding = ui.NewSignal(doc.file.Encoding())
-		doc.ending = ui.NewSignal("")
-		a.configureDocument(doc, old)
-		a.addTab(doc, line, col, preview, old)
+		a.initTextDocument(doc, old)
+		doc.rendered.Set(opt.render)
+		a.addTab(doc, opt.pos.line, opt.pos.column(doc.edit.Buffer), opt.temporary, old)
 	})
 }
 
+func (d *document) canSave() bool {
+	return d.edit != nil && !d.saving.Get() && (d.preview.Get() || d.dirty())
+}
+
 func (a *app) saveCurrent() {
-	if d := a.current(); d != nil && d.modified() {
-		a.save(d, nil)
+	d := a.current()
+	if d == nil || !d.canSave() {
+		return
 	}
+	if !d.modified() {
+		// Saving a clean preview only keeps the tab open.
+		d.preview.Set(false)
+		return
+	}
+	a.save(d, nil)
 }
 
 // The disk writer sees a consistent snapshot. Edits made during a slow save
@@ -224,6 +337,10 @@ func (a *app) save(d *document, done func()) {
 }
 
 func (a *app) saveEncoded(d *document, enc textfile.Encoding, done func()) {
+	if pathInside(d.path, a.files.moving) {
+		ui.Current().Toast(loc.FilesSaveBusy())
+		return
+	}
 	if d.saving.Peek() {
 		return
 	}
@@ -235,14 +352,18 @@ func (a *app) saveEncoded(d *document, enc textfile.Encoding, done func()) {
 		c.Post(func() {
 			d.saving.Set(false)
 			if err != nil {
-				c.AddToast(ui.Toast{Title: "保存失败 · " + d.title(), Description: err.Error(), Type: "error"})
+				c.AddToast(ui.Toast{Title: loc.FilesSaveFailed(d.title()), Description: err.Error(), Type: "error"})
 				return
 			}
+			d.preview.Set(false)
 			d.encoding.Set(enc)
-			a.reload()
+			if filepath.Base(d.path) == ".gitignore" {
+				a.scm.rescan()
+			}
+			a.reloadContents()
 			if d.edit.Buffer.Version() != snap.Version() {
 				d.diverged = true
-				c.Toast("保存期间有新修改，请再次保存")
+				c.Toast(loc.FilesChangedDuringSave())
 				return
 			}
 			d.diverged = false
@@ -296,7 +417,7 @@ func (a *app) guard(target *document, proceed func()) {
 			continue
 		}
 		if d.saving.Peek() {
-			ui.Current().Toast("正在保存，请稍后重试")
+			ui.Current().Toast(loc.SavingBusy())
 			return
 		}
 		if d.modified() {
@@ -311,11 +432,11 @@ func (a *app) guard(target *document, proceed func()) {
 	a.pending = dirty
 	a.pendingTab = target
 	a.proceed = proceed
-	msg := fmt.Sprintf("有 %d 个文件尚未保存。", len(dirty))
 	if len(dirty) == 1 {
-		msg = "“" + dirty[0].title() + "”尚未保存。"
+		a.question.Set(loc.FilesUnsavedOne(dirty[0].title()))
+	} else {
+		a.question.Set(loc.FilesUnsavedMany(len(dirty)))
 	}
-	a.question.Set(msg + "放弃修改后将无法恢复。")
 	a.confirm.Set(true)
 }
 
@@ -327,10 +448,10 @@ func (a *app) confirmation() {
 			a.proceed = nil
 		}
 	})
-	ui.AlertDialog(a.confirm, "保存更改？", a.question,
-		ui.AlertButton{Label: "不保存", Destructive: true, OnClick: func() { a.proceed() }},
-		ui.AlertButton{Label: "取消"},
-		ui.AlertButton{Label: "保存", OnClick: func() {
+	ui.AlertDialog(a.confirm, loc.FilesSaveChanges(), a.question,
+		ui.AlertButton{Label: loc.FilesDontSave(), Destructive: true, OnClick: func() { a.proceed() }},
+		ui.AlertButton{Label: loc.Cancel()},
+		ui.AlertButton{Label: loc.Save(), OnClick: func() {
 			pending, target, proceed := a.pending, a.pendingTab, a.proceed
 			var next func()
 			next = func() {

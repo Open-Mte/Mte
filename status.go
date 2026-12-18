@@ -3,12 +3,14 @@ package main
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
+	"mte/internal/loc"
 	"mte/internal/textfile"
 )
 
@@ -31,13 +33,13 @@ func fileSizeView(d *document) {
 		ending   string
 	}
 	current := ui.NewMemo(func() revision {
-		return revision{d.edit.Version(), d.encoding.Get(), d.endingLabel()}
+		return revision{d.contentVersion(), d.encoding.Get(), d.endingBytes()}
 	})
 	// The buffer is UTF-8 with LF endings. Only transcoding or mixed
 	// endings require measuring a full snapshot on a worker.
 	ui.Show(func() bool {
 		r := current.Get()
-		return r.ending == "混合" || (r.encoding != textfile.UTF8 && r.encoding != textfile.UTF8BOM)
+		return r.ending == "" || (r.encoding != textfile.UTF8 && r.encoding != textfile.UTF8BOM)
 	}, func() {
 		size := ui.NewAsync(current.Get, func(_ context.Context, r revision) (string, error) {
 			n, err := textfile.EncodedSize(buf.Snapshot(), r.encoding)
@@ -54,7 +56,7 @@ func fileSizeView(d *document) {
 			if r.encoding == textfile.UTF8BOM {
 				n += len("\ufeff")
 			}
-			if r.ending == "CRLF" {
+			if r.ending == "\r\n" {
 				n += buf.LineCount() - 1
 			}
 			return formatSize(n)
@@ -104,7 +106,7 @@ func preferTabs(sample string) bool {
 
 func indentLabel(ind editor.Indentation) string {
 	if ind.Style == editor.IndentTabs {
-		return fmt.Sprintf("制表符: %d", ind.Width)
+		return loc.StatusTabs(strconv.Itoa(ind.Width))
 	}
-	return fmt.Sprintf("空格: %d", ind.Width)
+	return loc.StatusSpaces(strconv.Itoa(ind.Width))
 }

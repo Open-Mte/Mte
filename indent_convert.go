@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui/editor"
+
+	"mte/internal/loc"
 )
 
 // convertIndent changes leading whitespace only. Each tab advances to the
@@ -13,11 +15,11 @@ import (
 func convertIndent(st *editor.State, target editor.Indentation) error {
 	const maxBytes = 8 << 20 // Same limit as textfile.Save.
 	if st == nil || st.Buffer == nil || st.ReadOnly {
-		return errors.New("当前文件不可编辑")
+		return errors.New(loc.StatusIndentReadOnly())
 	}
 	if target.Width <= 0 || target.Width > maxBytes ||
 		(target.Style != editor.IndentTabs && target.Style != editor.IndentSpaces) {
-		return errors.New("无效的缩进设置")
+		return errors.New(loc.StatusIndentInvalid())
 	}
 
 	snap := st.Buffer.Snapshot()
@@ -70,7 +72,7 @@ func convertIndent(st *editor.State, target editor.Indentation) error {
 		spaces := columns - tabs*target.Width
 		size += int64(tabs + spaces - len(lead))
 		if target.Style == editor.IndentSpaces && size > maxBytes {
-			return errors.New("转换后文件将超过 8 MiB")
+			return errors.New(loc.StatusIndentLarge())
 		}
 		prefix := strings.Repeat("\t", tabs) + strings.Repeat(" ", spaces)
 		if prefix != lead {

@@ -1,0 +1,115 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"maps"
+	"strconv"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+
+	"mte/internal/loc"
+	"mte/internal/workspace"
+)
+
+const resultLimit = 300
+
+type searchQuery struct {
+	text    string
+	paths   bool
+	quick   bool
+	options workspace.SearchOptions
+}
+
+type searchRequest struct {
+	searchQuery
+	refresh  int
+	versions map[*document]uint64
+}
+
+type searchBatch struct {
+	hits               []workspace.ContentMatch
+	message            string
+	pending, truncated bool
+}
+
+func (q searchQuery) find(ctx context.Context, root string, buffers map[string]func() string) ([]workspace.ContentMatch, bool, error) {
+	if q.paths {
+		return workspace.SearchPathsFiltered(ctx, root, q.text, resultLimit, q.options.Exclusions)
+	}
+	if q.quick {
+		return workspace.SearchContentFiltered(ctx, root, q.text, resultLimit, buffers, q.options.Exclusions)
+	}
+	return workspace.SearchWithOptions(ctx, root, q.text, q.options, resultLimit, buffers)
+}
+
+// The sidebar and Quick Open share debounce, cancellation and live buffers.
+// Each view owns its query and results, so switching modes cannot overwrite
+// a search in the sidebar or apply a result from a disposed picker.
+func watchSearch(a *app, root string, query func() searchQuery, show func(searchBatch)) {
+	c := ui.Current()
+	ui.WatchFunc(func() searchRequest {
+		q := searchRequest{searchQuery: query(), refresh: a.refresh.Get()}
+		q.options.Exclusions = a.prefs.searchExclusions.Get()
+		if !q.paths && q.text != "" {
+			q.versions = make(map[*document]uint64)
+			for _, d := range a.tabs.Get() {
+				if d.edit != nil && !q.options.Exclusions.Hidden(a.relative(d.path), false) && (d.dirty() || q.options.OpenFilesOnly) {
+					q.versions[d] = d.edit.Buffer.Version()
+				}
+			}
+		}
+		return q
+	}, func(q, _ searchRequest) {
+		if root == "" {
+			show(searchBatch{message: loc.QuickNoFolder()})
+			return
+		}
+		if !q.paths && q.text == "" {
+			show(searchBatch{message: loc.QuickEnterText()})
+			return
+		}
+		show(searchBatch{message: loc.QuickSearching(), pending: true})
+		ctx, cancel := context.WithCancel(context.Background())
+		stop := c.After(120*time.Millisecond, func() {
+			// Only immutable snapshots cross the UI thread boundary.
+			buffers := make(map[string]func() string, len(q.versions))
+			for d := range q.versions {
+				buffers[a.relative(d.path)] = d.edit.Buffer.Snapshot().String
+			}
+			go func() {
+				rows, more, err := q.find(ctx, root, buffers)
+				c.Post(func() {
+					if ctx.Err() != nil {
+						return
+					}
+					if err != nil {
+						message := err.Error()
+						switch {
+						case errors.Is(err, workspace.ErrSearchPattern):
+							message = loc.SearchBadRegex()
+						case errors.Is(err, workspace.ErrSearchGlob):
+							message = loc.SearchBadGlob()
+						}
+						show(searchBatch{message: message})
+						return
+					}
+					batch := searchBatch{hits: rows, truncated: more}
+					if q.quick || q.paths {
+						batch.message = loc.QuickResultCount(len(rows))
+						if more {
+							batch.message = loc.QuickLimitedResults(strconv.Itoa(resultLimit))
+						}
+					} else if len(rows) == 0 {
+						batch.message = loc.SearchNoHits()
+					}
+					show(batch)
+				})
+			}()
+		})
+		ui.OnCleanup(func() { stop(); cancel() })
+	}, func(x, y searchRequest) bool {
+		return x.searchQuery == y.searchQuery && x.refresh == y.refresh && maps.Equal(x.versions, y.versions)
+	})
+}

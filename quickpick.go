@@ -6,6 +6,8 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+
+	"mte/internal/loc"
 )
 
 type pickItem struct {
@@ -38,26 +40,28 @@ var (
 		s.Radius(3), s.TextColor(ink), s.Hover(s.Background(themed("#efefef", "#303033"))))
 )
 
-// One overlay hosts all four settings and their submenus. Keep the workbench
-// visible behind it and place the panel just below the native window controls.
+// Center navigation and settings pickers below the window controls,
+// independent of the editor's position and the sidebar width.
+func quickPickPanel(open *ui.Signal[bool], title string, content func()) {
+	bar := ui.Current().TitleBar()
+	ui.DialogBase(open, func(back, panel ui.Element) {
+		back.Style(s.Justify(s.Start), s.Align(s.Center), s.Padding(0, 12, 10, 12),
+			s.PaddingTop(func() float32 { return max(38, bar.Get().Height) + 6 }))
+		panel.Label(title).Style(pickPanel)
+		ui.Column().Style(s.Width(s.Fill), s.Padding(6), s.Gap(6), s.FontSize(13), s.TextColor(ink)).Children(content)
+	})
+}
+
 func (a *app) pickerView() {
-	c := ui.Current()
-	bar := c.TitleBar()
 	ui.DynamicOn(a.picker.Get, func(p *statusPicker) {
 		if p == nil {
 			return
 		}
 		open := ui.NewSignal(true)
-		ui.DialogBase(open, func(back, panel ui.Element) {
-			back.Style(s.Justify(s.Start), s.Align(s.Center), s.Padding(0, 12, 10, 12),
-				s.PaddingTop(func() float32 { return max(38, bar.Get().Height) + 6 }))
-			panel.Label(p.title).Style(pickPanel)
-			ui.Column().Style(s.Width(s.Fill),
-				s.Padding(6), s.Gap(6), s.FontSize(13), s.TextColor(ink)).Children(func() {
-				p.content(func(id string) {
-					open.Set(false)
-					p.choose(id)
-				})
+		quickPickPanel(open, p.title, func() {
+			p.content(func(id string) {
+				open.Set(false)
+				p.choose(id)
 			})
 		})
 		ui.Watch(open.Get, func(shown, _ bool) {
@@ -92,15 +96,7 @@ func (p *statusPicker) filter(query string) []pickItem {
 				continue
 			}
 			partial = true
-			rest := haystack
-			for _, r := range term {
-				i := strings.IndexRune(rest, r)
-				if i < 0 {
-					ok = false
-					break
-				}
-				rest = rest[i+len(string(r)):]
-			}
+			ok = fuzzyMatch(haystack, term)
 			if !ok {
 				break
 			}
@@ -128,41 +124,18 @@ func (p *statusPicker) content(choose func(string)) {
 			break
 		}
 	}
+	key := func(it pickItem) string { return it.ID }
 	var list *ui.ListElement[pickItem, string]
 	input := ui.TextInputBase(query).Placeholder(p.title).OnSubmit(func() {
 		if id := chosen.Peek(); id != "" {
 			choose(id)
 		}
 	}).OnTextKey(func(k ui.TextKey) bool {
-		if k.Mods != 0 {
-			return false
-		}
-		step := 0
-		switch k.Key {
-		case ui.KeyUp:
-			step = -1
-		case ui.KeyDown:
-			step = 1
-		case ui.KeyPageUp:
-			step = -7
-		case ui.KeyPageDown:
-			step = 7
-		default:
-			return false
-		}
-		items := results.Peek()
-		if len(items) == 0 {
-			return true
-		}
-		i := slices.IndexFunc(items, func(it pickItem) bool { return it.ID == chosen.Peek() })
-		i = max(0, min(len(items)-1, i+step))
-		chosen.Set(items[i].ID)
-		list.ScrollTo(i, 0)
-		return true
+		return movePick(k, results.Peek(), key, chosen, list)
 	})
 	input.Label(p.title).Role(ui.RoleComboBox).Style(pickInput).FocusRing(false).Focus()
 	input.AutoComplete(ui.AutoCompleteList).HasPopup(ui.PopupListBox)
-	list = ui.List(results, func(it pickItem) string { return it.ID }, func(it pickItem, row ui.ListRow) {
+	list = ui.List(results, key, func(it pickItem, row ui.ListRow) {
 		r := row.Element().OnClick(func() { choose(it.ID) })
 		if it.Detail != "" {
 			r.Description(it.Detail)
@@ -191,7 +164,7 @@ func (p *statusPicker) content(choose func(string)) {
 			ui.Text(it.Hint).Style(s.FontSize(12), s.NoShrink(true))
 		}
 	}).Select(chosen).KeepFocus().SelectionColor(pickSelected).SelectionTextColor(pickStrong).
-		RowHeight(height).RowStyle(pickRow).RowLabel(func(it pickItem) string { return it.Title }).Label("可选操作")
+		RowHeight(height).RowStyle(pickRow).RowLabel(func(it pickItem) string { return it.Title }).Label(loc.QuickChoices())
 	size, bar := ui.Current().Size(), ui.Current().TitleBar()
 	list.Style(s.Width(s.Fill), s.Height(func() float32 {
 		available := size.Get().Height - max(38, bar.Get().Height) - 64
@@ -208,6 +181,46 @@ func (p *statusPicker) content(choose func(string)) {
 		}
 	})
 	ui.Show(func() bool { return len(results.Get()) == 0 }, func() {
-		ui.Text("没有匹配的选项").Role(ui.RoleStatus).Style(s.Padding(6, 11), s.TextColor(pickMuted))
+		ui.Text(loc.QuickNoChoices()).Role(ui.RoleStatus).Style(s.Padding(6, 11), s.TextColor(pickMuted))
 	})
+}
+
+// The search field keeps keyboard focus while arrows navigate the list.
+func movePick[T any, K comparable](k ui.TextKey, items []T, key func(T) K, chosen *ui.Signal[K], list *ui.ListElement[T, K]) bool {
+	if k.Mods != 0 {
+		return false
+	}
+	step := 0
+	switch k.Key {
+	case ui.KeyUp:
+		step = -1
+	case ui.KeyDown:
+		step = 1
+	case ui.KeyPageUp:
+		step = -7
+	case ui.KeyPageDown:
+		step = 7
+	default:
+		return false
+	}
+
+	if len(items) == 0 {
+		return true
+	}
+	i := slices.IndexFunc(items, func(it T) bool { return key(it) == chosen.Peek() })
+	i = max(0, min(len(items)-1, i+step))
+	chosen.Set(key(items[i]))
+	list.ScrollTo(i, 0)
+	return true
+}
+
+func fuzzyMatch(text, term string) bool {
+	for _, r := range term {
+		i := strings.IndexRune(text, r)
+		if i < 0 {
+			return false
+		}
+		text = text[i+len(string(r)):]
+	}
+	return true
 }

@@ -36,9 +36,11 @@ func TestColorThemePreference(t *testing.T) {
 	root, other := t.TempDir(), t.TempDir()
 	store := settings.Store{Dir: t.TempDir()}
 	a, tt, c := preferenceApp(t, root, store)
-	tt.SetDark(false)
-	if !c.Theme().Dark {
-		t.Fatal("default should preserve the original dark appearance")
+	for _, dark := range []bool{true, false} {
+		tt.SetDark(dark)
+		if a.pref(colorTheme) != "system" || c.Theme().Dark != dark {
+			t.Fatalf("unconfigured theme did not follow system dark=%v", dark)
+		}
 	}
 	click(t, tt, "设置")
 	choose := func(name string) {
@@ -52,10 +54,18 @@ func TestColorThemePreference(t *testing.T) {
 	choose("浅色")
 	tt.SetDark(true)
 	checkSurface(t, tt, "搜索设置", false)
+	a.prefs.wait()
+	if got := newConfiguredApp(root, store).pref(colorTheme); got != "light" {
+		t.Fatalf("expected saved light theme after restart, got %q", got)
+	}
 	click(t, tt, "工作台")
 	choose("深色")
 	tt.SetDark(false)
 	checkSurface(t, tt, "搜索设置", true)
+	a.prefs.wait()
+	if got := newConfiguredApp(root, store).pref(colorTheme); got != "dark" {
+		t.Fatalf("expected saved dark theme after restart, got %q", got)
+	}
 	choose("跟随系统")
 	checkSurface(t, tt, "搜索设置", false)
 	tt.SetDark(true)
@@ -87,9 +97,6 @@ func TestColorThemePreference(t *testing.T) {
 func TestThemeWhilePickerAndGoToLineOpen(t *testing.T) {
 	root := t.TempDir()
 	store := settings.Store{Dir: t.TempDir()}
-	if err := store.Save("", settings.Values{colorTheme: "system"}); err != nil {
-		t.Fatal(err)
-	}
 	write(t, root, "test.go", "package main\n// note\nfunc main() {}\n")
 	a, tt, _ := preferenceApp(t, root, store)
 	d := openPreferenceFile(t, a, tt, "test.go")

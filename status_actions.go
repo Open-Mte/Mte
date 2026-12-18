@@ -10,16 +10,31 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
+	"mte/internal/loc"
 	"mte/internal/textfile"
 )
 
-// Both the status bar and Ctrl+G open MyGo's own navigation bar. Keep its
-// preview, keyboard handling and focus restoration, using the picker style.
-func renderGoToLine(bar ui.Element, g *editor.GoToLineBar) {
-	bar.Style(pickPanel, s.MinWidth(0), s.Padding(6), s.Gap(5))
-	g.Input(ui.TextInputBase(g.Text()).Placeholder(g.Range())).
-		Label("转到行或列").Style(pickInput).FocusRing(false)
-	ui.Text(g.Status()).Style(single, s.FontSize(12), s.TextColor(pickMuted), s.Padding(1, 6, 2, 6))
+func lineTarget(text string, current, count int) (string, string) {
+	value := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(text), ":"))
+	row, col, _ := strings.Cut(value, ":")
+	row, col = strings.TrimSpace(row), strings.TrimSpace(col)
+	n, err := strconv.Atoi(row)
+	if strings.HasPrefix(row, "+") || strings.HasPrefix(row, "-") {
+		n += current
+	}
+	if err != nil || n < 1 || n > count {
+		return "", loc.QuickEnterLine(strconv.Itoa(count))
+	}
+	line := strconv.Itoa(n)
+	if col == "" {
+		return line, loc.QuickGoLine(line)
+	}
+	column, err := strconv.Atoi(col)
+	if err != nil || column < 1 {
+		return "", loc.QuickEnterColumn()
+	}
+	col = strconv.Itoa(column)
+	return line + ":" + col, loc.QuickGoLocation(line, col)
 }
 
 func (a *app) statusActions(d *document) {
@@ -28,75 +43,82 @@ func (a *app) statusActions(d *document) {
 			return ui.ButtonBase().Style(action, s.Height(s.Fill), s.PaddingX(7), s.Gap(5), s.Radius(0)).
 				Label(label).Tooltip(label).KeepFocus().OnClick(run)
 		}
-		button("选择缩进", func() { a.pickIndent(d) }).Children(func() {
+		button(loc.StatusIndent(), func() { a.pickIndent(d) }).Children(func() {
 			ui.Text(func() string { return indentLabel(d.indent.Get()) }).Style(s.NoWrap(true))
 		})
-		button("选择编码", func() { a.encodingAction(d) }).Disabled(d.saving).Children(func() {
+		button(loc.StatusEncoding(), func() { a.encodingAction(d) }).Disabled(d.saving).Children(func() {
 			ui.Text(func() string { return string(d.encoding.Get()) }).Style(s.NoWrap(true))
 		})
-		button("选择换行符", func() { a.pickEnding(d) }).Disabled(d.saving).Children(func() {
+		button(loc.StatusEnding(), func() { a.pickEnding(d) }).Disabled(d.saving).Children(func() {
 			ui.Text(d.endingLabel).Style(s.NoWrap(true))
 		})
-		button("选择语言模式", func() { a.pickLanguage(d) }).Children(func() {
+		button(loc.StatusLanguage(), func() { a.pickLanguage(d) }).Children(func() {
 			ui.Text("{}").Style(s.Font("monospace"))
 			ui.Text(func() string {
 				if lang := d.language.Get(); lang != nil {
 					return lang.Name
 				}
-				return "纯文本"
+				return loc.PlainText()
 			}).Style(s.NoWrap(true))
 		})
 	})
 }
 
+func indentActions() []pickItem {
+	en := loc.In("en")
+	return []pickItem{
+		{ID: "spaces", Title: loc.StatusIndentSpaces(), Keywords: en.StatusIndentSpaces(), Group: loc.StatusView()},
+		{ID: "tabs", Title: loc.StatusIndentTabs(), Keywords: en.StatusIndentTabs(), Group: loc.StatusView()},
+		{ID: "size", Title: loc.StatusChangeWidth(), Keywords: en.StatusChangeWidth(), Group: loc.StatusView()},
+		{ID: "detect", Title: loc.StatusDetectIndent(), Keywords: en.StatusDetectIndent(), Group: loc.StatusConvert()},
+		{ID: "toSpaces", Title: loc.StatusConvertSpaces(), Keywords: en.StatusConvertSpaces(), Group: loc.StatusConvert()},
+		{ID: "toTabs", Title: loc.StatusConvertTabs(), Keywords: en.StatusConvertTabs(), Group: loc.StatusConvert()},
+		{ID: "trim", Title: loc.CmdTrimTrailingWhitespace(), Keywords: en.CmdTrimTrailingWhitespace(), Group: loc.StatusConvert()},
+	}
+}
+
 func (a *app) pickIndent(d *document) {
+	a.pick(loc.StatusAction(), indentActions(), func(id string) { a.runIndent(d, id) })
+}
+
+func (a *app) runIndent(d *document, id string) {
 	cur := d.indent.Peek()
-	a.pick("选择操作", []pickItem{
-		{ID: "spaces", Title: "使用空格缩进", Detail: "Indent Using Spaces", Group: "更改视图"},
-		{ID: "tabs", Title: "使用制表符缩进", Detail: "Indent Using Tabs", Group: "更改视图"},
-		{ID: "size", Title: "更改制表符显示大小", Detail: "Change Tab Display Size", Group: "更改视图"},
-		{ID: "detect", Title: "从内容中检测缩进方式", Detail: "Detect Indentation from Content", Group: "转换文件"},
-		{ID: "toSpaces", Title: "将缩进转换为空格", Detail: "Convert Indentation to Spaces", Group: "转换文件"},
-		{ID: "toTabs", Title: "将缩进转换为制表符", Detail: "Convert Indentation to Tabs", Group: "转换文件"},
-		{ID: "trim", Title: "裁剪尾随空格", Detail: "Trim Trailing Whitespace", Group: "转换文件"},
-	}, func(id string) {
-		switch id {
-		case "detect":
-			d.setIndent(fileIndent(d.edit.Buffer))
-		case "trim":
-			d.edit.Run(editor.TrimTrailingWhitespace)
-		case "tabs", "spaces", "size":
-			style, title := editor.IndentSpaces, "选择每级缩进的空格数"
-			if id == "tabs" {
-				style, title = editor.IndentTabs, "选择制表符宽度"
-			} else if id == "size" {
-				style, title = cur.Style, "更改制表符显示大小"
-			}
-			var widths []pickItem
-			for n := 1; n <= 8; n++ {
-				key := strconv.Itoa(n)
-				item := pickItem{ID: key, Title: key}
-				if n == cur.Width {
-					item.Hint = "当前宽度"
-				}
-				widths = append(widths, item)
-			}
-			a.pick(title, widths, func(s string) {
-				width, _ := strconv.Atoi(s)
-				d.setIndent(editor.Indentation{Style: style, Width: width})
-			})
-		case "toTabs", "toSpaces":
-			cur.Style = editor.IndentSpaces
-			if id == "toTabs" {
-				cur.Style = editor.IndentTabs
-			}
-			if err := convertIndent(d.edit, cur); err != nil {
-				ui.Current().Toast(err.Error())
-				return
-			}
-			d.setIndent(cur)
+	switch id {
+	case "detect":
+		d.setIndent(fileIndent(d.edit.Buffer))
+	case "trim":
+		d.edit.Run(editor.TrimTrailingWhitespace)
+	case "tabs", "spaces", "size":
+		style, title := editor.IndentSpaces, loc.StatusIndentWidth()
+		if id == "tabs" {
+			style, title = editor.IndentTabs, loc.StatusTabWidth()
+		} else if id == "size" {
+			style, title = cur.Style, loc.StatusChangeWidth()
 		}
-	})
+		var widths []pickItem
+		for n := 1; n <= 8; n++ {
+			key := strconv.Itoa(n)
+			item := pickItem{ID: key, Title: key}
+			if n == cur.Width {
+				item.Hint = loc.StatusCurrentWidth()
+			}
+			widths = append(widths, item)
+		}
+		a.pick(title, widths, func(s string) {
+			width, _ := strconv.Atoi(s)
+			d.setIndent(editor.Indentation{Style: style, Width: width})
+		})
+	case "toTabs", "toSpaces":
+		cur.Style = editor.IndentSpaces
+		if id == "toTabs" {
+			cur.Style = editor.IndentTabs
+		}
+		if err := convertIndent(d.edit, cur); err != nil {
+			ui.Current().Toast(err.Error())
+			return
+		}
+		d.setIndent(cur)
+	}
 }
 
 func (d *document) setIndent(ind editor.Indentation) {
@@ -105,20 +127,33 @@ func (d *document) setIndent(ind editor.Indentation) {
 	d.edit.Refresh()
 }
 
-var endings = []struct{ label, bytes, detail string }{
-	{"LF", "\n", "Linux、macOS"},
-	{"CRLF", "\r\n", "Windows"},
-	{"CR", "\r", "经典 Mac OS"},
+var endings = []struct {
+	label, bytes string
+	detail       func() string
+}{
+	{"LF", "\n", loc.StatusLinuxMac},
+	{"CRLF", "\r\n", loc.StatusWindows},
+	{"CR", "\r", loc.StatusClassic},
 }
 
-func (d *document) endingLabel() string {
-	d.edit.Version()
+// An empty result represents mixed line endings. Keep file size calculations
+// independent of the localized status label.
+func (d *document) endingBytes() string {
+	d.contentVersion()
 	value := d.ending.Get()
 	if value == "" {
 		if d.edit.Buffer.MixedLineEndings() {
-			return "混合"
+			return ""
 		}
 		value = d.edit.Buffer.LineEnding()
+	}
+	return value
+}
+
+func (d *document) endingLabel() string {
+	value := d.endingBytes()
+	if value == "" {
+		return loc.StatusMixed()
 	}
 	for _, e := range endings {
 		if e.bytes == value {
@@ -142,15 +177,15 @@ func (d *document) syncEnding() {
 
 func (a *app) pickEnding(d *document) {
 	var items []pickItem
-	current := d.endingLabel()
+	current := d.endingBytes()
 	for _, e := range endings {
-		item := pickItem{ID: e.bytes, Title: e.label, Detail: e.detail}
-		if current == e.label {
-			item.Hint = "当前换行符"
+		item := pickItem{ID: e.bytes, Title: e.label, Detail: e.detail()}
+		if current == e.bytes {
+			item.Hint = loc.StatusCurrentEnding()
 		}
 		items = append(items, item)
 	}
-	a.pick("选择换行符", items, func(value string) {
+	a.pick(loc.StatusEnding(), items, func(value string) {
 		d.ending.Set(value)
 		d.syncEnding()
 		d.edit.Refresh()
@@ -158,9 +193,10 @@ func (a *app) pickEnding(d *document) {
 }
 
 func (a *app) pickLanguage(d *document) {
+	en := loc.In("en")
 	items := []pickItem{
-		{ID: "auto", Title: "自动检测", Detail: "Auto Detect"},
-		{ID: "plain", Title: "纯文本", Detail: "Plain Text", Keywords: "txt"},
+		{ID: "auto", Title: loc.AutoDetect(), Keywords: en.AutoDetect()},
+		{ID: "plain", Title: loc.PlainText(), Keywords: en.PlainText() + " txt"},
 	}
 	langs := slices.Clone(editor.Languages())
 	slices.SortFunc(langs, func(x, y *editor.Language) int { return cmp.Compare(x.Name, y.Name) })
@@ -168,11 +204,11 @@ func (a *app) pickLanguage(d *document) {
 		keys := strings.Join(lang.Extensions, " ")
 		item := pickItem{ID: lang.Name, Title: lang.Name, Detail: keys, Keywords: keys}
 		if lang == d.language.Peek() {
-			item.Hint = "当前语言"
+			item.Hint = loc.StatusCurrentLanguage()
 		}
 		items = append(items, item)
 	}
-	a.pick("选择语言模式", items, func(id string) {
+	a.pick(loc.StatusLanguage(), items, func(id string) {
 		buf := d.edit.Buffer
 		var lang *editor.Language
 		switch id {
@@ -191,25 +227,33 @@ func (a *app) pickLanguage(d *document) {
 	})
 }
 
+func encodingActions() []pickItem {
+	en := loc.In("en")
+	return []pickItem{
+		{ID: "reopen", Title: loc.StatusReopen(), Keywords: en.StatusReopen()},
+		{ID: "save", Title: loc.StatusSave(), Keywords: en.StatusSave()},
+	}
+}
+
 func (a *app) encodingAction(d *document) {
-	a.pick("选择编码操作", []pickItem{
-		{ID: "reopen", Title: "通过编码重新打开", Detail: "Reopen with Encoding"},
-		{ID: "save", Title: "通过编码保存", Detail: "Save with Encoding"},
-	}, func(id string) {
-		if id == "save" {
-			a.pickEncoding("选择保存编码", d.encoding.Peek(), func(enc textfile.Encoding) {
-				a.saveEncoded(d, enc, nil)
-			})
-			return
-		}
-		a.pickEncoding("选择重新打开的编码", d.encoding.Peek(), func(enc textfile.Encoding) {
-			a.guard(d, func() {
-				if a.current() != d {
-					return
-				}
-				pos := d.edit.CursorPos()
-				a.readText(d.path, pos.Line+1, pos.Col+1, d.preview.Peek(), enc, d)
-			})
+	a.pick(loc.StatusEncodingAction(), encodingActions(), func(id string) { a.runEncoding(d, id) })
+}
+
+func (a *app) runEncoding(d *document, id string) {
+	if id == "save" {
+		a.pickEncoding(loc.StatusSaveEncoding(), d.encoding.Peek(), func(enc textfile.Encoding) {
+			a.saveEncoded(d, enc, nil)
+		})
+		return
+	}
+	a.pickEncoding(loc.StatusReopenEncoding(), d.encoding.Peek(), func(enc textfile.Encoding) {
+		a.guard(d, func() {
+			if a.current() != d {
+				return
+			}
+			pos := d.edit.CursorPos()
+			opt := fileOpen{pos: filePosition{line: pos.Line + 1, byteColumn: pos.Col + 1}, temporary: d.preview.Peek()}
+			a.readDocument(d.path, opt, enc, d)
 		})
 	})
 }
@@ -220,7 +264,7 @@ func (a *app) pickEncoding(title string, current textfile.Encoding, choose func(
 		name := string(enc)
 		item := pickItem{ID: name, Title: name}
 		if enc == current {
-			item.Hint = "当前编码"
+			item.Hint = loc.StatusCurrentEncoding()
 		}
 		items = append(items, item)
 	}

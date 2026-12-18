@@ -8,6 +8,20 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 )
 
+func TestStatusbarAppIcon(t *testing.T) {
+	a, tt := testApp(t, t.TempDir())
+	button, ok := tt.Find("显示资源管理器")
+	sidebar, visible := tt.Find("工作区目录")
+	if !ok || !visible || button.X != 0 || button.X+button.W != sidebar.X {
+		t.Fatalf("status button %v does not align with sidebar %v", button, sidebar)
+	}
+	tt.Key(ui.Cmd, ui.KeyB)
+	click(t, tt, "显示资源管理器")
+	if a.hidden.Peek() || a.panel.Peek() != explorer {
+		t.Fatal("app icon did not reopen the explorer")
+	}
+}
+
 func TestStatusbar(t *testing.T) {
 	root := t.TempDir()
 	// 10,220 bytes, with the cursor on line 208 at EOF.

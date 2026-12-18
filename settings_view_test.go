@@ -20,7 +20,7 @@ func TestSettingsDialog(t *testing.T) {
 		t.Fatal("settings did not take focus")
 	}
 	tt.Type("word wrap")
-	if !tt.HasExactText("Word Wrap") || tt.HasExactText("Font Size") {
+	if !tt.HasExactText("自动换行") || tt.HasExactText("字体大小") || tt.HasExactText("Word Wrap") {
 		t.Fatal(tt.Texts())
 	}
 	click(t, tt, "自动换行")
@@ -51,7 +51,7 @@ func TestSettingsDialog(t *testing.T) {
 	}
 	click(t, tt, "仅显示已修改的设置")
 	click(t, tt, "清空搜索")
-	if !tt.HasExactText("Tab Size") || tt.HasExactText("Font Size") {
+	if !tt.HasExactText("制表符宽度") || tt.HasExactText("字体大小") {
 		t.Fatal(tt.Texts())
 	}
 	click(t, tt, "关闭设置")
