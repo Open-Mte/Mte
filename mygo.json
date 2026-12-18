@@ -3,6 +3,7 @@
   "identifier": "com.example.mte",
   "version": "0.1.0",
   "out": "build",
+  "i18n": { "dir": "internal/loc", "source": "zh-Hans" },
   "ios": { "minimumSystemVersion": "17.0" },
   "android": { "minSdk": 26 }
 }
