@@ -45,6 +45,7 @@ func (a *app) availableCommands() commandList {
 		cmds.add(loc.File(), loc.CloseTab(), "close editor 关闭当前文件", a.keys.text("workbench.close"), a.closeCurrent)
 	}
 	cmds.add(loc.View(), loc.ToggleSidebar(), "toggle sidebar 显示侧边栏 隐藏侧边栏", a.keys.text("workbench.sidebar"), a.toggleSidebar)
+	a.fileAndNavigationCommands(&cmds, d)
 	a.terminalCommands(&cmds)
 	cmds.add(loc.View(), loc.ShowExplorer(), "show explorer", a.keys.text("workbench.explorer"), func() { a.showPanel(explorer) })
 	cmds.add(loc.View(), loc.CmdShowSource(), "source control git", a.keys.text("workbench.git"), func() { a.showPanel(source) })
@@ -83,6 +84,9 @@ func (a *app) documentCommands(cmds *commandList, d *document) {
 		cmds.add(loc.File(), loc.CmdChangeEncoding(), "选择编码 change file encoding", "", func() { a.encodingAction(d) })
 		cmds.add(loc.File(), loc.CmdChangeEnding(), "选择换行符 change end of line sequence eol crlf", "", func() { a.pickEnding(d) })
 		for _, item := range encodingActions() {
+			if d.isUntitled() && item.ID == "reopen" {
+				continue
+			}
 			cmds.add(loc.File(), item.Title, item.Keywords, "", func() { a.runEncoding(d, item.ID) })
 		}
 	}

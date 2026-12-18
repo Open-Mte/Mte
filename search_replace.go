@@ -57,7 +57,7 @@ func (a *app) replaceSearchMatches(root, query, replacement string, opts workspa
 	tabs, refresh := a.tabs.Peek(), a.refresh.Peek()
 	layer := a.prefs.layers[workspaceScope]
 	for _, d := range tabs {
-		if d.edit == nil {
+		if d.edit == nil || d.isUntitled() {
 			continue
 		}
 		if p := byPath[a.relative(d.path)]; p != nil {

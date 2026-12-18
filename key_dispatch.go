@@ -48,7 +48,7 @@ func workbenchKeySpecs() []keySpec {
 	if ui.Cmd == ui.Ctrl {
 		add(loc.Terminal(), "terminal.split", loc.SplitTerminal(), "split terminal", keyOf(ui.Ctrl|ui.Shift, ui.Key5))
 	}
-	return list
+	return append(list, fileAndNavigationKeys()...)
 }
 
 func (a *app) runWorkbench(id string) {
@@ -104,6 +104,10 @@ func (a *app) runWorkbench(id string) {
 		a.toggleTerminal()
 	case "workbench.newTerminal":
 		a.newTerminal()
+	default:
+		if run := a.fileAndNavigationAction(id, a.current()); run != nil {
+			run()
+		}
 	}
 }
 
@@ -173,9 +177,10 @@ func (a *app) shortcuts() {
 		type menuState struct {
 			sub                 subscription
 			terminal, recording bool
+			actions             desktopActionState
 		}
 		ui.Watch(func() menuState {
-			return menuState{subscription{k.version.Get(), k.prefix.Get()}, a.terminalFocused(), k.recording.Get()}
+			return menuState{subscription{k.version.Get(), k.prefix.Get()}, a.terminalFocused(), k.recording.Get(), a.desktopActions()}
 		}, func(_, _ menuState) { mygo.App.SetMenu(a.menu(runtime.GOOS)) })
 	}
 }

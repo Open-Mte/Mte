@@ -55,7 +55,7 @@ func watchSearch(a *app, root string, query func() searchQuery, show func(search
 		if !q.paths && q.text != "" {
 			q.versions = make(map[*document]uint64)
 			for _, d := range a.tabs.Get() {
-				if d.edit != nil && !q.options.Exclusions.Hidden(a.relative(d.path), false) && (d.dirty() || q.options.OpenFilesOnly) {
+				if d.edit != nil && !d.isUntitled() && !q.options.Exclusions.Hidden(a.relative(d.path), false) && (d.dirty() || q.options.OpenFilesOnly) {
 					q.versions[d] = d.edit.Buffer.Version()
 				}
 			}

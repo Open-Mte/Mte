@@ -136,7 +136,7 @@ func (a *app) quickOpenView() {
 		ui.OnCleanup(q.stopIndex)
 	})
 	ui.Watch(a.current, func(d, _ *document) {
-		if d == nil || d.diff != nil {
+		if d == nil || d.diff != nil || d.isUntitled() {
 			return
 		}
 		if i := slices.Index(q.recent, d.path); i >= 0 {

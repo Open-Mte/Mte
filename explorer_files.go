@@ -13,12 +13,13 @@ import (
 )
 
 type fileOperations struct {
-	clip    *ui.Signal[fileClip]
-	confirm *ui.Signal[bool]
-	busy    bool
-	moving  string
-	reveal  func(string)
-	trash   func(string) error
+	clip     *ui.Signal[fileClip]
+	confirm  *ui.Signal[bool]
+	busy     bool
+	moving   string
+	savingTo string
+	reveal   func(string)
+	trash    func(string) error
 }
 
 func newFileOperations() fileOperations {
@@ -196,6 +197,7 @@ func (t *treeActions) relocate(from, to string, dirty map[*textModel]fileRevisio
 		to = filepath.Join(t.root, to)
 	}
 	a.history.relocate(from, to)
+	a.relocateNavigation(from, to)
 	recent := a.quick.recent[:0]
 	for _, p := range a.quick.recent {
 		if pathInside(p, from) {

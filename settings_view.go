@@ -188,7 +188,7 @@ func (a *app) preferenceList(scope int, group *ui.Signal[int], query *ui.Signal[
 				}
 				if group.Get() == commonSettings {
 					switch def.key {
-					case lineNumbers, minimapEnabled, minimapSide, sidebarVisible, previewMode, filesExclude:
+					case lineNumbers, minimapEnabled, minimapSide, sidebarVisible, previewMode, filesExclude, autoSaveDelay:
 						return false
 					}
 					return true
@@ -252,7 +252,16 @@ func (a *app) preferenceRow(scope int, def preference) {
 			} else {
 				ui.Text(def.description()).Style(s.LineHeight(1.45), s.TextColor(settingsDescription))
 				selected := ui.NewSignal(value)
-				ui.SelectNamed(selected, def.options, preferenceName).Label(name).Style(s.Width(292), s.MaxWidth(s.Fill),
+				label := func(option string) string {
+					if def.key == autoSave && option == "off" {
+						return loc.AutoSaveOff()
+					}
+					if def.key == autoSaveDelay {
+						return option + " ms"
+					}
+					return preferenceName(option)
+				}
+				ui.SelectNamed(selected, def.options, label).Label(name).Style(s.Width(292), s.MaxWidth(s.Fill),
 					s.Height(27), s.Radius(3), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).
 					OnChange(func() { a.changePreference(scope, def.key, selected.Peek()) })
 			}

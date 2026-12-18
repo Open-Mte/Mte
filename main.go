@@ -49,18 +49,21 @@ type app struct {
 	cancelGit          context.CancelFunc
 	refresh            *ui.Signal[int]
 
-	tabs       editorTabs
-	terminals  terminalPanel
-	loading    *ui.Signal[bool]
-	cancelLoad context.CancelFunc
-	picker     *ui.Signal[*statusPicker]
-	quick      quickOpenState
-	confirm    *ui.Signal[bool]
-	question   *ui.Signal[string]
-	pending    []*document
-	pendingTab *document
-	proceed    func()
-	allowClose bool
+	tabs         editorTabs
+	terminals    terminalPanel
+	loading      *ui.Signal[bool]
+	cancelLoad   context.CancelFunc
+	picker       *ui.Signal[*statusPicker]
+	quick        quickOpenState
+	confirm      *ui.Signal[bool]
+	question     *ui.Signal[string]
+	pending      []*document
+	pendingGuard []*document
+	saveDialog   func(string) (string, error)
+	nav          navigationHistory
+	disk         diskMonitor
+	proceed      func()
+	allowClose   bool
 }
 
 func newApp(root string) *app {
@@ -123,7 +126,7 @@ func (a *app) openPath(path string) {
 		return
 	}
 	if !info.IsDir() {
-		if a.root.Peek() == "" {
+		if a.root.Peek() == "" && len(a.tabs.Peek()) == 0 {
 			a.switchWorkspace(filepath.Dir(path))
 		}
 		a.openFile(path, 0, 0)
@@ -195,24 +198,36 @@ func (a *app) reloadContents() {
 }
 
 func (a *app) canRunMenu(allowQuickOpen bool) bool {
-	return !a.keys.open.Peek() && !a.confirm.Peek() && !a.files.confirm.Peek() && !a.scm.dialogOpen() &&
+	return !a.disk.dialogOpen() && !a.keys.open.Peek() && !a.confirm.Peek() && !a.files.confirm.Peek() && !a.scm.dialogOpen() &&
 		a.picker.Peek() == nil && !a.prefs.open.Peek() && (allowQuickOpen || !a.quick.open.Peek())
 }
 
 // With a hidden title bar, MyGo opens the Windows and Linux menus on Alt or F10.
 func (a *app) menu(goos string) *mygo.Menu {
 	inTerminal := goos != "darwin" && a.terminalFocused()
+	actions := a.desktopActions()
 	item := func(label, id string) *mygo.MenuItem {
 		acc := a.menuAccelerator(id, inTerminal)
-		return &mygo.MenuItem{Label: label, Accelerator: acc, Click: func(_ *mygo.MenuItem, _ *mygo.Window) {
+		return &mygo.MenuItem{Label: label, Accelerator: acc, Disabled: actions.disabled(id), Click: func(_ *mygo.MenuItem, _ *mygo.Window) {
 			a.win.Update(func() { a.runWorkbench(id) })
 		}}
+	}
+	auto := item(loc.AutoSave(), "workbench.autoSave")
+	auto.Type, auto.Checked = mygo.MenuItemCheckbox, actions.auto
+	pin := loc.PinTab()
+	if actions.pinned {
+		pin = loc.UnpinTab()
 	}
 	menus := []*mygo.MenuItem{
 		{Label: loc.File(), Submenu: []*mygo.MenuItem{
 			item(loc.OpenFileMenu(), "workbench.openFile"),
 			item(loc.OpenFolderMenu(), "workbench.openFolder"),
-			mygo.Separator(), item(loc.Save(), "workbench.save"), item(loc.CloseTab(), "workbench.close"),
+			item(loc.NewUntitled(), "workbench.newUntitled"),
+			item(loc.ReopenClosed(), "workbench.reopenClosed"),
+			mygo.Separator(), item(loc.Save(), "workbench.save"),
+			item(loc.SaveAs(), "workbench.saveAs"), item(loc.SaveAll(), "workbench.saveAll"), auto,
+			mygo.Separator(), item(loc.CloseTab(), "workbench.close"),
+			item(loc.CloseOthers(), "workbench.closeOthers"), item(loc.CloseRight(), "workbench.closeRight"),
 		}},
 		{Role: mygo.RoleEditMenu},
 		{Label: loc.View(), Submenu: []*mygo.MenuItem{
@@ -226,7 +241,12 @@ func (a *app) menu(goos string) *mygo.Menu {
 			item(loc.SourceControl(), "workbench.git"),
 			item(loc.Terminal(), "workbench.terminal"),
 			item(loc.ToggleSidebar(), "workbench.sidebar"),
+			item(pin, "workbench.pin"),
 			mygo.Separator(), {Role: mygo.RoleToggleFullScreen},
+		}},
+		{Label: loc.CmdGo(), Submenu: []*mygo.MenuItem{
+			item(loc.GoBack(), "workbench.goBack"), item(loc.GoForward(), "workbench.goForward"),
+			item(loc.GoLastEdit(), "workbench.lastEdit"),
 		}},
 		{Label: loc.Terminal(), Submenu: []*mygo.MenuItem{
 			item(loc.NewTerminal(), "workbench.newTerminal"),

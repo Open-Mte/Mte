@@ -43,7 +43,7 @@ func (a *app) workspaceSymbols(root string) *ui.Signal[*workspaceSymbolIndex] {
 	ui.WatchFunc(func() scope {
 		next := scope{a.refresh.Get(), a.prefs.searchExclusions.Get(), make(map[string]source)}
 		for _, d := range a.tabs.Get() {
-			if d.edit == nil {
+			if d.edit == nil || d.isUntitled() {
 				continue
 			}
 			path := a.relative(d.path)

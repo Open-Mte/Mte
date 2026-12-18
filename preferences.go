@@ -27,6 +27,8 @@ const (
 	minimapEnabled  = "editor.minimap.enabled"
 	minimapSide     = "editor.minimap.side"
 	lineNumbers     = "editor.lineNumbers"
+	autoSave        = "files.autoSave"
+	autoSaveDelay   = "files.autoSaveDelay"
 	fileEncoding    = "files.encoding"
 	fileEOL         = "files.eol"
 	filesExclude    = settings.FilesExclude
@@ -67,6 +69,8 @@ var preferences = []preference{
 	{tabSize, editorSettings, loc.Messages.TabSize, loc.TabSizeDescription, "auto", []string{"auto", "1", "2", "3", "4", "5", "6", "7", "8"}},
 	{lineNumbers, editorSettings, loc.Messages.LineNumbers, loc.LineNumbersDescription, "on", []string{"on", "relative", "off"}},
 	{filesExclude, fileSettings, loc.Messages.FilesExclude, loc.FilesExcludeDescription, "", nil},
+	{autoSave, fileSettings, loc.Messages.AutoSave, loc.AutoSaveDescription, "off", []string{"off", "afterDelay", "onFocusChange", "onWindowChange"}},
+	{autoSaveDelay, fileSettings, loc.Messages.AutoSaveDelay, loc.AutoSaveDelayDescription, "1000", []string{"100", "250", "500", "750", "1000", "1500", "2000", "3000", "5000", "10000"}},
 	{fileEncoding, fileSettings, loc.Messages.Encoding, loc.EncodingDescription, "auto", encodingOptions()},
 	{fileEOL, fileSettings, loc.Messages.EndOfLine, loc.EndOfLineDescription, "auto", []string{"auto", "LF", "CRLF", "CR"}},
 	{defaultLanguage, fileSettings, loc.Messages.DefaultLanguage, loc.DefaultLanguageDescription, "plain", languageOptions()},
@@ -105,6 +109,12 @@ func preferenceName(v string) string {
 		return loc.FollowSystem()
 	case "auto":
 		return loc.AutoDetect()
+	case "afterDelay":
+		return loc.AutoSaveAfterDelay()
+	case "onFocusChange":
+		return loc.AutoSaveOnFocusChange()
+	case "onWindowChange":
+		return loc.AutoSaveOnWindowChange()
 	case "spaces":
 		return loc.Spaces()
 	case "tabs":
@@ -282,8 +292,8 @@ func (a *app) switchPreferences(root string) {
 
 func (a *app) applyPreference(key string) {
 	switch key {
-	case minimapEnabled, minimapSide:
-		return // Each editor pane binds these directly.
+	case minimapEnabled, minimapSide, autoSave, autoSaveDelay:
+		return // The editor and file observers bind these directly.
 	case displayLanguage:
 		tag := a.pref(displayLanguage)
 		if tag == "system" {

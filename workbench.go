@@ -21,6 +21,7 @@ func (a *app) view() {
 	c := ui.Current()
 	language := c.Locale()
 	a.applyTheme()
+	a.watchNavigation()
 	a.shortcuts()
 	ui.Watch(a.root.Get, func(root, _ string) {
 		if !pathutil.Same(root, a.history.lastDir) {
@@ -68,6 +69,7 @@ func (a *app) view() {
 	a.keybindingsView()
 	a.confirmation()
 	a.gitDialogs()
+	a.watchDiskAndAutoSave()
 }
 
 func (a *app) titlebar() {
@@ -79,6 +81,8 @@ func (a *app) titlebar() {
 		})).Children(func() {
 		ui.Row().Style(flex, s.Width(0), s.Align(s.Center)).Children(func() {
 			iconButton(layoutIcon, loc.ToggleSidebar(), a.toggleSidebar)
+			ui.Box().Style(flex)
+			a.navigationButtons()
 		})
 		ui.ButtonBase().Style(action, s.Width(410), s.Height(25), s.Gap(7), s.Radius(6), s.Background(themed("#ffffff", "#242424")),
 			s.BorderWidth(1), s.BorderColor(themed("#d4d4d4", "#3c3c3c")), s.Hover(s.BorderColor(themed("#a8a8a8", "#555555")))).
@@ -222,6 +226,7 @@ func (a *app) editorPane(g *editorGroup) {
 				showMinimap := func() bool { return a.prefs.get(minimapEnabled, workspaceScope) == "true" }
 				ui.Row().Style(fill, s.Reverse(onLeft)).Children(func() {
 					g.editor = editor.View(d.edit).OnKey(a.editorChord).Style(flex, s.Height(s.Fill))
+					a.watchEditorBlur(g.editor, d)
 					if a.tabs.active.Peek() == g {
 						g.editor.Focus()
 					}
@@ -267,7 +272,10 @@ func (a *app) tabbar(g *editorGroup) {
 		tabs.List.Style(s.Grow(1), s.Width(0), s.NoShrink(false), s.Height(s.Fill), s.Overflow(s.ScrollX), s.Align(s.Stretch)).
 			ScrollbarStyle(ui.ScrollbarStyle{TrackWidth: 3, ThumbWidth: 3}).Children(func() {
 			ui.For(g.tabs, func(d *document) *document { return d }, func(d *document) {
-				tab := tabs.Tab().KeepFocus().Drag(d).Label(d.title()).Tooltip(d.path).Style(fixedRow, s.Padding(0, 9, 0, 12), s.Gap(7),
+				if d.pinned == nil {
+					d.pinned = ui.NewSignal(false)
+				}
+				tab := tabs.Tab().KeepFocus().Drag(d).Label(d.title()).Tooltip(d.path).ContextMenu(a.tabMenu(d)).Style(fixedRow, s.Padding(0, 9, 0, 12), s.Gap(7),
 					s.MaxWidth(tabWidth), s.When(compact, s.PaddingX(5), s.Gap(4)),
 					s.TextColor(muted), s.BorderWidth(0, 1, 0, 0), s.BorderColor(line),
 					s.Hover(s.Background(hover)), s.Checked(s.Background(canvas), s.TextColor(bright)))
@@ -290,7 +298,11 @@ func (a *app) tabbar(g *editorGroup) {
 					})
 				}
 				tab.OnPointer(func(ev ui.PointerEvent) {
-					if ev.Kind == ui.PointerPress && ev.Clicks == 2 && d.diff == nil {
+					if ev.Kind == ui.PointerRelease && ev.Button == 2 && !d.isPinned() && tab.Bounds().Contains(ev.Window) {
+						a.closeTab(d)
+						return
+					}
+					if ev.Kind == ui.PointerPress && ev.Button == 0 && ev.Clicks == 2 && d.diff == nil {
 						d.preview.Set(false)
 					}
 					// A click on the visible tab of another group does not
@@ -309,13 +321,7 @@ func (a *app) tabbar(g *editorGroup) {
 						fileMark(d.path)
 					}
 					ui.Text(d.title()).Style(single, s.MaxWidth(205), s.Italic(d.preview))
-					// Delay all selection changes until the unsaved-file alert resolves.
-					ui.ButtonBase().TabStop(false).KeepFocus().Label(loc.CloseNamed(d.title())).Tooltip(loc.Close()).
-						Style(action, s.Width(18), s.Height(18)).OnClick(func() { a.closeTab(d) }).Children(func() {
-						ui.Show(d.dirty, func() {
-							ui.Box().Label(loc.Unsaved()).Style(s.Width(9), s.Height(9), s.Radius(5), s.Background(ink))
-						}, func() { icon(closeIcon, 16) })
-					})
+					a.tabAction(d)
 				})
 			})
 		})
@@ -399,6 +405,7 @@ func (a *app) welcomeActions(compact func() bool) {
 				id    string
 				fn    func()
 			}{
+				{loc.NewUntitled(), newFileIcon, "workbench.newUntitled", a.newUntitled},
 				{loc.OpenFileMenu(), fileIcon, "workbench.openFile", func() { a.choosePath(false) }},
 				{loc.OpenFolderMenu(), openIcon, "workbench.openFolder", func() { a.choosePath(true) }},
 				{loc.FindByName(), filesIcon, "workbench.quickOpen", a.quickOpen},

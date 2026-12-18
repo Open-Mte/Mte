@@ -166,7 +166,7 @@ func (a *app) fileTree(root string) {
 		return collapsed.Get() || message.Get() == "" || actions.creating.Get() != nil
 	})
 	ui.Watch(a.current, func(d, _ *document) {
-		if d != nil {
+		if d != nil && !d.isUntitled() {
 			path := a.relative(d.path)
 			selected.Set(path)
 			if filepath.IsLocal(path) {

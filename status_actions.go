@@ -238,6 +238,10 @@ func encodingActions() []pickItem {
 }
 
 func (a *app) encodingAction(d *document) {
+	if d.isUntitled() {
+		a.runEncoding(d, "save")
+		return
+	}
 	a.pick(loc.StatusEncodingAction(), encodingActions(), func(id string) { a.runEncoding(d, id) })
 }
 
@@ -246,6 +250,9 @@ func (a *app) runEncoding(d *document, id string) {
 		a.pickEncoding(loc.StatusSaveEncoding(), d.encoding.Peek(), func(enc textfile.Encoding) {
 			a.saveEncoded(d, enc, nil)
 		})
+		return
+	}
+	if d.isUntitled() {
 		return
 	}
 	a.pickEncoding(loc.StatusReopenEncoding(), d.encoding.Peek(), func(enc textfile.Encoding) {

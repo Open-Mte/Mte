@@ -1,0 +1,185 @@
+package main
+
+import (
+	"errors"
+	"os"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+
+	"mte/internal/loc"
+	"mte/internal/textfile"
+)
+
+type diskMonitor struct {
+	files    map[*textModel]*watchedFile
+	conflict *ui.Signal[*diskConflict]
+}
+
+type watchedFile struct {
+	doc     *document
+	stamp   os.FileInfo
+	blocked bool
+	orphan  bool
+}
+
+func (m *diskMonitor) dialogOpen() bool { return m.conflict != nil && m.conflict.Peek() != nil }
+
+// Stat only open files, not their whole directories. A single background
+// worker bounds concurrency even after a large workspace replacement.
+// Recheck contents when returning to the window, including changes that
+// preserved both size and mtime. Saving always verifies the checksum too.
+func (a *app) watchOpenFiles() {
+	c := ui.Current()
+	ui.Watch(func() bool {
+		return c.WindowActive().Get() && len(a.tabs.Get()) > 0
+	}, func(enabled, _ bool) {
+		if !enabled {
+			return
+		}
+		stopped := false
+		var cancel func()
+		var poll func(bool)
+		poll = func(force bool) {
+			var batch []fileCheck
+			for _, w := range a.disk.files {
+				if w.canRead(a) {
+					batch = append(batch, w.check(a))
+				}
+			}
+			reschedule := func() {
+				if !stopped {
+					cancel = c.After(1500*time.Millisecond, func() { poll(false) })
+				}
+			}
+			if len(batch) == 0 {
+				reschedule()
+				return
+			}
+			go func() {
+				for _, check := range batch {
+					info, err := os.Lstat(check.path)
+					if !force && sameStamp(info, check.stamp) {
+						continue
+					}
+					var text string
+					var disk *textfile.File
+					if err == nil {
+						text, disk, err = check.read()
+					}
+					c.Post(func() {
+						if stopped || !check.current(a) {
+							return
+						}
+						w := check.watched
+						w.stamp = info
+						d := w.doc
+						switch {
+						case err != nil:
+							if !w.blocked {
+								a.diskError(d, err)
+							}
+							w.blocked = true
+						case d.file.SameContent(disk):
+							if w.orphan {
+								d.diverged = false
+								d.version.Notify()
+							}
+							w.blocked, w.orphan = false, false
+							c.CloseToast(diskToastID(d))
+						case d.modified():
+							if !w.blocked {
+								a.notifyDiskConflict(d, false)
+							}
+							w.blocked = true
+						default:
+							a.reloadText(d, text, disk)
+						}
+					})
+				}
+				c.Post(reschedule)
+			}()
+		}
+		ui.OnCleanup(func() {
+			stopped = true
+			if cancel != nil {
+				cancel()
+			}
+		})
+		poll(true)
+	})
+}
+
+func sameStamp(a, b os.FileInfo) bool {
+	return a != nil && b != nil && os.SameFile(a, b) && a.Size() == b.Size() && a.ModTime().Equal(b.ModTime())
+}
+
+// No mutable editor or File fields are read by the disk worker. In
+// particular a save may have changed the baseline while the read ran.
+type fileCheck struct {
+	watched    *watchedFile
+	path, root string
+	stamp      os.FileInfo
+	encoding   textfile.Encoding
+	base       [32]byte
+}
+
+func (w *watchedFile) check(a *app) fileCheck {
+	d := w.doc
+	return fileCheck{w, d.path, a.root.Peek(), w.stamp, d.encoding.Peek(), d.file.Fingerprint()}
+}
+
+func (w *watchedFile) canRead(a *app) bool {
+	d := w.doc
+	return a.disk.files[d.textModel] == w && !d.saving.Peek() &&
+		!pathInside(d.path, a.files.moving) && !a.disk.dialogOpen()
+}
+
+func (f fileCheck) current(a *app) bool {
+	d := f.watched.doc
+	return f.watched.canRead(a) && f.path == d.path && f.encoding == d.encoding.Peek() &&
+		f.base == d.file.Fingerprint() && !composingText(a.tabs.viewsOf(d))
+}
+
+func (f fileCheck) read() (string, *textfile.File, error) {
+	// Keep explicitly chosen legacy encodings, but detect UTF byte-order
+	// marks again when another application has replaced the file.
+	preferred := f.encoding
+	if preferred == textfile.UTF8BOM || preferred == textfile.UTF16BE || preferred == textfile.UTF16LE {
+		preferred = ""
+	}
+	if pathInside(f.path, f.root) {
+		return readGitDocument(f.root, f.path, preferred)
+	}
+	return textfile.OpenPreferred(f.path, "", preferred)
+}
+
+func (a *app) reloadText(d *document, text string, disk *textfile.File) {
+	w := a.disk.files[d.textModel]
+	w.blocked, w.orphan = false, false
+	d.diverged = false
+	reloadFromDisk(a.tabs.viewsOf(d), text, disk)
+	ui.Current().CloseToast(diskToastID(d))
+	a.reloadContents()
+}
+
+func diskToastID(d *document) string { return "disk:" + d.path }
+
+func (a *app) diskError(d *document, err error) {
+	title, message := loc.DiskChange(d.title()), err.Error()
+	if errors.Is(err, os.ErrNotExist) {
+		message = loc.DiskMissing()
+		if !d.modified() {
+			// A deleted clean document may now be the only copy.
+			a.disk.files[d.textModel].orphan = true
+			d.diverged = true
+			d.version.Notify()
+		}
+	}
+	ui.Current().AddToast(ui.Toast{ID: diskToastID(d), Title: title, Description: message, Type: "error", Timeout: 12 * time.Second,
+		Action: loc.DiskSaveCopy(), OnAction: func() {
+			if w := a.disk.files[d.textModel]; w != nil && w.canRead(a) && a.canRunMenu(false) {
+				a.saveAs(w.doc, w.doc.encoding.Peek(), nil)
+			}
+		}})
+}

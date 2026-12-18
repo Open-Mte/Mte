@@ -291,12 +291,14 @@ func (a *app) transferTab(d *document, target *editorGroup, side editorDrop, bef
 		}
 		if before != at {
 			tabs = slices.Delete(slices.Clone(tabs), at, at+1)
+			before = tabSlot(tabs, existing.isPinned(), before)
 			target.tabs.Set(slices.Insert(tabs, before, existing))
 		}
 	} else {
 		if duplicate {
 			d = a.copyView(d)
 		}
+		before = tabSlot(tabs, d.isPinned(), before)
 		target.tabs.Set(slices.Insert(slices.Clone(tabs), before, d))
 	}
 	target.index.Set(before)

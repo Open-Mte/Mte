@@ -34,6 +34,7 @@ type document struct {
 	edit       *editor.State
 	indent     *ui.Signal[editor.Indentation]
 	preview    *ui.Signal[bool] // Temporary tab, independent of its content.
+	pinned     *ui.Signal[bool] // Each view can be pinned independently.
 	rendered   *ui.Signal[bool] // Show the text buffer as Markdown or SVG.
 	image      *imagePreview    // Raster images have no text buffer.
 	change     gitview.Change
@@ -120,6 +121,7 @@ func (a *app) load(build func(context.Context) (*document, error), finish func(*
 
 func (a *app) addTab(doc *document, line, col int, preview bool, replace *document) {
 	doc.preview = ui.NewSignal(preview)
+	doc.pinned = ui.NewSignal(false)
 	g := a.tabs.active.Peek()
 	tabs := slices.Clone(g.tabs.Peek())
 	// Reuse a slot only after loading succeeded and the old buffer is clean,
@@ -140,6 +142,7 @@ func (a *app) addTab(doc *document, line, col int, preview bool, replace *docume
 			if old := other.viewOf(replace); old != nil {
 				next := *doc
 				next.preview = old.preview
+				next.pinned = old.pinned
 				a.restoreTextView(&next, old)
 				groupTabs := slices.Clone(other.tabs.Peek())
 				groupTabs[slices.Index(groupTabs, old)] = &next
@@ -150,7 +153,8 @@ func (a *app) addTab(doc *document, line, col int, preview bool, replace *docume
 		// History and live changes use separate slots. After a merge
 		// there can be several of either kind, so refresh the visible one.
 		sameKind := func(d *document) bool {
-			return d.diff != nil && (d.commit == nil) == (doc.commit == nil)
+			return d.diff != nil && (d.commit == nil) == (doc.commit == nil) &&
+				(!d.isPinned() || d.path == doc.path && d.commit == doc.commit && d.parent == doc.parent)
 		}
 		if current := g.current(); current != nil && sameKind(current) {
 			i = g.index.Peek()
@@ -159,13 +163,17 @@ func (a *app) addTab(doc *document, line, col int, preview bool, replace *docume
 		}
 	case preview:
 		i = slices.IndexFunc(tabs, func(d *document) bool {
-			return d.preview.Peek() && (d.edit == nil || !d.saving.Peek() && !d.modified())
+			return !d.isPinned() && d.preview.Peek() && (d.edit == nil || !d.saving.Peek() && !d.modified())
 		})
 	}
 	if i < 0 {
 		i = len(tabs)
 		tabs = append(tabs, doc)
 	} else {
+		if tabs[i].isPinned() {
+			doc.pinned.Set(true)
+			doc.preview.Set(false)
+		}
 		tabs[i] = doc
 	}
 	g.tabs.Set(tabs)
@@ -175,13 +183,14 @@ func (a *app) addTab(doc *document, line, col int, preview bool, replace *docume
 func (a *app) activate(g *editorGroup, index, line, col int) {
 	a.selectGroup(g)
 	d := g.tabs.Peek()[index]
-	if d.diff == nil {
+	if d.diff == nil && !d.isUntitled() {
 		a.history.remember(d.path, false)
 	}
 	same := g.index.Peek() == index
 	g.index.Set(index)
 	if d.edit != nil && line > 0 {
 		d.edit.GoTo(editor.Pos{Line: line - 1, Col: max(0, col-1)})
+		a.nav.record(locationOf(g, d), true)
 	}
 	if same && d.edit != nil && !d.rendered.Peek() {
 		g.editor.Focus()
@@ -223,6 +232,8 @@ type fileOpen struct {
 	pos       filePosition
 	temporary bool
 	render    bool
+	// History may restore the file to a different group or tab position.
+	loaded func(*document)
 }
 
 func (a *app) showFile(path string, opt fileOpen) {
@@ -289,6 +300,10 @@ func (a *app) initTextDocument(doc, old *document) {
 }
 
 func (a *app) readDocument(path string, opt fileOpen, enc textfile.Encoding, old *document) {
+	if a.files.savingTo != "" && pathutil.Same(path, a.files.savingTo) {
+		ui.Current().Toast(loc.SavingBusy())
+		return
+	}
 	preferred := a.preferredEncoding()
 	var version uint64
 	var ending string
@@ -323,10 +338,17 @@ func (a *app) readDocument(path string, opt fileOpen, enc textfile.Encoding, old
 		}
 		if err != nil {
 			ui.Current().Toast(err.Error())
+			if opt.loaded != nil {
+				opt.loaded(nil)
+			}
 			return
 		}
 		if doc.image != nil {
-			a.addTab(doc, 0, 0, opt.temporary, nil)
+			if opt.loaded != nil {
+				opt.loaded(doc)
+			} else {
+				a.addTab(doc, 0, 0, opt.temporary, nil)
+			}
 			return
 		}
 		if old != nil {
@@ -340,12 +362,16 @@ func (a *app) readDocument(path string, opt fileOpen, enc textfile.Encoding, old
 		}
 		a.initTextDocument(doc, old)
 		doc.rendered.Set(opt.render)
-		a.addTab(doc, opt.pos.line, opt.pos.column(doc.edit.Buffer), opt.temporary, old)
+		if opt.loaded != nil {
+			opt.loaded(doc)
+		} else {
+			a.addTab(doc, opt.pos.line, opt.pos.column(doc.edit.Buffer), opt.temporary, old)
+		}
 	})
 }
 
 func (d *document) canSave() bool {
-	return d.edit != nil && !d.saving.Get() && (d.preview.Get() || d.dirty())
+	return d.canSaveAs() && (d.isUntitled() || d.preview.Get() || d.dirty())
 }
 
 func (a *app) saveCurrent() {
@@ -353,7 +379,7 @@ func (a *app) saveCurrent() {
 	if d == nil || !d.canSave() {
 		return
 	}
-	if !d.modified() {
+	if !d.isUntitled() && !d.modified() {
 		// Saving a clean preview only keeps the tab open.
 		d.preview.Set(false)
 		return
@@ -361,87 +387,60 @@ func (a *app) saveCurrent() {
 	a.save(d, nil)
 }
 
-// The disk writer sees a consistent snapshot. Edits made during a slow save
-// remain dirty and cannot be discarded by a pending close.
 func (a *app) save(d *document, done func()) {
 	a.saveEncoded(d, d.encoding.Peek(), done)
 }
 
 func (a *app) saveEncoded(d *document, enc textfile.Encoding, done func()) {
+	if !d.canSaveAs() {
+		return
+	}
+	if d.isUntitled() {
+		a.saveAs(d, enc, done)
+		return
+	}
 	if pathInside(d.path, a.files.moving) {
 		ui.Current().Toast(loc.FilesSaveBusy())
 		return
 	}
-	if d.saving.Peek() {
-		return
-	}
-	d.saving.Set(true)
-	snap := d.edit.Buffer.Snapshot()
-	c := ui.Current()
-	go func() {
-		err := d.file.SaveAs(snap, enc)
-		c.Post(func() {
-			d.saving.Set(false)
-			if err != nil {
-				c.AddToast(ui.Toast{Title: loc.FilesSaveFailed(d.title()), Description: err.Error(), Type: "error"})
-				return
-			}
-			d.preview.Set(false)
-			d.encoding.Set(enc)
-			if filepath.Base(d.path) == ".gitignore" {
-				a.scm.rescan()
-			}
-			a.reloadContents()
-			if d.edit.Buffer.Version() != snap.Version() {
-				d.diverged = true
-				c.Toast(loc.FilesChangedDuringSave())
-				return
-			}
-			d.diverged = false
-			d.edit.Buffer.MarkSaved()
-			if done != nil {
-				done()
-			}
-		})
-	}()
+	a.writeDocument(d, enc, "", done)
 }
 
 func (a *app) closeCurrent() {
 	if d := a.current(); d != nil {
-		a.closeTab(d)
+		if !d.isPinned() {
+			a.closeTab(d)
+		}
 	} else if a.win != nil {
 		a.win.Close()
 	}
 }
 
 func (a *app) closeTab(d *document) {
-	closeView := func() {
-		a.stopLoad()
-		if g, i := a.tabs.locate(d); g != nil {
-			g.remove(i)
-			a.tabs.closeEmpty(g)
-		}
-	}
-	if d.edit != nil && len(a.tabs.viewsOf(d)) > 1 {
-		closeView()
-		return
-	}
-	a.guard(d, closeView)
+	a.closeViews([]*document{d})
 }
 
 // A nil target protects the whole workspace, including any tabs edited
 // while a previously confirmed save was still in progress.
 func (a *app) guard(target *document, proceed func()) {
+	var targets []*document
+	if target != nil {
+		targets = []*document{target}
+	}
+	a.guardMany(targets, proceed)
+}
+
+func (a *app) guardMany(targets []*document, proceed func()) {
 	if a.confirm.Peek() {
 		return
 	}
-	docs := a.tabs.Peek()
-	if target != nil {
-		docs = []*document{target}
+	docs := targets
+	if docs == nil {
+		docs = a.tabs.Peek()
 	}
 	var dirty []*document
 	for _, d := range docs {
-		if d.edit == nil {
+		if d.edit == nil || targets != nil && a.currentViewOf(d) == nil {
 			continue
 		}
 		if d.saving.Peek() {
@@ -458,7 +457,7 @@ func (a *app) guard(target *document, proceed func()) {
 	}
 	a.stopLoad()
 	a.pending = dirty
-	a.pendingTab = target
+	a.pendingGuard = targets
 	a.proceed = proceed
 	if len(dirty) == 1 {
 		a.question.Set(loc.FilesUnsavedOne(dirty[0].title()))
@@ -472,7 +471,7 @@ func (a *app) confirmation() {
 	ui.Watch(a.confirm.Get, func(open, _ bool) {
 		if !open {
 			a.pending = nil
-			a.pendingTab = nil
+			a.pendingGuard = nil
 			a.proceed = nil
 		}
 	})
@@ -480,18 +479,8 @@ func (a *app) confirmation() {
 		ui.AlertButton{Label: loc.FilesDontSave(), Destructive: true, OnClick: func() { a.proceed() }},
 		ui.AlertButton{Label: loc.Cancel()},
 		ui.AlertButton{Label: loc.Save(), OnClick: func() {
-			pending, target, proceed := a.pending, a.pendingTab, a.proceed
-			var next func()
-			next = func() {
-				for _, d := range pending {
-					if d.modified() {
-						a.save(d, next)
-						return
-					}
-				}
-				a.guard(target, proceed)
-			}
-			next()
+			targets, proceed := a.pendingGuard, a.proceed
+			a.saveDocuments(a.pending, func() { a.guardMany(targets, proceed) })
 		}})
 }
 
@@ -500,6 +489,7 @@ func (a *app) confirmation() {
 func (a *app) copyView(source *document) *document {
 	view := *source
 	view.preview = ui.NewSignal(false)
+	view.pinned = ui.NewSignal(false)
 	switch {
 	case source.edit != nil:
 		a.restoreTextView(&view, source)

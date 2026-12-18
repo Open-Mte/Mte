@@ -21,13 +21,13 @@ func TestDesktopMenus(t *testing.T) {
 			}
 			menus := a.menu(tc.goos).Items()
 			if tc.goos == "darwin" {
-				if len(menus) != 6 || menus[0].Role != mygo.RoleAppMenu || menus[5].Role != mygo.RoleWindowMenu {
+				if len(menus) != 7 || menus[0].Role != mygo.RoleAppMenu || menus[6].Role != mygo.RoleWindowMenu {
 					t.Fatal("missing standard macOS menus")
 				}
-				menus = menus[1:5]
+				menus = menus[1:6]
 			}
-			if len(menus) != 4 || menus[0].Label != "文件" || menus[1].Role != mygo.RoleEditMenu || menus[2].Label != "查看" || menus[3].Label != "终端" {
-				t.Fatal("expected File, Edit, View and Terminal menus")
+			if len(menus) != 5 || menus[0].Label != "文件" || menus[1].Role != mygo.RoleEditMenu || menus[2].Label != "查看" || menus[3].Label != "转到" || menus[4].Label != "终端" {
+				t.Fatal("expected File, Edit, View, Go and Terminal menus")
 			}
 			files := menus[0].Submenu
 			if !slices.ContainsFunc(files, func(it *mygo.MenuItem) bool {
@@ -44,7 +44,7 @@ func TestDesktopMenus(t *testing.T) {
 				label, acc string
 			}{
 				{menus[2], "终端", "Ctrl+`"},
-				{menus[3], "新建终端", "Ctrl+Shift+`"},
+				{menus[4], "新建终端", "Ctrl+Shift+`"},
 			} {
 				if !slices.ContainsFunc(action.menu.Submenu, func(it *mygo.MenuItem) bool {
 					return it.Label == action.label && it.Accelerator == action.acc && it.Click != nil

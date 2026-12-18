@@ -2578,13 +2578,13 @@ func (msgs Messages) FilesEncodeFailed(encoding string) string {
 	return Catalog.Format(msgs.locale, "filesEncodeFailed", map[string]any{"encoding": encoding})
 }
 
-// FilesChangedOnDisk says "磁盘上的文件已更改，请重新打开文件后再编辑"
+// FilesChangedOnDisk says "磁盘上的文件已更改，请先比较两份内容。"
 // in the language the app shows.
 func FilesChangedOnDisk() string {
 	return Catalog.Say("filesChangedOnDisk", nil)
 }
 
-// FilesChangedOnDisk says "磁盘上的文件已更改，请重新打开文件后再编辑"
+// FilesChangedOnDisk says "磁盘上的文件已更改，请先比较两份内容。"
 // in the language of msgs.
 func (msgs Messages) FilesChangedOnDisk() string {
 	return Catalog.Format(msgs.locale, "filesChangedOnDisk", nil)
@@ -8084,4 +8084,376 @@ func ExcludeWorkspaceOverrides() string {
 // in the language of msgs.
 func (msgs Messages) ExcludeWorkspaceOverrides() string {
 	return Catalog.Format(msgs.locale, "excludeWorkspaceOverrides", nil)
+}
+
+// NewUntitled says "新建文本文件"
+// in the language the app shows.
+func NewUntitled() string {
+	return Catalog.Say("newUntitled", nil)
+}
+
+// NewUntitled says "新建文本文件"
+// in the language of msgs.
+func (msgs Messages) NewUntitled() string {
+	return Catalog.Format(msgs.locale, "newUntitled", nil)
+}
+
+// SaveAs says "另存为…"
+// in the language the app shows.
+func SaveAs() string {
+	return Catalog.Say("saveAs", nil)
+}
+
+// SaveAs says "另存为…"
+// in the language of msgs.
+func (msgs Messages) SaveAs() string {
+	return Catalog.Format(msgs.locale, "saveAs", nil)
+}
+
+// SaveAll says "全部保存"
+// in the language the app shows.
+func SaveAll() string {
+	return Catalog.Say("saveAll", nil)
+}
+
+// SaveAll says "全部保存"
+// in the language of msgs.
+func (msgs Messages) SaveAll() string {
+	return Catalog.Format(msgs.locale, "saveAll", nil)
+}
+
+// UntitledName says "未命名-{number}"
+// in the language the app shows.
+func UntitledName(number string) string {
+	return Catalog.Say("untitledName", map[string]any{"number": number})
+}
+
+// UntitledName says "未命名-{number}"
+// in the language of msgs.
+func (msgs Messages) UntitledName(number string) string {
+	return Catalog.Format(msgs.locale, "untitledName", map[string]any{"number": number})
+}
+
+// SaveTargetOpen says "“{name}”已在编辑器中打开。请先关闭该文件或选择其他名称。"
+// in the language the app shows.
+func SaveTargetOpen(name string) string {
+	return Catalog.Say("saveTargetOpen", map[string]any{"name": name})
+}
+
+// SaveTargetOpen says "“{name}”已在编辑器中打开。请先关闭该文件或选择其他名称。"
+// in the language of msgs.
+func (msgs Messages) SaveTargetOpen(name string) string {
+	return Catalog.Format(msgs.locale, "saveTargetOpen", map[string]any{"name": name})
+}
+
+// GoBack says "后退"
+// in the language the app shows.
+func GoBack() string {
+	return Catalog.Say("goBack", nil)
+}
+
+// GoBack says "后退"
+// in the language of msgs.
+func (msgs Messages) GoBack() string {
+	return Catalog.Format(msgs.locale, "goBack", nil)
+}
+
+// GoForward says "前进"
+// in the language the app shows.
+func GoForward() string {
+	return Catalog.Say("goForward", nil)
+}
+
+// GoForward says "前进"
+// in the language of msgs.
+func (msgs Messages) GoForward() string {
+	return Catalog.Format(msgs.locale, "goForward", nil)
+}
+
+// GoLastEdit says "转到上次编辑位置"
+// in the language the app shows.
+func GoLastEdit() string {
+	return Catalog.Say("goLastEdit", nil)
+}
+
+// GoLastEdit says "转到上次编辑位置"
+// in the language of msgs.
+func (msgs Messages) GoLastEdit() string {
+	return Catalog.Format(msgs.locale, "goLastEdit", nil)
+}
+
+// PinTab says "固定标签页"
+// in the language the app shows.
+func PinTab() string {
+	return Catalog.Say("pinTab", nil)
+}
+
+// PinTab says "固定标签页"
+// in the language of msgs.
+func (msgs Messages) PinTab() string {
+	return Catalog.Format(msgs.locale, "pinTab", nil)
+}
+
+// UnpinTab says "取消固定标签页"
+// in the language the app shows.
+func UnpinTab() string {
+	return Catalog.Say("unpinTab", nil)
+}
+
+// UnpinTab says "取消固定标签页"
+// in the language of msgs.
+func (msgs Messages) UnpinTab() string {
+	return Catalog.Format(msgs.locale, "unpinTab", nil)
+}
+
+// CloseOthers says "关闭其他标签页"
+// in the language the app shows.
+func CloseOthers() string {
+	return Catalog.Say("closeOthers", nil)
+}
+
+// CloseOthers says "关闭其他标签页"
+// in the language of msgs.
+func (msgs Messages) CloseOthers() string {
+	return Catalog.Format(msgs.locale, "closeOthers", nil)
+}
+
+// CloseRight says "关闭右侧标签页"
+// in the language the app shows.
+func CloseRight() string {
+	return Catalog.Say("closeRight", nil)
+}
+
+// CloseRight says "关闭右侧标签页"
+// in the language of msgs.
+func (msgs Messages) CloseRight() string {
+	return Catalog.Format(msgs.locale, "closeRight", nil)
+}
+
+// ReopenClosed says "重新打开已关闭的编辑器"
+// in the language the app shows.
+func ReopenClosed() string {
+	return Catalog.Say("reopenClosed", nil)
+}
+
+// ReopenClosed says "重新打开已关闭的编辑器"
+// in the language of msgs.
+func (msgs Messages) ReopenClosed() string {
+	return Catalog.Format(msgs.locale, "reopenClosed", nil)
+}
+
+// AutoSave says "自动保存"
+// in the language the app shows.
+func AutoSave() string {
+	return Catalog.Say("autoSave", nil)
+}
+
+// AutoSave says "自动保存"
+// in the language of msgs.
+func (msgs Messages) AutoSave() string {
+	return Catalog.Format(msgs.locale, "autoSave", nil)
+}
+
+// AutoSaveDescription says "选择何时自动保存已命名的文件。未命名草稿需要手动保存。"
+// in the language the app shows.
+func AutoSaveDescription() string {
+	return Catalog.Say("autoSaveDescription", nil)
+}
+
+// AutoSaveDescription says "选择何时自动保存已命名的文件。未命名草稿需要手动保存。"
+// in the language of msgs.
+func (msgs Messages) AutoSaveDescription() string {
+	return Catalog.Format(msgs.locale, "autoSaveDescription", nil)
+}
+
+// AutoSaveDelay says "自动保存延迟"
+// in the language the app shows.
+func AutoSaveDelay() string {
+	return Catalog.Say("autoSaveDelay", nil)
+}
+
+// AutoSaveDelay says "自动保存延迟"
+// in the language of msgs.
+func (msgs Messages) AutoSaveDelay() string {
+	return Catalog.Format(msgs.locale, "autoSaveDelay", nil)
+}
+
+// AutoSaveDelayDescription says "选择“延迟后保存”时，最后一次编辑后等待的毫秒数。"
+// in the language the app shows.
+func AutoSaveDelayDescription() string {
+	return Catalog.Say("autoSaveDelayDescription", nil)
+}
+
+// AutoSaveDelayDescription says "选择“延迟后保存”时，最后一次编辑后等待的毫秒数。"
+// in the language of msgs.
+func (msgs Messages) AutoSaveDelayDescription() string {
+	return Catalog.Format(msgs.locale, "autoSaveDelayDescription", nil)
+}
+
+// AutoSaveOff says "关闭"
+// in the language the app shows.
+func AutoSaveOff() string {
+	return Catalog.Say("autoSaveOff", nil)
+}
+
+// AutoSaveOff says "关闭"
+// in the language of msgs.
+func (msgs Messages) AutoSaveOff() string {
+	return Catalog.Format(msgs.locale, "autoSaveOff", nil)
+}
+
+// AutoSaveAfterDelay says "延迟后保存"
+// in the language the app shows.
+func AutoSaveAfterDelay() string {
+	return Catalog.Say("autoSaveAfterDelay", nil)
+}
+
+// AutoSaveAfterDelay says "延迟后保存"
+// in the language of msgs.
+func (msgs Messages) AutoSaveAfterDelay() string {
+	return Catalog.Format(msgs.locale, "autoSaveAfterDelay", nil)
+}
+
+// AutoSaveOnFocusChange says "编辑器失去焦点时保存"
+// in the language the app shows.
+func AutoSaveOnFocusChange() string {
+	return Catalog.Say("autoSaveOnFocusChange", nil)
+}
+
+// AutoSaveOnFocusChange says "编辑器失去焦点时保存"
+// in the language of msgs.
+func (msgs Messages) AutoSaveOnFocusChange() string {
+	return Catalog.Format(msgs.locale, "autoSaveOnFocusChange", nil)
+}
+
+// AutoSaveOnWindowChange says "窗口失去焦点时保存"
+// in the language the app shows.
+func AutoSaveOnWindowChange() string {
+	return Catalog.Say("autoSaveOnWindowChange", nil)
+}
+
+// AutoSaveOnWindowChange says "窗口失去焦点时保存"
+// in the language of msgs.
+func (msgs Messages) AutoSaveOnWindowChange() string {
+	return Catalog.Format(msgs.locale, "autoSaveOnWindowChange", nil)
+}
+
+// DiskChange says "“{name}”已在外部更改"
+// in the language the app shows.
+func DiskChange(name string) string {
+	return Catalog.Say("diskChange", map[string]any{"name": name})
+}
+
+// DiskChange says "“{name}”已在外部更改"
+// in the language of msgs.
+func (msgs Messages) DiskChange(name string) string {
+	return Catalog.Format(msgs.locale, "diskChange", map[string]any{"name": name})
+}
+
+// DiskConflict says "文件在磁盘上有新版本。请比较两份内容后再保存。"
+// in the language the app shows.
+func DiskConflict() string {
+	return Catalog.Say("diskConflict", nil)
+}
+
+// DiskConflict says "文件在磁盘上有新版本。请比较两份内容后再保存。"
+// in the language of msgs.
+func (msgs Messages) DiskConflict() string {
+	return Catalog.Format(msgs.locale, "diskConflict", nil)
+}
+
+// DiskMissing says "文件已从磁盘移除。编辑器仍保留原内容，请另存为。"
+// in the language the app shows.
+func DiskMissing() string {
+	return Catalog.Say("diskMissing", nil)
+}
+
+// DiskMissing says "文件已从磁盘移除。编辑器仍保留原内容，请另存为。"
+// in the language of msgs.
+func (msgs Messages) DiskMissing() string {
+	return Catalog.Format(msgs.locale, "diskMissing", nil)
+}
+
+// DiskCompare says "比较"
+// in the language the app shows.
+func DiskCompare() string {
+	return Catalog.Say("diskCompare", nil)
+}
+
+// DiskCompare says "比较"
+// in the language of msgs.
+func (msgs Messages) DiskCompare() string {
+	return Catalog.Format(msgs.locale, "diskCompare", nil)
+}
+
+// DiskVersion says "磁盘版本"
+// in the language the app shows.
+func DiskVersion() string {
+	return Catalog.Say("diskVersion", nil)
+}
+
+// DiskVersion says "磁盘版本"
+// in the language of msgs.
+func (msgs Messages) DiskVersion() string {
+	return Catalog.Format(msgs.locale, "diskVersion", nil)
+}
+
+// DiskLocal says "编辑器中的更改"
+// in the language the app shows.
+func DiskLocal() string {
+	return Catalog.Say("diskLocal", nil)
+}
+
+// DiskLocal says "编辑器中的更改"
+// in the language of msgs.
+func (msgs Messages) DiskLocal() string {
+	return Catalog.Format(msgs.locale, "diskLocal", nil)
+}
+
+// DiskUseVersion says "放弃更改并重新加载"
+// in the language the app shows.
+func DiskUseVersion() string {
+	return Catalog.Say("diskUseVersion", nil)
+}
+
+// DiskUseVersion says "放弃更改并重新加载"
+// in the language of msgs.
+func (msgs Messages) DiskUseVersion() string {
+	return Catalog.Format(msgs.locale, "diskUseVersion", nil)
+}
+
+// DiskOverwrite says "覆盖磁盘文件"
+// in the language the app shows.
+func DiskOverwrite() string {
+	return Catalog.Say("diskOverwrite", nil)
+}
+
+// DiskOverwrite says "覆盖磁盘文件"
+// in the language of msgs.
+func (msgs Messages) DiskOverwrite() string {
+	return Catalog.Format(msgs.locale, "diskOverwrite", nil)
+}
+
+// DiskStale says "文件再次发生变化，请重新比较。"
+// in the language the app shows.
+func DiskStale() string {
+	return Catalog.Say("diskStale", nil)
+}
+
+// DiskStale says "文件再次发生变化，请重新比较。"
+// in the language of msgs.
+func (msgs Messages) DiskStale() string {
+	return Catalog.Format(msgs.locale, "diskStale", nil)
+}
+
+// DiskSaveCopy says "另存为…"
+// in the language the app shows.
+func DiskSaveCopy() string {
+	return Catalog.Say("diskSaveCopy", nil)
+}
+
+// DiskSaveCopy says "另存为…"
+// in the language of msgs.
+func (msgs Messages) DiskSaveCopy() string {
+	return Catalog.Format(msgs.locale, "diskSaveCopy", nil)
 }

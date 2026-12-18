@@ -78,7 +78,7 @@ func (a *app) gitCommands(cmds *commandList, d *document) {
 		cmds.add("Git", loc.GitCommit(), "commit", a.keys.text("git.commit"), a.commit)
 	}
 	// A historical path can also name an unrelated change on disk.
-	if d == nil || d.commit != nil {
+	if d == nil || d.commit != nil || d.isUntitled() {
 		return
 	}
 	// A single file can have both staged and unstaged changes. Actions in a
