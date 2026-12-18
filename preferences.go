@@ -24,8 +24,13 @@ const (
 	tabSize              = "editor.tabSize"
 	fontSize             = "editor.fontSize"
 	wordWrap             = "editor.wordWrap"
+	wordSuggestions      = "editor.wordBasedSuggestions"
+	keywordSuggestions   = "editor.suggest.showKeywords"
+	snippetSuggestions   = "editor.suggest.showSnippets"
+	snippetTemplates     = settings.Snippets
 	breadcrumbsEnabled   = "breadcrumbs.enabled"
 	outlineEnabled       = "outline.enabled"
+	sameNameEnabled      = "editor.findSameName"
 	terminalLinksEnabled = "terminal.integrated.enableFileLinks"
 	minimapEnabled       = "editor.minimap.enabled"
 	minimapSide          = "editor.minimap.side"
@@ -58,7 +63,7 @@ type preference struct {
 	name        func(loc.Messages) string
 	description func() string
 	initial     string
-	options     []string // nil for checkboxes and the pattern list
+	options     []string // nil for checkboxes and structured settings
 }
 
 var preferences = []preference{
@@ -71,6 +76,11 @@ var preferences = []preference{
 	{indentMode, editorSettings, loc.Messages.InsertSpaces, loc.InsertSpacesDescription, "auto", []string{"auto", "spaces", "tabs"}},
 	{tabSize, editorSettings, loc.Messages.TabSize, loc.TabSizeDescription, "auto", []string{"auto", "1", "2", "3", "4", "5", "6", "7", "8"}},
 	{lineNumbers, editorSettings, loc.Messages.LineNumbers, loc.LineNumbersDescription, "on", []string{"on", "relative", "off"}},
+	{wordSuggestions, editorSettings, loc.Messages.WordSuggestions, loc.WordSuggestionsDescription, "true", nil},
+	{keywordSuggestions, editorSettings, loc.Messages.KeywordSuggestions, loc.KeywordSuggestionsDescription, "true", nil},
+	{snippetSuggestions, editorSettings, loc.Messages.SnippetSuggestions, loc.SnippetSuggestionsDescription, "true", nil},
+	{snippetTemplates, editorSettings, loc.Messages.SnippetTemplates, loc.SnippetTemplatesDescription, "", nil},
+	{sameNameEnabled, editorSettings, loc.Messages.FindSameName, loc.SameNameDescription, "true", nil},
 	{filesExclude, fileSettings, loc.Messages.FilesExclude, loc.FilesExcludeDescription, "", nil},
 	{autoSave, fileSettings, loc.Messages.AutoSave, loc.AutoSaveDescription, "off", []string{"off", "afterDelay", "onFocusChange", "onWindowChange"}},
 	{autoSaveDelay, fileSettings, loc.Messages.AutoSaveDelay, loc.AutoSaveDelayDescription, "1000", []string{"100", "250", "500", "750", "1000", "1500", "2000", "3000", "5000", "10000"}},
@@ -175,8 +185,8 @@ func (p *preferenceState) load(scope int, root string) {
 	}
 	// Ignore unknown values without changing the user's configuration file.
 	for _, def := range preferences {
-		if def.key == filesExclude {
-			continue // Store.Load validates the pattern object.
+		if def.key == filesExclude || def.key == snippetTemplates {
+			continue // Structured settings have their own editors.
 		}
 		if x, ok := v[def.key]; ok {
 			valid := slices.Contains(def.options, x)

@@ -442,6 +442,30 @@ func (msgs Messages) CmdGoToDefinition() string {
 	return Catalog.Format(msgs.locale, "cmdGoToDefinition", nil)
 }
 
+// FindSameName says "查找同名符号"
+// in the language the app shows.
+func FindSameName() string {
+	return Catalog.Say("findSameName", nil)
+}
+
+// FindSameName says "查找同名符号"
+// in the language of msgs.
+func (msgs Messages) FindSameName() string {
+	return Catalog.Format(msgs.locale, "findSameName", nil)
+}
+
+// SelectSymbol says "请将光标放在符号名上，或选中符号名。"
+// in the language the app shows.
+func SelectSymbol() string {
+	return Catalog.Say("selectSymbol", nil)
+}
+
+// SelectSymbol says "请将光标放在符号名上，或选中符号名。"
+// in the language of msgs.
+func (msgs Messages) SelectSymbol() string {
+	return Catalog.Format(msgs.locale, "selectSymbol", nil)
+}
+
 // FileOutline says "文件大纲"
 // in the language the app shows.
 func FileOutline() string {
@@ -464,6 +488,78 @@ func OutlineTooLarge() string {
 // in the language of msgs.
 func (msgs Messages) OutlineTooLarge() string {
 	return Catalog.Format(msgs.locale, "outlineTooLarge", nil)
+}
+
+// WordSuggestions says "单词补全"
+// in the language the app shows.
+func WordSuggestions() string {
+	return Catalog.Say("wordSuggestions", nil)
+}
+
+// WordSuggestions says "单词补全"
+// in the language of msgs.
+func (msgs Messages) WordSuggestions() string {
+	return Catalog.Format(msgs.locale, "wordSuggestions", nil)
+}
+
+// WordSuggestionsDescription says "从当前文档中提取单词作为补全建议。"
+// in the language the app shows.
+func WordSuggestionsDescription() string {
+	return Catalog.Say("wordSuggestionsDescription", nil)
+}
+
+// WordSuggestionsDescription says "从当前文档中提取单词作为补全建议。"
+// in the language of msgs.
+func (msgs Messages) WordSuggestionsDescription() string {
+	return Catalog.Format(msgs.locale, "wordSuggestionsDescription", nil)
+}
+
+// KeywordSuggestions says "关键字补全"
+// in the language the app shows.
+func KeywordSuggestions() string {
+	return Catalog.Say("keywordSuggestions", nil)
+}
+
+// KeywordSuggestions says "关键字补全"
+// in the language of msgs.
+func (msgs Messages) KeywordSuggestions() string {
+	return Catalog.Format(msgs.locale, "keywordSuggestions", nil)
+}
+
+// KeywordSuggestionsDescription says "根据当前语言模式提供关键字。"
+// in the language the app shows.
+func KeywordSuggestionsDescription() string {
+	return Catalog.Say("keywordSuggestionsDescription", nil)
+}
+
+// KeywordSuggestionsDescription says "根据当前语言模式提供关键字。"
+// in the language of msgs.
+func (msgs Messages) KeywordSuggestionsDescription() string {
+	return Catalog.Format(msgs.locale, "keywordSuggestionsDescription", nil)
+}
+
+// SnippetSuggestions says "代码片段补全"
+// in the language the app shows.
+func SnippetSuggestions() string {
+	return Catalog.Say("snippetSuggestions", nil)
+}
+
+// SnippetSuggestions says "代码片段补全"
+// in the language of msgs.
+func (msgs Messages) SnippetSuggestions() string {
+	return Catalog.Format(msgs.locale, "snippetSuggestions", nil)
+}
+
+// SnippetSuggestionsDescription says "在补全列表中显示内置和自定义代码片段。"
+// in the language the app shows.
+func SnippetSuggestionsDescription() string {
+	return Catalog.Say("snippetSuggestionsDescription", nil)
+}
+
+// SnippetSuggestionsDescription says "在补全列表中显示内置和自定义代码片段。"
+// in the language of msgs.
+func (msgs Messages) SnippetSuggestionsDescription() string {
+	return Catalog.Format(msgs.locale, "snippetSuggestionsDescription", nil)
 }
 
 // Breadcrumbs says "面包屑"
@@ -502,6 +598,18 @@ func (msgs Messages) OutlineDescription() string {
 	return Catalog.Format(msgs.locale, "outlineDescription", nil)
 }
 
+// SameNameDescription says "查找工作区中与光标处名称完全相同的声明，区分大小写。"
+// in the language the app shows.
+func SameNameDescription() string {
+	return Catalog.Say("sameNameDescription", nil)
+}
+
+// SameNameDescription says "查找工作区中与光标处名称完全相同的声明，区分大小写。"
+// in the language of msgs.
+func (msgs Messages) SameNameDescription() string {
+	return Catalog.Format(msgs.locale, "sameNameDescription", nil)
+}
+
 // TerminalLinks says "终端文件链接"
 // in the language the app shows.
 func TerminalLinks() string {
@@ -524,6 +632,210 @@ func TerminalLinksDescription() string {
 // in the language of msgs.
 func (msgs Messages) TerminalLinksDescription() string {
 	return Catalog.Format(msgs.locale, "terminalLinksDescription", nil)
+}
+
+// ConfigureSnippets says "配置代码片段"
+// in the language the app shows.
+func ConfigureSnippets() string {
+	return Catalog.Say("configureSnippets", nil)
+}
+
+// ConfigureSnippets says "配置代码片段"
+// in the language of msgs.
+func (msgs Messages) ConfigureSnippets() string {
+	return Catalog.Format(msgs.locale, "configureSnippets", nil)
+}
+
+// InsertSnippet says "插入代码片段"
+// in the language the app shows.
+func InsertSnippet() string {
+	return Catalog.Say("insertSnippet", nil)
+}
+
+// InsertSnippet says "插入代码片段"
+// in the language of msgs.
+func (msgs Messages) InsertSnippet() string {
+	return Catalog.Format(msgs.locale, "insertSnippet", nil)
+}
+
+// SnippetTemplates says "自定义代码片段"
+// in the language the app shows.
+func SnippetTemplates() string {
+	return Catalog.Say("snippetTemplates", nil)
+}
+
+// SnippetTemplates says "自定义代码片段"
+// in the language of msgs.
+func (msgs Messages) SnippetTemplates() string {
+	return Catalog.Format(msgs.locale, "snippetTemplates", nil)
+}
+
+// SnippetTemplatesDescription says "输入前缀后选择片段。用 $1、$2 标记 Tab 跳转位置，$0 …"
+// in the language the app shows.
+func SnippetTemplatesDescription() string {
+	return Catalog.Say("snippetTemplatesDescription", nil)
+}
+
+// SnippetTemplatesDescription says "输入前缀后选择片段。用 $1、$2 标记 Tab 跳转位置，$0 …"
+// in the language of msgs.
+func (msgs Messages) SnippetTemplatesDescription() string {
+	return Catalog.Format(msgs.locale, "snippetTemplatesDescription", nil)
+}
+
+// SnippetPrefix says "片段前缀"
+// in the language the app shows.
+func SnippetPrefix() string {
+	return Catalog.Say("snippetPrefix", nil)
+}
+
+// SnippetPrefix says "片段前缀"
+// in the language of msgs.
+func (msgs Messages) SnippetPrefix() string {
+	return Catalog.Format(msgs.locale, "snippetPrefix", nil)
+}
+
+// SnippetBody says "片段内容"
+// in the language the app shows.
+func SnippetBody() string {
+	return Catalog.Say("snippetBody", nil)
+}
+
+// SnippetBody says "片段内容"
+// in the language of msgs.
+func (msgs Messages) SnippetBody() string {
+	return Catalog.Format(msgs.locale, "snippetBody", nil)
+}
+
+// SnippetAll says "所有语言"
+// in the language the app shows.
+func SnippetAll() string {
+	return Catalog.Say("snippetAll", nil)
+}
+
+// SnippetAll says "所有语言"
+// in the language of msgs.
+func (msgs Messages) SnippetAll() string {
+	return Catalog.Format(msgs.locale, "snippetAll", nil)
+}
+
+// SnippetAdd says "添加代码片段"
+// in the language the app shows.
+func SnippetAdd() string {
+	return Catalog.Say("snippetAdd", nil)
+}
+
+// SnippetAdd says "添加代码片段"
+// in the language of msgs.
+func (msgs Messages) SnippetAdd() string {
+	return Catalog.Format(msgs.locale, "snippetAdd", nil)
+}
+
+// SnippetEdit says "编辑代码片段 {name}"
+// in the language the app shows.
+func SnippetEdit(name string) string {
+	return Catalog.Say("snippetEdit", map[string]any{"name": name})
+}
+
+// SnippetEdit says "编辑代码片段 {name}"
+// in the language of msgs.
+func (msgs Messages) SnippetEdit(name string) string {
+	return Catalog.Format(msgs.locale, "snippetEdit", map[string]any{"name": name})
+}
+
+// SnippetRemove says "删除代码片段 {name}"
+// in the language the app shows.
+func SnippetRemove(name string) string {
+	return Catalog.Say("snippetRemove", map[string]any{"name": name})
+}
+
+// SnippetRemove says "删除代码片段 {name}"
+// in the language of msgs.
+func (msgs Messages) SnippetRemove(name string) string {
+	return Catalog.Format(msgs.locale, "snippetRemove", map[string]any{"name": name})
+}
+
+// SnippetDuplicate says "此语言已有相同前缀的片段。"
+// in the language the app shows.
+func SnippetDuplicate() string {
+	return Catalog.Say("snippetDuplicate", nil)
+}
+
+// SnippetDuplicate says "此语言已有相同前缀的片段。"
+// in the language of msgs.
+func (msgs Messages) SnippetDuplicate() string {
+	return Catalog.Format(msgs.locale, "snippetDuplicate", nil)
+}
+
+// SnippetBadPrefix says "请输入不含空格的前缀。"
+// in the language the app shows.
+func SnippetBadPrefix() string {
+	return Catalog.Say("snippetBadPrefix", nil)
+}
+
+// SnippetBadPrefix says "请输入不含空格的前缀。"
+// in the language of msgs.
+func (msgs Messages) SnippetBadPrefix() string {
+	return Catalog.Format(msgs.locale, "snippetBadPrefix", nil)
+}
+
+// SnippetBadBody says "请输入有效的模板，例如 print($1)$0。"
+// in the language the app shows.
+func SnippetBadBody() string {
+	return Catalog.Say("snippetBadBody", nil)
+}
+
+// SnippetBadBody says "请输入有效的模板，例如 print($1)$0。"
+// in the language of msgs.
+func (msgs Messages) SnippetBadBody() string {
+	return Catalog.Format(msgs.locale, "snippetBadBody", nil)
+}
+
+// SnippetInvalid says "无法读取自定义代码片段，请检查设置中的 editor.snippets。"
+// in the language the app shows.
+func SnippetInvalid() string {
+	return Catalog.Say("snippetInvalid", nil)
+}
+
+// SnippetInvalid says "无法读取自定义代码片段，请检查设置中的 editor.snippets。"
+// in the language of msgs.
+func (msgs Messages) SnippetInvalid() string {
+	return Catalog.Format(msgs.locale, "snippetInvalid", nil)
+}
+
+// Snippet says "代码片段"
+// in the language the app shows.
+func Snippet() string {
+	return Catalog.Say("snippet", nil)
+}
+
+// Snippet says "代码片段"
+// in the language of msgs.
+func (msgs Messages) Snippet() string {
+	return Catalog.Format(msgs.locale, "snippet", nil)
+}
+
+// CompletionWord says "文档单词"
+// in the language the app shows.
+func CompletionWord() string {
+	return Catalog.Say("completionWord", nil)
+}
+
+// CompletionWord says "文档单词"
+// in the language of msgs.
+func (msgs Messages) CompletionWord() string {
+	return Catalog.Format(msgs.locale, "completionWord", nil)
+}
+
+// CompletionKeyword says "关键字"
+// in the language the app shows.
+func CompletionKeyword() string {
+	return Catalog.Say("completionKeyword", nil)
+}
+
+// CompletionKeyword says "关键字"
+// in the language of msgs.
+func (msgs Messages) CompletionKeyword() string {
+	return Catalog.Format(msgs.locale, "completionKeyword", nil)
 }
 
 // CmdShowCompletions says "触发建议"

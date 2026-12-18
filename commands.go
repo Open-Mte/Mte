@@ -30,6 +30,7 @@ func (a *app) availableCommands() commandList {
 	d := a.current()
 	cmds.add(loc.CmdPreferences(), loc.CmdSettings(), "settings preferences", a.keys.text("workbench.settings"), a.openSettings)
 	cmds.add(loc.CmdPreferences(), loc.KeyboardShortcuts(), "keyboard shortcuts keybindings", a.keys.text("workbench.keys"), a.openKeybindings)
+	cmds.add(loc.CmdPreferences(), loc.ConfigureSnippets(), "Configure Snippets 自定义代码片段", "", a.configureSnippets)
 	cmds.add(loc.CmdPreferences(), loc.ColorTheme(), "color theme 切换主题", "", func() { a.openSettingsAt(colorTheme) })
 	cmds.add(loc.File(), loc.OpenFileMenu(), "open file", a.keys.text("workbench.openFile"), func() { a.choosePath(false) })
 	cmds.add(loc.File(), loc.OpenFolderMenu(), "open folder workspace 打开工作区", a.keys.text("workbench.openFolder"), func() { a.choosePath(true) })
@@ -80,6 +81,7 @@ func (a *app) documentCommands(cmds *commandList, d *document) {
 	}
 
 	cmds.add(loc.CmdEditor(), loc.StatusIndent(), "indentation 更改缩进", "", func() { a.pickIndent(d) })
+	cmds.add(loc.CmdEditor(), loc.InsertSnippet(), "Insert Snippet 插入代码片段", "", func() { a.pickSnippet(d) })
 	if !d.saving.Get() {
 		cmds.add(loc.File(), loc.CmdChangeEncoding(), "选择编码 change file encoding", "", func() { a.encodingAction(d) })
 		cmds.add(loc.File(), loc.CmdChangeEnding(), "选择换行符 change end of line sequence eol crlf", "", func() { a.pickEnding(d) })

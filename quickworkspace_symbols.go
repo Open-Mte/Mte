@@ -25,9 +25,9 @@ type workspaceSymbolIndex struct {
 	err  error
 }
 
-// Scan once while # is open. Publish immutable prefixes so a large workspace
-// is navigable before the walk finishes. Typing only filters the index.
-func (a *app) workspaceSymbols(root string) *ui.Signal[*workspaceSymbolIndex] {
+// Publish immutable prefixes so a large workspace is navigable before the
+// walk finishes. Exact lookups keep only the matching declarations.
+func (a *app) workspaceSymbols(root, exact string) *ui.Signal[*workspaceSymbolIndex] {
 	c := ui.Current()
 	index := ui.NewSignal[*workspaceSymbolIndex](nil)
 	type source struct {
@@ -61,7 +61,7 @@ func (a *app) workspaceSymbols(root string) *ui.Signal[*workspaceSymbolIndex] {
 		index.Set(nil)
 		ctx, cancel := context.WithCancel(context.Background())
 		ui.OnCleanup(cancel)
-		go func() {
+		scan := func() {
 			var all []*workspace.SymbolMatch
 			publish := func(done bool, err error) {
 				snapshot := &workspaceSymbolIndex{rows: slices.Clip(all), done: done, err: err}
@@ -72,7 +72,7 @@ func (a *app) workspaceSymbols(root string) *ui.Signal[*workspaceSymbolIndex] {
 				})
 			}
 			last, count := time.Now(), 0
-			err := workspace.WalkSymbols(ctx, root, next.rules, buffers, func(batch []workspace.SymbolMatch) {
+			err := workspace.WalkNamedSymbols(ctx, root, next.rules, buffers, exact, func(batch []workspace.SymbolMatch) {
 				for i := range batch {
 					all = append(all, &batch[i])
 				}
@@ -85,7 +85,13 @@ func (a *app) workspaceSymbols(root string) *ui.Signal[*workspaceSymbolIndex] {
 			if ctx.Err() == nil {
 				publish(true, err)
 			}
-		}()
+		}
+		if exact == "" {
+			go scan()
+		} else {
+			// Editing a #= query changes the walk, unlike fuzzy filtering.
+			ui.OnCleanup(c.After(120*time.Millisecond, func() { go scan() }))
+		}
 	}, func(a, b scope) bool {
 		return a.refresh == b.refresh && a.rules == b.rules && maps.Equal(a.open, b.open)
 	})
@@ -121,7 +127,6 @@ func (a *app) workspaceSymbolInput(query *ui.Signal[string], input *ui.TextInput
 		return
 	}
 	c := ui.Current()
-	index := a.workspaceSymbols(root)
 	results := ui.NewSignalFunc([]*workspace.SymbolMatch(nil), slices.Equal)
 	selected := ui.NewSignal[*workspace.SymbolMatch](nil)
 	message := ui.NewSignal(loc.QuickLoadingSymbols())
@@ -142,6 +147,12 @@ func (a *app) workspaceSymbolInput(query *ui.Signal[string], input *ui.TextInput
 		}
 		accept(selected.Peek())
 	}).OnTextKey(func(k ui.TextKey) bool {
+		// A modifier-click can leave the pointer over a result's path
+		// tooltip. Escape should cancel the lookup in a single press.
+		if k.Key == ui.KeyEscape && k.Mods == 0 && !input.Composing() {
+			a.quick.open.Set(false)
+			return true
+		}
 		if !movePick(k, results.Peek(), key, selected, list) {
 			return false
 		}
@@ -192,9 +203,8 @@ func (a *app) workspaceSymbolInput(query *ui.Signal[string], input *ui.TextInput
 		input.ActiveDescendant(ui.Element{})
 		message.Set(label)
 	}
-	ui.Watch(query.Get, func(text, _ string) {
+	refresh := func(index *ui.Signal[*workspaceSymbolIndex], term string) {
 		pending, queued, navigated = true, false, false
-		term := strings.TrimSpace(strings.TrimPrefix(text, "#"))
 		ui.Watch(index.Get, func(snapshot, _ *workspaceSymbolIndex) {
 			if snapshot == nil {
 				pending, navigated = true, false
@@ -239,6 +249,29 @@ func (a *app) workspaceSymbolInput(query *ui.Signal[string], input *ui.TextInput
 					accept(rows[0])
 				}
 			})
+		})
+	}
+
+	// Ordinary # queries share one scan. Entering or editing #= disposes
+	// that scan, its retained rows and any pending selection.
+	ui.Watch(func() string {
+		if term := strings.TrimSpace(strings.TrimPrefix(query.Get(), "#")); strings.HasPrefix(term, "=") {
+			return term
+		}
+		return ""
+	}, func(exact, _ string) {
+		if exact == "=" {
+			pending, queued, navigated = false, false, false
+			clear(loc.QuickNoSymbols())
+			return
+		}
+		if exact != "" {
+			refresh(a.workspaceSymbols(root, exact[1:]), "")
+			return
+		}
+		index := a.workspaceSymbols(root, "")
+		ui.Watch(query.Get, func(text, _ string) {
+			refresh(index, strings.TrimSpace(strings.TrimPrefix(text, "#")))
 		})
 	})
 }

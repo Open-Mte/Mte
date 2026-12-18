@@ -188,7 +188,9 @@ func (a *app) preferenceList(scope int, group *ui.Signal[int], query *ui.Signal[
 				}
 				if group.Get() == commonSettings {
 					switch def.key {
-					case lineNumbers, minimapEnabled, minimapSide, sidebarVisible, previewMode, filesExclude, autoSaveDelay, breadcrumbsEnabled, outlineEnabled, terminalLinksEnabled:
+					case lineNumbers, minimapEnabled, minimapSide, sidebarVisible, previewMode, filesExclude, autoSaveDelay,
+						wordSuggestions, keywordSuggestions, snippetSuggestions, snippetTemplates, sameNameEnabled,
+						breadcrumbsEnabled, outlineEnabled, terminalLinksEnabled:
 						return false
 					}
 					return true
@@ -238,6 +240,11 @@ func (a *app) preferenceRow(scope int, def preference) {
 		})
 		// A change or reset remounts only the affected control.
 		ui.DynamicOn(func() string { return p.layers[scope].Get()[def.key] }, func(_ string) {
+			if def.key == snippetTemplates {
+				ui.Text(def.description()).Style(s.LineHeight(1.45), s.TextColor(settingsDescription))
+				a.snippetEditor(scope)
+				return
+			}
 			if def.key == filesExclude {
 				ui.Text(def.description()).Style(s.LineHeight(1.45), s.TextColor(settingsDescription))
 				a.exclusionEditor(scope)

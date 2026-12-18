@@ -42,8 +42,9 @@ func symbolRows(ctx context.Context, lang *editor.Language, src editor.Snapshot)
 
 // Both symbol pickers preserve declaration order for equally good matches.
 func filterSymbols[T any](ctx context.Context, rows []T, query string, symbol func(T) symbols.Symbol) []T {
-	q := strings.ToLower(strings.TrimSpace(query))
-	if q == "" {
+	term, exact := strings.CutPrefix(strings.TrimSpace(query), "=")
+	q := strings.ToLower(term)
+	if q == "" && !exact {
 		return rows
 	}
 	qualified := strings.Contains(q, ".")
@@ -53,6 +54,12 @@ func filterSymbols[T any](ctx context.Context, rows []T, query string, symbol fu
 			return nil
 		}
 		r := symbol(row)
+		if exact {
+			if r.Name == term {
+				groups[0] = append(groups[0], row)
+			}
+			continue
+		}
 		name := strings.ToLower(r.Name)
 		if qualified && r.Container != "" {
 			name = strings.ToLower(r.Container) + "." + name

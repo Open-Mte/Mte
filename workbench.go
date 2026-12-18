@@ -218,6 +218,7 @@ func (a *app) editorPane(g *editorGroup) {
 				onLeft := func() bool { return a.prefs.get(minimapSide, workspaceScope) == "left" }
 				showMinimap := func() bool { return a.prefs.get(minimapEnabled, workspaceScope) == "true" }
 				ui.Row().Style(fill, s.Reverse(onLeft)).Children(func() {
+					a.bindEditingAssist(d)
 					g.editor = editor.View(d.edit).OnKey(a.editorChord).Style(flex, s.Height(s.Fill))
 					a.watchEditorBlur(g.editor, d)
 					if a.tabs.active.Peek() == g {

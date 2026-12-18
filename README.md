@@ -52,6 +52,15 @@ go run .              # Restore the last workspace
 | Repositories and history | Multiple repositories, worktrees, submodules, commit timeline, branch graph, historical diffs |
 | Preferences | Display language, theme, font size, line numbers, user and workspace settings |
 
+## Editing assistance
+
+- Type two characters to suggest nearby words from the current document and keywords for the active language. Press `Ctrl+Space` to request suggestions, `Tab` or `Enter` to accept, or `Esc` to dismiss.
+- Choose **Configure Snippets** in the command palette to add a prefix and template for the user or workspace. In `pair(${1:key}, ${2:value}, $1)$0`, both occurrences of `$1` update together. Type the prefix or choose **Insert Snippet**, then use `Tab` and `Shift+Tab` to move between fields. The cursor finishes at `$0`.
+- Click a folder or file in the breadcrumbs to switch files, or a symbol to jump to its declaration. Expand **File Outline** in Explorer to filter and navigate symbols. Press `F12` or enter `#=Name` in Quick Open to find declarations with that exact name and case across the workspace.
+- Hold `Cmd` (`Ctrl` on Windows and Linux) and click a name in the editor to find matching symbols, or click `main.go:42:7` in the terminal to open line 42, column 7.
+
+You can turn these features off individually in Settings. They run without a language server.
+
 ## Build and test
 
 MTE supports macOS 13+, Windows 10/11, and Linux with GTK 4.14+ on x64 and ARM64. [go.mod](go.mod) pins the MyGo CLI. Build output goes to `build/`.

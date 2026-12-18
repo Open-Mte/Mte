@@ -19,10 +19,10 @@ import (
 type Values map[string]string
 
 const FilesExclude = "files.exclude"
+const Snippets = "editor.snippets"
 
-// All preference layers use comparable strings. Only files.exclude is a
-// structured value on disk, with false disabling a pattern inherited from
-// the user's settings or the defaults.
+// Preference layers use comparable strings, including JSON for structured
+// values. A false pattern disables an inherited exclusion.
 func ParseExclusions(value string) (map[string]bool, error) {
 	var raw map[string]any
 	if err := json.Unmarshal([]byte(value), &raw); err != nil || raw == nil {
@@ -99,6 +99,10 @@ func (s Store) Load(root string) (Values, error) {
 	}
 	values := make(Values, len(raw))
 	for key, data := range raw {
+		if key == Snippets {
+			values[key] = string(data)
+			continue
+		}
 		if key == FilesExclude {
 			rules, err := ParseExclusions(string(data))
 			if err != nil {
@@ -156,19 +160,22 @@ func (s Store) Save(root string, values Values) error {
 		}
 		values = Values{}
 	}
-	if raw, ok := values[FilesExclude]; ok {
-		rules, err := ParseExclusions(raw)
-		if err != nil {
-			return err
-		}
-		object := make(map[string]any, len(values))
-		for k, v := range values {
+	object := make(map[string]any, len(values))
+	for k, v := range values {
+		switch k {
+		case FilesExclude:
+			rules, err := ParseExclusions(v)
+			if err != nil {
+				return err
+			}
+			object[k] = rules
+		case Snippets:
+			object[k] = json.RawMessage(v)
+		default:
 			object[k] = v
 		}
-		object[FilesExclude] = rules
-		return writeJSON(path, object)
 	}
-	return writeJSON(path, values)
+	return writeJSON(path, object)
 }
 
 func writeJSON(path string, value any) error {

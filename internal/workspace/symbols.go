@@ -31,6 +31,12 @@ type SymbolMatch struct {
 // WalkSymbols visits each nonempty file's declarations in workspace order.
 // The caller can keep the batches and filter them without rereading files.
 func WalkSymbols(ctx context.Context, root string, rules *Exclusions, buffers map[string]SymbolBuffer, visit func([]SymbolMatch)) error {
+	return WalkNamedSymbols(ctx, root, rules, buffers, "", visit)
+}
+
+// WalkNamedSymbols restricts the walk to an exact, case-sensitive name when
+// supplied. Filter before copying labels or retaining the per-file batch.
+func WalkNamedSymbols(ctx context.Context, root string, rules *Exclusions, buffers map[string]SymbolBuffer, exact string, visit func([]SymbolMatch)) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -61,6 +67,11 @@ func WalkSymbols(ctx context.Context, root string, rules *Exclusions, buffers ma
 			if !ok {
 				return nil
 			}
+			// Most files don't mention the requested name. Avoid building a
+			// buffer and parsing them, but allow escaped configuration keys.
+			if exact != "" && !bytes.Contains(buf, []byte(exact)) && bytes.IndexByte(buf, '\\') < 0 {
+				return nil
+			}
 			// Match the editor's BOM removal and normalization of CR/LF.
 			text := string(bytes.TrimPrefix(buf, []byte("\xef\xbb\xbf")))
 			doc.Language = editor.LanguageForText(name, text)
@@ -82,6 +93,9 @@ func WalkSymbols(ctx context.Context, root string, rules *Exclusions, buffers ma
 		}
 		var matches []SymbolMatch
 		symbols.ScanPositions(ctx, doc.Language, doc.Snapshot, func(s symbols.Symbol, column int) {
+			if exact != "" && s.Name != exact {
+				return
+			}
 			s.Name = strings.Clone(s.Name)
 			s.Kind = keep(s.Kind)
 			s.Container = keep(s.Container)
