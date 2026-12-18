@@ -24,6 +24,8 @@ const (
 	tabSize         = "editor.tabSize"
 	fontSize        = "editor.fontSize"
 	wordWrap        = "editor.wordWrap"
+	minimapEnabled  = "editor.minimap.enabled"
+	minimapSide     = "editor.minimap.side"
 	lineNumbers     = "editor.lineNumbers"
 	fileEncoding    = "files.encoding"
 	fileEOL         = "files.eol"
@@ -59,6 +61,8 @@ var preferences = []preference{
 	{colorTheme, workbenchSettings, loc.Messages.ColorTheme, loc.ColorThemeDescription, "system", []string{"light", "dark", "system"}},
 	{fontSize, editorSettings, loc.Messages.FontSize, loc.FontSizeDescription, "14", []string{"10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "22", "24", "26", "28", "32"}},
 	{wordWrap, editorSettings, loc.Messages.WordWrap, loc.WordWrapDescription, "false", nil},
+	{minimapEnabled, editorSettings, loc.Messages.MinimapEnabled, loc.MinimapEnabledDescription, "true", nil},
+	{minimapSide, editorSettings, loc.Messages.MinimapSide, loc.MinimapSideDescription, "right", []string{"right", "left"}},
 	{indentMode, editorSettings, loc.Messages.InsertSpaces, loc.InsertSpacesDescription, "auto", []string{"auto", "spaces", "tabs"}},
 	{tabSize, editorSettings, loc.Messages.TabSize, loc.TabSizeDescription, "auto", []string{"auto", "1", "2", "3", "4", "5", "6", "7", "8"}},
 	{lineNumbers, editorSettings, loc.Messages.LineNumbers, loc.LineNumbersDescription, "on", []string{"on", "relative", "off"}},
@@ -111,6 +115,10 @@ func preferenceName(v string) string {
 		return loc.Hide()
 	case "relative":
 		return loc.Relative()
+	case "left":
+		return loc.MinimapLeft()
+	case "right":
+		return loc.MinimapRight()
 	case "plain":
 		return loc.PlainText()
 	}
@@ -171,11 +179,16 @@ func (p *preferenceState) load(scope int, root string) {
 }
 
 func (p *preferenceState) value(key string, scope int) string {
+	return ui.Untrack(func() string { return p.get(key, scope) })
+}
+
+// Bindings follow the effective setting, including changes to workspace overrides.
+func (p *preferenceState) get(key string, scope int) string {
 	if key == displayLanguage {
 		scope = userScope
 	}
 	for i := scope; i >= userScope; i-- {
-		if x, ok := p.layers[i].Peek()[key]; ok {
+		if x, ok := p.layers[i].Get()[key]; ok {
 			return x
 		}
 	}
@@ -269,6 +282,8 @@ func (a *app) switchPreferences(root string) {
 
 func (a *app) applyPreference(key string) {
 	switch key {
+	case minimapEnabled, minimapSide:
+		return // Each editor pane binds these directly.
 	case displayLanguage:
 		tag := a.pref(displayLanguage)
 		if tag == "system" {

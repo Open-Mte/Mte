@@ -205,12 +205,16 @@ func (a *app) editorPane(g *editorGroup) {
 					}
 					return
 				}
-				ui.Row().Style(fill).Children(func() {
+				onLeft := func() bool { return a.prefs.get(minimapSide, workspaceScope) == "left" }
+				showMinimap := func() bool { return a.prefs.get(minimapEnabled, workspaceScope) == "true" }
+				ui.Row().Style(fill, s.Reverse(onLeft)).Children(func() {
 					g.editor = editor.View(d.edit).Style(flex, s.Height(s.Fill))
 					if a.tabs.active.Peek() == g {
 						g.editor.Focus()
 					}
-					editor.Minimap(d.edit).Style(s.Width(86), s.MaxWidth(s.Percent(15)), s.Height(s.Fill))
+					ui.Show(showMinimap, func() {
+						editor.Minimap(d.edit).Style(s.Width(86), s.MaxWidth(s.Percent(15)), s.Height(s.Fill))
+					})
 				})
 			})
 		})

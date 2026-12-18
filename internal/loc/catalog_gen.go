@@ -934,6 +934,78 @@ func (msgs Messages) LineNumbersDescription() string {
 	return Catalog.Format(msgs.locale, "lineNumbersDescription", nil)
 }
 
+// MinimapEnabled says "显示代码缩略图"
+// in the language the app shows.
+func MinimapEnabled() string {
+	return Catalog.Say("minimapEnabled", nil)
+}
+
+// MinimapEnabled says "显示代码缩略图"
+// in the language of msgs.
+func (msgs Messages) MinimapEnabled() string {
+	return Catalog.Format(msgs.locale, "minimapEnabled", nil)
+}
+
+// MinimapEnabledDescription says "点击或拖动缩略图可快速定位代码。"
+// in the language the app shows.
+func MinimapEnabledDescription() string {
+	return Catalog.Say("minimapEnabledDescription", nil)
+}
+
+// MinimapEnabledDescription says "点击或拖动缩略图可快速定位代码。"
+// in the language of msgs.
+func (msgs Messages) MinimapEnabledDescription() string {
+	return Catalog.Format(msgs.locale, "minimapEnabledDescription", nil)
+}
+
+// MinimapSide says "缩略图位置"
+// in the language the app shows.
+func MinimapSide() string {
+	return Catalog.Say("minimapSide", nil)
+}
+
+// MinimapSide says "缩略图位置"
+// in the language of msgs.
+func (msgs Messages) MinimapSide() string {
+	return Catalog.Format(msgs.locale, "minimapSide", nil)
+}
+
+// MinimapSideDescription says "选择在编辑器左侧或右侧显示缩略图。"
+// in the language the app shows.
+func MinimapSideDescription() string {
+	return Catalog.Say("minimapSideDescription", nil)
+}
+
+// MinimapSideDescription says "选择在编辑器左侧或右侧显示缩略图。"
+// in the language of msgs.
+func (msgs Messages) MinimapSideDescription() string {
+	return Catalog.Format(msgs.locale, "minimapSideDescription", nil)
+}
+
+// MinimapLeft says "左侧"
+// in the language the app shows.
+func MinimapLeft() string {
+	return Catalog.Say("minimapLeft", nil)
+}
+
+// MinimapLeft says "左侧"
+// in the language of msgs.
+func (msgs Messages) MinimapLeft() string {
+	return Catalog.Format(msgs.locale, "minimapLeft", nil)
+}
+
+// MinimapRight says "右侧"
+// in the language the app shows.
+func MinimapRight() string {
+	return Catalog.Say("minimapRight", nil)
+}
+
+// MinimapRight says "右侧"
+// in the language of msgs.
+func (msgs Messages) MinimapRight() string {
+	return Catalog.Format(msgs.locale, "minimapRight", nil)
+}
+
 // Encoding says "文件编码"
 // in the language the app shows.
 func Encoding() string {

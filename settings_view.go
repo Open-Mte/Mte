@@ -187,7 +187,11 @@ func (a *app) preferenceList(scope int, group *ui.Signal[int], query *ui.Signal[
 					return true
 				}
 				if group.Get() == commonSettings {
-					return def.key != lineNumbers && def.key != sidebarVisible && def.key != previewMode && def.key != filesExclude
+					switch def.key {
+					case lineNumbers, minimapEnabled, minimapSide, sidebarVisible, previewMode, filesExclude:
+						return false
+					}
+					return true
 				}
 				return group.Get() == def.category
 			})
