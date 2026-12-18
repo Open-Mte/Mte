@@ -68,6 +68,9 @@ func (a *app) tabMenu(d *document) func(*ui.Menu) {
 			label = loc.UnpinTab()
 		}
 		a.scopedMenuItem(m, label, "workbench.pin").OnClick(func() { a.togglePin(d) })
+		if a.canShowLocalHistory(d) {
+			a.scopedMenuItem(m, loc.ShowLocalHistory(), "workbench.localHistory").OnClick(func() { a.showLocalHistory(d) })
+		}
 		m.Separator()
 		a.scopedMenuItem(m, loc.ReopenClosed(), "workbench.reopenClosed").Disabled(!a.canReopenClosed()).OnClick(a.reopenClosed)
 	}

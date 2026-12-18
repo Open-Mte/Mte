@@ -35,6 +35,7 @@ const (
 	minimapEnabled       = "editor.minimap.enabled"
 	minimapSide          = "editor.minimap.side"
 	lineNumbers          = "editor.lineNumbers"
+	localHistoryEnabled  = "workbench.localHistory.enabled"
 	searchHistoryEnabled = "search.history.enabled"
 	autoSave             = "files.autoSave"
 	autoSaveDelay        = "files.autoSaveDelay"
@@ -88,6 +89,7 @@ var preferences = []preference{
 	{fileEncoding, fileSettings, loc.Messages.Encoding, loc.EncodingDescription, "auto", encodingOptions()},
 	{fileEOL, fileSettings, loc.Messages.EndOfLine, loc.EndOfLineDescription, "auto", []string{"auto", "LF", "CRLF", "CR"}},
 	{defaultLanguage, fileSettings, loc.Messages.DefaultLanguage, loc.DefaultLanguageDescription, "plain", languageOptions()},
+	{localHistoryEnabled, fileSettings, loc.Messages.LocalHistoryEnabled, loc.LocalHistoryEnabledDescription, "true", nil},
 	{previewMode, workbenchSettings, loc.Messages.EnablePreview, loc.EnablePreviewDescription, "true", nil},
 	{breadcrumbsEnabled, workbenchSettings, loc.Messages.Breadcrumbs, loc.BreadcrumbsDescription, "true", nil},
 	{outlineEnabled, workbenchSettings, loc.Messages.FileOutline, loc.OutlineDescription, "true", nil},

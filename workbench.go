@@ -69,6 +69,7 @@ func (a *app) view() {
 	a.keybindingsView()
 	a.confirmation()
 	a.gitDialogs()
+	a.localHistoryDialog()
 	a.watchDiskAndAutoSave()
 	a.sessionView()
 }

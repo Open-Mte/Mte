@@ -9,6 +9,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
 
 	"mte/internal/loc"
 	"mte/internal/pathutil"
@@ -154,29 +155,41 @@ func (a *app) saveAs(d *document, enc textfile.Encoding, done func()) {
 // The worker owns an immutable snapshot. A blank target saves in place.
 // Additional edits remain dirty and cannot be discarded by a pending close.
 func (a *app) writeDocument(d *document, enc textfile.Encoding, target string, done func()) {
+	a.writeVersion(d, enc, target, done, nil)
+}
+
+func (a *app) writeVersion(d *document, enc textfile.Encoding, target string, done func(), restore *historyPreview) {
 	d.saving.Set(true)
 	snap, original := d.edit.Buffer.Snapshot(), d.file
+	dir := a.historyDirectory()
 	c := ui.Current()
 	go func() {
 		var file *textfile.File
 		var err error
-		if target == "" {
-			err = original.SaveAs(snap, enc)
+		var previous textfile.Version
+		if restore != nil {
+			err = restore.version.Restore(original, &previous)
 		} else {
-			file, err = original.SaveTo(target, snap, enc)
+			file, err = original.SaveWithPrevious(target, snap, enc, &previous)
 		}
+		historyErr := previous.Archive(dir)
 		c.Post(func() {
 			if target != "" {
 				a.files.busy, a.files.savingTo = false, ""
 			}
 			d.saving.Set(false)
 			if err != nil {
-				if errors.Is(err, textfile.ErrChanged) && (target == "" || target == d.path) {
+				if errors.Is(err, textfile.ErrChanged) && restore != nil {
+					c.Toast(loc.LocalHistoryStale())
+				} else if errors.Is(err, textfile.ErrChanged) && (target == "" || target == d.path) {
 					a.saveConflict(d)
 				} else {
 					c.AddToast(ui.Toast{Title: loc.FilesSaveFailed(d.title()), Description: err.Error(), Type: "error"})
 				}
 				return
+			}
+			if historyErr != nil {
+				c.Toast(loc.LocalHistoryUnavailable(historyErr.Error()))
 			}
 			d.preview.Set(false)
 			d.encoding.Set(enc)
@@ -193,6 +206,13 @@ func (a *app) writeDocument(d *document, enc textfile.Encoding, target string, d
 				d.diverged = true
 				c.Toast(loc.FilesChangedDuringSave())
 				return
+			}
+			if restore != nil {
+				d.ending.Set("")
+				d.buffer.EditWithLineEndings(editor.Edit{End: d.buffer.Len(), Text: restore.text})
+				for _, v := range a.tabs.viewsOf(d) {
+					v.refreshBuffer()
+				}
 			}
 			d.diverged = false
 			d.edit.Buffer.MarkSaved()
