@@ -82,7 +82,11 @@ func (a *app) gitCommands(cmds *commandList, d *document) {
 		return
 	}
 	if d.gitEdit != nil && !d.showingPreview() {
-		d.gitEdit.lineCommands(add)
+		if d.gitEdit.conflicts != nil {
+			d.gitEdit.conflictCommands(add)
+		} else {
+			d.gitEdit.lineCommands(add)
+		}
 	}
 	// A single file can have both staged and unstaged changes. Actions in a
 	// comparison affect only its visible side, as the diff toolbar does.
@@ -104,6 +108,9 @@ func (a *app) gitCommands(cmds *commandList, d *document) {
 			}
 		}
 		one := []gitview.Change{ch}
+		if ch.Status == "U" && a.prefs.get(mergeActions, workspaceScope) == "true" {
+			add(loc.GitResolveFile(), "merge conflict", func() { a.openConflict(ch) })
+		}
 		switch {
 		case ch.Staged:
 			add(loc.GitUnstageChanges(), "unstage changes", func() { a.unstage(one) })

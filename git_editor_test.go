@@ -1,11 +1,16 @@
 package main
 
 import (
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
 
+	"mte/internal/gitview"
 	"mte/internal/loc"
 )
 
@@ -90,5 +95,88 @@ func TestGitDiffStageBlock(t *testing.T) {
 	gitIdle(t, a, tt)
 	if got := git("show", ":lines.txt"); got != "ONE\nTWO\nthree\nfour" {
 		t.Fatal(got)
+	}
+}
+
+func TestGitResolveConflictInEditor(t *testing.T) {
+	root, git := gitWorkspace(t)
+	git("config", "merge.conflictStyle", "diff3")
+	git("switch", "-c", "incoming")
+	write(t, root, "readme.md", "incoming\n")
+	git("commit", "-am", "theirs")
+	git("switch", "main")
+	write(t, root, "readme.md", "local\n")
+	git("commit", "-am", "ours")
+	cmd := exec.CommandContext(t.Context(), "git", "merge", "incoming")
+	cmd.Dir = root
+	if cmd.Run() == nil {
+		t.Fatal("expected a merge conflict")
+	}
+	status, err := gitview.Read(t.Context(), root)
+	if err != nil || len(status.Changes) != 1 || status.Changes[0].Status != "U" {
+		t.Fatalf("missing conflict: %v %v", status, err)
+	}
+	if err := gitview.Stage(t.Context(), root, status.Changes); err == nil || err.Error() != loc.GitCheckMarkers() {
+		t.Fatalf("accepted markers: %v", err)
+	}
+	a, tt := sourceApp(t, root)
+	until(t, tt, func() bool { return tt.HasExactText(conflicts) })
+	click(t, tt, "readme.md")
+	until(t, tt, func() bool { return tt.HasExactText(loc.GitAcceptBoth()) })
+	d := a.current()
+	original := d.buffer.String()
+	click(t, tt, loc.GitCompareSides())
+	p := d.gitEdit.preview.Peek()
+	if p == nil || p.diff.Old.String() != "local\n" || p.diff.New.String() != "incoming\n" {
+		t.Fatal("wrong conflict comparison")
+	}
+	click(t, tt, loc.GitAcceptBoth())
+	if got := d.buffer.String(); got != "local\nincoming\n" {
+		t.Fatalf("accepted both = %q", got)
+	}
+	tt.Key(ui.Cmd, ui.KeyZ)
+	until(t, tt, func() bool { return d.buffer.String() == original && tt.HasExactText(loc.GitAcceptIncoming()) })
+	click(t, tt, loc.GitAcceptIncoming())
+	if got := d.buffer.String(); got != "incoming\n" {
+		t.Fatalf("accepted incoming = %q", got)
+	}
+	until(t, tt, func() bool { return tt.HasExactText(loc.GitSaveResolution()) })
+	click(t, tt, loc.GitSaveResolution())
+	until(t, tt, func() bool { return !d.modified() && !d.saving.Peek() && tt.HasExactText(loc.GitConflictsEdited()) })
+	tt.MoveTo(ui.Point{X: 0, Y: 0})
+	click(t, tt, loc.GitStageChanges())
+	until(t, tt, func() bool { return tt.HasExactText(loc.GitMarkResolved()) })
+	click(t, tt, loc.GitStageChanges())
+	gitIdle(t, a, tt)
+	if got := git("ls-files", "-u"); got != "" {
+		t.Fatal(got)
+	}
+	data, err := os.ReadFile(filepath.Join(root, "readme.md"))
+	if err != nil || string(data) != "incoming\n" || git("show", ":readme.md") != "incoming" {
+		t.Fatalf("wrong result %q %v", data, err)
+	}
+}
+
+func TestGitConflictResolutionPreservesEndings(t *testing.T) {
+	const source = "lead\n<<<<<<< HEAD\r\nmine\r\n||||||| base\noriginal\n=======\ntheirs\n>>>>>>> branch\r\ntail"
+	for choice, want := range map[conflictChoice]string{
+		keepCurrent: "lead\nmine\r\ntail", keepIncoming: "lead\ntheirs\ntail", keepBoth: "lead\nmine\r\ntheirs\ntail",
+	} {
+		a := newApp(t.TempDir())
+		d := a.untitledDocument("conflict", source, "")
+		a.initTextDocument(d, nil)
+		g := &gitEditor{a: a, doc: d, preview: ui.NewSignal[*gitPeek](nil)}
+		d.gitEdit = g
+		snap := d.buffer.Snapshot()
+		regions, _ := gitview.Conflicts(snap.String())
+		g.resolveConflict(snap, regions[0], choice)
+		g.resolveConflict(snap, regions[0], choice) // A stale button is harmless.
+		if got := snapshotBytes(d.buffer.Snapshot()); got != want {
+			t.Fatalf("choice %v produced %q", choice, got)
+		}
+		d.edit.Run(editor.Undo)
+		if got := snapshotBytes(d.buffer.Snapshot()); got != source {
+			t.Fatalf("undo lost text: %q", got)
+		}
 	}
 }

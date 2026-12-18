@@ -196,7 +196,11 @@ func (a *app) diffPage(d *document) {
 			a.diffStageActions(d)
 		}
 		if d.change.Status != "D" {
-			iconButton(fileIcon, loc.GitOpenWorkingFile(), func() { a.openFile(d.path, 0, 0) })
+			if d.change.Status == "U" && a.pref(mergeActions) == "true" {
+				gitTextButton(loc.GitResolveFile(), func() { a.openConflict(d.change) })
+			} else {
+				iconButton(fileIcon, loc.GitOpenWorkingFile(), func() { a.openFile(d.path, 0, 0) })
+			}
 		}
 		iconButton(refreshIcon, loc.GitRefreshDiff(), a.readGit)
 	})

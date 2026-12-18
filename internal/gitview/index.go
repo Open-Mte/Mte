@@ -118,6 +118,13 @@ func changeFiles(ctx context.Context, root string, changes []Change, action, fla
 		if err := checkTargets(root, paths); err != nil {
 			return err
 		}
+		for _, ch := range changes {
+			if ch.Status == "U" {
+				if err := checkResolution(root, ch.Path); err != nil {
+					return err
+				}
+			}
+		}
 		if err := checkFilters(ctx, root, input.String()); err != nil {
 			return err
 		}

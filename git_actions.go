@@ -206,15 +206,21 @@ func (a *app) savedForGit(changes []gitview.Change) bool {
 }
 
 func (a *app) stage(changes []gitview.Change) {
-	if len(changes) == 0 || !a.savedForGit(changes) {
+	if len(changes) == 0 {
 		return
 	}
 	run := func() {
+		if !a.savedForGit(changes) {
+			return
+		}
 		a.runGit(loc.GitStageChanges(), false, func(ctx context.Context, root string) error {
 			return gitview.Stage(ctx, root, changes)
 		}, nil)
 	}
 	if len(changes) == 1 && changes[0].Status == "U" {
+		if !a.savedForGit(changes) {
+			return
+		}
 		a.askGit(gitQuestion{title: loc.GitMarkResolved(), message: loc.GitResolvePrompt(changes[0].Path),
 			accept: loc.GitStageChanges(), run: run})
 		return

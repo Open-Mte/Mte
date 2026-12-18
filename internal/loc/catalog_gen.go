@@ -9226,6 +9226,30 @@ func (msgs Messages) GitLineMarkersDescription() string {
 	return Catalog.Format(msgs.locale, "gitLineMarkersDescription", nil)
 }
 
+// MergeActions says "合并冲突操作"
+// in the language the app shows.
+func MergeActions() string {
+	return Catalog.Say("mergeActions", nil)
+}
+
+// MergeActions says "合并冲突操作"
+// in the language of msgs.
+func (msgs Messages) MergeActions() string {
+	return Catalog.Format(msgs.locale, "mergeActions", nil)
+}
+
+// MergeActionsDescription says "在未合并的文件中高亮冲突，并在每处冲突上方显示操作。"
+// in the language the app shows.
+func MergeActionsDescription() string {
+	return Catalog.Say("mergeActionsDescription", nil)
+}
+
+// MergeActionsDescription says "在未合并的文件中高亮冲突，并在每处冲突上方显示操作。"
+// in the language of msgs.
+func (msgs Messages) MergeActionsDescription() string {
+	return Catalog.Format(msgs.locale, "mergeActionsDescription", nil)
+}
+
 // SearchHistoryEnabled says "搜索历史"
 // in the language the app shows.
 func SearchHistoryEnabled() string {
@@ -9344,4 +9368,172 @@ func GitPreviewUnsaved() string {
 // in the language of msgs.
 func (msgs Messages) GitPreviewUnsaved() string {
 	return Catalog.Format(msgs.locale, "gitPreviewUnsaved", nil)
+}
+
+// GitResolveFile says "解决冲突"
+// in the language the app shows.
+func GitResolveFile() string {
+	return Catalog.Say("gitResolveFile", nil)
+}
+
+// GitResolveFile says "解决冲突"
+// in the language of msgs.
+func (msgs Messages) GitResolveFile() string {
+	return Catalog.Format(msgs.locale, "gitResolveFile", nil)
+}
+
+// GitAcceptCurrent says "采用当前更改"
+// in the language the app shows.
+func GitAcceptCurrent() string {
+	return Catalog.Say("gitAcceptCurrent", nil)
+}
+
+// GitAcceptCurrent says "采用当前更改"
+// in the language of msgs.
+func (msgs Messages) GitAcceptCurrent() string {
+	return Catalog.Format(msgs.locale, "gitAcceptCurrent", nil)
+}
+
+// GitAcceptIncoming says "采用传入更改"
+// in the language the app shows.
+func GitAcceptIncoming() string {
+	return Catalog.Say("gitAcceptIncoming", nil)
+}
+
+// GitAcceptIncoming says "采用传入更改"
+// in the language of msgs.
+func (msgs Messages) GitAcceptIncoming() string {
+	return Catalog.Format(msgs.locale, "gitAcceptIncoming", nil)
+}
+
+// GitAcceptBoth says "保留双方更改"
+// in the language the app shows.
+func GitAcceptBoth() string {
+	return Catalog.Say("gitAcceptBoth", nil)
+}
+
+// GitAcceptBoth says "保留双方更改"
+// in the language of msgs.
+func (msgs Messages) GitAcceptBoth() string {
+	return Catalog.Format(msgs.locale, "gitAcceptBoth", nil)
+}
+
+// GitCompareSides says "比较双方更改"
+// in the language the app shows.
+func GitCompareSides() string {
+	return Catalog.Say("gitCompareSides", nil)
+}
+
+// GitCompareSides says "比较双方更改"
+// in the language of msgs.
+func (msgs Messages) GitCompareSides() string {
+	return Catalog.Format(msgs.locale, "gitCompareSides", nil)
+}
+
+// GitOurs says "当前更改"
+// in the language the app shows.
+func GitOurs() string {
+	return Catalog.Say("gitOurs", nil)
+}
+
+// GitOurs says "当前更改"
+// in the language of msgs.
+func (msgs Messages) GitOurs() string {
+	return Catalog.Format(msgs.locale, "gitOurs", nil)
+}
+
+// GitTheirs says "传入更改"
+// in the language the app shows.
+func GitTheirs() string {
+	return Catalog.Say("gitTheirs", nil)
+}
+
+// GitTheirs says "传入更改"
+// in the language of msgs.
+func (msgs Messages) GitTheirs() string {
+	return Catalog.Format(msgs.locale, "gitTheirs", nil)
+}
+
+// GitNextConflict says "下一处冲突"
+// in the language the app shows.
+func GitNextConflict() string {
+	return Catalog.Say("gitNextConflict", nil)
+}
+
+// GitNextConflict says "下一处冲突"
+// in the language of msgs.
+func (msgs Messages) GitNextConflict() string {
+	return Catalog.Format(msgs.locale, "gitNextConflict", nil)
+}
+
+// GitPreviousConflict says "上一处冲突"
+// in the language the app shows.
+func GitPreviousConflict() string {
+	return Catalog.Say("gitPreviousConflict", nil)
+}
+
+// GitPreviousConflict says "上一处冲突"
+// in the language of msgs.
+func (msgs Messages) GitPreviousConflict() string {
+	return Catalog.Format(msgs.locale, "gitPreviousConflict", nil)
+}
+
+// GitConflictCount says "{count} 处冲突"
+// in the language the app shows.
+func GitConflictCount(count string) string {
+	return Catalog.Say("gitConflictCount", map[string]any{"count": count})
+}
+
+// GitConflictCount says "{count} 处冲突"
+// in the language of msgs.
+func (msgs Messages) GitConflictCount(count string) string {
+	return Catalog.Format(msgs.locale, "gitConflictCount", map[string]any{"count": count})
+}
+
+// GitCheckMarkers says "请先处理剩余的冲突标记，再暂存文件。"
+// in the language the app shows.
+func GitCheckMarkers() string {
+	return Catalog.Say("gitCheckMarkers", nil)
+}
+
+// GitCheckMarkers says "请先处理剩余的冲突标记，再暂存文件。"
+// in the language of msgs.
+func (msgs Messages) GitCheckMarkers() string {
+	return Catalog.Format(msgs.locale, "gitCheckMarkers", nil)
+}
+
+// GitConflictsEdited says "可以标记为已解决"
+// in the language the app shows.
+func GitConflictsEdited() string {
+	return Catalog.Say("gitConflictsEdited", nil)
+}
+
+// GitConflictsEdited says "可以标记为已解决"
+// in the language of msgs.
+func (msgs Messages) GitConflictsEdited() string {
+	return Catalog.Format(msgs.locale, "gitConflictsEdited", nil)
+}
+
+// GitSaveResolution says "保存解决结果"
+// in the language the app shows.
+func GitSaveResolution() string {
+	return Catalog.Say("gitSaveResolution", nil)
+}
+
+// GitSaveResolution says "保存解决结果"
+// in the language of msgs.
+func (msgs Messages) GitSaveResolution() string {
+	return Catalog.Format(msgs.locale, "gitSaveResolution", nil)
+}
+
+// GitConflictManual says "请手动解决此文件中的冲突，然后暂存。"
+// in the language the app shows.
+func GitConflictManual() string {
+	return Catalog.Say("gitConflictManual", nil)
+}
+
+// GitConflictManual says "请手动解决此文件中的冲突，然后暂存。"
+// in the language of msgs.
+func (msgs Messages) GitConflictManual() string {
+	return Catalog.Format(msgs.locale, "gitConflictManual", nil)
 }

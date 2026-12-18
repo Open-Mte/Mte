@@ -19,13 +19,14 @@ import (
 // Only visible text views own a comparison. A new status, a different
 // repository, or an unmount invalidates both the base and any pending peek.
 type gitEditor struct {
-	a       *app
-	doc     *document
-	root    string
-	change  gitview.Change
-	base    *ui.Signal[*gitBase]
-	preview *ui.Signal[*gitPeek]
-	request int
+	a         *app
+	doc       *document
+	root      string
+	change    gitview.Change
+	base      *ui.Signal[*gitBase]
+	conflicts *ui.Signal[*conflictScan]
+	preview   *ui.Signal[*gitPeek]
+	request   int
 }
 
 type gitBase struct {
@@ -73,7 +74,11 @@ func (a *app) bindGitEditor(d *document) {
 				break
 			}
 		}
-		if a.prefs.get(gitLineMarkers, workspaceScope) != "true" || !smallFile.Get() ||
+		if ch.Status == "U" {
+			if a.prefs.get(mergeActions, workspaceScope) != "true" {
+				return target{}
+			}
+		} else if a.prefs.get(gitLineMarkers, workspaceScope) != "true" || !smallFile.Get() ||
 			(d.encoding.Get() != textfile.UTF8 && d.encoding.Get() != textfile.UTF8BOM) ||
 			(ch.Status != "" && ch.Status != "M" && ch.Status != "?") {
 			return target{}
@@ -95,7 +100,11 @@ func (a *app) bindGitEditor(d *document) {
 			g.request++
 			g.preview.Set(nil)
 		})
-		g.watchBase()
+		if t.change.Status == "U" {
+			g.conflictView()
+		} else {
+			g.watchBase()
+		}
 		ui.DynamicOn(g.preview.Get, g.peekView)
 	})
 }

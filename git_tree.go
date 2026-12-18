@@ -141,7 +141,11 @@ func (a *app) changeTree() {
 			expanded.Toggle(item)
 		} else if item.file.Path != "" {
 			selected.Set(item)
-			a.openDiff(item.file)
+			if item.file.Status == "U" && a.pref(mergeActions) == "true" {
+				a.openConflict(item.file)
+			} else {
+				a.openDiff(item.file)
+			}
 		}
 	}
 	tree := ui.Tree(func() []changeRow { return rows.Get().roots }, func(item changeRow) changeRow { return item },
@@ -266,6 +270,9 @@ func (a *app) changeMenu(m *ui.Menu, ch gitview.Change) {
 	one := []gitview.Change{ch}
 	path := filepath.Join(a.gitRoot(), ch.Path)
 	disabled := a.scm.running.Peek() != ""
+	if ch.Status == "U" && a.pref(mergeActions) == "true" {
+		m.Item(loc.GitResolveFile()).OnClick(a.selectedGitAction(func() { a.openConflict(ch) }))
+	}
 	m.Item(loc.GitOpenChanges()).OnClick(a.selectedGitAction(func() { a.openDiff(ch) }))
 	if ch.Status != "D" {
 		m.Item(loc.OpenFile()).OnClick(func() { a.openFile(path, 0, 0) })
