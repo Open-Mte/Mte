@@ -1,0 +1,107 @@
+package workspace
+
+import (
+	"crypto/rand"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+
+	"mte/internal/loc"
+)
+
+// Create adds an empty file or folder below an existing tree directory
+// (empty for the workspace root). Only parents named in name may be created.
+func Create(root, dir, name string, folder bool) (string, error) {
+	if !validPath(name) || name == "." {
+		return "", errors.New(loc.FilesInvalidPath())
+	}
+	parts := strings.Split(filepath.ToSlash(name), "/")
+	for _, part := range parts {
+		if strings.TrimSpace(part) == "" || strings.EqualFold(part, ".git") {
+			return "", errors.New(loc.FilesReservedName())
+		}
+		if runtime.GOOS == "windows" && (strings.HasSuffix(part, ".") || strings.HasSuffix(part, " ")) {
+			return "", errors.New(loc.FilesWindowsName())
+		}
+	}
+
+	r, err := os.OpenRoot(root)
+	if err != nil {
+		return "", fmt.Errorf("%s%w", loc.FilesOpenWorkspaceFailed(), err)
+	}
+	defer r.Close()
+	if dir == "" {
+		dir = "."
+	}
+	if err := checkDir(r, dir, nil); err != nil {
+		return "", errors.New(loc.FilesInvalidTarget())
+	}
+
+	dst := filepath.Join(dir, name)
+	for len(parts) > 1 {
+		next := filepath.Join(dir, parts[0])
+		info, err := r.Lstat(next)
+		if errors.Is(err, fs.ErrNotExist) {
+			break
+		}
+		if err != nil {
+			return "", fmt.Errorf("%s%w", loc.FilesCheckFolderFailed(next), err)
+		}
+		if !info.IsDir() {
+			return "", errors.New(loc.FilesNotFolder(next))
+		}
+		dir, parts = next, parts[1:]
+	}
+
+	parent, err := r.OpenRoot(dir)
+	if err != nil {
+		return "", fmt.Errorf("%s%w", loc.FilesOpenTargetFailed(), err)
+	}
+	defer parent.Close()
+	if err := createNew(parent, parts, folder); err != nil {
+		if errors.Is(err, fs.ErrExist) {
+			return "", errors.New(loc.FilesAlreadyExists(parts[0]))
+		}
+		if errors.Is(err, fs.ErrPermission) {
+			return "", errors.New(loc.FilesCannotCreate())
+		}
+		return "", fmt.Errorf("%s%w", loc.FilesCreateFailed(dst), err)
+	}
+	return dst, nil
+}
+
+func createNew(r *os.Root, parts []string, folder bool) error {
+	if len(parts) == 1 {
+		return createEmpty(r, parts[0], folder)
+	}
+	// Build the entire missing subtree privately. A failure or a
+	// concurrent creator must not leave empty parents or replace data.
+	tmp := ".mte-create-" + rand.Text()
+	if err := r.Mkdir(tmp, 0o700); err != nil {
+		return err
+	}
+	defer r.RemoveAll(tmp)
+	target := filepath.Join(tmp, filepath.Join(parts...))
+	if err := r.MkdirAll(filepath.Dir(target), 0o777); err != nil {
+		return err
+	}
+	if err := createEmpty(r, target, folder); err != nil {
+		return err
+	}
+	return renameExclusive(r, filepath.Join(tmp, parts[0]), parts[0])
+}
+
+func createEmpty(r *os.Root, path string, folder bool) error {
+	if folder {
+		return r.Mkdir(path, 0o777)
+	}
+	f, err := r.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o666)
+	if err != nil {
+		return err
+	}
+	return f.Close()
+}
