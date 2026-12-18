@@ -33,6 +33,8 @@
   "keyInvalid": "Choose a key combination with a modifier or a function key.",
   "keyInvalidFile": "Could not read keyboard shortcuts. Check keybindings.json.",
   "cmdGoToDefinition": "Go to Definition",
+  "terminalLinks": "Terminal File Links",
+  "terminalLinksDescription": "Hold Cmd (Ctrl on other systems) and click a file path in the terminal to open it at the given line and column.",
   "cmdShowCompletions": "Trigger Suggest",
   "cmdShowHover": "Show Hover",
   "cmdRevertHunk": "Revert Change",

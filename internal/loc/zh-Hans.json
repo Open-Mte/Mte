@@ -33,6 +33,8 @@
   "keyInvalid": "请选择带修饰键的组合键或功能键。",
   "keyInvalidFile": "无法读取快捷键配置，请检查 keybindings.json。",
   "cmdGoToDefinition": "转到定义",
+  "terminalLinks": "终端文件链接",
+  "terminalLinksDescription": "按住 ⌘（其他系统为 Ctrl）并单击终端中的路径可打开文件并跳转到指定行列。",
   "cmdShowCompletions": "触发建议",
   "cmdShowHover": "显示悬停信息",
   "cmdRevertHunk": "还原当前更改",

@@ -66,6 +66,7 @@ func (a *app) startTerminal(dir string, onExit func()) (terminalSession, error) 
 		},
 		OnKey:    a.terminalKey,
 		OnSearch: sh.matches.Set,
+		OpenLink: func(link string) bool { return a.openTerminalLink(sh.Dir(), link) },
 	})
 	if err != nil {
 		return nil, err
@@ -98,7 +99,7 @@ func (sh *shellSession) Title() string {
 }
 
 func (sh *shellSession) Dir() string {
-	if dir := sh.term.Dir(); filepath.IsAbs(dir) {
+	if dir := terminalLocalPath(sh.term.Dir()); filepath.IsAbs(dir) {
 		return dir
 	}
 	return sh.dir

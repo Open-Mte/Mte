@@ -442,6 +442,30 @@ func (msgs Messages) CmdGoToDefinition() string {
 	return Catalog.Format(msgs.locale, "cmdGoToDefinition", nil)
 }
 
+// TerminalLinks says "终端文件链接"
+// in the language the app shows.
+func TerminalLinks() string {
+	return Catalog.Say("terminalLinks", nil)
+}
+
+// TerminalLinks says "终端文件链接"
+// in the language of msgs.
+func (msgs Messages) TerminalLinks() string {
+	return Catalog.Format(msgs.locale, "terminalLinks", nil)
+}
+
+// TerminalLinksDescription says "按住 ⌘（其他系统为 Ctrl）并单击终端中的路径可打开文件并跳转到指定行列。"
+// in the language the app shows.
+func TerminalLinksDescription() string {
+	return Catalog.Say("terminalLinksDescription", nil)
+}
+
+// TerminalLinksDescription says "按住 ⌘（其他系统为 Ctrl）并单击终端中的路径可打开文件并跳转到指定行列。"
+// in the language of msgs.
+func (msgs Messages) TerminalLinksDescription() string {
+	return Catalog.Format(msgs.locale, "terminalLinksDescription", nil)
+}
+
 // CmdShowCompletions says "触发建议"
 // in the language the app shows.
 func CmdShowCompletions() string {

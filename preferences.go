@@ -20,23 +20,24 @@ const (
 )
 
 const (
-	indentMode      = "editor.insertSpaces"
-	tabSize         = "editor.tabSize"
-	fontSize        = "editor.fontSize"
-	wordWrap        = "editor.wordWrap"
-	minimapEnabled  = "editor.minimap.enabled"
-	minimapSide     = "editor.minimap.side"
-	lineNumbers     = "editor.lineNumbers"
-	autoSave        = "files.autoSave"
-	autoSaveDelay   = "files.autoSaveDelay"
-	fileEncoding    = "files.encoding"
-	fileEOL         = "files.eol"
-	filesExclude    = settings.FilesExclude
-	defaultLanguage = "files.defaultLanguage"
-	displayLanguage = "workbench.displayLanguage"
-	colorTheme      = "workbench.colorTheme"
-	previewMode     = "workbench.editor.enablePreview"
-	sidebarVisible  = "window.showSidebar"
+	indentMode           = "editor.insertSpaces"
+	tabSize              = "editor.tabSize"
+	fontSize             = "editor.fontSize"
+	wordWrap             = "editor.wordWrap"
+	terminalLinksEnabled = "terminal.integrated.enableFileLinks"
+	minimapEnabled       = "editor.minimap.enabled"
+	minimapSide          = "editor.minimap.side"
+	lineNumbers          = "editor.lineNumbers"
+	autoSave             = "files.autoSave"
+	autoSaveDelay        = "files.autoSaveDelay"
+	fileEncoding         = "files.encoding"
+	fileEOL              = "files.eol"
+	filesExclude         = settings.FilesExclude
+	defaultLanguage      = "files.defaultLanguage"
+	displayLanguage      = "workbench.displayLanguage"
+	colorTheme           = "workbench.colorTheme"
+	previewMode          = "workbench.editor.enablePreview"
+	sidebarVisible       = "window.showSidebar"
 )
 
 const (
@@ -75,6 +76,7 @@ var preferences = []preference{
 	{fileEOL, fileSettings, loc.Messages.EndOfLine, loc.EndOfLineDescription, "auto", []string{"auto", "LF", "CRLF", "CR"}},
 	{defaultLanguage, fileSettings, loc.Messages.DefaultLanguage, loc.DefaultLanguageDescription, "plain", languageOptions()},
 	{previewMode, workbenchSettings, loc.Messages.EnablePreview, loc.EnablePreviewDescription, "true", nil},
+	{terminalLinksEnabled, workbenchSettings, loc.Messages.TerminalLinks, loc.TerminalLinksDescription, "true", nil},
 	{sidebarVisible, windowSettings, loc.Messages.ShowSidebar, loc.ShowSidebarDescription, "true", nil},
 }
 

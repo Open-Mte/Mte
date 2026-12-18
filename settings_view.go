@@ -188,7 +188,7 @@ func (a *app) preferenceList(scope int, group *ui.Signal[int], query *ui.Signal[
 				}
 				if group.Get() == commonSettings {
 					switch def.key {
-					case lineNumbers, minimapEnabled, minimapSide, sidebarVisible, previewMode, filesExclude, autoSaveDelay:
+					case lineNumbers, minimapEnabled, minimapSide, sidebarVisible, previewMode, filesExclude, autoSaveDelay, terminalLinksEnabled:
 						return false
 					}
 					return true

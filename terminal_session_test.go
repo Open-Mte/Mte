@@ -46,6 +46,27 @@ func TestShellSession(t *testing.T) {
 		t.Fatal("closing find must restore terminal input and clear highlights")
 	}
 
+	// A shell can report a new directory via OSC 7. The link belongs to
+	// that directory, even when the same name exists at the workspace root.
+	write(t, root, "main.go", "wrong file")
+	write(t, root, "src/main.go", "first\n中文text")
+	dir := filepath.Join(root, "src")
+	sh.term.Feed([]byte("\x1b]7;file://" + dir + "\a\x1b[2J\x1b[Hmain.go:2:3\r\n"))
+	tt.Frame()
+	b := a.terminals.active.Peek().view.Bounds()
+	pt := ui.Point{X: b.X + 30, Y: b.Y + 13}
+	tt.ClickAt(pt)
+	if a.loading.Peek() || a.current() != nil {
+		t.Fatal("plain click navigated instead of selecting terminal text")
+	}
+	tt.Press(pt, ui.Cmd)
+	tt.Release(pt)
+	until(t, tt, func() bool { return a.current() != nil && a.current().edit.Focused() })
+	d := a.current()
+	if pos := d.edit.CursorPos(); d.path != filepath.Join(dir, "main.go") || pos.Line != 1 || pos.Col != len("中文") {
+		t.Fatalf("terminal jump = %q at %v", d.path, pos)
+	}
+	tt.ClickAt(pt)
 	tt.Key(ui.Ctrl, ui.KeyBackquote)
 	if a.terminals.visible.Peek() || sh.closed {
 		t.Fatal("hiding the shell must preserve the program")
