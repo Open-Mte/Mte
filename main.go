@@ -60,6 +60,7 @@ type app struct {
 	pending      []*document
 	pendingGuard []*document
 	saveDialog   func(string) (string, error)
+	session      sessionState
 	nav          navigationHistory
 	disk         diskMonitor
 	proceed      func()
@@ -117,6 +118,12 @@ func (a *app) choosePath(folder bool) {
 }
 
 func (a *app) openPath(path string) {
+	if a.sessionBusy() {
+		if !a.session.closing {
+			a.session.queued = path
+		}
+		return
+	}
 	info, err := os.Stat(path)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -127,7 +134,10 @@ func (a *app) openPath(path string) {
 	}
 	if !info.IsDir() {
 		if a.root.Peek() == "" && len(a.tabs.Peek()) == 0 {
+			a.leaveSession()
 			a.switchWorkspace(filepath.Dir(path))
+			a.resumeSession(path)
+			return
 		}
 		a.openFile(path, 0, 0)
 		return
@@ -140,12 +150,14 @@ func (a *app) openPath(path string) {
 	}
 	a.guard(nil, func() {
 		a.stopLoad()
+		a.leaveSession()
 		a.tabs.Set(nil)
 		a.files.clip.Set(fileClip{})
 		a.switchWorkspace(path)
 		a.expanded.Clear()
 		a.query.Set("")
 		a.showPanel(explorer)
+		a.resumeSession("")
 	})
 }
 
@@ -198,7 +210,7 @@ func (a *app) reloadContents() {
 }
 
 func (a *app) canRunMenu(allowQuickOpen bool) bool {
-	return !a.disk.dialogOpen() && !a.keys.open.Peek() && !a.confirm.Peek() && !a.files.confirm.Peek() && !a.scm.dialogOpen() &&
+	return !a.sessionBusy() && !a.disk.dialogOpen() && !a.keys.open.Peek() && !a.confirm.Peek() && !a.files.confirm.Peek() && !a.scm.dialogOpen() &&
 		a.picker.Peek() == nil && !a.prefs.open.Peek() && (allowQuickOpen || !a.quick.open.Peek())
 }
 
@@ -269,13 +281,13 @@ func (a *app) menu(goos string) *mygo.Menu {
 }
 
 func (a *app) onClose(e *mygo.CloseEvent) {
-	if a.allowClose || !hasChanges(a.tabs.Peek()) {
+	if a.allowClose || (a.session.busy == nil && !hasChanges(a.tabs.Peek())) {
 		return
 	}
 	e.PreventDefault()
 	quit := e.Quitting
 	a.win.Update(func() {
-		a.guard(nil, func() {
+		a.finishSession(func() {
 			a.allowClose = true
 			if quit {
 				mygo.App.Quit()
@@ -326,6 +338,9 @@ func main() {
 	history := newHistory(store)
 	root, initial := history.startPath(os.Args[1:])
 	a := newWorkbench(root, history)
+	if store.Dir != "" {
+		a.session.busy = ui.NewSignal(false)
+	}
 	mygo.Theme.SetSource(mygo.ThemeSource(a.pref(colorTheme)))
 	mygo.App.OnQuit(a.prefs.wait)
 	mygo.App.OnQuit(history.wait)
@@ -355,9 +370,7 @@ func main() {
 		}
 		updateMenu(mygo.App.Locale())
 		mygo.App.OnLocaleChanged(updateMenu)
-		if initial != "" {
-			a.win.Update(func() { a.openPath(initial) })
-		}
+		a.win.Update(func() { a.resumeSession(initial) })
 	})
 	if runtime.GOOS == "darwin" {
 		mygo.App.OnOpenFile(a.openFromDock)

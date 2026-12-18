@@ -106,7 +106,7 @@ func (a *app) watchDelayedSave(d *document) {
 func (a *app) tryAutoSave(d *document) {
 	if d == nil || d.edit == nil || d.edit.ReadOnly || d.isUntitled() ||
 		d.saving.Peek() || !d.modified() || a.confirm.Peek() || a.files.confirm.Peek() ||
-		pathInside(d.path, a.files.moving) || a.disk.dialogOpen() {
+		pathInside(d.path, a.files.moving) || a.disk.dialogOpen() || a.sessionBusy() {
 		return
 	}
 	w := a.disk.files[d.textModel]

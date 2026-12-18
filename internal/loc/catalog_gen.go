@@ -8122,6 +8122,42 @@ func (msgs Messages) SaveAll() string {
 	return Catalog.Format(msgs.locale, "saveAll", nil)
 }
 
+// SessionError says "无法保存编辑会话，未保存的内容仍在窗口中。{reason}"
+// in the language the app shows.
+func SessionError(reason string) string {
+	return Catalog.Say("sessionError", map[string]any{"reason": reason})
+}
+
+// SessionError says "无法保存编辑会话，未保存的内容仍在窗口中。{reason}"
+// in the language of msgs.
+func (msgs Messages) SessionError(reason string) string {
+	return Catalog.Format(msgs.locale, "sessionError", map[string]any{"reason": reason})
+}
+
+// SessionRestoreError says "无法恢复上次的编辑会话。{reason}"
+// in the language the app shows.
+func SessionRestoreError(reason string) string {
+	return Catalog.Say("sessionRestoreError", map[string]any{"reason": reason})
+}
+
+// SessionRestoreError says "无法恢复上次的编辑会话。{reason}"
+// in the language of msgs.
+func (msgs Messages) SessionRestoreError(reason string) string {
+	return Catalog.Format(msgs.locale, "sessionRestoreError", map[string]any{"reason": reason})
+}
+
+// SessionMissing says "有 {count} 个文件无法重新打开。"
+// in the language the app shows.
+func SessionMissing(count string) string {
+	return Catalog.Say("sessionMissing", map[string]any{"count": count})
+}
+
+// SessionMissing says "有 {count} 个文件无法重新打开。"
+// in the language of msgs.
+func (msgs Messages) SessionMissing(count string) string {
+	return Catalog.Format(msgs.locale, "sessionMissing", map[string]any{"count": count})
+}
+
 // UntitledName says "未命名-{number}"
 // in the language the app shows.
 func UntitledName(number string) string {

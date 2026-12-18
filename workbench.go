@@ -70,6 +70,7 @@ func (a *app) view() {
 	a.confirmation()
 	a.gitDialogs()
 	a.watchDiskAndAutoSave()
+	a.sessionView()
 }
 
 func (a *app) titlebar() {
