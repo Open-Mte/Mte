@@ -24,6 +24,8 @@ const (
 	tabSize              = "editor.tabSize"
 	fontSize             = "editor.fontSize"
 	wordWrap             = "editor.wordWrap"
+	breadcrumbsEnabled   = "breadcrumbs.enabled"
+	outlineEnabled       = "outline.enabled"
 	terminalLinksEnabled = "terminal.integrated.enableFileLinks"
 	minimapEnabled       = "editor.minimap.enabled"
 	minimapSide          = "editor.minimap.side"
@@ -76,6 +78,8 @@ var preferences = []preference{
 	{fileEOL, fileSettings, loc.Messages.EndOfLine, loc.EndOfLineDescription, "auto", []string{"auto", "LF", "CRLF", "CR"}},
 	{defaultLanguage, fileSettings, loc.Messages.DefaultLanguage, loc.DefaultLanguageDescription, "plain", languageOptions()},
 	{previewMode, workbenchSettings, loc.Messages.EnablePreview, loc.EnablePreviewDescription, "true", nil},
+	{breadcrumbsEnabled, workbenchSettings, loc.Messages.Breadcrumbs, loc.BreadcrumbsDescription, "true", nil},
+	{outlineEnabled, workbenchSettings, loc.Messages.FileOutline, loc.OutlineDescription, "true", nil},
 	{terminalLinksEnabled, workbenchSettings, loc.Messages.TerminalLinks, loc.TerminalLinksDescription, "true", nil},
 	{sidebarVisible, windowSettings, loc.Messages.ShowSidebar, loc.ShowSidebarDescription, "true", nil},
 }

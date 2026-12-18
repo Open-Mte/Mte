@@ -207,15 +207,7 @@ func (a *app) editorPane(g *editorGroup) {
 					a.diffPage(d)
 					return
 				}
-				ui.Row().Style(fixedRow, s.Height(28), s.Padding(0, 12), s.Gap(6)).Children(func() {
-					p := a.relative(d.path)
-					if dir := filepath.Dir(p); dir != "." {
-						ui.Text(strings.ReplaceAll(filepath.ToSlash(dir), "/", "  ›  ")).Style(single, small)
-						icon(rightIcon, 12).Style(s.TextColor(muted))
-					}
-					fileMark(d.path)
-					ui.Text(filepath.Base(p)).Style(single, s.FontSize(12))
-				})
+				a.breadcrumbs(g, view)
 				if view.rendered {
 					a.previewPage(d)
 					if a.tabs.active.Peek() == g {

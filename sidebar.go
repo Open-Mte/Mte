@@ -15,6 +15,7 @@ import (
 )
 
 func (a *app) sidebar() {
+	outlineFolded := ui.NewSignal(true)
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(panelBG)).Children(func() {
 		ui.Row().Hidden(func() bool { return a.panel.Get() == search && a.root.Get() != "" }).Style(fixedRow, s.Height(36), s.Padding(0, 8, 0, 17), s.Gap(2)).Children(func() {
 			ui.Text(func() string { return []string{loc.Explorer(), loc.Search(), loc.SourceControl()}[a.panel.Get()] }).Style(single, s.FontSize(12))
@@ -35,6 +36,7 @@ func (a *app) sidebar() {
 				switch p {
 				case explorer:
 					a.fileTree(root)
+					a.outlineSection(outlineFolded)
 				case search:
 					a.searchPane(root)
 				case source:

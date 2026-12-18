@@ -442,6 +442,66 @@ func (msgs Messages) CmdGoToDefinition() string {
 	return Catalog.Format(msgs.locale, "cmdGoToDefinition", nil)
 }
 
+// FileOutline says "文件大纲"
+// in the language the app shows.
+func FileOutline() string {
+	return Catalog.Say("fileOutline", nil)
+}
+
+// FileOutline says "文件大纲"
+// in the language of msgs.
+func (msgs Messages) FileOutline() string {
+	return Catalog.Format(msgs.locale, "fileOutline", nil)
+}
+
+// OutlineTooLarge says "文件较大，已暂停大纲和符号导航。"
+// in the language the app shows.
+func OutlineTooLarge() string {
+	return Catalog.Say("outlineTooLarge", nil)
+}
+
+// OutlineTooLarge says "文件较大，已暂停大纲和符号导航。"
+// in the language of msgs.
+func (msgs Messages) OutlineTooLarge() string {
+	return Catalog.Format(msgs.locale, "outlineTooLarge", nil)
+}
+
+// Breadcrumbs says "面包屑"
+// in the language the app shows.
+func Breadcrumbs() string {
+	return Catalog.Say("breadcrumbs", nil)
+}
+
+// Breadcrumbs says "面包屑"
+// in the language of msgs.
+func (msgs Messages) Breadcrumbs() string {
+	return Catalog.Format(msgs.locale, "breadcrumbs", nil)
+}
+
+// BreadcrumbsDescription says "在编辑器上方显示可点击的文件路径和当前符号。"
+// in the language the app shows.
+func BreadcrumbsDescription() string {
+	return Catalog.Say("breadcrumbsDescription", nil)
+}
+
+// BreadcrumbsDescription says "在编辑器上方显示可点击的文件路径和当前符号。"
+// in the language of msgs.
+func (msgs Messages) BreadcrumbsDescription() string {
+	return Catalog.Format(msgs.locale, "breadcrumbsDescription", nil)
+}
+
+// OutlineDescription says "在资源管理器中显示当前文件的符号树。"
+// in the language the app shows.
+func OutlineDescription() string {
+	return Catalog.Say("outlineDescription", nil)
+}
+
+// OutlineDescription says "在资源管理器中显示当前文件的符号树。"
+// in the language of msgs.
+func (msgs Messages) OutlineDescription() string {
+	return Catalog.Format(msgs.locale, "outlineDescription", nil)
+}
+
 // TerminalLinks says "终端文件链接"
 // in the language the app shows.
 func TerminalLinks() string {

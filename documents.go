@@ -25,6 +25,7 @@ type textModel struct {
 	ending   *ui.Signal[string]
 	saving   *ui.Signal[bool]
 	version  *ui.Signal[uint64]
+	outline  outlineSource
 	diverged bool
 }
 
