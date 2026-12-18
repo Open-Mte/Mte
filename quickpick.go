@@ -68,7 +68,7 @@ func (a *app) pickerView() {
 			if !shown && a.picker.Peek() == p {
 				a.picker.Set(nil)
 				if !a.confirm.Peek() {
-					a.editor.Focus()
+					a.activeEditor().Focus()
 				}
 			}
 		})

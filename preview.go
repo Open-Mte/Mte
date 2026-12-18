@@ -35,7 +35,11 @@ type documentView struct {
 }
 
 func (a *app) currentView() documentView {
-	d := a.current()
+	return a.tabs.active.Get().currentView()
+}
+
+func (g *editorGroup) currentView() documentView {
+	d := g.current()
 	return documentView{d, d != nil && d.showingPreview()}
 }
 

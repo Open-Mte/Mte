@@ -88,7 +88,7 @@ func (a *app) replaceSearchMatches(root, query, replacement string, opts workspa
 			if d.edit.ReadOnly {
 				return errors.New(loc.FilesReadOnly())
 			}
-			if d.edit.Composing() || p.before != revision(d) || d.encoding.Peek() != p.encoding {
+			if composingText(a.tabs.viewsOf(d)) || p.before != revision(d) || d.encoding.Peek() != p.encoding {
 				return errSearchStale
 			}
 			if p.disk != nil && !d.file.SameContent(p.disk) {
@@ -225,8 +225,9 @@ func (a *app) applySearchReplacements(targets []*searchReplacement) {
 		d.refreshBuffer()
 	}
 	if len(opened) > 0 {
-		tabs := a.tabs.Peek()
-		a.tabs.Set(slices.Concat(tabs, opened))
-		a.activate(len(tabs), 0, 0)
+		g := a.tabs.active.Peek()
+		tabs := g.tabs.Peek()
+		g.tabs.Set(slices.Concat(tabs, opened))
+		a.activate(g, len(tabs), 0, 0)
 	}
 }

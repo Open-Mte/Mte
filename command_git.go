@@ -20,7 +20,7 @@ func (a *app) gitCommands(cmds *commandList, d *document) {
 	}
 	diff := d != nil && d.diff != nil
 	if diff {
-		if layout := a.scm.diffLayout; layout != nil {
+		if layout := d.diffLayout; layout != nil {
 			if d.diff.Layout == editor.DiffSplit {
 				cmds.add(loc.CmdDiff(), loc.CmdInline(), "diff inline unified", "", func() { layout.Set(int(editor.DiffUnified)) })
 			} else {

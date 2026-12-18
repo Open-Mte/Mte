@@ -117,10 +117,10 @@ func (t *treeActions) change(e workspace.Entry, move bool, run func() (string, e
 		c.Toast(loc.FileBusy())
 		return
 	}
-	var dirty map[*document]fileRevision
+	var dirty map[*textModel]fileRevision
 	if move {
 		src := filepath.Join(t.root, e.Path)
-		dirty = make(map[*document]fileRevision)
+		dirty = make(map[*textModel]fileRevision)
 		for _, d := range a.tabs.Peek() {
 			if !pathInside(d.path, src) || d.edit == nil {
 				continue
@@ -130,7 +130,7 @@ func (t *treeActions) change(e workspace.Entry, move bool, run func() (string, e
 				return
 			}
 			if d.modified() {
-				dirty[d] = revision(d)
+				dirty[d.textModel] = revision(d)
 			}
 		}
 		a.files.moving = src
@@ -179,7 +179,7 @@ func (t *treeActions) runChange(run func() (string, error), done func(string, er
 // relocate follows a moved subtree. Replacing the document identity
 // refreshes path-dependent tab labels and breadcrumbs while retaining the
 // editor, including unsaved edits, selections and undo history.
-func (t *treeActions) relocate(from, to string, dirty map[*document]fileRevision) {
+func (t *treeActions) relocate(from, to string, dirty map[*textModel]fileRevision) {
 	a := t.app
 	a.stopLoad()
 	for _, path := range a.expanded.PeekKeys() {
@@ -207,36 +207,39 @@ func (t *treeActions) relocate(from, to string, dirty map[*document]fileRevision
 		recent = append(recent, p)
 	}
 	a.quick.recent = recent
-	old, current := a.tabs.Peek(), a.index.Peek()
-	index := current
-	tabs := make([]*document, 0, len(old))
-	for i, d := range old {
-		if d.commit != nil || !pathInside(d.path, from) {
-			tabs = append(tabs, d)
-			continue
-		}
-		if to == "" || d.diff != nil {
-			// The confirmation only covered edits made before the trash request.
-			if before, ok := dirty[d]; d.modified() && (!ok || before != revision(d)) {
-				ui.Current().Toast(loc.FilesDeletedWhileEditing(d.title()))
+	active := a.current()
+	for _, g := range a.tabs.layout.Peek().groups() {
+		old, current := g.tabs.Peek(), g.index.Peek()
+		index := current
+		tabs := make([]*document, 0, len(old))
+		for i, d := range old {
+			if d.commit != nil || !pathInside(d.path, from) {
 				tabs = append(tabs, d)
 				continue
 			}
-			if i < current {
-				index--
+			if to == "" || d.diff != nil {
+				// The confirmation only covered edits made before the trash request.
+				if before, ok := dirty[d.textModel]; d.modified() && (!ok || before != revision(d)) {
+					ui.Current().Toast(loc.FilesDeletedWhileEditing(d.title()))
+					tabs = append(tabs, d)
+					continue
+				}
+				if i < current {
+					index--
+				}
+				continue
 			}
-			continue
+			tabs = append(tabs, d.moved(to+strings.TrimPrefix(d.path, from)))
 		}
-		tabs = append(tabs, d.moved(to+strings.TrimPrefix(d.path, from)))
+		g.tabs.Set(tabs)
+		g.index.Set(max(0, min(index, len(tabs)-1)))
+		a.tabs.closeEmpty(g)
 	}
-	active := a.current()
-	a.tabs.Set(tabs)
-	a.index.Set(max(0, min(index, len(tabs)-1)))
 	// Mounting the moved editor takes focus and selects its file. Restore
 	// the tree's focus and selection, which may instead be its parent.
 	if selected != "" && t.tree.Focused() && active != a.current() {
 		ui.Current().Post(func() {
-			if t.tree.Valid() && !a.hidden.Peek() && a.editor.Focused() {
+			if t.tree.Valid() && !a.hidden.Peek() && a.activeEditor().Focused() {
 				t.selected.Set(selected)
 				t.tree.Focus()
 			}

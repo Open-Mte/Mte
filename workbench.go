@@ -143,8 +143,44 @@ func (a *app) activityBar() {
 func (a *app) editors() {
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.MinWidth(0), s.Background(canvas)).Children(func() {
 		ui.Show(func() bool { return len(a.tabs.Get()) > 0 }, func() {
-			a.tabbar()
-			ui.DynamicOn(a.currentView, func(view documentView) {
+			ui.DynamicOn(a.tabs.layout.Get, a.editorLayout)
+		}, a.welcome)
+	})
+}
+
+func (a *app) editorLayout(l *editorLayout) {
+	if l.group != nil {
+		a.editorPane(l.group)
+		return
+	}
+	split, minimum := ui.SplitPercent, float32(190)
+	if l.stacked {
+		split, minimum = ui.SplitVerticalPercent, 120
+	}
+	first, second := l.first.shares(l.stacked), l.second.shares(l.stacked)
+	split(l.percent, func() { a.editorLayout(l.first) }, func() { a.editorLayout(l.second) }).
+		Reset(l.balanced()).Gap(1).LimitsFunc(func(room float32) ui.SplitLimits {
+		// A narrower window still leaves each group a share of the space.
+		size := min(minimum, (room-1)/(first+second))
+		return ui.SplitLimits{FirstMin: size * first, SecondMin: size * second}
+	}).Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(line))
+}
+
+func (a *app) editorPane(g *editorGroup) {
+	pane := ui.Column().Style(fill, s.Height(s.Fill), s.Background(canvas), s.Overflow(s.Clip))
+	ui.Watch(pane.FocusWithin, func(focused, _ bool) {
+		if focused {
+			a.selectGroup(g)
+		}
+	})
+	pane.Children(func() {
+		a.tabbar(g)
+		body := ui.Column().TabStop(false).Style(fill, s.Height(0), s.Overflow(s.Clip)).
+			OnPressInside(func() { a.selectGroup(g) })
+		g.body = body
+		a.editorDropTarget(body, g)
+		body.Children(func() {
+			ui.DynamicOn(g.currentView, func(view documentView) {
 				d := view.doc
 				if d == nil {
 					return
@@ -164,14 +200,20 @@ func (a *app) editors() {
 				})
 				if view.rendered {
 					a.previewPage(d)
+					if a.tabs.active.Peek() == g {
+						body.Focus()
+					}
 					return
 				}
 				ui.Row().Style(fill).Children(func() {
-					editor.View(d.edit).Style(flex, s.Height(s.Fill)).Ref(&a.editor).Focus()
+					g.editor = editor.View(d.edit).Style(flex, s.Height(s.Fill))
+					if a.tabs.active.Peek() == g {
+						g.editor.Focus()
+					}
 					editor.Minimap(d.edit).Style(s.Width(86), s.MaxWidth(s.Percent(15)), s.Height(s.Fill))
 				})
 			})
-		}, a.welcome)
+		})
 	})
 }
 
@@ -182,36 +224,65 @@ func (a *app) relative(path string) string {
 	return path
 }
 
-func (a *app) tabbar() {
-	ui.Row().Style(fixedRow, s.Height(36), s.Background(panelBG), s.BorderWidth(0, 0, 1, 0), s.BorderColor(line)).Children(func() {
-		tabs := ui.TabsBase(a.index)
-		tabs.List.OnChange(a.stopLoad)
+func (a *app) tabbar(g *editorGroup) {
+	bar := ui.Row().Style(fixedRow, s.Height(36), s.Background(panelBG), s.BorderWidth(0, 0, 1, 0), s.BorderColor(line))
+	size := bar.Size()
+	narrower := func(limit float32) bool {
+		w := size.Get().Width
+		return w > 0 && w < limit
+	}
+	compact := func() bool { return narrower(242) }
+	bar.Children(func() {
+		tabs := ui.TabsBase(g.index)
+		available := tabs.List.Size()
+		tabWidth := func() float32 {
+			if w := available.Get().Width; w > 0 {
+				return max(86, w)
+			}
+			return 280
+		}
+		elements := make(map[*document]ui.Element)
+		a.tabDropTarget(tabs.List, g, elements)
+		tabs.List.OnChange(func() {
+			a.stopLoad()
+			a.selectGroup(g)
+		})
 		tabs.List.Style(s.Grow(1), s.Width(0), s.NoShrink(false), s.Height(s.Fill), s.Overflow(s.ScrollX), s.Align(s.Stretch)).
 			ScrollbarStyle(ui.ScrollbarStyle{TrackWidth: 3, ThumbWidth: 3}).Children(func() {
-			ui.For(a.tabs, func(d *document) *document { return d }, func(d *document) {
-				tab := tabs.Tab().Label(d.title()).Tooltip(d.path).Style(fixedRow, s.Padding(0, 9, 0, 12), s.Gap(7),
+			ui.For(g.tabs, func(d *document) *document { return d }, func(d *document) {
+				tab := tabs.Tab().KeepFocus().Drag(d).Label(d.title()).Tooltip(d.path).Style(fixedRow, s.Padding(0, 9, 0, 12), s.Gap(7),
+					s.MaxWidth(tabWidth), s.When(compact, s.PaddingX(5), s.Gap(4)),
 					s.TextColor(muted), s.BorderWidth(0, 1, 0, 0), s.BorderColor(line),
 					s.Hover(s.Background(hover)), s.Checked(s.Background(canvas), s.TextColor(bright)))
-				ui.Watch(func() bool { return a.current() == d }, func(active, _ bool) {
+				elements[d] = tab
+				ui.OnCleanup(func() { delete(elements, d) })
+				ui.Watch(func() bool { return g.current() == d }, func(active, _ bool) {
 					if active {
 						tab.ScrollIntoView(ui.ScrollIntoViewOptions{NearestContainer: true})
 					}
 				})
 				if d.edit != nil {
-					ui.Watch(d.contentVersion, func(_, _ uint64) { d.syncEnding() })
+					ui.Watch(d.contentVersion, func(v, _ uint64) {
+						d.version.Set(v)
+						d.syncEnding()
+					})
 					ui.Watch(d.dirty, func(dirty, _ bool) {
 						if dirty {
 							d.preview.Set(false)
 						}
 					})
 				}
-				if d.diff == nil {
-					tab.OnPointer(func(ev ui.PointerEvent) {
-						if ev.Kind == ui.PointerPress && ev.Clicks == 2 {
-							d.preview.Set(false)
-						}
-					})
-				}
+				tab.OnPointer(func(ev ui.PointerEvent) {
+					if ev.Kind == ui.PointerPress && ev.Clicks == 2 && d.diff == nil {
+						d.preview.Set(false)
+					}
+					// A click on the visible tab of another group does not
+					// change its index. A drag sends PointerCancel instead.
+					if ev.Kind == ui.PointerRelease && ev.Button == 0 && tab.Bounds().Contains(ev.Window) && g.current() == d {
+						a.selectGroup(g)
+						g.focus()
+					}
+				})
 				tab.Children(func() {
 					ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(2),
 						s.When(func() bool { return a.current() == d }, s.Background(blue)))
@@ -231,8 +302,13 @@ func (a *app) tabbar() {
 				})
 			})
 		})
-		ui.Row().Style(fixedRow, s.PaddingX(8), s.Gap(2)).Children(func() {
-			ui.DynamicOn(a.currentView, func(view documentView) {
+		ui.Row().Style(fixedRow, s.PaddingX(8), s.Gap(2), s.When(compact, s.PaddingX(3))).OnPressInside(func() {
+			if a.tabs.active.Peek() != g {
+				a.selectGroup(g)
+				g.focus()
+			}
+		}).Children(func() {
+			ui.DynamicOn(g.currentView, func(view documentView) {
 				d := view.doc
 				if d == nil || d.image != nil {
 					return
@@ -241,12 +317,14 @@ func (a *app) tabbar() {
 					ui.ButtonBase().Label(loc.FilesEditSource()).Style(action, s.Height(25), s.PaddingX(7), s.Gap(5)).
 						OnClick(func() { d.rendered.Set(false) }).Children(func() {
 						icon(codeIcon, 16)
-						ui.Text(loc.FilesEditSource()).Style(s.FontSize(12))
+						ui.Text(loc.FilesEditSource()).Style(s.FontSize(12)).Hidden(compact)
 					})
 					return
 				}
-				if d.edit != nil && (isMarkdown(d.path) || isSVG(d.path)) {
-					iconButton(previewIcon, loc.FilesPreview(), func() { d.rendered.Set(true) })
+				canPreview := d.edit != nil && (isMarkdown(d.path) || isSVG(d.path))
+				if canPreview {
+					iconButton(previewIcon, loc.FilesPreview(), func() { d.rendered.Set(true) }).
+						Hidden(func() bool { return narrower(144) })
 				}
 				iconButton(searchIcon, loc.FindInFile(), func() {
 					if d.edit != nil {
@@ -254,16 +332,44 @@ func (a *app) tabbar() {
 					} else {
 						d.diff.Run(editor.Find)
 					}
-				})
+				}).Hidden(func() bool { return narrower(144) || canPreview && narrower(175) })
 				if d.edit == nil {
 					return
 				}
 				iconButton(wrapIcon, loc.WordWrap(), func() {
 					d.setWrap(!d.edit.SoftWrap)
-				}).Style(s.When(d.wrap, s.Background(chosen), s.TextColor(link)))
-				iconButton(saveIcon, loc.Save(), a.saveCurrent).Disabled(func() bool { return !d.canSave() })
+				}).Style(s.When(d.wrap, s.Background(chosen), s.TextColor(link))).Hidden(compact)
+				iconButton(saveIcon, loc.Save(), a.saveCurrent).Disabled(func() bool { return !d.canSave() }).
+					Hidden(func() bool { return narrower(202) })
 			})
+			a.splitEditorButton(g)
 		})
+	})
+}
+
+func (a *app) splitEditorButton(g *editorGroup) {
+	c := ui.Current()
+	down := func() bool { return c.Modifiers()&ui.Alt != 0 }
+	label := func() string {
+		if down() {
+			return loc.SplitEditorDown()
+		}
+		return loc.SplitEditorRight()
+	}
+	ui.ButtonBase().Style(tool).KeepFocus().Label(label).Tooltip(func() string {
+		mods := ui.Cmd
+		if down() {
+			mods |= ui.Alt
+		}
+		// MyGo does not yet format KeyBackslash. Keep its platform modifier names.
+		return label() + "  " + strings.TrimSuffix(ui.ShortcutText(mods, ui.KeySlash), "/") + "\\"
+	}).OnClick(func() { a.splitEditor(g) }).Children(func() {
+		ui.Icon(func() *ui.SVG {
+			if down() {
+				return splitDownIcon
+			}
+			return splitRightIcon
+		}).Style(s.Width(16), s.Height(16), s.NoShrink(true))
 	})
 }
 

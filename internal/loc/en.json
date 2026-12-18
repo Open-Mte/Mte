@@ -13,6 +13,8 @@
   "openFileMenu": "Open File…",
   "openFolderMenu": "Open Folder…",
   "closeTab": "Close Tab",
+  "splitEditorRight": "Split Editor Right",
+  "splitEditorDown": "Split Editor Down",
   "toggleSidebar": "Toggle Sidebar",
   "findInFiles": "Find in Files",
   "showExplorer": "Show Explorer",

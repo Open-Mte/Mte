@@ -220,10 +220,12 @@ func (a *app) pickLanguage(d *document) {
 		}
 		buf.SetLanguage(lang)
 		d.language.Set(lang)
-		if d.edit.Indent == editor.IndentDetect {
-			d.indent.Set(fileIndent(buf))
+		for _, view := range a.tabs.viewsOf(d) {
+			if view.edit.Indent == editor.IndentDetect {
+				view.indent.Set(fileIndent(buf))
+			}
+			view.edit.Refresh()
 		}
-		d.edit.Refresh()
 	})
 }
 

@@ -49,7 +49,7 @@ func (a *app) editorCommands(cmds *commandList, d *document) {
 				d.diff.Run(cmd)
 				return
 			}
-			a.editor.Focus()
+			a.activeEditor().Focus()
 			if cmd == editor.ToggleSoftWrap {
 				// Keep the tab's toolbar indicator in sync with its wrap setting.
 				d.setWrap(!st.SoftWrap)

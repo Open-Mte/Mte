@@ -13,7 +13,7 @@ func TestEditorMinimap(t *testing.T) {
 		tt.Resize(size.Width, size.Height)
 		d.edit.SetScrollY(0)
 		tt.Frame()
-		view := a.editor.Bounds()
+		view := a.activeEditor().Bounds()
 		p := ui.Point{X: size.Width - 24, Y: view.Center().Y}
 		if view.X+view.W >= p.X {
 			t.Fatalf("no room for the minimap to the right of %v at %v", view, size)

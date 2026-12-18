@@ -203,7 +203,7 @@ func TestRepositorySelectionFollowsSavedGitignore(t *testing.T) {
 	tt.Type("private draft")
 	saveRules := func(rules string) {
 		t.Helper()
-		tt.ClickAt(a.editor.Bounds().Center())
+		tt.ClickAt(a.activeEditor().Bounds().Center())
 		tt.Key(ui.Cmd, ui.KeyA)
 		tt.Type(rules)
 		tt.Key(ui.Cmd, ui.KeyS)

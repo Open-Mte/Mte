@@ -36,11 +36,11 @@ func TestExplorerMarkdownPreview(t *testing.T) {
 	chooseExplorerItem(t, tt, "预览")
 	until(t, tt, func() bool { return tt.HasExactText("Markdown 预览") })
 	d := a.current()
-	if !tt.HasExactText("项目指南") || !tt.HasText("这是正文。") || a.editor.Valid() || tt.HasExactText("自动换行") {
+	if !tt.HasExactText("项目指南") || !tt.HasText("这是正文。") || a.activeEditor().Valid() || tt.HasExactText("自动换行") {
 		t.Fatalf("not showing rendered Markdown: %q", tt.Texts())
 	}
 	click(t, tt, "编辑源码")
-	if !d.edit.Focused() || !a.editor.Valid() {
+	if !d.edit.Focused() || !a.activeEditor().Valid() {
 		t.Fatal("source editor should have focus")
 	}
 	tt.Type("## 未保存内容\n\n")

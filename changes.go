@@ -104,8 +104,7 @@ func (a *app) loadDiff(doc *document) {
 		before.SetLanguage(editor.LanguageForText(cmp.Or(ch.OldPath, ch.Path), old))
 		after.SetLanguage(editor.LanguageForText(ch.Path, newText))
 		doc.path = filepath.Join(root, ch.Path)
-		doc.diff = &editor.DiffState{Old: before, New: after, Layout: layout, Font: codeFont, Theme: codeTheme,
-			Bindings: appKeys, RenderFindBar: renderEditorFind, RenderGoToLine: a.renderGoToLine}
+		doc.diff = a.newDiff(before, after, layout)
 		return doc, nil
 	}, func(doc *document, err error) {
 		if root != a.gitRoot() {
@@ -119,11 +118,21 @@ func (a *app) loadDiff(doc *document) {
 	})
 }
 
+func (a *app) newDiff(before, after *editor.Buffer, layout editor.DiffLayout) *editor.DiffState {
+	return &editor.DiffState{Old: before, New: after, Layout: layout, Font: codeFont, Theme: codeTheme,
+		Bindings: appKeys, RenderFindBar: renderEditorFind, RenderGoToLine: a.renderGoToLine}
+}
+
 func (a *app) watchLiveDiff(d *document) {
 	// Refresh from the latest index status, not the old tab's A/D/R flags.
-	// This also updates an inactive comparison when it is shown again.
-	ui.Watch(a.git.Get, func(status, _ *gitview.Status) {
-		if status == nil || status == d.status || a.current() != d || a.loading.Peek() {
+	// A visible comparison can stay mounted while another group is active.
+	ui.Watch(func() *gitview.Status {
+		if a.current() != d {
+			return nil
+		}
+		return a.git.Get()
+	}, func(status, _ *gitview.Status) {
+		if status == nil || status == d.status || a.loading.Peek() {
 			return
 		}
 		var other gitview.Change
@@ -151,9 +160,10 @@ func (a *app) diffPage(d *document) {
 		a.watchLiveDiff(d)
 	}
 	diff := d.diff
-	layout := ui.NewSignal(int(diff.Layout))
-	a.scm.diffLayout = layout
-	ui.OnCleanup(func() { a.scm.diffLayout = nil })
+	if d.diffLayout == nil {
+		d.diffLayout = ui.NewSignal(int(diff.Layout))
+	}
+	layout := d.diffLayout
 	ui.Row().Style(fixedRow, s.Height(40), s.PaddingX(10), s.Gap(10), s.BorderWidth(0, 0, 1, 0), s.BorderColor(line)).Children(func() {
 		ui.Text(func() string {
 			switch {
@@ -193,7 +203,7 @@ func (a *app) diffPage(d *document) {
 		diff.Layout = editor.DiffLayout(mode)
 		editor.DiffView(diff).Style(fill)
 		// A status refresh can remount the comparison in the background.
-		if !ui.Untrack(a.scm.input.Focused) {
+		if ui.Untrack(a.current) == d && !ui.Untrack(a.scm.input.Focused) {
 			diff.Focus()
 		}
 	})

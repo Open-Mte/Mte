@@ -15,28 +15,34 @@ import (
 	"mte/internal/textfile"
 )
 
-// A tab owns its buffer, undo history, selections and scroll position.
-// Only the selected tab mounts a view.
-type document struct {
-	path     string
+// Text views share one buffer, undo stack and disk revision. Their editor
+// states own the selections, scrolling and find bars independently.
+type textModel struct {
 	file     *textfile.File
-	edit     *editor.State
-	indent   *ui.Signal[editor.Indentation]
-	wrap     *ui.Signal[bool]
+	buffer   *editor.Buffer
 	language *ui.Signal[*editor.Language]
 	encoding *ui.Signal[textfile.Encoding]
 	ending   *ui.Signal[string]
 	saving   *ui.Signal[bool]
-	preview  *ui.Signal[bool] // Temporary tab, independent of its content.
-	rendered *ui.Signal[bool] // Show the text buffer as Markdown or SVG.
-	external *ui.Signal[uint64]
-	image    *imagePreview // Raster images have no text buffer.
+	version  *ui.Signal[uint64]
 	diverged bool
-	change   gitview.Change
-	status   *gitview.Status
-	commit   *gitview.Commit
-	parent   string
-	diff     *editor.DiffState
+}
+
+type document struct {
+	*textModel
+	path       string
+	edit       *editor.State
+	indent     *ui.Signal[editor.Indentation]
+	wrap       *ui.Signal[bool]
+	preview    *ui.Signal[bool] // Temporary tab, independent of its content.
+	rendered   *ui.Signal[bool] // Show the text buffer as Markdown or SVG.
+	image      *imagePreview    // Raster images have no text buffer.
+	change     gitview.Change
+	status     *gitview.Status
+	commit     *gitview.Commit
+	parent     string
+	diff       *editor.DiffState
+	diffLayout *ui.Signal[int]
 }
 
 func (d *document) title() string {
@@ -53,16 +59,16 @@ func (d *document) title() string {
 	return name
 }
 
-// State.Version only notifies bindings while the source editor is mounted.
-// A Git reload or workspace replacement can also change a preview's buffer.
+// State.Version only notifies bindings while its own editor is mounted.
+// The shared version also wakes hidden tabs and rendered previews.
 func (d *document) contentVersion() uint64 {
-	d.external.Get()
+	d.version.Get()
 	return d.edit.Version()
 }
 
 func (d *document) refreshBuffer() {
 	d.edit.Refresh()
-	d.external.Set(d.edit.Buffer.Version())
+	d.version.Set(d.edit.Buffer.Version())
 }
 
 func (d *document) dirty() bool {
@@ -85,14 +91,6 @@ func hasChanges(docs []*document) bool {
 	return slices.ContainsFunc(docs, func(d *document) bool {
 		return d.edit != nil && (d.saving.Peek() || d.modified())
 	})
-}
-
-func (a *app) current() *document {
-	tabs, i := a.tabs.Get(), a.index.Get()
-	if i < 0 || i >= len(tabs) {
-		return nil
-	}
-	return tabs[i]
 }
 
 func (a *app) stopLoad() {
@@ -123,7 +121,8 @@ func (a *app) load(build func(context.Context) (*document, error), finish func(*
 
 func (a *app) addTab(doc *document, line, col int, preview bool, replace *document) {
 	doc.preview = ui.NewSignal(preview)
-	tabs := slices.Clone(a.tabs.Peek())
+	g := a.tabs.active.Peek()
+	tabs := slices.Clone(g.tabs.Peek())
 	// Reuse a slot only after loading succeeded and the old buffer is clean,
 	// or when the user explicitly requested reopening this document.
 	i := -1
@@ -133,11 +132,32 @@ func (a *app) addTab(doc *document, line, col int, preview bool, replace *docume
 		if i < 0 {
 			return
 		}
-	case doc.commit != nil:
-		// Browsing history must not replace the live comparison and vice versa.
-		i = slices.IndexFunc(tabs, func(d *document) bool { return d.commit != nil })
+		// Reopening with another encoding replaces the shared buffer in
+		// every group. Leaving one view behind would allow a stale save.
+		for _, other := range a.tabs.layout.Peek().groups() {
+			if other == g {
+				continue
+			}
+			if old := other.viewOf(replace); old != nil {
+				next := *doc
+				next.preview = old.preview
+				a.restoreTextView(&next, old)
+				groupTabs := slices.Clone(other.tabs.Peek())
+				groupTabs[slices.Index(groupTabs, old)] = &next
+				other.tabs.Set(groupTabs)
+			}
+		}
 	case doc.diff != nil:
-		i = slices.IndexFunc(tabs, func(d *document) bool { return d.diff != nil && d.commit == nil })
+		// History and live changes use separate slots. After a merge
+		// there can be several of either kind, so refresh the visible one.
+		sameKind := func(d *document) bool {
+			return d.diff != nil && (d.commit == nil) == (doc.commit == nil)
+		}
+		if current := g.current(); current != nil && sameKind(current) {
+			i = g.index.Peek()
+		} else {
+			i = slices.IndexFunc(tabs, sameKind)
+		}
 	case preview:
 		i = slices.IndexFunc(tabs, func(d *document) bool {
 			return d.preview.Peek() && (d.edit == nil || !d.saving.Peek() && !d.modified())
@@ -149,22 +169,23 @@ func (a *app) addTab(doc *document, line, col int, preview bool, replace *docume
 	} else {
 		tabs[i] = doc
 	}
-	a.tabs.Set(tabs)
-	a.activate(i, line, col)
+	g.tabs.Set(tabs)
+	a.activate(g, i, line, col)
 }
 
-func (a *app) activate(index, line, col int) {
-	d := a.tabs.Peek()[index]
+func (a *app) activate(g *editorGroup, index, line, col int) {
+	a.selectGroup(g)
+	d := g.tabs.Peek()[index]
 	if d.diff == nil {
 		a.history.remember(d.path, false)
 	}
-	same := a.index.Peek() == index
-	a.index.Set(index)
+	same := g.index.Peek() == index
+	g.index.Set(index)
 	if d.edit != nil && line > 0 {
 		d.edit.GoTo(editor.Pos{Line: line - 1, Col: max(0, col-1)})
 	}
 	if same && d.edit != nil && !d.rendered.Peek() {
-		a.editor.Focus()
+		g.editor.Focus()
 	}
 }
 
@@ -212,8 +233,12 @@ func (a *app) showFile(path string, opt fileOpen) {
 	if isSVG(path) && opt.pos.line == 0 {
 		opt.render = true
 	}
-	for i, d := range a.tabs.Peek() {
+	for _, d := range a.tabs.Peek() {
 		if d.diff == nil && pathutil.Same(d.path, path) {
+			// A navigation request should preserve the other panes' positions.
+			if local := a.tabs.active.Peek().viewOf(d); local != nil {
+				d = local
+			}
 			if !opt.temporary {
 				d.preview.Set(false)
 			}
@@ -222,7 +247,8 @@ func (a *app) showFile(path string, opt fileOpen) {
 				d.rendered.Set(opt.render)
 				col = opt.pos.column(d.edit.Buffer)
 			}
-			a.activate(i, opt.pos.line, col)
+			g, i := a.tabs.locate(d)
+			a.activate(g, i, opt.pos.line, col)
 			return
 		}
 	}
@@ -241,16 +267,20 @@ func (a *app) preferredEncoding() textfile.Encoding {
 func (a *app) textDocument(path, text string, f *textfile.File) *document {
 	buf := editor.NewBuffer(text)
 	buf.SetLanguage(editor.LanguageForText(path, text))
+	return &document{path: path, textModel: &textModel{file: f, buffer: buf}, edit: a.textEditor(path, buf)}
+}
+
+func (a *app) textEditor(path string, buf *editor.Buffer) *editor.State {
 	st := &editor.State{Buffer: buf, Label: filepath.Base(path), Theme: codeTheme, Font: codeFont,
 		BracketColors: true, GutterDigits: 3, GutterPadding: 10, Indent: editor.IndentDetect,
 		Bindings: appKeys, Scrollbar: codeScrollbar, RenderGoToLine: a.renderGoToLine}
 	st.RenderFindBar = editorFind{state: st, preserveCase: a.editorPreserveCase}.render
-	return &document{path: path, file: f, edit: st}
+	return st
 }
 
 func (a *app) initTextDocument(doc, old *document) {
 	doc.rendered = ui.NewSignal(false)
-	doc.external = ui.NewSignal(doc.edit.Buffer.Version())
+	doc.version = ui.NewSignal(doc.buffer.Version())
 	doc.saving = ui.NewSignal(false)
 	doc.encoding = ui.NewSignal(doc.file.Encoding())
 	doc.ending = ui.NewSignal("")
@@ -384,21 +414,18 @@ func (a *app) closeCurrent() {
 }
 
 func (a *app) closeTab(d *document) {
-	a.guard(d, func() {
+	closeView := func() {
 		a.stopLoad()
-		tabs := slices.Clone(a.tabs.Peek())
-		i := slices.Index(tabs, d)
-		if i < 0 {
-			return
+		if g, i := a.tabs.locate(d); g != nil {
+			g.remove(i)
+			a.tabs.closeEmpty(g)
 		}
-		index := a.index.Peek()
-		if i < index {
-			index--
-		}
-		tabs = slices.Delete(tabs, i, i+1)
-		a.tabs.Set(tabs)
-		a.index.Set(max(0, min(index, len(tabs)-1)))
-	})
+	}
+	if d.edit != nil && len(a.tabs.viewsOf(d)) > 1 {
+		closeView()
+		return
+	}
+	a.guard(d, closeView)
 }
 
 // A nil target protects the whole workspace, including any tabs edited
@@ -465,4 +492,35 @@ func (a *app) confirmation() {
 			}
 			next()
 		}})
+}
+
+// Copy the starting position but never the editor's internal UI references
+// or callbacks. Each new state watches the same buffer on its own.
+func (a *app) copyView(source *document) *document {
+	view := *source
+	view.preview = ui.NewSignal(false)
+	switch {
+	case source.edit != nil:
+		a.restoreTextView(&view, source)
+	case source.diff != nil:
+		old := source.diff
+		view.diff = a.newDiff(old.Old, old.New, old.Layout)
+		view.diff.SplitPercent = old.SplitPercent
+		view.diff.SetScrollY(old.ScrollY())
+		view.diffLayout = nil
+	}
+	return &view
+}
+
+func (a *app) restoreTextView(d, source *document) {
+	d.edit = a.textEditor(d.path, d.buffer)
+	st, prev := d.edit, source.edit
+	st.Font, st.LineNumbers, st.SoftWrap = prev.Font, prev.LineNumbers, prev.SoftWrap
+	st.Indent, st.TabSize, st.ReadOnly = prev.Indent, prev.TabSize, prev.ReadOnly
+	d.wrap = ui.NewSignal(st.SoftWrap)
+	d.indent = ui.NewSignal(source.indent.Peek())
+	d.rendered = ui.NewSignal(source.rendered.Peek())
+	st.SetSelections(prev.Selections()...)
+	st.SetScrollY(prev.ScrollY())
+	st.SetScrollX(prev.ScrollX())
 }

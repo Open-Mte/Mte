@@ -115,7 +115,6 @@ func (a *app) selectRepository(root string) {
 	for _, d := range a.tabs.Peek() {
 		if d.diff != nil && d.commit == nil {
 			a.closeTab(d)
-			break
 		}
 	}
 	a.scm.drafts[prev] = a.scm.draft.Peek()

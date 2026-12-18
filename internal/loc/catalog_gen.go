@@ -202,6 +202,30 @@ func (msgs Messages) CloseTab() string {
 	return Catalog.Format(msgs.locale, "closeTab", nil)
 }
 
+// SplitEditorRight says "向右拆分编辑器"
+// in the language the app shows.
+func SplitEditorRight() string {
+	return Catalog.Say("splitEditorRight", nil)
+}
+
+// SplitEditorRight says "向右拆分编辑器"
+// in the language of msgs.
+func (msgs Messages) SplitEditorRight() string {
+	return Catalog.Format(msgs.locale, "splitEditorRight", nil)
+}
+
+// SplitEditorDown says "向下拆分编辑器"
+// in the language the app shows.
+func SplitEditorDown() string {
+	return Catalog.Say("splitEditorDown", nil)
+}
+
+// SplitEditorDown says "向下拆分编辑器"
+// in the language of msgs.
+func (msgs Messages) SplitEditorDown() string {
+	return Catalog.Format(msgs.locale, "splitEditorDown", nil)
+}
+
 // ToggleSidebar says "切换侧边栏"
 // in the language the app shows.
 func ToggleSidebar() string {

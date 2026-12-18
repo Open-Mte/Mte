@@ -48,9 +48,7 @@ type app struct {
 	cancelGit          context.CancelFunc
 	refresh            *ui.Signal[int]
 
-	tabs       *ui.Signal[[]*document]
-	index      *ui.Signal[int]
-	editor     ui.Element
+	tabs       editorTabs
 	loading    *ui.Signal[bool]
 	cancelLoad context.CancelFunc
 	picker     *ui.Signal[*statusPicker]
@@ -82,7 +80,7 @@ func newWorkbench(root string, history *openHistory) *app {
 		query: ui.NewSignal(""), mode: ui.NewSignal(1), searchOptions: newSearchControls(), refresh: ui.NewSignal(0),
 		editorPreserveCase: ui.NewSignal(false),
 		git:                ui.NewSignal[*gitview.Status](nil), gitError: ui.NewSignal[error](nil), scm: newGitControls(),
-		tabs: ui.NewSignalFunc([]*document{}, nil), index: ui.NewSignal(0),
+		tabs:    newEditorTabs(),
 		loading: ui.NewSignal(false), picker: ui.NewSignal[*statusPicker](nil),
 		confirm: ui.NewSignal(false), question: ui.NewSignal(""),
 	}
@@ -138,7 +136,6 @@ func (a *app) openPath(path string) {
 	a.guard(nil, func() {
 		a.stopLoad()
 		a.tabs.Set(nil)
-		a.index.Set(0)
 		a.files.clip.Set(fileClip{})
 		a.switchWorkspace(path)
 		a.expanded.Clear()
@@ -200,6 +197,26 @@ func (a *app) shortcuts() {
 	ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyO, func() { a.choosePath(true) })
 	ui.Shortcut(ui.Cmd, ui.KeyS, a.saveCurrent)
 	ui.Shortcut(ui.Cmd, ui.KeyW, a.closeCurrent)
+	split := func() {
+		if !ui.Current().ShortcutRepeated() && a.canRunMenu(false) {
+			a.splitEditor(a.tabs.active.Peek())
+		}
+	}
+	ui.Shortcut(ui.Cmd, ui.KeyBackslash, split)
+	ui.Shortcut(ui.Cmd|ui.Alt, ui.KeyBackslash, split)
+	for i, key := range []ui.Key{ui.Key1, ui.Key2, ui.Key3} {
+		ui.Shortcut(ui.Cmd, key, func() {
+			if !a.canRunMenu(false) {
+				return
+			}
+			// Resolve the current layout, including splits added or moved since startup.
+			groups := a.tabs.layout.Peek().groups()
+			if i < len(groups) {
+				a.selectGroup(groups[i])
+				groups[i].focus()
+			}
+		})
+	}
 	ui.Shortcut(ui.Cmd, ui.KeyP, a.quickOpen)
 	ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyP, a.showCommands)
 	ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyF, func() { a.find(1) })

@@ -36,7 +36,8 @@ func TestGitPaletteAvailability(t *testing.T) {
 		{Path: "file.go", Status: "M"},
 	}}
 	a.git.Set(g)
-	d := &document{path: filepath.Join(a.root.Peek(), "file.go"), edit: &editor.State{Buffer: editor.NewBuffer("draft")}, saving: ui.NewSignal(false)}
+	d := a.textDocument(filepath.Join(a.root.Peek(), "file.go"), "draft", nil)
+	d.saving = ui.NewSignal(false)
 	a.tabs.Set([]*document{d})
 	commands := gitPalette(t, a, d)
 	for _, title := range []string{"创建分支", "切换分支", "发布分支", "暂存所有更改", "取消暂存所有更改", "打开更改", "打开已暂存的更改", "暂存更改", "取消暂存更改", "放弃更改"} {

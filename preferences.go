@@ -285,7 +285,7 @@ func (a *app) applyPreference(key string) {
 		a.hidden.Set(a.pref(sidebarVisible) == "false")
 		return
 	}
-	for _, d := range a.tabs.Peek() {
+	for d := range a.tabs.views {
 		if key == previewMode && a.pref(previewMode) == "false" {
 			d.preview.Set(false)
 		}

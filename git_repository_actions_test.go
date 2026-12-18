@@ -61,7 +61,7 @@ func TestGitActionsInLinkedWorktree(t *testing.T) {
 		t.Fatal("wrong target branch for commit")
 	}
 
-	tt.ClickAt(a.editor.Bounds().Center())
+	tt.ClickAt(a.activeEditor().Bounds().Center())
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Type("saved\n")
 	tt.Key(ui.Cmd, ui.KeyS)

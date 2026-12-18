@@ -19,7 +19,6 @@ type gitControls struct {
 	repositoryControls
 	draft, running *ui.Signal[string]
 	input          ui.Element
-	diffLayout     *ui.Signal[int] // shared by the visible diff and the command palette
 	creating       *ui.Signal[bool]
 	question       *ui.Signal[*gitQuestion]
 	hideChanges    *ui.Signal[bool]

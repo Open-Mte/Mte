@@ -13,6 +13,8 @@
   "openFileMenu": "打开文件…",
   "openFolderMenu": "打开文件夹…",
   "closeTab": "关闭标签页",
+  "splitEditorRight": "向右拆分编辑器",
+  "splitEditorDown": "向下拆分编辑器",
   "toggleSidebar": "切换侧边栏",
   "findInFiles": "搜索文件内容",
   "showExplorer": "显示资源管理器",

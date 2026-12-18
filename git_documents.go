@@ -58,27 +58,35 @@ func (a *app) refreshGitDocuments(root string, done func()) {
 				text, file, err = readGitDocument(root, d.path, r.preferred)
 			}
 			c.Post(func() {
-				tabs := a.tabs.Peek()
-				i := slices.Index(tabs, d)
-				if a.gitRoot() != root || i < 0 {
+				if a.gitRoot() != root {
 					return
 				}
-				if d.edit != nil && (d.saving.Peek() || d.modified() || d.edit.Composing() || revision(d) != r.before) {
+				g, i := a.tabs.locate(d)
+				views := []*document{d}
+				if d.edit != nil {
+					views = a.tabs.viewsOf(d)
+					if len(views) == 0 || views[0].path != d.path || d.saving.Peek() || d.modified() ||
+						composingText(views) || revision(d) != r.before {
+						return
+					}
+				} else if g == nil {
 					return
 				}
 				switch {
 				case errors.Is(err, os.ErrNotExist):
-					a.closeTab(d)
+					for _, view := range views {
+						a.closeTab(view)
+					}
 				case err != nil:
 					c.Toast(loc.GitRefreshFileFailed(d.title(), err.Error()))
 				case img != nil:
 					updated := *d
 					updated.image = img
-					tabs = slices.Clone(tabs)
+					tabs := slices.Clone(g.tabs.Peek())
 					tabs[i] = &updated
-					a.tabs.Set(tabs)
+					g.tabs.Set(tabs)
 				case !d.file.SameContent(file):
-					d.reloadFromDisk(text, file)
+					reloadFromDisk(views, text, file)
 				}
 			})
 		}
@@ -98,7 +106,8 @@ func readGitDocument(root, path string, preferred textfile.Encoding) (string, *t
 	return textfile.OpenPreferred(path, "", preferred)
 }
 
-func (d *document) reloadFromDisk(text string, file *textfile.File) {
+func reloadFromDisk(views []*document, text string, file *textfile.File) {
+	d := views[0]
 	// Reset preserves selections and scrolling on unchanged lines.
 	// The new File also carries the checksum for the next save.
 	d.file = file
@@ -107,8 +116,10 @@ func (d *document) reloadFromDisk(text string, file *textfile.File) {
 	if d.edit.Buffer.LineCount() > 1 {
 		d.ending.Set("")
 	}
-	if d.edit.Indent == editor.IndentDetect {
-		d.indent.Set(fileIndent(d.edit.Buffer))
+	for _, view := range views {
+		if view.edit.Indent == editor.IndentDetect {
+			view.indent.Set(fileIndent(view.buffer))
+		}
+		view.refreshBuffer()
 	}
-	d.refreshBuffer()
 }
