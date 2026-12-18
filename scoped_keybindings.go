@@ -57,6 +57,8 @@ func scopedKeySpecs() []keySpec {
 	}
 
 	add(loc.Search(), loc.KeySearch(), "search.details", loc.SearchDetails(), "toggle search details", keyOf(ui.Cmd|ui.Shift, ui.KeyJ))
+	add(loc.Search(), loc.KeySearch(), "search.previous", loc.SearchHistoryPrevious(), "search history previous", keyOf(ui.Alt, ui.KeyUp))
+	add(loc.Search(), loc.KeySearch(), "search.next", loc.SearchHistoryNext(), "search history next", keyOf(ui.Alt, ui.KeyDown))
 	add(loc.Search(), loc.KeySearch(), "search.preserveCase", loc.SearchPreserveCase(), "preserve case", keyOf(option, ui.KeyP))
 	add("Git", loc.KeyGit(), "git.commit", loc.GitCommit(), "commit", keyOf(ui.Cmd, ui.KeyEnter))
 	return specs

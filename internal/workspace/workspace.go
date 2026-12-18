@@ -106,11 +106,15 @@ func DefaultSearchExclusions() []string {
 // walkFiles shares the same traversal and exclusion rules across searches.
 // The callback receives slash-separated paths relative to the root.
 func walkFiles(ctx context.Context, r *os.Root, rules *Exclusions, visit func(string) error) error {
-	return fs.WalkDir(r.FS(), ".", func(path string, item fs.DirEntry, walkErr error) error {
+	return walkFilesIn(ctx, r, ".", rules, visit)
+}
+
+func walkFilesIn(ctx context.Context, r *os.Root, start string, rules *Exclusions, visit func(string) error) error {
+	return fs.WalkDir(r.FS(), start, func(path string, item fs.DirEntry, walkErr error) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if path == "." {
+		if path == start {
 			return walkErr
 		}
 		if walkErr != nil {
@@ -204,6 +208,18 @@ func search(ctx context.Context, root, query string, mode searchMode, opts Searc
 	if err != nil {
 		return false, err
 	}
+	start := "."
+	if dir := opts.Folder; dir != "" && dir != "." {
+		if !validPath(dir) {
+			return false, fs.ErrInvalid
+		}
+		start = filepath.ToSlash(dir)
+		// Starting at a subtree must respect the rules that would have
+		// pruned any of its ancestors on a walk from the workspace root.
+		if opts.Exclusions.Hidden(dir, true) || opts.Exclusions == nil && slices.ContainsFunc(strings.Split(start, "/"), ignoredDir) {
+			return false, nil
+		}
+	}
 	var r *os.Root
 	if !opts.OpenFilesOnly {
 		r, err = os.OpenRoot(root)
@@ -211,6 +227,11 @@ func search(ctx context.Context, root, query string, mode searchMode, opts Searc
 			return false, err
 		}
 		defer r.Close()
+		if start != "." {
+			if err := checkDir(r, opts.Folder, nil); err != nil {
+				return false, err
+			}
+		}
 	}
 	truncated := false
 	add := func(m ContentMatch) error {
@@ -224,7 +245,7 @@ func search(ctx context.Context, root, query string, mode searchMode, opts Searc
 	}
 	var buf []byte
 	visit := func(path string, snapshot func() string) error {
-		if !filter.matches(path) {
+		if start != "." && !strings.HasPrefix(path, start+"/") || !filter.matches(path) {
 			return nil
 		}
 		name := filepath.FromSlash(path)
@@ -262,7 +283,7 @@ func search(ctx context.Context, root, query string, mode searchMode, opts Searc
 	if opts.OpenFilesOnly {
 		err = walkBuffers(ctx, buffers, opts.Exclusions, visit)
 	} else {
-		err = walkFiles(ctx, r, opts.Exclusions, func(path string) error {
+		err = walkFilesIn(ctx, r, start, opts.Exclusions, func(path string) error {
 			return visit(path, buffers[filepath.FromSlash(path)])
 		})
 	}

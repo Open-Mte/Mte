@@ -33,13 +33,25 @@ type searchReplacement struct {
 	disk   *textfile.File
 	opened *document
 	edits  []editor.Edit
+	diff   *editor.DiffState
 }
 
 // Validate the entire selection before changing any buffer. A closed file is
 // opened as an unsaved editor tab, with the normal save and undo semantics.
 func (a *app) replaceSearchMatches(root, query, replacement string, opts workspace.SearchOptions, hits []workspace.ContentMatch, done func(error)) {
+	a.planSearchReplacements(context.Background(), root, query, replacement, opts, hits, false, func(targets []*searchReplacement, err error) {
+		if err == nil {
+			a.applySearchReplacements(targets)
+		}
+		done(err)
+	})
+}
+
+// The preview and confirmation validate the same fingerprints, snapshots and
+// expanded edits. Re-plan on confirmation to catch files changed while viewing.
+func (a *app) planSearchReplacements(ctx context.Context, root, query, replacement string, opts workspace.SearchOptions, hits []workspace.ContentMatch, preview bool, done func([]*searchReplacement, error)) {
 	if root == "" || query == "" || len(hits) == 0 || len(hits) > resultLimit {
-		done(errSearchStale)
+		done(nil, errSearchStale)
 		return
 	}
 	var targets []*searchReplacement
@@ -98,7 +110,7 @@ func (a *app) replaceSearchMatches(root, query, replacement string, opts workspa
 		return nil
 	}
 	if err := check(); err != nil {
-		done(err)
+		done(nil, err)
 		return
 	}
 	c, preferred := ui.Current(), a.preferredEncoding()
@@ -108,24 +120,24 @@ func (a *app) replaceSearchMatches(root, query, replacement string, opts workspa
 		budget := 64 << 20
 		var err error
 		for _, p := range targets {
-			if err = a.prepareSearchReplacement(root, query, replacement, opts, preferred, p, &budget); err != nil {
+			if err = a.prepareSearchReplacement(ctx, root, query, replacement, opts, preferred, p, &budget, preview); err != nil {
 				err = fmt.Errorf("%s · %w", p.name, err)
 				break
 			}
 		}
 		c.Post(func() {
+			if ctx.Err() != nil {
+				return
+			}
 			if err == nil {
 				err = check()
 			}
-			if err == nil {
-				a.applySearchReplacements(targets)
-			}
-			done(err)
+			done(targets, err)
 		})
 	}()
 }
 
-func (a *app) prepareSearchReplacement(root, query, replacement string, opts workspace.SearchOptions, preferred textfile.Encoding, p *searchReplacement, budget *int) error {
+func (a *app) prepareSearchReplacement(ctx context.Context, root, query, replacement string, opts workspace.SearchOptions, preferred textfile.Encoding, p *searchReplacement, budget *int, preview bool) error {
 	if err := workspace.CheckEntry(root, workspace.Entry{Path: p.name}); err != nil {
 		return err
 	}
@@ -164,7 +176,7 @@ func (a *app) prepareSearchReplacement(root, query, replacement string, opts wor
 	}
 	trial := editor.NewBuffer(original)
 	text := trial.String()
-	edits, _, err := workspace.ReplacementEdits(context.Background(), text, query, replacement, opts, resultLimit)
+	edits, _, err := workspace.ReplacementEdits(ctx, text, query, replacement, opts, resultLimit)
 	if errors.Is(err, workspace.ErrReplacementTooLarge) {
 		return errors.New(loc.SearchReplaceTooLarge())
 	}
@@ -200,7 +212,13 @@ func (a *app) prepareSearchReplacement(root, query, replacement string, opts wor
 	if _, err := textfile.EncodedSize(trial, f.Encoding()); err != nil {
 		return err
 	}
-	if p.live == nil {
+	if preview {
+		before := editor.NewBuffer(original)
+		language := editor.LanguageForText(path, text)
+		before.SetLanguage(language)
+		trial.SetLanguage(language)
+		p.diff = a.newDiff(before, trial, editor.DiffSplit)
+	} else if p.live == nil {
 		p.opened = a.textDocument(path, original, f)
 	}
 	return nil

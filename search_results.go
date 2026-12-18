@@ -71,6 +71,7 @@ func (v *searchView) open(m workspace.ContentMatch) {
 		return
 	}
 	v.selected.Set(m)
+	v.rememberSearch()
 	v.a.openFile(filepath.Join(v.root, m.Path), m.Line, m.Column)
 }
 
@@ -87,6 +88,7 @@ func (v *searchView) key(k ui.TextKey) bool {
 		return false
 	}
 	if k.Key == ui.KeyEscape && v.a.query.Peek() != "" {
+		v.rememberSearch()
 		k.SetText("")
 		return true
 	}

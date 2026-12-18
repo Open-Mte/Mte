@@ -736,5 +736,20 @@
   "diskUseVersion": "放弃更改并重新加载",
   "diskOverwrite": "覆盖磁盘文件",
   "diskStale": "文件再次发生变化，请重新比较。",
-  "diskSaveCopy": "另存为…"
+  "diskSaveCopy": "另存为…",
+  "searchInFolder": "在文件夹中查找…",
+  "searchClearFolder": "在整个工作区中搜索",
+  "searchHistory": "搜索历史",
+  "searchHistoryEmpty": "暂无搜索记录",
+  "searchHistoryClear": "清除搜索历史",
+  "searchHistoryPrevious": "上一个搜索词",
+  "searchHistoryNext": "下一个搜索词",
+  "searchPreview": "替换差异预览",
+  "searchPreviewLoading": "正在生成预览…",
+  "searchPreviewUnchanged": "替换后此文件没有变化。",
+  "searchPreviewPrevious": "上一个文件",
+  "searchPreviewNext": "下一个文件",
+  "searchPreviewFiles": "选择要预览的文件",
+  "searchHistoryEnabled": "搜索历史",
+  "searchHistoryEnabledDescription": "在本机按工作区记录最近的搜索。"
 }

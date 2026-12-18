@@ -8889,3 +8889,183 @@ func DiskSaveCopy() string {
 func (msgs Messages) DiskSaveCopy() string {
 	return Catalog.Format(msgs.locale, "diskSaveCopy", nil)
 }
+
+// SearchInFolder says "在文件夹中查找…"
+// in the language the app shows.
+func SearchInFolder() string {
+	return Catalog.Say("searchInFolder", nil)
+}
+
+// SearchInFolder says "在文件夹中查找…"
+// in the language of msgs.
+func (msgs Messages) SearchInFolder() string {
+	return Catalog.Format(msgs.locale, "searchInFolder", nil)
+}
+
+// SearchClearFolder says "在整个工作区中搜索"
+// in the language the app shows.
+func SearchClearFolder() string {
+	return Catalog.Say("searchClearFolder", nil)
+}
+
+// SearchClearFolder says "在整个工作区中搜索"
+// in the language of msgs.
+func (msgs Messages) SearchClearFolder() string {
+	return Catalog.Format(msgs.locale, "searchClearFolder", nil)
+}
+
+// SearchHistory says "搜索历史"
+// in the language the app shows.
+func SearchHistory() string {
+	return Catalog.Say("searchHistory", nil)
+}
+
+// SearchHistory says "搜索历史"
+// in the language of msgs.
+func (msgs Messages) SearchHistory() string {
+	return Catalog.Format(msgs.locale, "searchHistory", nil)
+}
+
+// SearchHistoryEmpty says "暂无搜索记录"
+// in the language the app shows.
+func SearchHistoryEmpty() string {
+	return Catalog.Say("searchHistoryEmpty", nil)
+}
+
+// SearchHistoryEmpty says "暂无搜索记录"
+// in the language of msgs.
+func (msgs Messages) SearchHistoryEmpty() string {
+	return Catalog.Format(msgs.locale, "searchHistoryEmpty", nil)
+}
+
+// SearchHistoryClear says "清除搜索历史"
+// in the language the app shows.
+func SearchHistoryClear() string {
+	return Catalog.Say("searchHistoryClear", nil)
+}
+
+// SearchHistoryClear says "清除搜索历史"
+// in the language of msgs.
+func (msgs Messages) SearchHistoryClear() string {
+	return Catalog.Format(msgs.locale, "searchHistoryClear", nil)
+}
+
+// SearchHistoryPrevious says "上一个搜索词"
+// in the language the app shows.
+func SearchHistoryPrevious() string {
+	return Catalog.Say("searchHistoryPrevious", nil)
+}
+
+// SearchHistoryPrevious says "上一个搜索词"
+// in the language of msgs.
+func (msgs Messages) SearchHistoryPrevious() string {
+	return Catalog.Format(msgs.locale, "searchHistoryPrevious", nil)
+}
+
+// SearchHistoryNext says "下一个搜索词"
+// in the language the app shows.
+func SearchHistoryNext() string {
+	return Catalog.Say("searchHistoryNext", nil)
+}
+
+// SearchHistoryNext says "下一个搜索词"
+// in the language of msgs.
+func (msgs Messages) SearchHistoryNext() string {
+	return Catalog.Format(msgs.locale, "searchHistoryNext", nil)
+}
+
+// SearchPreview says "替换差异预览"
+// in the language the app shows.
+func SearchPreview() string {
+	return Catalog.Say("searchPreview", nil)
+}
+
+// SearchPreview says "替换差异预览"
+// in the language of msgs.
+func (msgs Messages) SearchPreview() string {
+	return Catalog.Format(msgs.locale, "searchPreview", nil)
+}
+
+// SearchPreviewLoading says "正在生成预览…"
+// in the language the app shows.
+func SearchPreviewLoading() string {
+	return Catalog.Say("searchPreviewLoading", nil)
+}
+
+// SearchPreviewLoading says "正在生成预览…"
+// in the language of msgs.
+func (msgs Messages) SearchPreviewLoading() string {
+	return Catalog.Format(msgs.locale, "searchPreviewLoading", nil)
+}
+
+// SearchPreviewUnchanged says "替换后此文件没有变化。"
+// in the language the app shows.
+func SearchPreviewUnchanged() string {
+	return Catalog.Say("searchPreviewUnchanged", nil)
+}
+
+// SearchPreviewUnchanged says "替换后此文件没有变化。"
+// in the language of msgs.
+func (msgs Messages) SearchPreviewUnchanged() string {
+	return Catalog.Format(msgs.locale, "searchPreviewUnchanged", nil)
+}
+
+// SearchPreviewPrevious says "上一个文件"
+// in the language the app shows.
+func SearchPreviewPrevious() string {
+	return Catalog.Say("searchPreviewPrevious", nil)
+}
+
+// SearchPreviewPrevious says "上一个文件"
+// in the language of msgs.
+func (msgs Messages) SearchPreviewPrevious() string {
+	return Catalog.Format(msgs.locale, "searchPreviewPrevious", nil)
+}
+
+// SearchPreviewNext says "下一个文件"
+// in the language the app shows.
+func SearchPreviewNext() string {
+	return Catalog.Say("searchPreviewNext", nil)
+}
+
+// SearchPreviewNext says "下一个文件"
+// in the language of msgs.
+func (msgs Messages) SearchPreviewNext() string {
+	return Catalog.Format(msgs.locale, "searchPreviewNext", nil)
+}
+
+// SearchPreviewFiles says "选择要预览的文件"
+// in the language the app shows.
+func SearchPreviewFiles() string {
+	return Catalog.Say("searchPreviewFiles", nil)
+}
+
+// SearchPreviewFiles says "选择要预览的文件"
+// in the language of msgs.
+func (msgs Messages) SearchPreviewFiles() string {
+	return Catalog.Format(msgs.locale, "searchPreviewFiles", nil)
+}
+
+// SearchHistoryEnabled says "搜索历史"
+// in the language the app shows.
+func SearchHistoryEnabled() string {
+	return Catalog.Say("searchHistoryEnabled", nil)
+}
+
+// SearchHistoryEnabled says "搜索历史"
+// in the language of msgs.
+func (msgs Messages) SearchHistoryEnabled() string {
+	return Catalog.Format(msgs.locale, "searchHistoryEnabled", nil)
+}
+
+// SearchHistoryEnabledDescription says "在本机按工作区记录最近的搜索。"
+// in the language the app shows.
+func SearchHistoryEnabledDescription() string {
+	return Catalog.Say("searchHistoryEnabledDescription", nil)
+}
+
+// SearchHistoryEnabledDescription says "在本机按工作区记录最近的搜索。"
+// in the language of msgs.
+func (msgs Messages) SearchHistoryEnabledDescription() string {
+	return Catalog.Format(msgs.locale, "searchHistoryEnabledDescription", nil)
+}

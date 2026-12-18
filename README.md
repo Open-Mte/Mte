@@ -50,6 +50,7 @@ go run .              # Restore the last workspace
 | Status bar | File size, line and column navigation, indentation detection and conversion, encoding, line endings, language mode |
 | Git operations | Repository setup, split and inline diffs, staging, commits, branches, fetch, pull, push, sync |
 | Repositories and history | Multiple repositories, worktrees, submodules, commit timeline, branch graph, historical diffs |
+| Search and replace preview | Right-click a folder and choose **Find in Folder…**. The Search panel lets you recall or clear workspace searches and review each file’s diff before replacing. |
 | Preferences | Display language, theme, font size, line numbers, user and workspace settings |
 
 ## Editing assistance

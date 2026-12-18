@@ -21,6 +21,9 @@ type SearchOptions struct {
 	// PreserveCase affects only replacement, never which results match.
 	PreserveCase     bool
 	Include, Exclude string
+	// Folder is a literal workspace-relative directory, independent of
+	// the comma-separated glob filters. Empty selects the whole workspace.
+	Folder string
 	// OpenFilesOnly uses just the supplied workspace-relative snapshots.
 	OpenFilesOnly bool
 	// Exclusions overrides the default search exclusions when non-nil.

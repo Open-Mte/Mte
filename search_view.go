@@ -1,6 +1,7 @@
 package main
 
 import (
+	"maps"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -32,30 +33,38 @@ var (
 type searchControls struct {
 	matchCase, wholeWord, regex, openOnly  *ui.Signal[bool]
 	details, replacing, preserveCase, busy *ui.Signal[bool]
-	include, exclude, replace              *ui.Signal[string]
+	include, exclude, replace, folder      *ui.Signal[string]
+	history                                searchHistory
+	preview                                *ui.Signal[*replacementPreview]
+}
+
+func (a *app) findInFolder(path string) {
+	a.searchOptions.folder.Set(path)
+	a.searchOptions.openOnly.Set(false)
+	a.find(1)
 }
 
 func newSearchControls() searchControls {
 	return searchControls{
 		matchCase: ui.NewSignal(false), wholeWord: ui.NewSignal(false), regex: ui.NewSignal(false), openOnly: ui.NewSignal(false),
 		details: ui.NewSignal(false), replacing: ui.NewSignal(false), preserveCase: ui.NewSignal(false), busy: ui.NewSignal(false),
-		include: ui.NewSignal(""), exclude: ui.NewSignal(""), replace: ui.NewSignal(""),
+		include: ui.NewSignal(""), exclude: ui.NewSignal(""), replace: ui.NewSignal(""), folder: ui.NewSignal(""),
+		preview: ui.NewSignal[*replacementPreview](nil),
 	}
 }
 
 type searchView struct {
-	a              *app
-	root           string
-	controls       *searchControls
-	input          *ui.TextInputElement
-	results        *ui.Signal[*searchResults]
-	selected       *ui.Signal[workspace.ContentMatch]
-	expanded       *ui.Set[workspace.ContentMatch]
-	tree           *ui.TreeElement[workspace.ContentMatch, workspace.ContentMatch]
-	confirm        *ui.Signal[bool]
-	confirmMessage *ui.Signal[string]
-	confirmed      func()
-	queued         bool
+	a            *app
+	root         string
+	controls     *searchControls
+	input        *ui.TextInputElement
+	results      *ui.Signal[*searchResults]
+	selected     *ui.Signal[workspace.ContentMatch]
+	expanded     *ui.Set[workspace.ContentMatch]
+	tree         *ui.TreeElement[workspace.ContentMatch, workspace.ContentMatch]
+	queued       bool
+	historyIndex int
+	historyDraft string
 }
 
 func (v *searchView) query() searchQuery {
@@ -63,13 +72,13 @@ func (v *searchView) query() searchQuery {
 	if !q.paths {
 		f := v.controls
 		q.options = workspace.SearchOptions{MatchCase: f.matchCase.Get(), WholeWord: f.wholeWord.Get(), Regex: f.regex.Get(),
-			Include: f.include.Get(), Exclude: f.exclude.Get(), OpenFilesOnly: f.openOnly.Get()}
+			Include: f.include.Get(), Exclude: f.exclude.Get(), Folder: f.folder.Get(), OpenFilesOnly: f.openOnly.Get()}
 	}
 	return q
 }
 
 func (a *app) searchPane(root string) {
-	v := &searchView{a: a, root: root, controls: &a.searchOptions, confirm: ui.NewSignal(false),
+	v := &searchView{a: a, root: root, controls: &a.searchOptions, historyIndex: -1,
 		results: ui.NewSignal(&searchResults{}), selected: ui.NewSignal(workspace.ContentMatch{}), expanded: ui.NewSet[workspace.ContentMatch]()}
 	v.header()
 	v.form()
@@ -83,12 +92,15 @@ func (v *searchView) header() {
 	a := v.a
 	ui.Row().Style(fixedRow, s.Height(36), s.Padding(0, 12, 0, 20), s.Gap(4)).Children(func() {
 		ui.Text(strings.ToUpper(loc.Search())).Style(single, flex, s.FontSize(12))
+		v.historyButton()
 		iconButton(refreshIcon, loc.SearchRefresh(), func() { a.refresh.Update(func(n int) int { return n + 1 }) }).Style(searchToolStyle)
 		iconButton(clearResultsIcon, loc.SearchClear(), func() {
+			v.rememberSearch()
 			a.query.Set("")
 			v.controls.include.Set("")
 			v.controls.exclude.Set("")
 			v.controls.replace.Set("")
+			v.controls.folder.Set("")
 			a.focusSearch()
 		}).Style(searchToolStyle)
 		ui.DynamicOn(func() bool { return v.expanded.Len() > 0 || len(v.results.Get().groups) == 0 }, func(open bool) {
@@ -161,7 +173,13 @@ func (v *searchView) form() {
 	}
 	field := func(text *ui.Signal[string], label string, placeholder func() string) *ui.TextInputElement {
 		in := searchField(text, label, placeholder)
-		in.OnKey(func(k ui.KeyEvent) bool { return !in.Composing() && a.scopedKey(k, actions) })
+		keys := actions
+		if text == a.query {
+			keys = maps.Clone(actions)
+			keys["search.previous"] = func() { v.recallSearch(1) }
+			keys["search.next"] = func() { v.recallSearch(-1) }
+		}
+		in.OnKey(func(k ui.KeyEvent) bool { return !in.Composing() && a.scopedKey(k, keys) })
 		return in
 	}
 	ui.Column().Style(s.NoShrink(true), s.Width(s.Fill), s.Padding(2, 12, 0, 2)).Children(func() {
@@ -209,6 +227,13 @@ func (v *searchView) form() {
 		})
 		ui.Show(content, func() {
 			ui.Row().Style(fixedRow, s.Width(s.Fill), s.Height(20), s.Justify(s.End)).Children(func() {
+				ui.Show(func() bool { return f.folder.Get() != "" }, func() {
+					ui.Text(f.folder).Style(small, single, flex, s.PaddingLeft(18)).Tooltip(f.folder)
+					iconButton(closeIcon, loc.SearchClearFolder(), func() {
+						f.folder.Set("")
+						a.focusSearch()
+					}).Style(searchToolStyle, s.Height(18))
+				})
 				iconButton(searchMoreIcon, loc.SearchDetails(), toggleDetails).Style(searchToolStyle, s.Height(18),
 					s.When(func() bool {
 						return !f.details.Get() && (f.include.Get() != "" || f.exclude.Get() != "" || f.openOnly.Get())
@@ -232,46 +257,4 @@ func (v *searchView) form() {
 	})
 	ui.Text(func() string { return v.results.Get().message }).Role(ui.RoleStatus).Style(small, s.Padding(0, 12, 6, 20), s.NoShrink(true)).
 		Hidden(func() bool { return v.results.Get().message == "" })
-}
-
-func (v *searchView) askReplace(hits []workspace.ContentMatch) {
-	if len(hits) == 0 || v.controls.busy.Peek() || v.confirm.Peek() {
-		return
-	}
-	before := v.results.Peek()
-	files := 0
-	for i, h := range hits {
-		if i == 0 || hits[i-1].Path != h.Path {
-			files++
-		}
-	}
-	replacement := v.controls.replace.Peek()
-	options := before.query.options
-	options.PreserveCase = v.controls.preserveCase.Peek()
-	message := loc.SearchConfirmText(files, len(hits))
-	if replacement == "" {
-		message = loc.SearchConfirmDelete(files, len(hits))
-	}
-	v.confirmMessage.Set(message)
-	v.confirmed = func() {
-		if v.results.Peek() != before || v.controls.busy.Peek() {
-			ui.Current().Toast(loc.SearchReplaceStale())
-			return
-		}
-		v.controls.busy.Set(true)
-		v.a.replaceSearchMatches(v.root, before.query.text, replacement, options, hits, func(err error) {
-			v.controls.busy.Set(false)
-			if err != nil {
-				ui.Current().Toast(loc.SearchReplaceFailed(err.Error()))
-			}
-			v.a.refresh.Update(func(n int) int { return n + 1 })
-		})
-	}
-	v.confirm.Set(true)
-}
-
-func (v *searchView) replacementDialog() {
-	v.confirmMessage = ui.NewSignal("")
-	ui.AlertDialog(v.confirm, loc.SearchConfirmTitle(), v.confirmMessage, ui.AlertButton{Label: loc.Cancel()},
-		ui.AlertButton{Label: loc.CmdReplace(), OnClick: func() { v.confirmed() }})
 }

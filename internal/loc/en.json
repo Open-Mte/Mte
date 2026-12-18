@@ -736,5 +736,20 @@
   "diskUseVersion": "Discard Changes and Reload",
   "diskOverwrite": "Overwrite File",
   "diskStale": "The file changed again. Compare the latest versions.",
-  "diskSaveCopy": "Save As…"
+  "diskSaveCopy": "Save As…",
+  "searchInFolder": "Find in Folder…",
+  "searchClearFolder": "Search the Entire Workspace",
+  "searchHistory": "Search History",
+  "searchHistoryEmpty": "No recent searches",
+  "searchHistoryClear": "Clear Search History",
+  "searchHistoryPrevious": "Previous Search Term",
+  "searchHistoryNext": "Next Search Term",
+  "searchPreview": "Replace Preview",
+  "searchPreviewLoading": "Preparing preview…",
+  "searchPreviewUnchanged": "Replacement leaves this file unchanged.",
+  "searchPreviewPrevious": "Previous File",
+  "searchPreviewNext": "Next File",
+  "searchPreviewFiles": "Choose a File to Preview",
+  "searchHistoryEnabled": "Search History",
+  "searchHistoryEnabledDescription": "Keep recent searches for each workspace on this device."
 }

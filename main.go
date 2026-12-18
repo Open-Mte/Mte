@@ -168,6 +168,7 @@ func (a *app) switchWorkspace(path string) {
 	a.root.Set(pathutil.Spelling(path))
 	a.quick.recent = nil
 	a.searchOptions.include.Set("")
+	a.searchOptions.folder.Set("")
 	a.searchOptions.exclude.Set("")
 	a.searchOptions.replace.Set("")
 	a.git.Set(nil)
@@ -211,6 +212,7 @@ func (a *app) reloadContents() {
 
 func (a *app) canRunMenu(allowQuickOpen bool) bool {
 	return !a.sessionBusy() && !a.disk.dialogOpen() && !a.keys.open.Peek() && !a.confirm.Peek() && !a.files.confirm.Peek() && !a.scm.dialogOpen() &&
+		a.searchOptions.preview.Peek() == nil &&
 		a.picker.Peek() == nil && !a.prefs.open.Peek() && (allowQuickOpen || !a.quick.open.Peek())
 }
 
@@ -344,6 +346,7 @@ func main() {
 	mygo.Theme.SetSource(mygo.ThemeSource(a.pref(colorTheme)))
 	mygo.App.OnQuit(a.prefs.wait)
 	mygo.App.OnQuit(history.wait)
+	mygo.App.OnQuit(a.searchOptions.history.wait)
 	// The registered catalogs declare the supported languages. Respect the
 	// system's per-app choice until the user selects a language in MTE.
 	a.setLocale = mygo.App.SetLocale

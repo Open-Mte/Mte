@@ -35,6 +35,7 @@ const (
 	minimapEnabled       = "editor.minimap.enabled"
 	minimapSide          = "editor.minimap.side"
 	lineNumbers          = "editor.lineNumbers"
+	searchHistoryEnabled = "search.history.enabled"
 	autoSave             = "files.autoSave"
 	autoSaveDelay        = "files.autoSaveDelay"
 	fileEncoding         = "files.encoding"
@@ -91,6 +92,7 @@ var preferences = []preference{
 	{breadcrumbsEnabled, workbenchSettings, loc.Messages.Breadcrumbs, loc.BreadcrumbsDescription, "true", nil},
 	{outlineEnabled, workbenchSettings, loc.Messages.FileOutline, loc.OutlineDescription, "true", nil},
 	{terminalLinksEnabled, workbenchSettings, loc.Messages.TerminalLinks, loc.TerminalLinksDescription, "true", nil},
+	{searchHistoryEnabled, workbenchSettings, loc.Messages.SearchHistoryEnabled, loc.SearchHistoryEnabledDescription, "true", nil},
 	{sidebarVisible, windowSettings, loc.Messages.ShowSidebar, loc.ShowSidebarDescription, "true", nil},
 }
 

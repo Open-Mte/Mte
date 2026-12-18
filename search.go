@@ -32,6 +32,7 @@ type searchBatch struct {
 	hits               []workspace.ContentMatch
 	message            string
 	pending, truncated bool
+	complete           bool
 }
 
 func (q searchQuery) find(ctx context.Context, root string, buffers map[string]func() string) ([]workspace.ContentMatch, bool, error) {
@@ -55,7 +56,14 @@ func watchSearch(a *app, root string, query func() searchQuery, show func(search
 		if !q.paths && q.text != "" {
 			q.versions = make(map[*document]uint64)
 			for _, d := range a.tabs.Get() {
-				if d.edit != nil && !d.isUntitled() && !q.options.Exclusions.Hidden(a.relative(d.path), false) && (d.dirty() || q.options.OpenFilesOnly) {
+				if d.edit == nil || d.isUntitled() {
+					continue
+				}
+				rel := a.relative(d.path)
+				if q.options.Folder != "" && !pathInside(rel, q.options.Folder) {
+					continue
+				}
+				if !q.options.Exclusions.Hidden(rel, false) && (d.dirty() || q.options.OpenFilesOnly) {
 					q.versions[d] = d.edit.Buffer.Version()
 				}
 			}
@@ -95,7 +103,7 @@ func watchSearch(a *app, root string, query func() searchQuery, show func(search
 						show(searchBatch{message: message})
 						return
 					}
-					batch := searchBatch{hits: rows, truncated: more}
+					batch := searchBatch{hits: rows, truncated: more, complete: true}
 					if q.quick || q.paths {
 						batch.message = loc.QuickResultCount(len(rows))
 						if more {
