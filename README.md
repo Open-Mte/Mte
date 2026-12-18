@@ -26,6 +26,8 @@
   <a href="#development">Development</a>
 </p>
 
+![MTE editing markup.go in the dark theme, with the Explorer, syntax highlighting, and minimap visible](assets/screenshots/mte-en.png)
+
 ## Overview
 
 MTE is written in Go and has a layout inspired by VS Code. It uses native [MyGo](https://github.com/egoist/mygo) components for the window, file tree, editor, and Git diff viewer. It runs without Node.js, a browser, or a WebView.

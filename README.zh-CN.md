@@ -26,6 +26,8 @@
   <a href="#开发">开发</a>
 </p>
 
+![MTE 深色主题下的编辑界面，左侧为资源管理器，中间是带语法高亮的 markup.go，右侧为代码缩略图](assets/screenshots/mte-zh-CN.png)
+
 ## 概述
 
 MTE 用 Go 编写，界面布局参考 VS Code。窗口、文件树、编辑器和 Git 差异视图都使用 [MyGo](https://github.com/egoist/mygo) 的原生组件，无需 Node.js、浏览器或 WebView。
