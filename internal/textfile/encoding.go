@@ -13,6 +13,8 @@ import (
 	"golang.org/x/text/encoding/traditionalchinese"
 	"golang.org/x/text/encoding/unicode"
 	"golang.org/x/text/transform"
+
+	"mte/internal/loc"
 )
 
 type Encoding string
@@ -32,7 +34,7 @@ const (
 
 var Encodings = []Encoding{UTF8, UTF8BOM, UTF16LE, UTF16BE, GBK, GB18030, Big5, Windows1252}
 
-var ErrEncoding = errors.New("文件编码不匹配，请选择其他编码")
+var ErrEncoding = loc.Error(loc.FilesEncodingMismatch)
 
 // Handle the BOM separately so decoding never silently changes byte order.
 var formats = map[Encoding]struct {
@@ -146,13 +148,13 @@ func encode(dst io.Writer, src io.WriterTo, enc Encoding) error {
 	}
 	var unsupported interface{ Replacement() byte }
 	if errors.As(err, &unsupported) {
-		return fmt.Errorf("%s 无法表示部分字符，请选择其他编码", enc)
+		return errors.New(loc.FilesEncodingUnsupported(string(enc)))
 	}
 	if errors.Is(err, encoding.ErrInvalidUTF8) {
-		return errors.New("编辑内容含无效的 UTF-8 字节")
+		return errors.New(loc.FilesInvalidUtf8())
 	}
 	if err != nil {
-		return fmt.Errorf("无法以 %s 写入文本：%w", enc, err)
+		return fmt.Errorf("%s%w", loc.FilesEncodeFailed(string(enc)), err)
 	}
 	return nil
 }

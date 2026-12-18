@@ -85,6 +85,48 @@ func TestScopesAndReplacement(t *testing.T) {
 	}
 }
 
+func TestWorkspaceSpellingAndLegacySettings(t *testing.T) {
+	store := Store{Dir: t.TempDir()}
+	base := t.TempDir()
+	root, alias := filepath.Join(base, "Project"), filepath.Join(base, "project")
+	if err := os.Mkdir(root, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(alias); os.IsNotExist(err) {
+		if err := os.Mkdir(alias, 0755); err != nil {
+			t.Fatal(err)
+		}
+		if store.Path(root) == store.Path(alias) {
+			t.Fatal("merged separate projects")
+		}
+		return
+	}
+	if store.Path(alias) != store.Path(root) {
+		t.Fatal("workspace aliases split the configuration")
+	}
+	if err := writeJSON(store.workspacePath(alias), Values{"tabSize": "8"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := store.Load(alias); err != nil || got["tabSize"] != "8" {
+		t.Fatalf("old settings: %v, %v", got, err)
+	}
+	if got, err := store.Load(root); err != nil || got["tabSize"] != "8" {
+		t.Fatalf("restored settings: %v, %v", got, err)
+	}
+	if err := store.Save(root, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := store.Load(alias); err != nil || len(got) != 0 {
+		t.Fatalf("reset restored the legacy value: %v, %v", got, err)
+	}
+	if err := store.Save(alias, Values{"tabSize": "4"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := store.Load(root); err != nil || got["tabSize"] != "4" {
+		t.Fatalf("shared settings: %v, %v", got, err)
+	}
+}
+
 func TestCorruptAndOversizedSettings(t *testing.T) {
 	s := Store{Dir: t.TempDir()}
 	for _, contents := range []string{"", "{", "null", "[]", `{"k":null}`, `{"k":1}`, "{\"k\":\"\xff\"}", strings.Repeat(" ", maxBytes) + "{}"} {
@@ -103,5 +145,44 @@ func TestCorruptAndOversizedSettings(t *testing.T) {
 	}
 	if got, err := s.Load(""); err != nil || got["k"] != "saved" {
 		t.Fatalf("failed save overwrote file: %v, %v", got, err)
+	}
+}
+
+func TestExcludeObjectRoundTrip(t *testing.T) {
+	s := Store{Dir: t.TempDir()}
+	data := []byte(`{"files.exclude":{"**/node_modules":false,"!generated/keep":true,"**/*.log":true},"editor.fontSize":"14"}`)
+	if err := os.WriteFile(s.Path(""), data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	v, err := s.Load("")
+	if err != nil || v["editor.fontSize"] != "14" {
+		t.Fatal(v, err)
+	}
+	rules, err := ParseExclusions(v[FilesExclude])
+	if err != nil || !maps.Equal(rules, map[string]bool{"**/node_modules": false, "!generated/keep": true, "**/*.log": true}) {
+		t.Fatal(rules, err)
+	}
+	v["editor.fontSize"] = "15"
+	if err := s.Save("", v); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(s.Path(""))
+	if err != nil || !strings.Contains(string(raw), `"files.exclude": {`) || !strings.Contains(string(raw), `"**/node_modules": false`) {
+		t.Fatal(string(raw), err)
+	}
+	reloaded, err := s.Load("")
+	if err != nil || !maps.Equal(v, reloaded) {
+		t.Fatal(reloaded, err)
+	}
+	for _, bad := range []string{`null`, `"string"`, `[]`, `{"**/build":null}`, `{"**/bin":"true"}`} {
+		if err := s.Save("", Values{FilesExclude: bad}); err == nil {
+			t.Errorf("saved invalid rules %s", bad)
+		}
+		if err := os.WriteFile(s.Path(""), []byte(`{"files.exclude":`+bad+`}`), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Load(""); err == nil {
+			t.Errorf("loaded invalid rules %s", bad)
+		}
 	}
 }

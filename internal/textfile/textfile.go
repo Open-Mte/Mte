@@ -11,14 +11,16 @@ import (
 	"path/filepath"
 	"slices"
 	"sync/atomic"
+
+	"mte/internal/loc"
 )
 
 const maxBytes = 8 << 20
 
 var (
-	ErrChanged  = errors.New("磁盘上的文件已更改，请重新打开文件后再编辑")
-	errTooLarge = errors.New("文件超过 8 MiB")
-	errNotText  = errors.New("不支持包含空字符的二进制文件")
+	ErrChanged  = loc.Error(loc.FilesChangedOnDisk)
+	errTooLarge = loc.Error(loc.FilesTooLarge)
+	errNotText  = loc.Error(loc.FilesBinary)
 )
 
 type File struct {
@@ -32,6 +34,14 @@ type File struct {
 func (f *File) Encoding() Encoding { return *f.enc.Load() }
 
 func (f *File) HasBOM() bool { return formats[f.Encoding()].prefix != "" }
+
+// SameContent compares the last bytes read or saved, including the BOM and
+// line endings. The caller must exclude concurrent saves.
+func (f *File) SameContent(other *File) bool { return f.sum == other.sum }
+
+// Relocate follows a successful move without losing the last saved checksum.
+// The caller must exclude concurrent saves.
+func (f *File) Relocate(path string) { f.path = path }
 
 // Limit the serialized bytes, including the BOM and original line endings.
 type text []byte
@@ -50,7 +60,7 @@ func read(path string, scratch text) (text, os.FileMode, error) {
 		return nil, 0, err
 	}
 	if !info.Mode().IsRegular() {
-		return nil, 0, errors.New("仅支持普通文件，无法打开目录或符号链接")
+		return nil, 0, errors.New(loc.FilesOnlyRegular())
 	}
 	if info.Size() > maxBytes {
 		return nil, 0, errTooLarge
@@ -69,6 +79,15 @@ func read(path string, scratch text) (text, os.FileMode, error) {
 	return b, current.Mode().Perm(), err
 }
 
+// ReadBytes applies the same regular-file and size checks to text and images.
+func ReadBytes(path string) ([]byte, error) {
+	b, _, err := read(path, nil)
+	if err != nil {
+		return nil, fmt.Errorf("%s%w", loc.FilesOpenFailed(), err)
+	}
+	return b, nil
+}
+
 func Open(path string) (string, *File, error) {
 	return OpenAs(path, "")
 }
@@ -82,9 +101,9 @@ func OpenAs(path string, enc Encoding) (string, *File, error) {
 // OpenPreferred gives an explicit reopen request priority over a BOM.
 // A saved preference is used only when neither one specifies the encoding.
 func OpenPreferred(path string, enc, preferred Encoding) (string, *File, error) {
-	b, _, err := read(path, nil)
+	b, err := ReadBytes(path)
 	if err != nil {
-		return "", nil, fmt.Errorf("无法打开文件：%w", err)
+		return "", nil, err
 	}
 	if enc == "" {
 		enc = detect(b)
@@ -114,15 +133,21 @@ func (f *File) SaveAs(src io.WriterTo, enc Encoding) error {
 
 	tmp, err := os.CreateTemp(filepath.Dir(f.path), ".mte-*")
 	if err != nil {
-		return fmt.Errorf("无法创建临时文件：%w", err)
+		return fmt.Errorf("%s%w", loc.FilesCreateTempFailed(), err)
 	}
 	defer os.Remove(tmp.Name())
 	defer tmp.Close()
+	if err := prepareReplacement(tmp, f.path); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return ErrChanged
+		}
+		return fmt.Errorf("%s%w", loc.FilesPermissionsFailed(), err)
+	}
 	if _, err := tmp.Write(b); err != nil {
-		return fmt.Errorf("无法写入临时文件：%w", err)
+		return fmt.Errorf("%s%w", loc.FilesWriteTempFailed(), err)
 	}
 	if err := tmp.Sync(); err != nil {
-		return fmt.Errorf("无法写入临时文件：%w", err)
+		return fmt.Errorf("%s%w", loc.FilesWriteTempFailed(), err)
 	}
 
 	// Reuse the serialized buffer to check the original just before replacing
@@ -133,16 +158,16 @@ func (f *File) SaveAs(src io.WriterTo, enc Encoding) error {
 		return ErrChanged
 	}
 	if mode&0222 == 0 {
-		return errors.New("文件为只读，无法保存")
+		return errors.New(loc.FilesReadOnly())
 	}
 	if err := tmp.Chmod(mode); err != nil {
-		return fmt.Errorf("无法保留文件权限：%w", err)
+		return fmt.Errorf("%s%w", loc.FilesPermissionsFailed(), err)
 	}
 	if err := tmp.Close(); err != nil {
-		return fmt.Errorf("无法关闭临时文件：%w", err)
+		return fmt.Errorf("%s%w", loc.FilesCloseTempFailed(), err)
 	}
 	if err := os.Rename(tmp.Name(), f.path); err != nil {
-		return fmt.Errorf("无法替换原文件：%w", err)
+		return fmt.Errorf("%s%w", loc.FilesReplaceFailed(), err)
 	}
 	f.sum, f.size = sum, len(b)
 	f.enc.Store(&enc)

@@ -9,16 +9,41 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"unicode/utf8"
+
+	"mte/internal/loc"
+	"mte/internal/pathutil"
 )
 
 type Values map[string]string
+
+const FilesExclude = "files.exclude"
+
+// All preference layers use comparable strings. Only files.exclude is a
+// structured value on disk, with false disabling a pattern inherited from
+// the user's settings or the defaults.
+func ParseExclusions(value string) (map[string]bool, error) {
+	var raw map[string]any
+	if err := json.Unmarshal([]byte(value), &raw); err != nil || raw == nil {
+		return nil, errors.New(loc.ExcludeInvalidObject())
+	}
+	rules := make(map[string]bool, len(raw))
+	for pattern, v := range raw {
+		enabled, ok := v.(bool)
+		if !ok {
+			return nil, errors.New(loc.ExcludeInvalidObject())
+		}
+		rules[pattern] = enabled
+	}
+	return rules, nil
+}
 
 type Store struct{ Dir string }
 
 const maxBytes = 64 << 10
 
-var errTooLarge = errors.New("设置文件超过 64 KiB")
+var errTooLarge = loc.Error(loc.SettingsTooLarge)
 
 func Default() (Store, error) {
 	dir, err := os.UserConfigDir()
@@ -40,19 +65,70 @@ func (s Store) Path(root string) string {
 	if err != nil {
 		return ""
 	}
+	return s.workspacePath(pathutil.Spelling(abs))
+}
+
+func (s Store) workspacePath(abs string) string {
 	name := fmt.Sprintf("%x.json", sha256.Sum256([]byte(abs)))
 	return filepath.Join(s.Dir, "workspaces", name)
 }
 
 func (s Store) Load(root string) (Values, error) {
 	path := s.Path(root)
+	data, err := readData(path)
+	// Previous versions hashed the spelling entered by the user.
+	var legacy string
+	if os.IsNotExist(err) && root != "" {
+		if abs, e := filepath.Abs(root); e == nil && s.workspacePath(abs) != path {
+			legacy = s.workspacePath(abs)
+			data, err = readData(legacy)
+		}
+	}
+	if os.IsNotExist(err) {
+		return Values{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return nil, fmt.Errorf("%s%w", loc.SettingsMalformed(), err)
+	}
+	if raw == nil || !utf8.Valid(data) {
+		return nil, errors.New(loc.SettingsObject())
+	}
+	values := make(Values, len(raw))
+	for key, data := range raw {
+		if key == FilesExclude {
+			rules, err := ParseExclusions(string(data))
+			if err != nil {
+				return nil, err
+			}
+			canonical, _ := json.Marshal(rules)
+			values[key] = string(canonical)
+			continue
+		}
+		// Decoding into string directly would silently treat JSON null as "".
+		var value *string
+		if err := json.Unmarshal(data, &value); err != nil || value == nil {
+			return nil, errors.New(loc.SettingsString(strconv.Quote(key)))
+		}
+		values[key] = *value
+	}
+	if legacy != "" {
+		// Publish the validated settings without clobbering a concurrent
+		// save. Later atomic replacements leave the old file untouched.
+		// A read-only config directory must still allow the settings to load.
+		_ = os.Link(legacy, path)
+	}
+	return values, nil
+}
+
+func readData(path string) ([]byte, error) {
 	if path == "" {
 		return nil, os.ErrInvalid
 	}
 	f, err := os.Open(path)
-	if os.IsNotExist(err) {
-		return Values{}, nil
-	}
 	if err != nil {
 		return nil, err
 	}
@@ -64,22 +140,7 @@ func (s Store) Load(root string) (Values, error) {
 	if len(data) > maxBytes {
 		return nil, errTooLarge
 	}
-	// Decoding into string directly would silently treat JSON null as "".
-	var raw map[string]*string
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return nil, fmt.Errorf("设置文件格式错误：%w", err)
-	}
-	if raw == nil || !utf8.Valid(data) {
-		return nil, errors.New("设置文件必须是 UTF-8 JSON 对象")
-	}
-	values := make(Values, len(raw))
-	for key, value := range raw {
-		if value == nil {
-			return nil, fmt.Errorf("设置项 %q 必须是字符串", key)
-		}
-		values[key] = *value
-	}
-	return values, nil
+	return data, nil
 }
 
 func (s Store) Save(root string, values Values) error {
@@ -95,7 +156,23 @@ func (s Store) Save(root string, values Values) error {
 		}
 		values = Values{}
 	}
-	data, err := json.MarshalIndent(values, "", "  ")
+	if raw, ok := values[FilesExclude]; ok {
+		rules, err := ParseExclusions(raw)
+		if err != nil {
+			return err
+		}
+		object := make(map[string]any, len(values))
+		for k, v := range values {
+			object[k] = v
+		}
+		object[FilesExclude] = rules
+		return writeJSON(path, object)
+	}
+	return writeJSON(path, values)
+}
+
+func writeJSON(path string, value any) error {
+	data, err := json.MarshalIndent(value, "", "  ")
 	if err != nil {
 		return err
 	}
