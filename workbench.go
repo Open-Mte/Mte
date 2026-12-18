@@ -64,6 +64,7 @@ func (a *app) view() {
 	a.pickerView()
 	a.quickOpenView()
 	a.settingsView()
+	a.keybindingsView()
 	a.confirmation()
 	a.gitDialogs()
 }
@@ -80,7 +81,7 @@ func (a *app) titlebar() {
 		})
 		ui.ButtonBase().Style(action, s.Width(410), s.Height(25), s.Gap(7), s.Radius(6), s.Background(themed("#ffffff", "#242424")),
 			s.BorderWidth(1), s.BorderColor(themed("#d4d4d4", "#3c3c3c")), s.Hover(s.BorderColor(themed("#a8a8a8", "#555555")))).
-			Label(loc.QuickOpen()).Tooltip(loc.FindByName() + "  " + ui.ShortcutText(ui.Cmd, ui.KeyP)).KeepFocus().OnClick(a.quickOpen).Children(func() {
+			Label(loc.QuickOpen()).Tooltip(a.keys.hint(loc.FindByName(), "workbench.quickOpen")).KeepFocus().OnClick(a.quickOpen).Children(func() {
 			icon(searchIcon, 14).Style(s.TextColor(muted))
 			ui.Text(func() string {
 				if root := a.root.Get(); root != "" {
@@ -89,13 +90,13 @@ func (a *app) titlebar() {
 				return "MTE"
 			}).Style(single, s.FontSize(12))
 		})
-		ui.Row().Style(flex, s.Width(0), s.Align(s.Center), s.PaddingLeft(7)).Children(func() {
-			iconButton(settingsIcon, loc.Settings(), a.openSettings).Tooltip(loc.Settings() + "  " + ui.ShortcutText(ui.Cmd, ui.KeyComma))
-		})
+		ui.Box().Style(flex, s.Width(0))
 	})
 }
 
 const activityBarWidth = 48
+
+var manageIcon = glyph(`<path d="M9.5 4.1 10 2h4l.5 2.1 1.9.8 1.9-1.1 2.8 2.8-1.1 1.9.8 1.9L23 11v3l-2.2.6-.8 1.9 1.1 1.9-2.8 2.8-1.9-1.1-1.9.8L14 23h-4l-.5-2.1-1.9-.8-1.9 1.1-2.8-2.8L4 16.5l-.8-1.9L1 14v-3l2.2-.6L4 8.5 2.9 6.6l2.8-2.8 1.9 1.1Z"/><circle cx="12" cy="12.5" r="3.6"/>`)
 
 func (a *app) activityBar() {
 	ui.Column().Style(s.Width(activityBarWidth), s.NoShrink(true), s.BorderWidth(0, 1, 0, 0), s.BorderColor(line)).Children(func() {
@@ -103,12 +104,12 @@ func (a *app) activityBar() {
 			p     panel
 			label string
 			svg   *ui.SVG
-			key   ui.Key
+			id    string
 		}{
-			{explorer, loc.Explorer(), filesIcon, ui.KeyE}, {search, loc.Search(), searchIcon, ui.KeyF}, {source, loc.SourceControl(), gitIcon, ui.KeyG},
+			{explorer, loc.Explorer(), filesIcon, "workbench.explorer"}, {search, loc.Search(), searchIcon, "workbench.find"}, {source, loc.SourceControl(), gitIcon, "workbench.git"},
 		} {
 			on := func() bool { return !a.hidden.Get() && a.panel.Get() == it.p }
-			ui.ButtonBase().Label(it.label).Tooltip(it.label+"  "+ui.ShortcutText(ui.Cmd|ui.Shift, it.key)).
+			ui.ButtonBase().Label(it.label).Tooltip(a.keys.hint(it.label, it.id)).
 				Style(fixedRow, s.Width(s.Fill), s.Height(48), s.Justify(s.Center), s.TextColor(muted),
 					s.BorderWidth(0, 0, 0, 2), s.BorderColor(s.Transparent), s.PaddingRight(2), s.Hover(s.TextColor(bright)),
 					s.When(on, s.BorderColor(blue), s.TextColor(bright))).
@@ -137,6 +138,17 @@ func (a *app) activityBar() {
 				}
 			})
 		}
+		ui.Box().Style(flex)
+		ui.ButtonBase().Label(loc.Manage()).Tooltip(loc.Manage()).KeepFocus().
+			Style(fixedRow, s.Width(s.Fill), s.Height(48), s.Justify(s.Center), s.TextColor(muted), s.Hover(s.TextColor(bright))).
+			PopoverMenuButton(func(m *ui.Menu) {
+				m.Item(loc.AppSettings()).Trailing(a.keys.text("workbench.settings")).OnClick(a.openSettings)
+				m.Item(loc.KeyboardShortcuts()).Trailing(a.keys.text("workbench.keys")).OnClick(a.openKeybindings)
+			}, ui.PopoverMenuButtonOptions{
+				Placement: ui.Placement{Side: ui.SideRight, Align: s.End},
+				Panel:     s.Of(s.MinWidth(236), s.Padding(4), s.Radius(6)),
+				Item:      s.Of(s.Height(28), s.Radius(3), s.FontSize(13)),
+			}).Children(func() { icon(manageIcon, 24) })
 	})
 }
 
@@ -208,7 +220,7 @@ func (a *app) editorPane(g *editorGroup) {
 				onLeft := func() bool { return a.prefs.get(minimapSide, workspaceScope) == "left" }
 				showMinimap := func() bool { return a.prefs.get(minimapEnabled, workspaceScope) == "true" }
 				ui.Row().Style(fill, s.Reverse(onLeft)).Children(func() {
-					g.editor = editor.View(d.edit).Style(flex, s.Height(s.Fill))
+					g.editor = editor.View(d.edit).OnKey(a.editorChord).Style(flex, s.Height(s.Fill))
 					if a.tabs.active.Peek() == g {
 						g.editor.Focus()
 					}
@@ -314,7 +326,7 @@ func (a *app) tabbar(g *editorGroup) {
 		}).Children(func() {
 			ui.DynamicOn(g.currentView, func(view documentView) {
 				d := view.doc
-				if d == nil || d.image != nil {
+				if d == nil || d.edit == nil {
 					return
 				}
 				if view.rendered {
@@ -325,26 +337,10 @@ func (a *app) tabbar(g *editorGroup) {
 					})
 					return
 				}
-				canPreview := d.edit != nil && (isMarkdown(d.path) || isSVG(d.path))
-				if canPreview {
+				if isMarkdown(d.path) || isSVG(d.path) {
 					iconButton(previewIcon, loc.FilesPreview(), func() { d.rendered.Set(true) }).
 						Hidden(func() bool { return narrower(144) })
 				}
-				iconButton(searchIcon, loc.FindInFile(), func() {
-					if d.edit != nil {
-						d.edit.Run(editor.Find)
-					} else {
-						d.diff.Run(editor.Find)
-					}
-				}).Hidden(func() bool { return narrower(144) || canPreview && narrower(175) })
-				if d.edit == nil {
-					return
-				}
-				iconButton(wrapIcon, loc.WordWrap(), func() {
-					d.setWrap(!d.edit.SoftWrap)
-				}).Style(s.When(d.wrap, s.Background(chosen), s.TextColor(link))).Hidden(compact)
-				iconButton(saveIcon, loc.Save(), a.saveCurrent).Disabled(func() bool { return !d.canSave() }).
-					Hidden(func() bool { return narrower(202) })
 			})
 			a.splitEditorButton(g)
 		})
@@ -361,12 +357,11 @@ func (a *app) splitEditorButton(g *editorGroup) {
 		return loc.SplitEditorRight()
 	}
 	ui.ButtonBase().Style(tool).KeepFocus().Label(label).Tooltip(func() string {
-		mods := ui.Cmd
+		id := "workbench.splitRight"
 		if down() {
-			mods |= ui.Alt
+			id = "workbench.splitDown"
 		}
-		// MyGo does not yet format KeyBackslash. Keep its platform modifier names.
-		return label() + "  " + strings.TrimSuffix(ui.ShortcutText(mods, ui.KeySlash), "/") + "\\"
+		return a.keys.hint(label(), id)()
 	}).OnClick(func() { a.splitEditor(g) }).Children(func() {
 		ui.Icon(func() *ui.SVG {
 			if down() {
@@ -400,20 +395,19 @@ func (a *app) welcomeActions(compact func() bool) {
 			for _, item := range []struct {
 				label string
 				svg   *ui.SVG
-				mods  ui.Modifiers
-				key   ui.Key
+				id    string
 				fn    func()
 			}{
-				{loc.OpenFileMenu(), fileIcon, ui.Cmd, ui.KeyO, func() { a.choosePath(false) }},
-				{loc.OpenFolderMenu(), openIcon, ui.Cmd | ui.Shift, ui.KeyO, func() { a.choosePath(true) }},
-				{loc.FindByName(), filesIcon, ui.Cmd, ui.KeyP, a.quickOpen},
-				{loc.FindInFiles(), searchIcon, ui.Cmd | ui.Shift, ui.KeyF, func() { a.find(1) }},
+				{loc.OpenFileMenu(), fileIcon, "workbench.openFile", func() { a.choosePath(false) }},
+				{loc.OpenFolderMenu(), openIcon, "workbench.openFolder", func() { a.choosePath(true) }},
+				{loc.FindByName(), filesIcon, "workbench.quickOpen", a.quickOpen},
+				{loc.FindInFiles(), searchIcon, "workbench.find", func() { a.find(1) }},
 			} {
 				ui.ButtonBase().Label(item.label).Style(action, s.Height(36), s.PaddingX(12), s.Gap(10), s.TextColor(link)).OnClick(item.fn).Children(func() {
 					icon(item.svg, 17)
 					ui.Text(item.label).Style(s.FontSize(14))
 					ui.Box().Style(flex)
-					ui.Text(ui.ShortcutText(item.mods, item.key)).Style(s.TextColor(muted), s.FontSize(13)).Hidden(compact)
+					ui.Text(func() string { return a.keys.text(item.id) }).Style(s.TextColor(muted), s.FontSize(13)).Hidden(compact)
 				})
 			}
 		})

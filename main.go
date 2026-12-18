@@ -26,6 +26,7 @@ const (
 )
 
 type app struct {
+	keys               *keymapState
 	prefs              *preferenceState
 	history            *openHistory
 	win                *mygo.Window
@@ -73,7 +74,7 @@ func newWorkbench(root string, history *openHistory) *app {
 	prefs := newPreferences(history.store, root)
 	root = pathutil.Spelling(root)
 	return &app{
-		prefs: prefs, history: history, quick: newQuickOpenState(),
+		keys: newKeymap(history.store), prefs: prefs, history: history, quick: newQuickOpenState(),
 		root: ui.NewSignal(root), panel: ui.NewSignal(explorer), hidden: ui.NewSignal(prefs.value(sidebarVisible, workspaceScope) == "false"),
 		width: ui.NewSignal[float32](252), expanded: ui.NewSet[string](),
 		files: newFileOperations(),
@@ -191,76 +192,36 @@ func (a *app) reloadContents() {
 	a.readGit()
 }
 
-func (a *app) shortcuts() {
-	ui.Shortcut(ui.Cmd, ui.KeyComma, a.openSettings)
-	ui.Shortcut(ui.Cmd, ui.KeyO, func() { a.choosePath(false) })
-	ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyO, func() { a.choosePath(true) })
-	ui.Shortcut(ui.Cmd, ui.KeyS, a.saveCurrent)
-	ui.Shortcut(ui.Cmd, ui.KeyW, a.closeCurrent)
-	split := func() {
-		if !ui.Current().ShortcutRepeated() && a.canRunMenu(false) {
-			a.splitEditor(a.tabs.active.Peek())
-		}
-	}
-	ui.Shortcut(ui.Cmd, ui.KeyBackslash, split)
-	ui.Shortcut(ui.Cmd|ui.Alt, ui.KeyBackslash, split)
-	for i, key := range []ui.Key{ui.Key1, ui.Key2, ui.Key3} {
-		ui.Shortcut(ui.Cmd, key, func() {
-			if !a.canRunMenu(false) {
-				return
-			}
-			// Resolve the current layout, including splits added or moved since startup.
-			groups := a.tabs.layout.Peek().groups()
-			if i < len(groups) {
-				a.selectGroup(groups[i])
-				groups[i].focus()
-			}
-		})
-	}
-	ui.Shortcut(ui.Cmd, ui.KeyP, a.quickOpen)
-	ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyP, a.showCommands)
-	ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyF, func() { a.find(1) })
-	ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyH, func() {
-		a.searchOptions.replacing.Set(true)
-		a.find(1)
-	})
-	ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyE, func() { a.showPanel(explorer) })
-	ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyG, func() { a.showPanel(source) })
-	ui.Shortcut(ui.Cmd, ui.KeyB, a.toggleSidebar)
-}
-
 func (a *app) canRunMenu(allowQuickOpen bool) bool {
-	return !a.confirm.Peek() && !a.files.confirm.Peek() && !a.scm.dialogOpen() &&
+	return !a.keys.open.Peek() && !a.confirm.Peek() && !a.files.confirm.Peek() && !a.scm.dialogOpen() &&
 		a.picker.Peek() == nil && !a.prefs.open.Peek() && (allowQuickOpen || !a.quick.open.Peek())
 }
 
 // With a hidden title bar, MyGo opens the Windows and Linux menus on Alt or F10.
 func (a *app) menu(goos string) *mygo.Menu {
-	item := func(label, key string, run func()) *mygo.MenuItem {
-		return &mygo.MenuItem{Label: label, Accelerator: "CmdOrCtrl+" + key, Click: func(_ *mygo.MenuItem, _ *mygo.Window) {
-			a.win.Update(func() {
-				if a.canRunMenu(key == "Shift+P") {
-					run()
-				}
-			})
+	item := func(label, id string) *mygo.MenuItem {
+		acc := a.menuAccelerator(id)
+		return &mygo.MenuItem{Label: label, Accelerator: acc, Click: func(_ *mygo.MenuItem, _ *mygo.Window) {
+			a.win.Update(func() { a.runWorkbench(id) })
 		}}
 	}
 	menus := []*mygo.MenuItem{
 		{Label: loc.File(), Submenu: []*mygo.MenuItem{
-			item(loc.OpenFileMenu(), "O", func() { a.choosePath(false) }),
-			item(loc.OpenFolderMenu(), "Shift+O", func() { a.choosePath(true) }),
-			mygo.Separator(), item(loc.Save(), "S", a.saveCurrent), item(loc.CloseTab(), "W", a.closeCurrent),
+			item(loc.OpenFileMenu(), "workbench.openFile"),
+			item(loc.OpenFolderMenu(), "workbench.openFolder"),
+			mygo.Separator(), item(loc.Save(), "workbench.save"), item(loc.CloseTab(), "workbench.close"),
 		}},
 		{Role: mygo.RoleEditMenu},
 		{Label: loc.View(), Submenu: []*mygo.MenuItem{
-			item(loc.QuickCommands()+"…", "Shift+P", a.showCommands),
-			item(loc.Settings()+"…", ",", a.openSettings),
+			item(loc.QuickCommands()+"…", "workbench.commands"),
+			item(loc.Settings()+"…", "workbench.settings"),
+			item(loc.KeyboardShortcuts()+"…", "workbench.keys"),
 			mygo.Separator(),
-			item(loc.Explorer(), "Shift+E", func() { a.showPanel(explorer) }),
-			item(loc.FindByName(), "P", a.quickOpen),
-			item(loc.FindInFiles(), "Shift+F", func() { a.find(1) }),
-			item(loc.SourceControl(), "Shift+G", func() { a.showPanel(source) }),
-			item(loc.ToggleSidebar(), "B", a.toggleSidebar),
+			item(loc.Explorer(), "workbench.explorer"),
+			item(loc.FindByName(), "workbench.quickOpen"),
+			item(loc.FindInFiles(), "workbench.find"),
+			item(loc.SourceControl(), "workbench.git"),
+			item(loc.ToggleSidebar(), "workbench.sidebar"),
 			mygo.Separator(), {Role: mygo.RoleToggleFullScreen},
 		}},
 	}
@@ -275,7 +236,9 @@ func (a *app) menu(goos string) *mygo.Menu {
 	default:
 		return nil
 	}
-	return mygo.NewMenu(menus)
+	menu := mygo.NewMenu(menus)
+	a.configureMenuKeys(menu)
+	return menu
 }
 
 func (a *app) onClose(e *mygo.CloseEvent) {

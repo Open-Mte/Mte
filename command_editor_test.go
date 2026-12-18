@@ -36,7 +36,7 @@ func TestEditorPaletteCommands(t *testing.T) {
 	if commands["切换行注释"].shortcut != ui.ShortcutText(ui.Cmd, ui.KeySlash) {
 		t.Fatal("comment binding differs from editor")
 	}
-	if ui.Cmd == ui.Super && editorShortcuts[editor.FindPrevious] != "" {
+	if ui.Cmd == ui.Super && a.keys.text(editorKeyID(editor.FindPrevious)) != "" {
 		t.Fatal("Find Previous conflicts with Source Control")
 	}
 	run := func(title string) {
@@ -49,8 +49,8 @@ func TestEditorPaletteCommands(t *testing.T) {
 		tt.Frame()
 	}
 	run("自动换行")
-	if !d.edit.SoftWrap || !d.wrap.Peek() || d.modified() {
-		t.Fatal("wrap and toolbar must agree without editing the buffer")
+	if !d.edit.SoftWrap || d.modified() {
+		t.Fatal("wrap should be enabled without editing the buffer")
 	}
 	run("切换行注释")
 	if d.edit.Buffer.String() != "// package main\n" || !d.modified() || !d.edit.Focused() {

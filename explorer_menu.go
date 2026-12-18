@@ -5,7 +5,6 @@ import (
 	"runtime"
 	"slices"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	s "github.com/egoist/mygo/style"
@@ -37,10 +36,6 @@ func fileManagerLabels(goos string) (reveal, trash string) {
 	}
 }
 
-func relativePathShortcut() string {
-	return ui.ShortcutText(ui.Cmd, ui.KeyK) + " " + ui.ShortcutText(ui.Cmd|ui.Shift, ui.KeyC)
-}
-
 // One set of actions per mounted tree. An empty path denotes the blank
 // area below the rows, which can receive a paste but cannot be moved.
 type treeActions struct {
@@ -67,24 +62,24 @@ func (t *treeActions) menu(e workspace.Entry) func(*ui.Menu) {
 			})
 			m.Separator()
 		}
-		m.Item(revealLabel()).Shortcut(ui.Alt|ui.Shift, ui.KeyR).OnClick(func() { t.reveal(e) })
+		t.app.scopedMenuItem(m, revealLabel(), "explorer.reveal").OnClick(func() { t.reveal(e) })
 		if item || paste {
 			m.Separator()
 		}
 		if item {
-			m.Item(loc.Cut()).Shortcut(ui.Cmd, ui.KeyX).OnClick(func() { t.copy(e, true) })
-			m.Item(loc.Copy()).Shortcut(ui.Cmd, ui.KeyC).OnClick(func() { t.copy(e, false) })
+			t.app.scopedMenuItem(m, loc.Cut(), "explorer.cut").OnClick(func() { t.copy(e, true) })
+			t.app.scopedMenuItem(m, loc.Copy(), "explorer.copy").OnClick(func() { t.copy(e, false) })
 		}
 		if paste {
-			m.Item(loc.Paste()).Shortcut(ui.Cmd, ui.KeyV).OnClick(func() { t.paste(e) })
+			t.app.scopedMenuItem(m, loc.Paste(), "explorer.paste").OnClick(func() { t.paste(e) })
 		}
 		m.Separator()
-		m.Item(loc.CopyPath()).Shortcut(ui.Alt|ui.Shift, ui.KeyC).OnClick(func() { t.copyPath(e, false) })
+		t.app.scopedMenuItem(m, loc.CopyPath(), "explorer.copyPath").OnClick(func() { t.copyPath(e, false) })
 		if item {
-			m.Item(loc.CopyRelativePath() + " [" + relativePathShortcut() + "]").OnClick(func() { t.copyPath(e, true) })
+			t.app.scopedMenuItem(m, loc.CopyRelativePath(), "explorer.copyRelativePath").OnClick(func() { t.copyPath(e, true) })
 			m.Separator()
-			m.Item(loc.RenameMenu()).Shortcut(0, ui.KeyF2).OnClick(func() { t.renaming.Set(e.Path) })
-			m.Item(loc.Delete()).Shortcut(0, ui.KeyDelete).OnClick(func() { t.askDelete(e) })
+			t.app.scopedMenuItem(m, loc.RenameMenu(), "explorer.rename").OnClick(func() { t.renaming.Set(e.Path) })
+			t.app.scopedMenuItem(m, loc.Delete(), "explorer.delete").OnClick(func() { t.askDelete(e) })
 		}
 	}
 }
@@ -97,50 +92,48 @@ func (t *treeActions) shortcuts(selected func() workspace.Entry, open func(works
 			t.app.files.clip.Set(fileClip{})
 		}
 	})
+	withItem := func(run func(workspace.Entry)) func() {
+		return func() {
+			if e := selected(); e.Path != "" {
+				run(e)
+			}
+		}
+	}
+	actions := map[string]func(){
+		"explorer.reveal":           func() { t.reveal(selected()) },
+		"explorer.copyPath":         func() { t.copyPath(selected(), false) },
+		"explorer.copyRelativePath": withItem(func(e workspace.Entry) { t.copyPath(e, true) }),
+		"explorer.cut":              func() { t.copy(selected(), true) },
+		"explorer.copy":             func() { t.copy(selected(), false) },
+		"explorer.paste":            func() { t.paste(selected()) },
+		"explorer.rename":           withItem(func(e workspace.Entry) { t.renaming.Set(e.Path) }),
+		"explorer.delete":           withItem(t.askDelete),
+	}
 	// AppKit validates the Edit menu against registered shortcuts. Limit
 	// them to the tree itself so an inline input retains normal text editing.
 	ui.Show(t.tree.Focused, func() {
-		// Keep the original Ctrl shortcuts on Mac as well as Command.
-		for _, mods := range slices.Compact([]ui.Modifiers{ui.Cmd, ui.Ctrl}) {
-			ui.Shortcut(mods, ui.KeyX, func() { t.copy(selected(), true) })
-			ui.Shortcut(mods, ui.KeyC, func() { t.copy(selected(), false) })
-			ui.Shortcut(mods, ui.KeyV, func() { t.paste(selected()) })
-		}
+		ui.DynamicOn(t.app.keys.version.Get, func(_ int) {
+			for id, run := range actions {
+				for _, key := range t.app.keys.peek(id) {
+					if key.second.IsZero() {
+						ui.Shortcut(key.first.Mods, key.first.Key, run)
+					}
+				}
+			}
+		})
 	})
-	var prefix ui.Modifiers
-	var expires time.Time
-	t.tree.OnFocus(func(on bool) {
-		if !on {
-			prefix = 0
-		}
-	}).OnKey(func(k ui.KeyEvent) bool {
-		// macOS sends Shift itself between the two strokes of Ctrl+K Ctrl+Shift+C.
-		if k.Key == ui.KeyUnknown || !t.tree.Focused() {
+	t.tree.OnKey(func(k ui.KeyEvent) bool {
+		if !t.tree.Focused() {
 			return false
 		}
-		e := selected()
-		chord := prefix
-		prefix = 0
+		if t.app.scopedKey(k, actions) {
+			return true
+		}
 		switch {
-		case k.Key == ui.KeyK && (k.Mods == ui.Ctrl || k.Mods == ui.Cmd):
-			prefix = k.Mods
-			expires = c.Now().Add(3 * time.Second)
-		case k.Key == ui.KeyR && k.Mods == ui.Alt|ui.Shift:
-			t.reveal(e)
-		case k.Key == ui.KeyC && k.Mods == ui.Alt|ui.Shift:
-			t.copyPath(e, false)
 		case k.Key == ui.KeyEscape && k.Mods == 0 && t.app.files.clip.Peek().cut:
 			t.app.files.clip.Set(fileClip{})
-		case e.Path == "":
-			return false
-		case chord != 0 && k.Key == ui.KeyC && k.Mods == chord|ui.Shift && c.Now().Before(expires):
-			t.copyPath(e, true)
-		case k.Key == ui.KeyF2 && k.Mods == 0:
-			t.renaming.Set(e.Path)
-		case k.Key == ui.KeyDelete && k.Mods == 0 || k.Key == ui.KeyBackspace && (k.Mods == 0 || k.Mods == ui.Cmd):
-			t.askDelete(e)
-		case k.Key == ui.KeyEnter && k.Mods == 0:
-			open(e)
+		case k.Key == ui.KeyEnter && k.Mods == 0 && selected().Path != "":
+			open(selected())
 		default:
 			return false
 		}

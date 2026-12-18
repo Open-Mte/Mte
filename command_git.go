@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
 	"mte/internal/gitview"
@@ -76,7 +75,7 @@ func (a *app) gitCommands(cmds *commandList, d *document) {
 		add(loc.GitDiscardAll(), "discard all changes", func() { a.discard(work) })
 	}
 	if (len(staged) > 0 || canStageAll) && len(groups[conflicts]) == 0 && strings.TrimSpace(a.scm.draft.Get()) != "" {
-		cmds.add("Git", loc.GitCommit(), "commit", ui.ShortcutText(ui.Cmd, ui.KeyEnter), a.commit)
+		cmds.add("Git", loc.GitCommit(), "commit", a.keys.text("git.commit"), a.commit)
 	}
 	// A historical path can also name an unrelated change on disk.
 	if d == nil || d.commit != nil {

@@ -28,28 +28,29 @@ func (cmd paletteCommand) id() string { return cmd.group + "：" + cmd.title }
 func (a *app) availableCommands() commandList {
 	var cmds commandList
 	d := a.current()
-	cmds.add(loc.CmdPreferences(), loc.CmdSettings(), "settings preferences", ui.ShortcutText(ui.Cmd, ui.KeyComma), a.openSettings)
+	cmds.add(loc.CmdPreferences(), loc.CmdSettings(), "settings preferences", a.keys.text("workbench.settings"), a.openSettings)
+	cmds.add(loc.CmdPreferences(), loc.KeyboardShortcuts(), "keyboard shortcuts keybindings", a.keys.text("workbench.keys"), a.openKeybindings)
 	cmds.add(loc.CmdPreferences(), loc.ColorTheme(), "color theme 切换主题", "", func() { a.openSettingsAt(colorTheme) })
-	cmds.add(loc.File(), loc.OpenFileMenu(), "open file", ui.ShortcutText(ui.Cmd, ui.KeyO), func() { a.choosePath(false) })
-	cmds.add(loc.File(), loc.OpenFolderMenu(), "open folder workspace 打开工作区", ui.ShortcutText(ui.Cmd|ui.Shift, ui.KeyO), func() { a.choosePath(true) })
-	cmds.add(loc.CmdNavigation(), loc.QuickFiles(), "quick open 按文件名查找 搜索文件", ui.ShortcutText(ui.Cmd, ui.KeyP), a.quickOpen)
+	cmds.add(loc.File(), loc.OpenFileMenu(), "open file", a.keys.text("workbench.openFile"), func() { a.choosePath(false) })
+	cmds.add(loc.File(), loc.OpenFolderMenu(), "open folder workspace 打开工作区", a.keys.text("workbench.openFolder"), func() { a.choosePath(true) })
+	cmds.add(loc.CmdNavigation(), loc.QuickFiles(), "quick open 按文件名查找 搜索文件", a.keys.text("workbench.quickOpen"), a.quickOpen)
 	if d != nil && !d.showingPreview() {
-		cmds.add(loc.CmdNavigation(), loc.QuickJump(), "go to line 跳转到行", ui.ShortcutText(ui.Ctrl, ui.KeyG), a.startJump)
+		cmds.add(loc.CmdNavigation(), loc.QuickJump(), "go to line 跳转到行", a.keys.text("editor.goToLine"), a.startJump)
 		cmds.add(loc.CmdNavigation(), loc.QuickSymbol(), "go to symbol 搜索当前文件的符号", "", func() { a.quickMode("@") })
 	}
 	if d != nil {
 		if d.canSave() && !pathInside(d.path, a.files.moving) {
-			cmds.add(loc.File(), loc.Save(), "save", ui.ShortcutText(ui.Cmd, ui.KeyS), a.saveCurrent)
+			cmds.add(loc.File(), loc.Save(), "save", a.keys.text("workbench.save"), a.saveCurrent)
 		}
-		cmds.add(loc.File(), loc.CloseTab(), "close editor 关闭当前文件", ui.ShortcutText(ui.Cmd, ui.KeyW), a.closeCurrent)
+		cmds.add(loc.File(), loc.CloseTab(), "close editor 关闭当前文件", a.keys.text("workbench.close"), a.closeCurrent)
 	}
-	cmds.add(loc.View(), loc.ToggleSidebar(), "toggle sidebar 显示侧边栏 隐藏侧边栏", ui.ShortcutText(ui.Cmd, ui.KeyB), a.toggleSidebar)
-	cmds.add(loc.View(), loc.ShowExplorer(), "show explorer", ui.ShortcutText(ui.Cmd|ui.Shift, ui.KeyE), func() { a.showPanel(explorer) })
-	cmds.add(loc.View(), loc.CmdShowSource(), "source control git", ui.ShortcutText(ui.Cmd|ui.Shift, ui.KeyG), func() { a.showPanel(source) })
+	cmds.add(loc.View(), loc.ToggleSidebar(), "toggle sidebar 显示侧边栏 隐藏侧边栏", a.keys.text("workbench.sidebar"), a.toggleSidebar)
+	cmds.add(loc.View(), loc.ShowExplorer(), "show explorer", a.keys.text("workbench.explorer"), func() { a.showPanel(explorer) })
+	cmds.add(loc.View(), loc.CmdShowSource(), "source control git", a.keys.text("workbench.git"), func() { a.showPanel(source) })
 	if a.root.Get() != "" {
 		cmds.add(loc.CmdNavigation(), loc.QuickWorkspaceSymbol(), "go to symbol in workspace # 搜索工作区的符号", "", func() { a.quickMode("#") })
 		cmds.add(loc.Search(), loc.QuickText(), "quick text search % 快速搜索工作区内容", "", func() { a.quickMode("%") })
-		cmds.add(loc.Search(), loc.FindInFiles(), "find in files 全局搜索 工作区搜索", ui.ShortcutText(ui.Cmd|ui.Shift, ui.KeyF), func() { a.find(1) })
+		cmds.add(loc.Search(), loc.FindInFiles(), "find in files 全局搜索 工作区搜索", a.keys.text("workbench.find"), func() { a.find(1) })
 		cmds.add(loc.Search(), loc.CmdSearchByName(), "search files by name", "", func() { a.find(0) })
 		cmds.add(loc.View(), loc.CmdRefreshExplorer(), "refresh explorer 重新加载工作区", "", a.reload)
 	}
@@ -141,7 +142,7 @@ func (a *app) executeCommand(id string) {
 	root, repo, doc, c := a.root.Peek(), a.gitRoot(), a.current(), ui.Current()
 	a.quick.open.Set(false)
 	c.Post(func() {
-		if a.quick.open.Peek() || a.confirm.Peek() || a.prefs.open.Peek() || a.files.confirm.Peek() || a.scm.dialogOpen() || a.picker.Peek() != nil {
+		if !a.canRunMenu(false) {
 			return
 		}
 		if a.root.Peek() == root && a.gitRoot() == repo && a.current() == doc {

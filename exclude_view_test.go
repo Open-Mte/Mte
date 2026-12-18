@@ -13,7 +13,8 @@ func TestExcludeSettingsList(t *testing.T) {
 	root := t.TempDir()
 	store := settings.Store{Dir: t.TempDir()}
 	a, tt, _ := preferenceApp(t, root, store)
-	click(t, tt, "设置")
+	click(t, tt, "管理")
+	click(t, tt, "应用设置")
 	tt.Type("files.exclude")
 	for _, pattern := range defaultFileExclusions {
 		if !tt.HasExactText(pattern) {
@@ -92,7 +93,8 @@ func TestExcludeWorkspaceOverrides(t *testing.T) {
 	a, tt, _ := preferenceApp(t, root, store)
 	tt.SetLocale("en")
 	defer tt.SetLocale("")
-	click(t, tt, "Settings")
+	click(t, tt, "Manage")
+	click(t, tt, "Application Settings")
 	click(t, tt, "Workspace")
 	click(t, tt, "Files")
 	click(t, tt, "Remove Pattern **/tmp")
@@ -120,7 +122,8 @@ func TestExcludeWorkspaceOverrides(t *testing.T) {
 		t.Fatal("workspace rules leaked")
 	}
 	tt.DropFiles(ui.Point{X: 500, Y: 300}, root)
-	click(t, tt, "Settings")
+	click(t, tt, "Manage")
+	click(t, tt, "Application Settings")
 	click(t, tt, "Workspace")
 	click(t, tt, "Files")
 	click(t, tt, "Reset Exclude Files and Folders")

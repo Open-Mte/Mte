@@ -42,7 +42,8 @@ func TestColorThemePreference(t *testing.T) {
 			t.Fatalf("unconfigured theme did not follow system dark=%v", dark)
 		}
 	}
-	click(t, tt, "设置")
+	click(t, tt, "管理")
+	click(t, tt, "应用设置")
 	choose := func(name string) {
 		t.Helper()
 		click(t, tt, "颜色主题")
@@ -85,7 +86,8 @@ func TestColorThemePreference(t *testing.T) {
 	restarted, tt2, _ := preferenceApp(t, root, store)
 	tt2.SetDark(true)
 	checkSurface(t, tt2, "快速打开", false)
-	click(t, tt2, "设置")
+	click(t, tt2, "管理")
+	click(t, tt2, "应用设置")
 	click(t, tt2, "工作区")
 	click(t, tt2, "重置颜色主题")
 	if restarted.pref(colorTheme) != "system" {

@@ -28,7 +28,7 @@ func TestRefreshGitDocuments(t *testing.T) {
 	tt.Type("x")
 	tt.Key(ui.Cmd, ui.KeyZ)
 	note := open("note.txt")
-	click(t, tt, "自动换行")
+	note.setWrap(true)
 	note.edit.GoTo(editor.Pos{Col: 2})
 	if err := os.Remove(gone.path); err != nil {
 		t.Fatal(err)

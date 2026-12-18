@@ -15,7 +15,8 @@ func TestSettingsDialog(t *testing.T) {
 	write(t, root, "sample.go", "package main\n")
 	a, tt, _ := preferenceApp(t, root, store)
 	d := openPreferenceFile(t, a, tt, "sample.go")
-	click(t, tt, "设置")
+	click(t, tt, "管理")
+	click(t, tt, "应用设置")
 	if !a.prefs.open.Peek() || !tt.Focused("搜索设置") {
 		t.Fatal("settings did not take focus")
 	}

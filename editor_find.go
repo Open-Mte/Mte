@@ -39,12 +39,8 @@ func editorFindStatus(f *editor.FindBar) findStatus {
 	return findStatus{label: loc.EditorFindCount(strconv.Itoa(current+1), strconv.Itoa(count)), found: true}
 }
 
-// Read-only comparisons share the search row with text editors.
-func renderEditorFind(bar ui.Element, f *editor.FindBar) {
-	editorFind{}.render(bar, f)
-}
-
 type editorFind struct {
+	app          *app
 	state        *editor.State
 	preserveCase *ui.Signal[bool]
 	scope        *editor.State
@@ -67,6 +63,7 @@ func (v editorFind) render(bar ui.Element, f *editor.FindBar) {
 		s.Padding(3, 4, 3, 2), s.Radius(0, 0, 5, 5), s.BorderWidth(1), s.BorderColor(pickBorder),
 		s.Background(panelBG), s.TextColor(ink), s.FontSize(13),
 		s.Shadow(s.BoxShadow{Y: 3, Blur: 10, Color: s.RGBA(0, 0, 0, .23)}))
+	keys := v.app.keys
 	status := ui.NewMemo(func() findStatus { return editorFindStatus(f) })
 	disabled := func() bool { return !status.Get().found }
 	const controlsWidth = 174
@@ -92,9 +89,12 @@ func (v editorFind) render(bar ui.Element, f *editor.FindBar) {
 					s.When(f.Invalid(), s.BorderColor(red), s.FocusWithin(s.BorderColor(red)))).Children(func() {
 					query = f.QueryInput(searchField(f.Query(), loc.CmdFind(), loc.CmdFind).Search())
 					query.Invalid(f.Invalid())
-					searchToggle(loc.SearchMatchCase(), f.CaseSensitive(), func() { ui.Text("Aa").Style(s.FontSize(13)) })
-					searchToggle(loc.SearchWholeWord(), f.WholeWord(), func() { ui.Text("ab").Style(s.FontSize(12), s.Underline(true)) })
-					searchToggle(loc.SearchRegex(), f.Regexp(), func() { icon(regexSearchIcon, 16) })
+					searchToggle(loc.SearchMatchCase(), f.CaseSensitive(), func() { ui.Text("Aa").Style(s.FontSize(13)) }).
+						Tooltip(keys.hint(loc.SearchMatchCase(), "find.matchCase"))
+					searchToggle(loc.SearchWholeWord(), f.WholeWord(), func() { ui.Text("ab").Style(s.FontSize(12), s.Underline(true)) }).
+						Tooltip(keys.hint(loc.SearchWholeWord(), "find.wholeWord"))
+					searchToggle(loc.SearchRegex(), f.Regexp(), func() { icon(regexSearchIcon, 16) }).
+						Tooltip(keys.hint(loc.SearchRegex(), "find.regex"))
 				})
 				ui.Row().Style(fixedRow, s.Width(controlsWidth), s.NoShrink(false), s.MinWidth(0), s.Height(24), s.Gap(1)).Children(func() {
 					count := ui.Text(func() string { return status.Get().label }).Role(ui.RoleStatus).Style(single, flex, s.FontSize(12), s.TextAlign(s.Center),
@@ -109,7 +109,8 @@ func (v editorFind) render(bar ui.Element, f *editor.FindBar) {
 						Tooltip(loc.CmdFindPrevious() + "  " + ui.ShortcutText(ui.Shift, ui.KeyEnter))
 					iconButton(findNextIcon, loc.CmdFindNext(), f.Next).Style(findButtonStyle).Disabled(disabled).
 						Tooltip(loc.CmdFindNext() + "  " + ui.ShortcutText(0, ui.KeyEnter))
-					searchToggle(loc.CmdFindInSelection(), f.InSelection(), func() { icon(findSelectionIcon, 16) })
+					searchToggle(loc.CmdFindInSelection(), f.InSelection(), func() { icon(findSelectionIcon, 16) }).
+						Tooltip(keys.hint(loc.CmdFindInSelection(), "editor.findInSelection"))
 					iconButton(closeIcon, loc.Close(), f.Close).Style(findButtonStyle).Tooltip(loc.Close() + "  " + ui.ShortcutText(0, ui.KeyEscape))
 				})
 			})
@@ -120,82 +121,97 @@ func (v editorFind) render(bar ui.Element, f *editor.FindBar) {
 				ui.Row().Style(searchFieldStyle, flex, s.Width(0)).Children(func() {
 					replacement = searchField(f.Replacement(), loc.CmdReplace(), loc.CmdReplace).OnSubmit(replace)
 					if v.preserveCase != nil {
-						preserveCaseToggle(v.preserveCase)
+						v.app.preserveCaseToggle(v.preserveCase, "find.preserveCase")
 					}
 				})
 				ui.Row().Style(fixedRow, s.Width(controlsWidth), s.MaxWidth(s.Percent(48)), s.Gap(1)).Children(func() {
 					iconButton(replaceHitIcon, loc.SearchReplaceOne(), replace).Style(findButtonStyle).Disabled(disabled)
 					iconButton(replaceAllIcon, loc.SearchReplaceAll(), replaceAll).Style(findButtonStyle).Disabled(disabled).
-						Tooltip(loc.SearchReplaceAll() + "  " + ui.ShortcutText(ui.Cmd, ui.KeyEnter))
+						Tooltip(keys.hint(loc.SearchReplaceAll(), "find.replaceAll"))
 				})
 			})
 		})
 	})
-	v.shortcuts(row, f, query, replacement, replaceAll)
+	v.shortcuts(f, query, replacement, replaceAll)
 }
 
-func (v editorFind) shortcuts(row ui.Element, f *editor.FindBar, query, replacement *ui.TextInputElement, replaceAll func()) {
+func (v editorFind) shortcuts(f *editor.FindBar, query, replacement *ui.TextInputElement, replaceAll func()) {
 	replacing := f.Replacing()
-	row.OnShortcut(ui.Cmd, ui.KeyF, func() {
-		query.Focus()
-		query.SetTextSelection(0, utf8.RuneCountInString(f.Query().Peek()))
-	})
-	option := searchOptionModifier()
 	toggle := func(flag *ui.Signal[bool]) func() {
 		return func() { flag.Set(!flag.Peek()) }
 	}
-	row.OnShortcut(option, ui.KeyL, toggle(f.InSelection()))
-	row.OnShortcut(option, ui.KeyC, toggle(f.CaseSensitive()))
-	row.OnShortcut(option, ui.KeyW, toggle(f.WholeWord()))
-	row.OnShortcut(option, ui.KeyR, toggle(f.Regexp()))
-	// Single-line inputs submit Enter and Shift+Enter only. Handle
-	// modified Enter here before it reaches the editor underneath.
-	query.OnTextKey(func(k ui.TextKey) bool {
-		switch {
-		case k.Key == ui.KeyEnter && k.Mods == ui.Alt:
-			f.SelectAll()
-		case k.Key == ui.KeyEnter && k.Mods == ui.Cmd:
-			return true // Keep the editor from inserting a line break.
-		case k.Key == ui.KeyTab && k.Mods == 0 && replacement != nil && replacing.Peek():
-			replacement.Focus()
-		default:
-			return false
-		}
-		return true
-	})
-	if replacement == nil {
-		return
-	}
-	if v.preserveCase != nil {
-		row.OnShortcut(option, ui.KeyP, func() {
-			if replacing.Peek() {
-				v.preserveCase.Set(!v.preserveCase.Peek())
-			}
-		})
-	}
-	// The editor's replace shortcut should also work while typing in Find.
-	mods, key := ui.Ctrl, ui.KeyH
-	if ui.Cmd == ui.Super {
-		mods, key = ui.Cmd|ui.Alt, ui.KeyF
-	}
-	row.OnShortcut(mods, key, func() {
-		replacing.Set(true)
-		// Wait for the hidden replacement row to become focusable.
-		ui.Current().Post(func() {
-			if replacement.Valid() && replacing.Peek() {
-				replacement.Focus()
-			}
-		})
-	})
-	replacement.OnTextKey(func(k ui.TextKey) bool {
-		switch {
-		case k.Key == ui.KeyEnter && k.Mods == ui.Cmd:
-			replaceAll()
-		case k.Key == ui.KeyTab && k.Mods == ui.Shift:
+	actions := map[string]func(){
+		"editor.find": func() {
 			query.Focus()
-		default:
-			return false
+			query.SetTextSelection(0, utf8.RuneCountInString(f.Query().Peek()))
+		},
+		"editor.findNext":        f.Next,
+		"editor.findPrevious":    f.Previous,
+		"editor.findInSelection": toggle(f.InSelection()),
+		"find.previous":          f.Previous,
+		"find.matchCase":         toggle(f.CaseSensitive()),
+		"find.wholeWord":         toggle(f.WholeWord()),
+		"find.regex":             toggle(f.Regexp()),
+		"find.selectAll": func() {
+			if query.Focused() {
+				f.SelectAll()
+			}
+		},
+	}
+	if replacement != nil {
+		actions["editor.findReplace"] = func() {
+			replacing.Set(true)
+			// Wait for the hidden replacement row to become focusable.
+			ui.Current().Post(func() {
+				if replacement.Valid() && replacing.Peek() {
+					replacement.Focus()
+				}
+			})
 		}
-		return true
-	})
+		if v.preserveCase != nil {
+			actions["find.preserveCase"] = func() {
+				if replacing.Peek() {
+					v.preserveCase.Set(!v.preserveCase.Peek())
+				}
+			}
+		}
+		actions["find.replaceAll"] = func() {
+			if replacement.Focused() {
+				replaceAll()
+			}
+		}
+	}
+	bind := func(in *ui.TextInputElement) {
+		in.OnKey(func(k ui.KeyEvent) bool {
+			if in.Composing() {
+				return false
+			}
+			if v.app.scopedKey(k, actions) {
+				return true
+			}
+			// A removed Replace All key must not insert a line in the
+			// document when the replacement field lets the key bubble up.
+			if k.Key == ui.KeyEnter && k.Mods&^ui.Shift != 0 {
+				return true
+			}
+			// MyGo's built-in find bar handles these even if the app
+			// removed their bindings. Ignore them after a remap.
+			if ui.Cmd == ui.Super {
+				return k.Key == ui.KeyG && k.Mods&^ui.Shift == ui.Cmd
+			}
+			return k.Key == ui.KeyF3 && k.Mods&^ui.Shift == 0
+		})
+	}
+	bind(query)
+	if replacement != nil {
+		bind(replacement)
+		query.OnTextKey(func(k ui.TextKey) bool {
+			if k.Key == ui.KeyTab && k.Mods == 0 && replacing.Peek() {
+				replacement.Focus()
+				return true
+			}
+			return false
+		})
+		replacement.OnShortcut(ui.Shift, ui.KeyTab, func() { query.Focus() })
+	}
 }

@@ -36,7 +36,7 @@ func TestExplorerContextMenu(t *testing.T) {
 	for _, rel := range []string{"src", filepath.Join("src", "文 件.go")} {
 		target := filepath.Base(rel)
 		menu := explorerMenu(t, tt, target)
-		relativeLabel := "复制相对路径 [" + relativePathShortcut() + "]"
+		relativeLabel := "复制相对路径 [" + relativePathKey(ui.Cmd).String() + "]"
 		want := []string{revealLabel(), "-", "剪切", "复制", "-", "复制路径", relativeLabel, "-", "重命名…", "删除"}
 		if target == "src" {
 			want = append([]string{"新建文件…", "新建文件夹…", "-"}, want...)

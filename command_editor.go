@@ -1,7 +1,6 @@
 package main
 
 import (
-	"slices"
 	"strconv"
 	"strings"
 
@@ -11,36 +10,13 @@ import (
 	"mte/internal/loc"
 )
 
-// The app's overrides precede the platform defaults. In particular, Cmd+Shift+G
-// belongs to Source Control, so it must not be advertised for Find Previous.
-var editorShortcuts = func() map[editor.Command]string {
-	shortcuts := make(map[editor.Command]string)
-	seen := make(map[string]bool)
-	for _, b := range slices.Concat(appKeys, editor.DefaultBindings()) {
-		keys := ui.ShortcutText(b.Mods, b.Key)
-		if b.ThenKey != 0 {
-			keys += " " + ui.ShortcutText(b.ThenMods, b.ThenKey)
-		}
-		if !seen[keys] && b.Command != editor.NoCommand && shortcuts[b.Command] == "" {
-			shortcuts[b.Command] = keys
-		}
-		seen[keys] = true
-	}
-	return shortcuts
-}()
-
 func (a *app) editorCommands(cmds *commandList, d *document) {
 	st := d.edit
 	if st == nil && d.diff == nil {
 		return
 	}
-	editable := st != nil && !st.ReadOnly
-	add := func(group, title string, cmd editor.Command, alias ...string) {
-		names := cmd.String()
-		if len(alias) > 0 {
-			names += " " + strings.Join(alias, " ")
-		}
-		cmds.add(group, title, names, editorShortcuts[cmd], func() {
+	visitEditorCommands(d, func(group, title string, cmd editor.Command, names string) {
+		cmds.add(group, title, names, a.keys.text(editorKeyID(cmd)), func() {
 			if a.current() != d {
 				return
 			}
@@ -51,13 +27,30 @@ func (a *app) editorCommands(cmds *commandList, d *document) {
 			}
 			a.activeEditor().Focus()
 			if cmd == editor.ToggleSoftWrap {
-				// Keep the tab's toolbar indicator in sync with its wrap setting.
 				d.setWrap(!st.SoftWrap)
 				return
 			}
 			st.Run(cmd)
 		})
+	})
+}
+
+// The keyboard shortcuts editor needs every command, even with no active
+// document. The command palette passes a document to restrict the same list.
+func visitEditorCommands(d *document, visit func(string, string, editor.Command, string)) {
+	add := func(group, title string, cmd editor.Command, alias ...string) {
+		names := cmd.String()
+		if len(alias) > 0 {
+			names += " " + strings.Join(alias, " ")
+		}
+		visit(group, title, cmd, names)
 	}
+	all := d == nil
+	var st *editor.State
+	if !all {
+		st = d.edit
+	}
+	editable := all || st != nil && !st.ReadOnly
 
 	add(loc.CmdEdit(), loc.CmdFind(), editor.Find, "在文件中查找 Find in File")
 	if editable {
@@ -65,10 +58,10 @@ func (a *app) editorCommands(cmds *commandList, d *document) {
 	}
 	add(loc.View(), loc.WordWrap(), editor.ToggleSoftWrap, "切换自动换行 Toggle Word Wrap")
 	add(loc.View(), loc.CmdLineNumbers(), editor.ToggleLineNumbers, "显示行号 隐藏行号 Toggle Line Numbers")
-	if editable && st.Buffer.CanUndo() {
+	if all || editable && st.Buffer.CanUndo() {
 		add(loc.CmdEdit(), loc.CmdUndo(), editor.Undo)
 	}
-	if editable && st.Buffer.CanRedo() {
+	if all || editable && st.Buffer.CanRedo() {
 		add(loc.CmdEdit(), loc.CmdRedo(), editor.Redo)
 	}
 	if editable {
@@ -85,11 +78,13 @@ func (a *app) editorCommands(cmds *commandList, d *document) {
 		sel := ui.Untrack(st.Selection)
 		hasSelection = sel.Anchor != sel.Head
 	} else {
-		query = d.diff.FindQuery()
+		if !all {
+			query = d.diff.FindQuery()
+		}
 		add(loc.CmdGo(), loc.CmdNextChange(), editor.NextHunk, "下一处差异 Next Change")
 		add(loc.CmdGo(), loc.CmdPrevChange(), editor.PreviousHunk, "上一处差异 Previous Change")
 	}
-	if query.Text != "" {
+	if all || query.Text != "" {
 		add(loc.CmdEdit(), loc.CmdFindNext(), editor.FindNext)
 		add(loc.CmdEdit(), loc.CmdFindPrevious(), editor.FindPrevious)
 	}
@@ -98,11 +93,14 @@ func (a *app) editorCommands(cmds *commandList, d *document) {
 		add(loc.CmdEdit(), loc.CmdFindSelection(), editor.UseSelectionForFind)
 	}
 	if editable {
-		lang := st.Buffer.Language()
-		if lang != nil && lang.LineComment != "" {
+		var lang *editor.Language
+		if !all {
+			lang = st.Buffer.Language()
+		}
+		if all || lang != nil && lang.LineComment != "" {
 			add(loc.CmdEdit(), loc.CmdToggleComment(), editor.ToggleComment, "切换注释 Toggle Line Comment")
 		}
-		if lang != nil && lang.BlockComment[0] != "" {
+		if all || lang != nil && lang.BlockComment[0] != "" {
 			add(loc.CmdEdit(), loc.CmdToggleBlockComment(), editor.ToggleBlockComment, "Toggle Block Comment")
 		}
 		add(loc.CmdEdit(), loc.CmdIndent(), editor.Indent, "缩进行 Indent Line")
@@ -157,7 +155,7 @@ func (a *app) editorCommands(cmds *commandList, d *document) {
 		add(loc.CmdSelection(), loc.CmdSplitSelection(), editor.SplitSelectionIntoLines)
 	}
 	add(loc.CmdSelection(), loc.CmdCancelSelection(), editor.Cancel)
-	if st != nil && !st.NoFolding {
+	if all || st != nil && !st.NoFolding {
 		add(loc.View(), loc.CmdFold(), editor.Fold)
 		add(loc.View(), loc.CmdToggleFold(), editor.ToggleFold)
 		add(loc.View(), loc.CmdFoldAll(), editor.FoldAll, "折叠所有 Fold All")
@@ -168,7 +166,7 @@ func (a *app) editorCommands(cmds *commandList, d *document) {
 		for level := 1; level <= 9; level++ {
 			add(loc.View(), loc.CmdFoldLevel(strconv.Itoa(level)), editor.FoldLevel1+editor.Command(level-1))
 		}
-		if len(st.Folded()) > 0 {
+		if all || len(st.Folded()) > 0 {
 			add(loc.View(), loc.CmdUnfold(), editor.Unfold)
 			add(loc.View(), loc.CmdUnfoldAll(), editor.UnfoldAll, "展开所有 Unfold All")
 			add(loc.View(), loc.CmdUnfoldRecursive(), editor.UnfoldRecursive)
@@ -203,4 +201,13 @@ func (a *app) editorCommands(cmds *commandList, d *document) {
 	add(loc.View(), loc.CmdCenterCursor(), editor.ScrollCursorCenter)
 	add(loc.View(), loc.CmdScrollUp(), editor.ScrollLineUp)
 	add(loc.View(), loc.CmdScrollDown(), editor.ScrollLineDown)
+	if all {
+		// The palette already offers Quick Jump. The other built-ins depend
+		// on a provider or an editable diff and are not always available.
+		add(loc.CmdNavigation(), loc.QuickJump(), editor.GoToLine, "go to line 跳转到行")
+		add(loc.CmdGo(), loc.CmdGoToDefinition(), editor.GoToDefinition)
+		add(loc.CmdEdit(), loc.CmdShowCompletions(), editor.ShowCompletions)
+		add(loc.View(), loc.CmdShowHover(), editor.ShowHover)
+		add(loc.CmdEdit(), loc.CmdRevertHunk(), editor.RevertHunk)
+	}
 }

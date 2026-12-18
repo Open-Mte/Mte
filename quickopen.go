@@ -161,7 +161,13 @@ func (a *app) quickOpenView() {
 		input := ui.TextInputBase(query).Placeholder(loc.QuickPlaceholder())
 		q.input = input
 		ui.OnCleanup(func() { q.input = nil })
-		input.OverlayShortcut(ui.Cmd|ui.Shift, ui.KeyP, a.showCommands)
+		input.OnKey(func(k ui.KeyEvent) bool {
+			actions := map[string]func(){"workbench.commands": a.showCommands}
+			if mode.Peek() == "" {
+				actions["editor.goToLine"] = func() { a.quickMode(":") }
+			}
+			return !input.Composing() && a.scopedKey(k, actions)
+		})
 		input.Label(func() string {
 			switch mode.Get() {
 			case ":":
@@ -334,10 +340,6 @@ func (a *app) fileInput(query *ui.Signal[string], input *ui.TextInputElement) {
 		}
 		accept(selected.Peek())
 	}).OnTextKey(func(k ui.TextKey) bool {
-		if k.Mods == ui.Ctrl && k.Key == ui.KeyG {
-			accept(lineAction)
-			return true
-		}
 		if !pending && movePick(k, files.Peek(), key, selected, list) {
 			navigated = selected.Peek() != ""
 			return true
@@ -416,9 +418,9 @@ func (a *app) fileInput(query *ui.Signal[string], input *ui.TextInputElement) {
 		var base []fileChoice
 		if req.name == "" {
 			if !req.filesOnly {
-				base = append(base, fileChoice{id: filesAction, hint: ui.ShortcutText(ui.Cmd, ui.KeyP)},
-					fileChoice{id: commandAction, hint: ui.ShortcutText(ui.Cmd|ui.Shift, ui.KeyP)}, fileChoice{id: textAction},
-					fileChoice{id: lineAction, hint: ui.ShortcutText(ui.Ctrl, ui.KeyG)}, fileChoice{id: symbolAction},
+				base = append(base, fileChoice{id: filesAction, hint: a.keys.text("workbench.quickOpen")},
+					fileChoice{id: commandAction, hint: a.keys.text("workbench.commands")}, fileChoice{id: textAction},
+					fileChoice{id: lineAction, hint: a.keys.text("editor.goToLine")}, fileChoice{id: symbolAction},
 					fileChoice{id: workspaceSymbolAction})
 			}
 			// Filter only the displayed workspace paths. Keep history intact

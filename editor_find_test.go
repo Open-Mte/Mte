@@ -97,7 +97,7 @@ func TestEditorFindReplaceAndUndo(t *testing.T) {
 }
 
 func TestEditorFindReadOnlyDiff(t *testing.T) {
-	diff := &editor.DiffState{Old: editor.NewBuffer("cat old"), New: editor.NewBuffer("cat new"), Layout: editor.DiffSplit, RenderFindBar: renderEditorFind}
+	diff := &editor.DiffState{Old: editor.NewBuffer("cat old"), New: editor.NewBuffer("cat new"), Layout: editor.DiffSplit, RenderFindBar: editorFind{app: newApp("")}.render}
 	tt := ui.NewTester(func() { editor.DiffView(diff).Style(fill) }, 420, 240)
 	defer tt.Close()
 	tt.SetLocale("en")

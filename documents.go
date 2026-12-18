@@ -33,7 +33,6 @@ type document struct {
 	path       string
 	edit       *editor.State
 	indent     *ui.Signal[editor.Indentation]
-	wrap       *ui.Signal[bool]
 	preview    *ui.Signal[bool] // Temporary tab, independent of its content.
 	rendered   *ui.Signal[bool] // Show the text buffer as Markdown or SVG.
 	image      *imagePreview    // Raster images have no text buffer.
@@ -273,12 +272,14 @@ func (a *app) textDocument(path, text string, f *textfile.File) *document {
 func (a *app) textEditor(path string, buf *editor.Buffer) *editor.State {
 	st := &editor.State{Buffer: buf, Label: filepath.Base(path), Theme: codeTheme, Font: codeFont,
 		BracketColors: true, GutterDigits: 3, GutterPadding: 10, Indent: editor.IndentDetect,
-		Bindings: appKeys, Scrollbar: codeScrollbar, RenderGoToLine: a.renderGoToLine}
-	st.RenderFindBar = editorFind{state: st, preserveCase: a.editorPreserveCase}.render
+		Scrollbar: codeScrollbar, RenderGoToLine: a.renderGoToLine}
+	st.RenderFindBar = editorFind{app: a, state: st, preserveCase: a.editorPreserveCase}.render
 	return st
 }
 
 func (a *app) initTextDocument(doc, old *document) {
+	// Take the current bindings on the UI thread, after the file worker returns.
+	doc.edit.Bindings = a.keys.editorKeys.text
 	doc.rendered = ui.NewSignal(false)
 	doc.version = ui.NewSignal(doc.buffer.Version())
 	doc.saving = ui.NewSignal(false)
@@ -515,9 +516,9 @@ func (a *app) copyView(source *document) *document {
 func (a *app) restoreTextView(d, source *document) {
 	d.edit = a.textEditor(d.path, d.buffer)
 	st, prev := d.edit, source.edit
+	st.Bindings = a.keys.editorKeys.text
 	st.Font, st.LineNumbers, st.SoftWrap = prev.Font, prev.LineNumbers, prev.SoftWrap
 	st.Indent, st.TabSize, st.ReadOnly = prev.Indent, prev.TabSize, prev.ReadOnly
-	d.wrap = ui.NewSignal(st.SoftWrap)
 	d.indent = ui.NewSignal(source.indent.Peek())
 	d.rendered = ui.NewSignal(source.rendered.Peek())
 	st.SetSelections(prev.Selections()...)

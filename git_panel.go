@@ -122,11 +122,20 @@ func (a *app) gitSyncButton(minWidth float32) {
 
 func (a *app) gitChanges() {
 	ui.Column().Style(s.Width(s.Fill), s.NoShrink(true), s.Padding(6, 12, 8, 12), s.Gap(6)).Children(func() {
-		commitKey := ui.ShortcutText(ui.Cmd, ui.KeyEnter)
-		ui.TextArea(a.scm.draft).Lines(1, 5).Placeholder(loc.GitCommitHint(commitKey)).OnSubmit(a.commit).
-			Label(loc.GitCommitMessage()).Ref(&a.scm.input).Style(s.Width(s.Fill), s.MinWidth(0), s.MinHeight(30), s.Padding(6, 8), s.FontSize(13),
+		actions := map[string]func(){"git.commit": a.commit}
+		input := ui.TextArea(a.scm.draft).Lines(1, 5).Placeholder(func() string {
+			if key := a.keys.text("git.commit"); key != "" {
+				return loc.GitCommitHint(key)
+			}
+			return loc.GitCommitMessage()
+		})
+		input.OnKey(func(k ui.KeyEvent) bool {
+			return !input.Composing() && a.scopedKey(k, actions)
+		}).Label(loc.GitCommitMessage()).Ref(&a.scm.input).Style(s.Width(s.Fill), s.MinWidth(0), s.MinHeight(30), s.Padding(6, 8), s.FontSize(13),
 			s.Background(themed("#ffffff", "#313131")), s.Radius(3))
-		ui.ButtonBase().Label(loc.GitCommit()).Tooltip(loc.GitCommitTooltip(commitKey)).
+		ui.ButtonBase().Label(loc.GitCommit()).Tooltip(func() string {
+			return strings.TrimSpace(loc.GitCommitTooltip(a.keys.text("git.commit")))
+		}).
 			OnClick(a.commit).Disabled(func() bool {
 			g := a.git.Get()
 			return a.scm.busy() || g == nil || len(g.Changes) == 0 || strings.TrimSpace(a.scm.draft.Get()) == ""

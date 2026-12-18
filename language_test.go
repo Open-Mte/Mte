@@ -30,7 +30,8 @@ func TestDisplayLanguage(t *testing.T) {
 		}
 	}
 	checkDialog("打开文件", "打开文件夹", "打开")
-	click(t, tt, "设置")
+	click(t, tt, "管理")
+	click(t, tt, "应用设置")
 	click(t, tt, "工作台")
 	click(t, tt, "界面语言")
 	click(t, tt, "English")
@@ -59,7 +60,8 @@ func TestDisplayLanguage(t *testing.T) {
 		t.Fatal(tt.Texts())
 	}
 	tt.Key(0, ui.KeyEscape)
-	click(t, tt, "Settings")
+	click(t, tt, "Manage")
+	click(t, tt, "Application Settings")
 	tt.Type("display language")
 	click(t, tt, "Display Language")
 	click(t, tt, "简体中文")

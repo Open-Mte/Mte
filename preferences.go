@@ -354,7 +354,6 @@ func (a *app) configureIndent(d *document) {
 
 func (d *document) setWrap(on bool) {
 	d.edit.SoftWrap = on
-	d.wrap.Set(on)
 	d.edit.Refresh()
 }
 
@@ -374,7 +373,6 @@ func (a *app) configureDocument(d, previous *document) {
 			}
 		}
 	}
-	d.wrap = ui.NewSignal(st.SoftWrap)
 	d.language = ui.NewSignal(st.Buffer.Language())
 	d.indent = ui.NewSignal(editor.Indentation{})
 	if previous != nil && previous.edit.Indent != editor.IndentDetect {

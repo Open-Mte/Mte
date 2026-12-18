@@ -120,7 +120,7 @@ func (a *app) loadDiff(doc *document) {
 
 func (a *app) newDiff(before, after *editor.Buffer, layout editor.DiffLayout) *editor.DiffState {
 	return &editor.DiffState{Old: before, New: after, Layout: layout, Font: codeFont, Theme: codeTheme,
-		Bindings: appKeys, RenderFindBar: renderEditorFind, RenderGoToLine: a.renderGoToLine}
+		RenderFindBar: editorFind{app: a}.render, RenderGoToLine: a.renderGoToLine}
 }
 
 func (a *app) watchLiveDiff(d *document) {
@@ -160,6 +160,7 @@ func (a *app) diffPage(d *document) {
 		a.watchLiveDiff(d)
 	}
 	diff := d.diff
+	diff.Bindings = a.keys.editorKeys.diff
 	if d.diffLayout == nil {
 		d.diffLayout = ui.NewSignal(int(diff.Layout))
 	}
@@ -201,7 +202,7 @@ func (a *app) diffPage(d *document) {
 	})
 	ui.DynamicOn(layout.Get, func(mode int) {
 		diff.Layout = editor.DiffLayout(mode)
-		editor.DiffView(diff).Style(fill)
+		editor.DiffView(diff).Style(fill).OnKey(a.editorChord)
 		// A status refresh can remount the comparison in the background.
 		if ui.Untrack(a.current) == d && !ui.Untrack(a.scm.input.Focused) {
 			diff.Focus()

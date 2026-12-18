@@ -132,14 +132,14 @@ func searchOptionModifier() ui.Modifiers {
 	return ui.Alt
 }
 
-func preserveCaseToggle(state *ui.Signal[bool]) {
+func (a *app) preserveCaseToggle(state *ui.Signal[bool], id string) {
 	label := loc.SearchPreserveCase()
 	searchToggle(label, state, func() {
 		ui.Row().Style(s.Align(s.End)).Children(func() {
 			ui.Text("A").Style(s.FontSize(13))
 			ui.Text("B").Style(s.FontSize(10))
 		})
-	}).Tooltip(label + "  " + ui.ShortcutText(searchOptionModifier(), ui.KeyP))
+	}).Tooltip(a.keys.hint(label, id))
 }
 
 func (v *searchView) form() {
@@ -151,13 +151,20 @@ func (v *searchView) form() {
 			f.details.Set(!f.details.Peek())
 		}
 	}
-	ui.Column().Style(s.NoShrink(true), s.Width(s.Fill), s.Padding(2, 12, 0, 2)).
-		OnShortcut(ui.Cmd|ui.Shift, ui.KeyJ, toggleDetails).
-		OnShortcut(searchOptionModifier(), ui.KeyP, func() {
+	actions := map[string]func(){
+		"search.details": toggleDetails,
+		"search.preserveCase": func() {
 			if a.mode.Peek() == 1 && f.replacing.Peek() {
 				f.preserveCase.Set(!f.preserveCase.Peek())
 			}
-		}).Children(func() {
+		},
+	}
+	field := func(text *ui.Signal[string], label string, placeholder func() string) *ui.TextInputElement {
+		in := searchField(text, label, placeholder)
+		in.OnKey(func(k ui.KeyEvent) bool { return !in.Composing() && a.scopedKey(k, actions) })
+		return in
+	}
+	ui.Column().Style(s.NoShrink(true), s.Width(s.Fill), s.Padding(2, 12, 0, 2)).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.Stretch)).Children(func() {
 			ui.Show(content, func() {
 				ui.ButtonBase().Label(loc.SearchToggleReplace()).Tooltip(loc.SearchToggleReplace()).KeepFocus().
@@ -170,7 +177,7 @@ func (v *searchView) form() {
 			})
 			ui.Column().Style(flex, s.Width(0), s.Gap(4)).Children(func() {
 				ui.Row().Style(searchFieldStyle).Children(func() {
-					v.input = searchField(a.query, loc.FilesSearchQuery(), func() string {
+					v.input = field(a.query, loc.FilesSearchQuery(), func() string {
 						if content() {
 							return loc.Search()
 						}
@@ -191,8 +198,8 @@ func (v *searchView) form() {
 				ui.Show(replace, func() {
 					ui.Row().Style(fixedRow, s.Width(s.Fill), s.Gap(3)).Children(func() {
 						ui.Row().Style(searchFieldStyle, flex, s.Width(0)).Children(func() {
-							searchField(f.replace, loc.CmdReplace(), loc.CmdReplace).OnSubmit(v.submit)
-							preserveCaseToggle(f.preserveCase)
+							field(f.replace, loc.CmdReplace(), loc.CmdReplace).OnSubmit(v.submit)
+							a.preserveCaseToggle(f.preserveCase, "search.preserveCase")
 						})
 						iconButton(replaceAllIcon, loc.SearchReplaceAll(), func() { v.askReplace(v.results.Peek().hits) }).
 							Disabled(func() bool { r := v.results.Get(); return f.busy.Get() || len(r.hits) == 0 || r.truncated })
@@ -206,18 +213,18 @@ func (v *searchView) form() {
 					s.When(func() bool {
 						return !f.details.Get() && (f.include.Get() != "" || f.exclude.Get() != "" || f.openOnly.Get())
 					}, s.Background(chosen), s.TextColor(link))).
-					Tooltip(loc.SearchDetails() + "  " + ui.ShortcutText(ui.Cmd|ui.Shift, ui.KeyJ))
+					Tooltip(a.keys.hint(loc.SearchDetails(), "search.details"))
 			})
 			ui.Show(f.details, func() {
 				ui.Column().Style(s.Width(s.Fill), s.Padding(0, 0, 8, 18), s.Gap(4)).Children(func() {
 					ui.Text(loc.SearchIncludes()).Style(small)
 					ui.Row().Style(searchFieldStyle).Children(func() {
-						searchField(f.include, loc.SearchIncludes(), func() string { return "*.go, src" }).OnSubmit(v.submit)
+						field(f.include, loc.SearchIncludes(), func() string { return "*.go, src" }).OnSubmit(v.submit)
 						searchToggle(loc.SearchInOpen(), f.openOnly, func() { icon(filesIcon, 15) })
 					})
 					ui.Text(loc.SearchExcludes()).Style(small, s.PaddingTop(3))
 					ui.Row().Style(searchFieldStyle).Children(func() {
-						searchField(f.exclude, loc.SearchExcludes(), func() string { return "**/test/**, *.log" }).OnSubmit(v.submit)
+						field(f.exclude, loc.SearchExcludes(), func() string { return "**/test/**, *.log" }).OnSubmit(v.submit)
 					})
 				})
 			})

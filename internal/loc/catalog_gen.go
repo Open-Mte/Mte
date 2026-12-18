@@ -46,6 +46,426 @@ func (msgs Messages) Settings() string {
 	return Catalog.Format(msgs.locale, "settings", nil)
 }
 
+// KeyboardShortcuts says "快捷键设置"
+// in the language the app shows.
+func KeyboardShortcuts() string {
+	return Catalog.Say("keyboardShortcuts", nil)
+}
+
+// KeyboardShortcuts says "快捷键设置"
+// in the language of msgs.
+func (msgs Messages) KeyboardShortcuts() string {
+	return Catalog.Format(msgs.locale, "keyboardShortcuts", nil)
+}
+
+// AppSettings says "应用设置"
+// in the language the app shows.
+func AppSettings() string {
+	return Catalog.Say("appSettings", nil)
+}
+
+// AppSettings says "应用设置"
+// in the language of msgs.
+func (msgs Messages) AppSettings() string {
+	return Catalog.Format(msgs.locale, "appSettings", nil)
+}
+
+// Manage says "管理"
+// in the language the app shows.
+func Manage() string {
+	return Catalog.Say("manage", nil)
+}
+
+// Manage says "管理"
+// in the language of msgs.
+func (msgs Messages) Manage() string {
+	return Catalog.Format(msgs.locale, "manage", nil)
+}
+
+// KeyFocusGroup says "聚焦到编辑器组 {number}"
+// in the language the app shows.
+func KeyFocusGroup(number string) string {
+	return Catalog.Say("keyFocusGroup", map[string]any{"number": number})
+}
+
+// KeyFocusGroup says "聚焦到编辑器组 {number}"
+// in the language of msgs.
+func (msgs Messages) KeyFocusGroup(number string) string {
+	return Catalog.Format(msgs.locale, "keyFocusGroup", map[string]any{"number": number})
+}
+
+// KeyWorkbench says "工作台"
+// in the language the app shows.
+func KeyWorkbench() string {
+	return Catalog.Say("keyWorkbench", nil)
+}
+
+// KeyWorkbench says "工作台"
+// in the language of msgs.
+func (msgs Messages) KeyWorkbench() string {
+	return Catalog.Format(msgs.locale, "keyWorkbench", nil)
+}
+
+// KeyEditor says "编辑器"
+// in the language the app shows.
+func KeyEditor() string {
+	return Catalog.Say("keyEditor", nil)
+}
+
+// KeyEditor says "编辑器"
+// in the language of msgs.
+func (msgs Messages) KeyEditor() string {
+	return Catalog.Format(msgs.locale, "keyEditor", nil)
+}
+
+// KeyFind says "查找框"
+// in the language the app shows.
+func KeyFind() string {
+	return Catalog.Say("keyFind", nil)
+}
+
+// KeyFind says "查找框"
+// in the language of msgs.
+func (msgs Messages) KeyFind() string {
+	return Catalog.Format(msgs.locale, "keyFind", nil)
+}
+
+// KeyReplaceFiles says "在文件中替换"
+// in the language the app shows.
+func KeyReplaceFiles() string {
+	return Catalog.Say("keyReplaceFiles", nil)
+}
+
+// KeyReplaceFiles says "在文件中替换"
+// in the language of msgs.
+func (msgs Messages) KeyReplaceFiles() string {
+	return Catalog.Format(msgs.locale, "keyReplaceFiles", nil)
+}
+
+// KeyExplorer says "文件树"
+// in the language the app shows.
+func KeyExplorer() string {
+	return Catalog.Say("keyExplorer", nil)
+}
+
+// KeyExplorer says "文件树"
+// in the language of msgs.
+func (msgs Messages) KeyExplorer() string {
+	return Catalog.Format(msgs.locale, "keyExplorer", nil)
+}
+
+// KeySearch says "搜索面板"
+// in the language the app shows.
+func KeySearch() string {
+	return Catalog.Say("keySearch", nil)
+}
+
+// KeySearch says "搜索面板"
+// in the language of msgs.
+func (msgs Messages) KeySearch() string {
+	return Catalog.Format(msgs.locale, "keySearch", nil)
+}
+
+// KeyGit says "提交消息"
+// in the language the app shows.
+func KeyGit() string {
+	return Catalog.Say("keyGit", nil)
+}
+
+// KeyGit says "提交消息"
+// in the language of msgs.
+func (msgs Messages) KeyGit() string {
+	return Catalog.Format(msgs.locale, "keyGit", nil)
+}
+
+// KeySearchPlaceholder says "搜索快捷键"
+// in the language the app shows.
+func KeySearchPlaceholder() string {
+	return Catalog.Say("keySearchPlaceholder", nil)
+}
+
+// KeySearchPlaceholder says "搜索快捷键"
+// in the language of msgs.
+func (msgs Messages) KeySearchPlaceholder() string {
+	return Catalog.Format(msgs.locale, "keySearchPlaceholder", nil)
+}
+
+// KeyRecord says "录制按键"
+// in the language the app shows.
+func KeyRecord() string {
+	return Catalog.Say("keyRecord", nil)
+}
+
+// KeyRecord says "录制按键"
+// in the language of msgs.
+func (msgs Messages) KeyRecord() string {
+	return Catalog.Format(msgs.locale, "keyRecord", nil)
+}
+
+// KeyModified says "仅显示已修改的快捷键"
+// in the language the app shows.
+func KeyModified() string {
+	return Catalog.Say("keyModified", nil)
+}
+
+// KeyModified says "仅显示已修改的快捷键"
+// in the language of msgs.
+func (msgs Messages) KeyModified() string {
+	return Catalog.Format(msgs.locale, "keyModified", nil)
+}
+
+// KeyCommand says "命令"
+// in the language the app shows.
+func KeyCommand() string {
+	return Catalog.Say("keyCommand", nil)
+}
+
+// KeyCommand says "命令"
+// in the language of msgs.
+func (msgs Messages) KeyCommand() string {
+	return Catalog.Format(msgs.locale, "keyCommand", nil)
+}
+
+// KeyBinding says "按键绑定"
+// in the language the app shows.
+func KeyBinding() string {
+	return Catalog.Say("keyBinding", nil)
+}
+
+// KeyBinding says "按键绑定"
+// in the language of msgs.
+func (msgs Messages) KeyBinding() string {
+	return Catalog.Format(msgs.locale, "keyBinding", nil)
+}
+
+// KeyWhen says "何时"
+// in the language the app shows.
+func KeyWhen() string {
+	return Catalog.Say("keyWhen", nil)
+}
+
+// KeyWhen says "何时"
+// in the language of msgs.
+func (msgs Messages) KeyWhen() string {
+	return Catalog.Format(msgs.locale, "keyWhen", nil)
+}
+
+// KeySource says "来源"
+// in the language the app shows.
+func KeySource() string {
+	return Catalog.Say("keySource", nil)
+}
+
+// KeySource says "来源"
+// in the language of msgs.
+func (msgs Messages) KeySource() string {
+	return Catalog.Format(msgs.locale, "keySource", nil)
+}
+
+// KeyDefault says "默认"
+// in the language the app shows.
+func KeyDefault() string {
+	return Catalog.Say("keyDefault", nil)
+}
+
+// KeyDefault says "默认"
+// in the language of msgs.
+func (msgs Messages) KeyDefault() string {
+	return Catalog.Format(msgs.locale, "keyDefault", nil)
+}
+
+// KeyEdit says "更改按键绑定"
+// in the language the app shows.
+func KeyEdit() string {
+	return Catalog.Say("keyEdit", nil)
+}
+
+// KeyEdit says "更改按键绑定"
+// in the language of msgs.
+func (msgs Messages) KeyEdit() string {
+	return Catalog.Format(msgs.locale, "keyEdit", nil)
+}
+
+// KeyAdd says "添加按键绑定"
+// in the language the app shows.
+func KeyAdd() string {
+	return Catalog.Say("keyAdd", nil)
+}
+
+// KeyAdd says "添加按键绑定"
+// in the language of msgs.
+func (msgs Messages) KeyAdd() string {
+	return Catalog.Format(msgs.locale, "keyAdd", nil)
+}
+
+// KeyRemove says "删除按键绑定"
+// in the language the app shows.
+func KeyRemove() string {
+	return Catalog.Say("keyRemove", nil)
+}
+
+// KeyRemove says "删除按键绑定"
+// in the language of msgs.
+func (msgs Messages) KeyRemove() string {
+	return Catalog.Format(msgs.locale, "keyRemove", nil)
+}
+
+// KeyReset says "重置按键绑定"
+// in the language the app shows.
+func KeyReset() string {
+	return Catalog.Say("keyReset", nil)
+}
+
+// KeyReset says "重置按键绑定"
+// in the language of msgs.
+func (msgs Messages) KeyReset() string {
+	return Catalog.Format(msgs.locale, "keyReset", nil)
+}
+
+// KeySame says "显示相同的按键绑定"
+// in the language the app shows.
+func KeySame() string {
+	return Catalog.Say("keySame", nil)
+}
+
+// KeySame says "显示相同的按键绑定"
+// in the language of msgs.
+func (msgs Messages) KeySame() string {
+	return Catalog.Format(msgs.locale, "keySame", nil)
+}
+
+// KeyEmpty says "没有匹配的快捷键"
+// in the language the app shows.
+func KeyEmpty() string {
+	return Catalog.Say("keyEmpty", nil)
+}
+
+// KeyEmpty says "没有匹配的快捷键"
+// in the language of msgs.
+func (msgs Messages) KeyEmpty() string {
+	return Catalog.Format(msgs.locale, "keyEmpty", nil)
+}
+
+// KeyPrompt says "请按所需的组合键，然后按 Enter 确认，按 Esc 取消。"
+// in the language the app shows.
+func KeyPrompt() string {
+	return Catalog.Say("keyPrompt", nil)
+}
+
+// KeyPrompt says "请按所需的组合键，然后按 Enter 确认，按 Esc 取消。"
+// in the language of msgs.
+func (msgs Messages) KeyPrompt() string {
+	return Catalog.Format(msgs.locale, "keyPrompt", nil)
+}
+
+// KeyConflict says "此快捷键已用于“{command}”。"
+// in the language the app shows.
+func KeyConflict(command string) string {
+	return Catalog.Say("keyConflict", map[string]any{"command": command})
+}
+
+// KeyConflict says "此快捷键已用于“{command}”。"
+// in the language of msgs.
+func (msgs Messages) KeyConflict(command string) string {
+	return Catalog.Format(msgs.locale, "keyConflict", map[string]any{"command": command})
+}
+
+// KeyWaiting says "等待按键"
+// in the language the app shows.
+func KeyWaiting() string {
+	return Catalog.Say("keyWaiting", nil)
+}
+
+// KeyWaiting says "等待按键"
+// in the language of msgs.
+func (msgs Messages) KeyWaiting() string {
+	return Catalog.Format(msgs.locale, "keyWaiting", nil)
+}
+
+// KeyClose says "关闭快捷键设置"
+// in the language the app shows.
+func KeyClose() string {
+	return Catalog.Say("keyClose", nil)
+}
+
+// KeyClose says "关闭快捷键设置"
+// in the language of msgs.
+func (msgs Messages) KeyClose() string {
+	return Catalog.Format(msgs.locale, "keyClose", nil)
+}
+
+// KeyInvalid says "请选择带修饰键的组合键或功能键。"
+// in the language the app shows.
+func KeyInvalid() string {
+	return Catalog.Say("keyInvalid", nil)
+}
+
+// KeyInvalid says "请选择带修饰键的组合键或功能键。"
+// in the language of msgs.
+func (msgs Messages) KeyInvalid() string {
+	return Catalog.Format(msgs.locale, "keyInvalid", nil)
+}
+
+// KeyInvalidFile says "无法读取快捷键配置，请检查 keybindings.json。"
+// in the language the app shows.
+func KeyInvalidFile() string {
+	return Catalog.Say("keyInvalidFile", nil)
+}
+
+// KeyInvalidFile says "无法读取快捷键配置，请检查 keybindings.json。"
+// in the language of msgs.
+func (msgs Messages) KeyInvalidFile() string {
+	return Catalog.Format(msgs.locale, "keyInvalidFile", nil)
+}
+
+// CmdGoToDefinition says "转到定义"
+// in the language the app shows.
+func CmdGoToDefinition() string {
+	return Catalog.Say("cmdGoToDefinition", nil)
+}
+
+// CmdGoToDefinition says "转到定义"
+// in the language of msgs.
+func (msgs Messages) CmdGoToDefinition() string {
+	return Catalog.Format(msgs.locale, "cmdGoToDefinition", nil)
+}
+
+// CmdShowCompletions says "触发建议"
+// in the language the app shows.
+func CmdShowCompletions() string {
+	return Catalog.Say("cmdShowCompletions", nil)
+}
+
+// CmdShowCompletions says "触发建议"
+// in the language of msgs.
+func (msgs Messages) CmdShowCompletions() string {
+	return Catalog.Format(msgs.locale, "cmdShowCompletions", nil)
+}
+
+// CmdShowHover says "显示悬停信息"
+// in the language the app shows.
+func CmdShowHover() string {
+	return Catalog.Say("cmdShowHover", nil)
+}
+
+// CmdShowHover says "显示悬停信息"
+// in the language of msgs.
+func (msgs Messages) CmdShowHover() string {
+	return Catalog.Format(msgs.locale, "cmdShowHover", nil)
+}
+
+// CmdRevertHunk says "还原当前更改"
+// in the language the app shows.
+func CmdRevertHunk() string {
+	return Catalog.Say("cmdRevertHunk", nil)
+}
+
+// CmdRevertHunk says "还原当前更改"
+// in the language of msgs.
+func (msgs Messages) CmdRevertHunk() string {
+	return Catalog.Format(msgs.locale, "cmdRevertHunk", nil)
+}
+
 // Explorer says "资源管理器"
 // in the language the app shows.
 func Explorer() string {

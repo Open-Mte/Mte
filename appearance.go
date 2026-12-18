@@ -42,9 +42,6 @@ var (
 	codeTheme     = makeCodeTheme()
 	codeScrollbar = editor.ScrollbarStyle{TrackWidth: 12, ThumbWidth: 11, Square: true, Flush: true,
 		Thumb: s.RGBA(121, 121, 121, 0.4), Hover: s.RGBA(130, 130, 130, 0.65), Active: s.RGBA(150, 150, 150, 0.7)}
-	appKeys = []editor.Binding{
-		{Mods: ui.Cmd | ui.Shift, Key: ui.KeyG, Command: editor.NoCommand},
-	}
 )
 
 func workbenchTheme(t *ui.Theme) *ui.Theme {
@@ -119,8 +116,6 @@ var (
 	downIcon    = glyph(`<path d="M5 9l7 7 7-7"/>`)
 	closeIcon   = glyph(`<path d="M6 6l12 12M18 6L6 18"/>`)
 	refreshIcon = glyph(`<path d="M21 4v6h-6M20 10a8.5 8.5 0 1 0 0 5"/>`)
-	saveIcon    = glyph(`<path d="M3 3h14l4 4v14H3zM7 3v6h9V3M7 21v-8h10v8"/>`)
-	wrapIcon    = glyph(`<path d="M3 5h18M3 11h15a3.5 3.5 0 0 1 0 7h-5m3-3-3 3 3 3M3 18h5"/>`)
 	layoutIcon  = glyph(`<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M9 4v16"/>`)
 	diffIcon    = glyph(`<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 9h4M9 7v4m4 5h4"/>`)
 	lockIcon    = glyph(`<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/>`)

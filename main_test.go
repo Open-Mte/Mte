@@ -5,11 +5,14 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
+
+	"mte/internal/loc"
 )
 
 func testApp(t *testing.T, root string) (*app, *ui.Tester) {
@@ -110,6 +113,35 @@ func TestEditSaveAndClose(t *testing.T) {
 	}
 }
 
+func TestEditorToolbarShortcuts(t *testing.T) {
+	text := strings.Repeat("long line ", 40)
+	_, tt, d := openStatusFile(t, "note.txt", text)
+	for _, name := range []string{loc.FindInFile(), loc.WordWrap(), loc.Save()} {
+		if _, ok := tt.AccessByRole(ui.RoleButton, name); ok {
+			t.Errorf("unexpected editor button %q", name)
+		}
+	}
+	toggleWrap := func() {
+		if ui.Cmd == ui.Super {
+			tt.Key(ui.Cmd, ui.KeyK)
+			tt.Key(0, ui.KeyZ)
+		} else {
+			tt.Key(ui.Alt, ui.KeyZ)
+		}
+	}
+	if d.edit.MaxScrollX() <= 0 {
+		t.Fatal("expected the long line to overflow")
+	}
+	toggleWrap()
+	if d.edit.MaxScrollX() != 0 {
+		t.Fatal("wrap shortcut did not fit the line to the editor")
+	}
+	toggleWrap()
+	if d.edit.MaxScrollX() <= 0 || d.modified() || d.edit.Buffer.String() != text {
+		t.Fatal("toggling wrap should restore horizontal scrolling without editing the file")
+	}
+}
+
 func TestSearchAndJump(t *testing.T) {
 	root := t.TempDir()
 	write(t, root, "pkg/foo.go", "package foo\n// 中文 Needle\n")
@@ -148,10 +180,6 @@ func TestSearchAndJump(t *testing.T) {
 	tt.Key(ui.Cmd|ui.Shift, ui.KeyE)
 	tt.Resize(740, 430)
 	until(t, tt, func() bool { return tt.HasText("文件树") })
-	click(t, tt, "自动换行")
-	if !d.edit.SoftWrap {
-		t.Fatal("wrap not enabled")
-	}
 	tt.Key(ui.Cmd, ui.KeyF)
 	tt.Type("Needle")
 	if count, _ := d.edit.FindMatches(); count != 1 {
@@ -184,6 +212,11 @@ func TestGitDiff(t *testing.T) {
 	if d.diff == nil || d.diff.Editable || !tt.HasText("只读差异") {
 		t.Fatalf("diff: %q", tt.Texts())
 	}
+	tt.Key(ui.Cmd, ui.KeyF)
+	if !d.diff.BarOpen() || !tt.Focused("查找") {
+		t.Fatal("find shortcut did not open the diff search bar")
+	}
+	tt.Key(0, ui.KeyEscape)
 	click(t, tt, "行内")
 	tt.Type("x")
 	if d.diff.Layout != editor.DiffUnified || d.diff.New.String() != "package newer\n" || d.diff.Old.String() != "package old\n" {
@@ -239,7 +272,7 @@ func TestExternalChangeAndWorkspaceGuard(t *testing.T) {
 }
 
 func TestSaveCleanPreview(t *testing.T) {
-	for _, action := range []string{"shortcut", "toolbar", "palette"} {
+	for _, action := range []string{"shortcut", "palette"} {
 		t.Run(action, func(t *testing.T) {
 			root := t.TempDir()
 			write(t, root, "a.txt", "first")
@@ -256,8 +289,6 @@ func TestSaveCleanPreview(t *testing.T) {
 			switch action {
 			case "shortcut":
 				tt.Key(ui.Cmd, ui.KeyS)
-			case "toolbar":
-				click(t, tt, "保存")
 			case "palette":
 				tt.Key(ui.Cmd|ui.Shift, ui.KeyP)
 				tt.Type("save")
@@ -273,7 +304,7 @@ func TestSaveCleanPreview(t *testing.T) {
 			if after, err := os.Stat(d.path); err != nil || !os.SameFile(before, after) || !before.ModTime().Equal(after.ModTime()) {
 				t.Fatal("save rewrote an unmodified file", err)
 			}
-			if button, ok := tt.AccessByRole(ui.RoleButton, "保存"); !ok || !button.Disabled {
+			if d.canSave() {
 				t.Fatal("save should be disabled after keeping an unmodified tab open")
 			}
 			next := openPreferenceFile(t, a, tt, "b.txt")

@@ -35,8 +35,8 @@ func TestCommandPaletteEditor(t *testing.T) {
 	click(t, tt, "显示并运行命令")
 	tt.Type("自动换行")
 	click(t, tt, "自动换行")
-	until(t, tt, func() bool { return d.wrap.Peek() })
-	if !d.edit.SoftWrap || d.modified() {
+	until(t, tt, func() bool { return d.edit.SoftWrap })
+	if d.modified() {
 		t.Fatal("wrap did not use the editor state")
 	}
 	tt.Key(ui.Cmd, ui.KeyP)

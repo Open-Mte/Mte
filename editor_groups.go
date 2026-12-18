@@ -221,11 +221,15 @@ func (a *app) selectGroup(g *editorGroup) {
 }
 
 func (a *app) splitEditor(g *editorGroup) {
+	side := dropRight
+	if ui.Current().Modifiers()&ui.Alt != 0 {
+		side = dropBottom
+	}
+	a.splitEditorTo(g, side)
+}
+
+func (a *app) splitEditorTo(g *editorGroup, side editorDrop) {
 	if d := g.current(); d != nil {
-		side := dropRight
-		if ui.Current().Modifiers()&ui.Alt != 0 {
-			side = dropBottom
-		}
 		a.transferTab(d, g, side, -1, true)
 	}
 }
