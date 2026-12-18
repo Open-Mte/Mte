@@ -1,4 +1,4 @@
-// Package gitview reads changes without modifying the index or the work tree.
+// Package gitview reads Git status and diffs and runs explicit user actions.
 package gitview
 
 import (
@@ -9,12 +9,18 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
+	"slices"
+	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
+
+	"mte/internal/loc"
 )
 
-var ErrNotRepository = errors.New("当前文件夹不是 Git 工作区")
-var errTooLarge = errors.New("差异预览单侧文件不能超过 8 MiB")
+var ErrNotRepository = loc.Error(loc.GitNotRepository)
+var errTooLarge = loc.Error(loc.GitDiffTooLarge)
 
 const maxBytes = 8 << 20
 
@@ -24,21 +30,92 @@ type Change struct {
 }
 
 type Status struct {
-	Branch  string
-	Changes []Change
+	Branch, Upstream            string
+	Hash, Tag                   string // exact revision for a detached HEAD
+	Ahead, Behind               int
+	Detached, Unborn, Subfolder bool
+	Changes                     []Change
+}
+
+type rootOnly struct{}
+
+// AtRoot keeps Git from falling back to a containing repository if a selected
+// checkout disappears. Ordinary workspace folders may still be subdirectories.
+func AtRoot(ctx context.Context) context.Context {
+	return context.WithValue(ctx, rootOnly{}, true)
 }
 
 func command(ctx context.Context, root string, args ...string) *exec.Cmd {
 	flags := []string{"--no-pager", "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=" + os.DevNull}
 	cmd := exec.CommandContext(ctx, "git", append(flags, args...)...)
 	cmd.Dir = root
-	cmd.Env = append(cmd.Environ(), "LC_ALL=C", "GIT_NO_LAZY_FETCH=1", "GIT_ALLOW_PROTOCOL=", "GIT_TERMINAL_PROMPT=0")
+	configureGitProcess(cmd)
+	// The chosen workspace owns the index even when MTE was launched from
+	// a Git subprocess with an alternate working tree or temporary index.
+	cmd.Env = slices.DeleteFunc(cmd.Environ(), func(pair string) bool {
+		key, _, _ := strings.Cut(pair, "=")
+		if runtime.GOOS == "windows" {
+			key = strings.ToUpper(key)
+		}
+		switch key {
+		case "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_PREFIX":
+			return true
+		}
+		return false
+	})
+	cmd.Env = append(cmd.Env, "LC_ALL=C", "GIT_NO_LAZY_FETCH=1", "GIT_ALLOW_PROTOCOL=", "GIT_TERMINAL_PROMPT=0")
+	if ctx.Value(rootOnly{}) == true {
+		cmd.Env = append(cmd.Env, "GIT_CEILING_DIRECTORIES="+filepath.Dir(root))
+	}
+	cmd.WaitDelay = 2 * time.Second
 	return cmd
+}
+
+// Git metadata may be line-terminated with LF or CRLF. Never translate
+// blob contents or NUL-delimited paths, which can contain literal newlines.
+func gitLines(out []byte) string {
+	return strings.TrimSuffix(strings.ReplaceAll(string(out), "\r\n", "\n"), "\n")
+}
+
+func runGit(cmd *exec.Cmd) error {
+	out, err := cmd.CombinedOutput()
+	if err == nil || len(out) == 0 {
+		return err
+	}
+	message := strings.TrimSpace(string(out))
+	switch {
+	case strings.Contains(message, "Please tell me who you are"), strings.Contains(message, "unable to auto-detect email"):
+		return errors.New(loc.GitConfigureIdentity())
+	case strings.Contains(message, "would be overwritten"):
+		return errors.New(loc.GitWouldOverwrite())
+	case strings.Contains(message, "Not possible to fast-forward"), strings.Contains(message, "non-fast-forward"):
+		return errors.New(loc.GitCannotFastForward())
+	case strings.Contains(message, "Authentication failed"), strings.Contains(message, "terminal prompts disabled"), strings.Contains(message, "Permission denied (publickey)"):
+		return errors.New(loc.GitAuthenticationFailed())
+	}
+	// Remote diagnostics can echo a URL containing credentials.
+	words := strings.Fields(message)
+	for i, word := range words {
+		if strings.Contains(word, "://") {
+			words[i] = loc.GitRemoteAddress()
+		}
+	}
+	if message = strings.Join(words, " "); message == "" {
+		return err
+	}
+	return errors.New(truncateMessage(message))
+}
+
+func truncateMessage(message string) string {
+	if runes := []rune(message); len(runes) > 300 {
+		return string(runes[:300]) + "…"
+	}
+	return message
 }
 
 // Even status can invoke clean filters when checking the work tree. Disable
 // configured filter commands for this invocation only.
-func statusArgs(ctx context.Context, root string) ([]string, error) {
+func filterArgs(ctx context.Context, root string) ([]string, error) {
 	keys, err := command(ctx, root, "config", "--null", "--name-only", "--get-regexp",
 		`^filter\..*\.(clean|smudge|process|required)$`).Output()
 	var exit *exec.ExitError
@@ -51,28 +128,52 @@ func statusArgs(ctx context.Context, root string) ([]string, error) {
 			continue
 		}
 		if strings.Contains(key, "=") {
-			return nil, errors.New("无法停用 Git 过滤器")
+			return nil, errors.New(loc.GitDisableFiltersFailed())
 		}
 		args = append(args, "-c", key+"=")
 	}
-	return append(args, "status", "--porcelain=v1", "-bz", "--no-ahead-behind",
+	return args, nil
+}
+
+func statusArgs(ctx context.Context, root string) ([]string, error) {
+	args, err := filterArgs(ctx, root)
+	if err != nil {
+		return nil, err
+	}
+	return append(args, "status", "--porcelain=v1", "-bz", "--ahead-behind",
 		"--ignore-submodules=all", "--renames", "--untracked-files=all", "--", "."), nil
+}
+
+// Match just the final two delimiters, preserving newlines in Unix paths.
+func parseWorktreePrefix(out []byte) (string, bool) {
+	if dir, ok := strings.CutSuffix(string(out), "\r\ntrue\r\n"); ok {
+		return dir, true
+	}
+	return strings.CutSuffix(string(out), "\ntrue\n")
+}
+
+func worktreePrefix(ctx context.Context, root string) (string, error) {
+	prefix, err := command(ctx, root, "rev-parse", "--show-prefix", "--is-inside-work-tree").Output()
+	if err != nil {
+		var exit *exec.ExitError
+		if errors.As(err, &exit) && bytes.Contains(exit.Stderr, []byte("not a git repository")) {
+			return "", ErrNotRepository
+		}
+		return "", err
+	}
+	dir, ok := parseWorktreePrefix(prefix)
+	if !ok {
+		return "", ErrNotRepository
+	}
+	return dir, nil
 }
 
 // Read returns separate entries for index and work tree changes. Paths are
 // slash-separated, relative to root even when root is a repository subfolder.
 func Read(ctx context.Context, root string) (Status, error) {
-	prefix, err := command(ctx, root, "rev-parse", "--show-prefix", "--is-inside-work-tree").Output()
+	dir, err := worktreePrefix(ctx, root)
 	if err != nil {
-		var exit *exec.ExitError
-		if errors.As(err, &exit) && bytes.Contains(exit.Stderr, []byte("not a git repository")) {
-			return Status{}, ErrNotRepository
-		}
 		return Status{}, err
-	}
-	dir, ok := strings.CutSuffix(string(prefix), "\ntrue\n")
-	if !ok {
-		return Status{}, ErrNotRepository
 	}
 	args, err := statusArgs(ctx, root)
 	if err != nil {
@@ -83,21 +184,25 @@ func Read(ctx context.Context, root string) (Status, error) {
 		return Status{}, err
 	}
 	header, entries, _ := strings.Cut(string(out), "\x00")
-	branch, _, _ := strings.Cut(strings.TrimPrefix(header, "## "), "...")
-	branch = strings.TrimPrefix(branch, "No commits yet on ")
-	branch = strings.TrimSuffix(branch, " (no branch)")
-	result := Status{Branch: branch}
+	result := branchStatus(header)
+	result.Subfolder = dir != ""
+	if result.Detached {
+		result.Hash, result.Tag = DetachedHead(ctx, root)
+	}
 	for entries != "" {
 		var record, old string
 		record, entries, _ = strings.Cut(entries, "\x00")
 		if len(record) < 4 {
-			return Status{}, errors.New("无法解析 Git 文件状态")
+			return Status{}, errors.New(loc.GitParseStatusFailed())
 		}
 		xy := record[:2]
 		// Porcelain -z lists the destination before the old name.
 		if strings.ContainsAny(xy, "RC") {
 			old, entries, _ = strings.Cut(entries, "\x00")
-			old = strings.TrimPrefix(old, dir)
+			var inside bool
+			if old, inside = strings.CutPrefix(old, dir); !inside {
+				continue
+			}
 		}
 		path, inside := strings.CutPrefix(record[3:], dir)
 		if !inside || !validPath(path) || old != "" && !validPath(old) {
@@ -116,11 +221,33 @@ func Read(ctx context.Context, root string) (Status, error) {
 				add(xy[:1], true, old)
 			}
 			if xy[1] != ' ' {
-				add(xy[1:], false, "")
+				from := ""
+				if xy[1] == 'R' || xy[1] == 'C' {
+					from = old
+				}
+				add(xy[1:], false, from)
 			}
 		}
 	}
 	return result, nil
+}
+
+func branchStatus(header string) Status {
+	branch, tracking, _ := strings.Cut(strings.TrimPrefix(header, "## "), "...")
+	branch, unborn := strings.CutPrefix(branch, "No commits yet on ")
+	branch, detached := strings.CutSuffix(branch, " (no branch)")
+	upstream, counts, _ := strings.Cut(tracking, " [")
+	status := Status{Branch: branch, Detached: detached, Unborn: unborn, Upstream: upstream}
+	for field := range strings.SplitSeq(strings.TrimSuffix(counts, "]"), ", ") {
+		key, value, _ := strings.Cut(field, " ")
+		switch key {
+		case "ahead":
+			status.Ahead, _ = strconv.Atoi(value)
+		case "behind":
+			status.Behind, _ = strconv.Atoi(value)
+		}
+	}
+	return status
 }
 
 func validPath(path string) bool {
@@ -140,7 +267,7 @@ func validPath(path string) bool {
 // Unmerged files use the local side of the conflict, or the other available stage.
 func Compare(ctx context.Context, root string, c Change) (before, after string, err error) {
 	if !validPath(c.Path) || c.OldPath != "" && !validPath(c.OldPath) {
-		return "", "", errors.New("无效的 Git 文件路径")
+		return "", "", errors.New(loc.GitInvalidPath())
 	}
 	if err := ctx.Err(); err != nil {
 		return "", "", err
@@ -209,7 +336,7 @@ func disk(root, path string) (string, error) {
 			return "", err
 		}
 		if !info.IsDir() {
-			return "", errors.New("不支持通过符号链接预览差异")
+			return "", errors.New(loc.GitSymlinkDiff())
 		}
 	}
 	info, err := base.Lstat(path)
@@ -217,7 +344,7 @@ func disk(root, path string) (string, error) {
 		return "", err
 	}
 	if !info.Mode().IsRegular() {
-		return "", errors.New("仅支持普通文件的差异预览")
+		return "", errors.New(loc.GitRegularFileDiff())
 	}
 	if info.Size() > maxBytes {
 		return "", errTooLarge
@@ -240,7 +367,7 @@ func readText(r io.Reader) (string, error) {
 	}
 	text := data.String()
 	if strings.IndexByte(text, 0) >= 0 || !utf8.ValidString(text) {
-		return "", errors.New("不支持二进制或非 UTF-8 文件的差异预览")
+		return "", errors.New(loc.GitBinaryDiff())
 	}
 	return text, nil
 }

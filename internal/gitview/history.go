@@ -1,0 +1,161 @@
+package gitview
+
+import (
+	"context"
+	"errors"
+	"math"
+	"os/exec"
+	"strconv"
+	"strings"
+	"time"
+
+	"mte/internal/loc"
+)
+
+type Commit struct {
+	Hash, Subject, Author string
+	Date                  time.Time
+	Parents, Refs         []string
+	Head, HasRemote       bool
+}
+
+// History walks the repository graph without a path filter. Filtering the
+// walk to a subfolder would rewrite parents and hide some merge commits.
+func History(ctx context.Context, root string, all bool, limit int) ([]Commit, bool, error) {
+	if root == "" {
+		return nil, false, ErrNotRepository
+	}
+	if limit <= 0 || limit >= math.MaxInt32 {
+		return nil, false, errors.New(loc.GitInvalidCount())
+	}
+	// HEAD may be unborn even if the repository has other branches.
+	head, err := command(ctx, root, "rev-parse", "--verify", "--quiet", "HEAD").Output()
+	var exit *exec.ExitError
+	if err != nil && !(errors.As(err, &exit) && exit.ExitCode() == 1) {
+		if exit != nil && strings.Contains(string(exit.Stderr), "not a git repository") {
+			return nil, false, ErrNotRepository
+		}
+		return nil, false, err
+	}
+	args := []string{"log", "--topo-order", "--no-patch", "--no-color", "--no-notes", "--no-show-signature",
+		"--encoding=UTF-8", "--decorate=full", "-z", "--format=%H%x00%P%x00%an%x00%aI%x00%s%x00%D",
+		"--max-count=" + strconv.Itoa(limit+1)}
+	tip := gitLines(head)
+	if tip != "" {
+		args = append(args, tip)
+	} else if !all {
+		return nil, false, nil
+	}
+	if all {
+		args = append(args, "--branches", "--remotes", "--tags")
+	}
+	out, err := command(ctx, root, append(args, "--")...).Output()
+	if err != nil || len(out) == 0 {
+		return nil, false, err
+	}
+	// -z terminates each record, including one ending with an empty %D.
+	fields := strings.Split(strings.TrimSuffix(string(out), "\x00"), "\x00")
+	if len(fields)%6 != 0 {
+		return nil, false, errors.New(loc.GitParseHistoryFailed())
+	}
+	var commits []Commit
+	for len(fields) > 0 {
+		if len(commits) == limit {
+			return commits, true, nil
+		}
+		date, err := time.Parse(time.RFC3339, fields[3])
+		if err != nil {
+			return nil, false, err
+		}
+		refs, remote := commitRefs(fields[5])
+		commits = append(commits, Commit{
+			Hash: fields[0], Head: fields[0] == tip, Parents: strings.Fields(fields[1]),
+			Author: fields[2], Date: date, Subject: fields[4], Refs: refs, HasRemote: remote,
+		})
+		fields = fields[6:]
+	}
+	return commits, false, nil
+}
+
+func commitRefs(decorations string) ([]string, bool) {
+	var branches, remotes, tags []string
+	// Spaces are not valid in refnames. A comma alone, however, is valid.
+	for ref := range strings.SplitSeq(decorations, ", ") {
+		ref = strings.TrimPrefix(ref, "HEAD -> ")
+		switch {
+		case strings.HasPrefix(ref, "refs/heads/"):
+			branches = append(branches, strings.TrimPrefix(ref, "refs/heads/"))
+		case strings.HasPrefix(ref, "refs/remotes/") && !strings.HasSuffix(ref, "/HEAD"):
+			remotes = append(remotes, strings.TrimPrefix(ref, "refs/remotes/"))
+		case strings.HasPrefix(ref, "tag: refs/tags/"):
+			tags = append(tags, strings.TrimPrefix(ref, "tag: refs/tags/"))
+		}
+	}
+	return append(append(branches, remotes...), tags...), len(remotes) != 0
+}
+
+func commitID(id string) bool {
+	// Only accept complete SHA-1 or SHA-256 object names, never options,
+	// symbolic refs that can move, or revision expressions.
+	return (len(id) == 40 || len(id) == 64) && strings.Trim(id, "0123456789abcdef") == ""
+}
+
+// CommitFiles compares one parent with the selected commit. A root commit
+// has an empty parent and is compared against the empty tree.
+func CommitFiles(ctx context.Context, root, hash, parent string) ([]Change, error) {
+	if root == "" || !commitID(hash) || parent != "" && !commitID(parent) {
+		return nil, errors.New(loc.GitInvalidCommit())
+	}
+	args := []string{"diff-tree", "-r", "-z", "--no-commit-id", "--relative", "--name-status",
+		"--no-ext-diff", "--no-textconv", "--ignore-submodules=all", "--find-renames"}
+	if parent == "" {
+		args = append(args, "--root")
+	} else {
+		args = append(args, parent)
+	}
+	out, err := command(ctx, root, append(args, hash, "--", ".")...).Output()
+	if err != nil {
+		return nil, err
+	}
+	var files []Change
+	for data := string(out); data != ""; {
+		status, rest, ok := strings.Cut(data, "\x00")
+		if !ok || status == "" {
+			return nil, errors.New(loc.GitParseCommitFilesFailed())
+		}
+		change := Change{Status: status[:1]}
+		if change.Status == "R" || change.Status == "C" {
+			change.OldPath, rest, _ = strings.Cut(rest, "\x00")
+		}
+		change.Path, data, _ = strings.Cut(rest, "\x00")
+		if validPath(change.Path) && (change.OldPath == "" || validPath(change.OldPath)) {
+			files = append(files, change)
+		}
+	}
+	return files, nil
+}
+
+// CompareCommit reads both sides from the object database. Neither a
+// checkout, an index update nor a local edit changes the comparison.
+func CompareCommit(ctx context.Context, root, hash, parent string, ch Change) (before, after string, err error) {
+	if root == "" || !commitID(hash) || parent != "" && !commitID(parent) || parent == "" && ch.Status != "A" {
+		return "", "", errors.New(loc.GitInvalidCommit())
+	}
+	if !validPath(ch.Path) || ch.OldPath != "" && !validPath(ch.OldPath) {
+		return "", "", errors.New(loc.GitInvalidPath())
+	}
+	if ch.Status != "A" {
+		path := ch.Path
+		if ch.OldPath != "" {
+			path = ch.OldPath
+		}
+		before, err = blob(ctx, root, parent+":./"+path)
+		if err != nil {
+			return "", "", err
+		}
+	}
+	if ch.Status != "D" {
+		after, err = blob(ctx, root, hash+":./"+ch.Path)
+	}
+	return before, after, err
+}

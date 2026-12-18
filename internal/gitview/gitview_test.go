@@ -42,6 +42,53 @@ func repository(t *testing.T) (string, func(...string), func(string, string)) {
 	return dir, git, write
 }
 
+func TestGitMetadataLineEndings(t *testing.T) {
+	for _, eol := range []string{"\n", "\r\n"} {
+		for _, prefix := range []string{"", "pkg/src/", "with\r\nnewline/"} {
+			dir, ok := parseWorktreePrefix([]byte(prefix + eol + "true" + eol))
+			if !ok || dir != prefix {
+				t.Errorf("prefix %q with %q: got %q, %v", prefix, eol, dir, ok)
+			}
+		}
+		if _, ok := parseWorktreePrefix([]byte(eol + "false" + eol)); ok {
+			t.Errorf("accepted non-working tree with %q", eol)
+		}
+		if got := gitLines([]byte("main" + eol + "topic/本地" + eol)); got != "main\ntopic/本地" {
+			t.Errorf("branch names with %q: %q", eol, got)
+		}
+	}
+}
+
+func TestNestedGitPathAndCRLF(t *testing.T) {
+	dir, git, write := repository(t)
+	ctx := t.Context()
+	git("config", "core.autocrlf", "true")
+	write("src/目录/a.txt", "first\r\n")
+	git("add", ".")
+	git("commit", "-m", "base")
+	write("src/目录/a.txt", "second\r\n")
+	root := filepath.Join(dir, "src")
+	changes := rows(t, root, false)
+	if len(changes) != 1 || changes[0].Path != "目录/a.txt" {
+		t.Fatalf("worktree paths: %+v", changes)
+	}
+	before, after, err := Compare(ctx, root, changes[0])
+	if err != nil || before != "first\n" || after != "second\r\n" {
+		t.Fatalf("index vs disk: %q -> %q, %v", before, after, err)
+	}
+	if err := Stage(ctx, root, changes); err != nil {
+		t.Fatal(err)
+	}
+	staged := rows(t, root, true)
+	if len(staged) != 1 || staged[0].Path != "目录/a.txt" {
+		t.Fatalf("index paths: %+v", staged)
+	}
+	before, after, err = Compare(ctx, root, staged[0])
+	if err != nil || before != "first\n" || after != "second\n" {
+		t.Fatalf("HEAD vs index: %q -> %q, %v", before, after, err)
+	}
+}
+
 func TestReadCompare(t *testing.T) {
 	dir, git, write := repository(t)
 	write("src/original", "first\n")
@@ -146,14 +193,21 @@ func TestLimits(t *testing.T) {
 	write("large", strings.Repeat("x", maxBytes+1))
 	write("nested/a", "test")
 	git("add", "large")
-	if err := os.Symlink("nested", filepath.Join(dir, "link")); err != nil {
-		t.Log(err)
-	}
-	for _, p := range []string{"binary", "invalid", "large", "link", "link/a", ".git/config", "nested/../nested/a", "/etc/passwd"} {
+	for _, p := range []string{"binary", "invalid", "large", ".git/config", "nested/../nested/a", "/etc/passwd"} {
 		if _, _, err := Compare(t.Context(), dir, Change{Path: p, Status: "?"}); err == nil {
 			t.Errorf("accepted %q", p)
 		}
 	}
+	t.Run("symlinks", func(t *testing.T) {
+		if err := os.Symlink("nested", filepath.Join(dir, "link")); err != nil {
+			t.Skip(err)
+		}
+		for _, p := range []string{"link", "link/a"} {
+			if _, _, err := Compare(t.Context(), dir, Change{Path: p, Status: "?"}); err == nil {
+				t.Errorf("accepted %q", p)
+			}
+		}
+	})
 	if _, _, err := Compare(t.Context(), dir, Change{Path: "large", Status: "A", Staged: true}); err == nil {
 		t.Error("accepted large index blob")
 	}
