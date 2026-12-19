@@ -9,6 +9,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"mte/internal/gitview"
 	"mte/internal/loc"
 )
 
@@ -140,15 +141,78 @@ func TestGitPanelDiffAndSmartCommit(t *testing.T) {
 	click(t, tt, "提交消息")
 	tt.Type("subject\n\nbody")
 	click(t, tt, "提交")
+	if !tt.HasExactText("没有可提交的暂存更改。\n\n是否要暂存所有更改并直接提交?") {
+		t.Fatalf("missing stage and commit prompt: %q", tt.Texts())
+	}
 	click(t, tt, "取消")
 	if got := git("diff", "--cached", "--name-only"); got != "" {
 		t.Fatalf("staged without confirmation: %s", got)
 	}
 	click(t, tt, "提交")
-	click(t, tt, "全部暂存并提交")
+	click(t, tt, "是")
 	gitIdle(t, a, tt)
 	if git("log", "-1", "--format=%B") != "subject\n\nbody" || !tt.HasExactText("没有待显示的更改") || a.current() != nil {
 		t.Fatalf("commit all: %q", tt.Texts())
+	}
+}
+
+func TestGitDiscardQuestion(t *testing.T) {
+	removed := gitview.Change{Path: "pkg/old.go", Status: "D"}
+	alsoRemoved := gitview.Change{Path: "other.go", Status: "D"}
+	modified := gitview.Change{Path: "pkg/file.go", Status: "M"}
+	untracked := []gitview.Change{{Path: "one.go", Status: "?"}, {Path: "two.go", Status: "?"}}
+	for _, tc := range []struct {
+		tracked, untracked     []gitview.Change
+		title, message, accept string
+	}{
+		{[]gitview.Change{removed}, nil, "是否确实要还原“old.go”?", "", "还原文件"},
+		{[]gitview.Change{removed, alsoRemoved}, nil, "是否确定要还原全部 2 个文件?", "", "还原所有 2 文件"},
+		{[]gitview.Change{removed, modified}, nil, "是否确实要放弃 2 个文件中的全部更改?", loc.GitDiscardAllWarning(), "放弃所有 2 个文件"},
+		{nil, untracked, "是否确实要删除 2 个未跟踪的文件?", "您可以从回收站还原这些文件。", loc.FilesMoveToTrash(trashName())},
+	} {
+		q := discardQuestion(tc.tracked, tc.untracked)
+		if q.title != tc.title || q.message != tc.message || q.accept != tc.accept {
+			t.Errorf("unexpected prompt for %q: %+v", tc.title, q)
+		}
+	}
+	if got := loc.In("en").GitDiscardOne("file.go"); got != "Are you sure you want to discard changes in 'file.go'?" {
+		t.Fatalf("quoted file name: %q", got)
+	}
+}
+
+func TestGitPanelDiscardSingle(t *testing.T) {
+	root, git := gitWorkspace(t)
+	write(t, root, "readme.md", "working\n")
+	write(t, root, "new.txt", "new")
+	a, tt := sourceApp(t, root)
+	trashDir := t.TempDir()
+	a.files.trash = func(path string) error { return os.Rename(path, filepath.Join(trashDir, filepath.Base(path))) }
+	open := func(name, action string) {
+		t.Helper()
+		explorerMenu(t, tt, name)
+		chooseExplorerItem(t, tt, "放弃更改…")
+		if !tt.Focused(action) {
+			t.Fatalf("expected focus on %q: %q", action, tt.Texts())
+		}
+	}
+	open("readme.md", "放弃文件")
+	tt.Key(0, ui.KeyEscape)
+	data, err := os.ReadFile(filepath.Join(root, "readme.md"))
+	if a.scm.dialogOpen() || a.scm.running.Peek() != "" || err != nil || string(data) != "working\n" {
+		t.Fatalf("cancelled discard: %q, %v", data, err)
+	}
+	open("readme.md", "放弃文件")
+	tt.Key(0, ui.KeyEnter)
+	gitIdle(t, a, tt)
+	if a.scm.dialogOpen() || git("status", "--porcelain") != "?? new.txt" {
+		t.Fatal("Enter did not discard only the tracked change")
+	}
+	open("new.txt", loc.FilesMoveToTrash(trashName()))
+	tt.Key(0, ui.KeyEnter)
+	gitIdle(t, a, tt)
+	data, err = os.ReadFile(filepath.Join(trashDir, "new.txt"))
+	if a.scm.dialogOpen() || err != nil || string(data) != "new" || git("status", "--porcelain") != "" {
+		t.Fatalf("Enter did not trash the untracked file: %q, %v", data, err)
 	}
 }
 
@@ -167,15 +231,26 @@ func TestGitPanelDiscard(t *testing.T) {
 	if err := tt.ChooseMenuItem("放弃更改…"); err != nil {
 		t.Fatal(err)
 	}
+	if !tt.HasExactText("是否确实要删除以下未跟踪的文件： 'new.txt'？") || !tt.Focused(loc.FilesMoveToTrash(trashName())) {
+		t.Fatalf("missing untracked file prompt: %q", tt.Texts())
+	}
 	tt.Key(0, ui.KeyEscape)
-	if a.scm.dialogOpen() || len(a.git.Peek().Changes) != 3 {
+	if a.scm.dialogOpen() || a.scm.running.Peek() != "" || len(a.git.Peek().Changes) != 3 ||
+		git("status", "--porcelain") != "MM readme.md\n?? new.txt" {
 		t.Fatal("discard not cancelled")
 	}
 	if err := tt.Hover(workChanges); err != nil {
 		t.Fatal(err)
 	}
 	click(t, tt, "放弃所有更改")
-	click(t, tt, "放弃更改")
+	if q := a.scm.question.Peek(); q == nil || !strings.Contains(q.message, loc.GitRestoreTracked(1)) ||
+		!strings.Contains(q.message, loc.GitTrashUntracked(1, trashName())) {
+		t.Fatalf("missing mixed discard consequences: %q", tt.Texts())
+	}
+	if !tt.Focused("放弃所有 2 个文件") {
+		t.Fatal("expected focus on discard all")
+	}
+	tt.Key(0, ui.KeyEnter)
 	gitIdle(t, a, tt)
 	data, err := os.ReadFile(filepath.Join(trashDir, "new.txt"))
 	if err != nil || string(data) != "new" || git("status", "--porcelain") != "M  readme.md" {
@@ -300,7 +375,7 @@ func TestGitPanelRechecksBranchBeforeCommit(t *testing.T) {
 	tt.Type("commit on main")
 	click(t, tt, "提交")
 	git("switch", "-c", "elsewhere")
-	click(t, tt, "全部暂存并提交")
+	click(t, tt, "是")
 	gitIdle(t, a, tt)
 	if git("log", "-1", "--format=%s") != "base" || git("diff", "--cached", "--name-only") != "" ||
 		a.git.Peek().Branch != "elsewhere" || a.scm.draft.Peek() != "commit on main" {

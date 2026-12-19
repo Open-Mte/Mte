@@ -43,7 +43,6 @@ func (s gitControls) dialogOpen() bool { return s.creating.Peek() || s.question.
 
 type gitQuestion struct {
 	title, message, accept string
-	destructive            bool
 	run                    func()
 }
 
@@ -221,8 +220,8 @@ func (a *app) stage(changes []gitview.Change) {
 		if !a.savedForGit(changes) {
 			return
 		}
-		a.askGit(gitQuestion{title: loc.GitMarkResolved(), message: loc.GitResolvePrompt(changes[0].Path),
-			accept: loc.GitStageChanges(), run: run})
+		a.askGit(gitQuestion{title: loc.GitMarkResolved(filepath.Base(changes[0].Path)), message: loc.GitResolvePrompt(),
+			accept: loc.GitYes(), run: run})
 		return
 	}
 	run()
@@ -267,13 +266,46 @@ func (a *app) commit() {
 	if !a.savedForGit(changes) {
 		return
 	}
-	a.askGit(gitQuestion{title: loc.GitStageCommitQuestion(), accept: loc.GitStageCommit(),
-		message: loc.GitStageCommitMessage(len(changes), branchLabel(g)),
+	a.askGit(gitQuestion{title: loc.GitStageCommitQuestion(), accept: loc.GitYes(),
 		run: func() {
 			a.runGit(loc.GitCommit(), false, onBranch(g, func(ctx context.Context, root string) error {
 				return gitview.StageAndCommit(ctx, root, draft, changes)
 			}), done)
 		}})
+}
+
+func discardQuestion(tracked, untracked []gitview.Change) gitQuestion {
+	var q gitQuestion
+	n := len(tracked) + len(untracked)
+	switch {
+	case len(tracked) == 0:
+		q.accept, q.message = loc.FilesMoveToTrash(trashName()), trashRecoveryDetail(n)
+		if n == 1 {
+			q.title = loc.GitDeleteUntrackedOne(filepath.Base(untracked[0].Path))
+		} else {
+			q.title = loc.GitDeleteUntrackedMany(n)
+		}
+	case len(untracked) > 0:
+		q.title, q.accept = loc.GitDiscardMany(n), loc.GitDiscardFiles(n)
+		q.message = loc.GitRestoreTracked(len(tracked)) + "\n" + loc.GitTrashUntracked(len(untracked), trashName())
+	case n == 1:
+		name := filepath.Base(tracked[0].Path)
+		if tracked[0].Status == "D" {
+			q.title, q.accept = loc.GitRestoreOne(name), loc.GitRestoreFile()
+		} else {
+			q.title, q.accept = loc.GitDiscardOne(name), loc.GitDiscardFile()
+		}
+	default:
+		q.title, q.accept = loc.GitRestoreMany(n), loc.GitRestoreFiles(n)
+		for _, ch := range tracked {
+			if ch.Status != "D" {
+				q.title, q.accept = loc.GitDiscardMany(n), loc.GitDiscardFiles(n)
+				q.message = loc.GitDiscardAllWarning()
+				break
+			}
+		}
+	}
+	return q
 }
 
 func (a *app) discard(changes []gitview.Change) {
@@ -291,22 +323,9 @@ func (a *app) discard(changes []gitview.Change) {
 			tracked = append(tracked, ch)
 		}
 	}
-	title := loc.GitDiscardMany(len(changes))
-	if len(changes) == 1 {
-		title = loc.GitDiscardOne(changes[0].Path)
-	}
-	message := ""
-	if len(tracked) > 0 {
-		message = loc.GitRestoreTracked(len(tracked))
-	}
-	if len(untracked) > 0 {
-		if message != "" {
-			message += "\n"
-		}
-		message += loc.GitTrashUntracked(len(untracked), trashName())
-	}
+	q := discardQuestion(tracked, untracked)
 	trash := a.files.trash
-	a.askGit(gitQuestion{title: title, message: message, accept: loc.GitDiscardChanges(), destructive: true, run: func() {
+	q.run = func() {
 		a.runGit(loc.GitDiscardChanges(), true, func(ctx context.Context, root string) error {
 			// Never trash a path that has since been staged or replaced by a directory.
 			if len(untracked) > 0 {
@@ -339,5 +358,6 @@ func (a *app) discard(changes []gitview.Change) {
 			}
 			return nil
 		}, nil)
-	}})
+	}
+	a.askGit(q)
 }

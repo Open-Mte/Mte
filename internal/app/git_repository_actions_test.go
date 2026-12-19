@@ -70,7 +70,7 @@ func TestGitActionsInLinkedWorktree(t *testing.T) {
 		t.Fatal(err)
 	}
 	click(t, tt, "放弃所有更改")
-	click(t, tt, "放弃更改")
+	click(t, tt, "放弃文件")
 	gitIdle(t, a, tt)
 	if doc.edit.Buffer.String() != "linked copy\n" || doc.modified() || !parent.modified() ||
 		parent.edit.Buffer.String() != "draft main copy\n" || git("-C", linked, "status", "--porcelain") != "" {

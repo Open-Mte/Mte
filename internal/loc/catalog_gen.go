@@ -7006,28 +7006,28 @@ func (msgs Messages) GitSaveFirst(name string) string {
 	return Catalog.Format(msgs.locale, "gitSaveFirst", map[string]any{"name": name})
 }
 
-// GitMarkResolved says "标记为已解决？"
+// GitMarkResolved says "确定要暂存含有合并冲突的 {path} 吗?"
 // in the language the app shows.
-func GitMarkResolved() string {
-	return Catalog.Say("gitMarkResolved", nil)
+func GitMarkResolved(path string) string {
+	return Catalog.Say("gitMarkResolved", map[string]any{"path": path})
 }
 
-// GitMarkResolved says "标记为已解决？"
+// GitMarkResolved says "确定要暂存含有合并冲突的 {path} 吗?"
 // in the language of msgs.
-func (msgs Messages) GitMarkResolved() string {
-	return Catalog.Format(msgs.locale, "gitMarkResolved", nil)
+func (msgs Messages) GitMarkResolved(path string) string {
+	return Catalog.Format(msgs.locale, "gitMarkResolved", map[string]any{"path": path})
 }
 
-// GitResolvePrompt says "请确认已手动解决 “{path}” 的冲突，暂存后将使用当前磁盘内容。"
+// GitResolvePrompt says "请确认已解决所有冲突。暂存时将使用磁盘上的文件内容。"
 // in the language the app shows.
-func GitResolvePrompt(path string) string {
-	return Catalog.Say("gitResolvePrompt", map[string]any{"path": path})
+func GitResolvePrompt() string {
+	return Catalog.Say("gitResolvePrompt", nil)
 }
 
-// GitResolvePrompt says "请确认已手动解决 “{path}” 的冲突，暂存后将使用当前磁盘内容。"
+// GitResolvePrompt says "请确认已解决所有冲突。暂存时将使用磁盘上的文件内容。"
 // in the language of msgs.
-func (msgs Messages) GitResolvePrompt(path string) string {
-	return Catalog.Format(msgs.locale, "gitResolvePrompt", map[string]any{"path": path})
+func (msgs Messages) GitResolvePrompt() string {
+	return Catalog.Format(msgs.locale, "gitResolvePrompt", nil)
 }
 
 // GitUnstage says "取消暂存"
@@ -7090,61 +7090,37 @@ func (msgs Messages) GitCommit() string {
 	return Catalog.Format(msgs.locale, "gitCommit", nil)
 }
 
-// GitStageCommitQuestion says "暂存所有更改并提交？"
+// GitStageCommitQuestion says "没有可提交的暂存更改。\n\n是否要暂存所有更改并直接提交?"
 // in the language the app shows.
 func GitStageCommitQuestion() string {
 	return Catalog.Say("gitStageCommitQuestion", nil)
 }
 
-// GitStageCommitQuestion says "暂存所有更改并提交？"
+// GitStageCommitQuestion says "没有可提交的暂存更改。\n\n是否要暂存所有更改并直接提交?"
 // in the language of msgs.
 func (msgs Messages) GitStageCommitQuestion() string {
 	return Catalog.Format(msgs.locale, "gitStageCommitQuestion", nil)
 }
 
-// GitStageCommit says "全部暂存并提交"
-// in the language the app shows.
-func GitStageCommit() string {
-	return Catalog.Say("gitStageCommit", nil)
-}
-
-// GitStageCommit says "全部暂存并提交"
-// in the language of msgs.
-func (msgs Messages) GitStageCommit() string {
-	return Catalog.Format(msgs.locale, "gitStageCommit", nil)
-}
-
-// GitStageCommitMessage says "当前没有已暂存的更改。将暂存列表中的全部 {count, number} …"
-// in the language the app shows.
-func GitStageCommitMessage(count int, branch string) string {
-	return Catalog.Say("gitStageCommitMessage", map[string]any{"count": count, "branch": branch})
-}
-
-// GitStageCommitMessage says "当前没有已暂存的更改。将暂存列表中的全部 {count, number} …"
-// in the language of msgs.
-func (msgs Messages) GitStageCommitMessage(count int, branch string) string {
-	return Catalog.Format(msgs.locale, "gitStageCommitMessage", map[string]any{"count": count, "branch": branch})
-}
-
-// GitDiscardMany says "放弃全部 {count, number} 个文件的更改？"
+// GitDiscardMany says "是否确实要放弃 {count, number} 个文件中的全部更改?"
 // in the language the app shows.
 func GitDiscardMany(count int) string {
 	return Catalog.Say("gitDiscardMany", map[string]any{"count": count})
 }
 
-// GitDiscardMany says "放弃全部 {count, number} 个文件的更改？"
+// GitDiscardMany says "是否确实要放弃 {count, number} 个文件中的全部更改?"
 // in the language of msgs.
 func (msgs Messages) GitDiscardMany(count int) string {
 	return Catalog.Format(msgs.locale, "gitDiscardMany", map[string]any{"count": count})
 }
 
-// GitDiscardOne says "放弃 “{path}” 的更改？"
+// GitDiscardOne says "是否确实要放弃“{path}”中的更改?"
 // in the language the app shows.
 func GitDiscardOne(path string) string {
 	return Catalog.Say("gitDiscardOne", map[string]any{"path": path})
 }
 
-// GitDiscardOne says "放弃 “{path}” 的更改？"
+// GitDiscardOne says "是否确实要放弃“{path}”中的更改?"
 // in the language of msgs.
 func (msgs Messages) GitDiscardOne(path string) string {
 	return Catalog.Format(msgs.locale, "gitDiscardOne", map[string]any{"path": path})
@@ -7210,13 +7186,13 @@ func (msgs Messages) GitInitRepository() string {
 	return Catalog.Format(msgs.locale, "gitInitRepository", nil)
 }
 
-// GitInitQuestion says "初始化 Git 仓库？"
+// GitInitQuestion says "是否要在此文件夹中初始化 Git 仓库?"
 // in the language the app shows.
 func GitInitQuestion() string {
 	return Catalog.Say("gitInitQuestion", nil)
 }
 
-// GitInitQuestion says "初始化 Git 仓库？"
+// GitInitQuestion says "是否要在此文件夹中初始化 Git 仓库?"
 // in the language of msgs.
 func (msgs Messages) GitInitQuestion() string {
 	return Catalog.Format(msgs.locale, "gitInitQuestion", nil)
@@ -7582,18 +7558,6 @@ func (msgs Messages) GitPush() string {
 	return Catalog.Format(msgs.locale, "gitPush", nil)
 }
 
-// GitPushMessage says "将 {branch} 的本地提交推送到 {upstream}。"
-// in the language the app shows.
-func GitPushMessage(branch string, upstream string) string {
-	return Catalog.Say("gitPushMessage", map[string]any{"branch": branch, "upstream": upstream})
-}
-
-// GitPushMessage says "将 {branch} 的本地提交推送到 {upstream}。"
-// in the language of msgs.
-func (msgs Messages) GitPushMessage(branch string, upstream string) string {
-	return Catalog.Format(msgs.locale, "gitPushMessage", map[string]any{"branch": branch, "upstream": upstream})
-}
-
 // GitPublishBranch says "发布分支"
 // in the language the app shows.
 func GitPublishBranch() string {
@@ -7618,52 +7582,28 @@ func (msgs Messages) GitPublishMessage(branch string) string {
 	return Catalog.Format(msgs.locale, "gitPublishMessage", map[string]any{"branch": branch})
 }
 
-// GitConfirmAction says "{action}？"
+// GitSyncQuestion says "此操作将从“{upstream}”中拉取并向其推送提交。"
 // in the language the app shows.
-func GitConfirmAction(action string) string {
-	return Catalog.Say("gitConfirmAction", map[string]any{"action": action})
+func GitSyncQuestion(upstream string) string {
+	return Catalog.Say("gitSyncQuestion", map[string]any{"upstream": upstream})
 }
 
-// GitConfirmAction says "{action}？"
+// GitSyncQuestion says "此操作将从“{upstream}”中拉取并向其推送提交。"
 // in the language of msgs.
-func (msgs Messages) GitConfirmAction(action string) string {
-	return Catalog.Format(msgs.locale, "gitConfirmAction", map[string]any{"action": action})
+func (msgs Messages) GitSyncQuestion(upstream string) string {
+	return Catalog.Format(msgs.locale, "gitSyncQuestion", map[string]any{"upstream": upstream})
 }
 
-// GitSyncQuestion says "同步更改？"
+// GitSyncMessage says "仅允许快进拉取。拉取成功后才会推送本地提交。"
 // in the language the app shows.
-func GitSyncQuestion() string {
-	return Catalog.Say("gitSyncQuestion", nil)
+func GitSyncMessage() string {
+	return Catalog.Say("gitSyncMessage", nil)
 }
 
-// GitSyncQuestion says "同步更改？"
+// GitSyncMessage says "仅允许快进拉取。拉取成功后才会推送本地提交。"
 // in the language of msgs.
-func (msgs Messages) GitSyncQuestion() string {
-	return Catalog.Format(msgs.locale, "gitSyncQuestion", nil)
-}
-
-// GitSync says "同步"
-// in the language the app shows.
-func GitSync() string {
-	return Catalog.Say("gitSync", nil)
-}
-
-// GitSync says "同步"
-// in the language of msgs.
-func (msgs Messages) GitSync() string {
-	return Catalog.Format(msgs.locale, "gitSync", nil)
-}
-
-// GitSyncMessage says "将先从 {upstream} 快进拉取，成功后再推送本地提交。"
-// in the language the app shows.
-func GitSyncMessage(upstream string) string {
-	return Catalog.Say("gitSyncMessage", map[string]any{"upstream": upstream})
-}
-
-// GitSyncMessage says "将先从 {upstream} 快进拉取，成功后再推送本地提交。"
-// in the language of msgs.
-func (msgs Messages) GitSyncMessage(upstream string) string {
-	return Catalog.Format(msgs.locale, "gitSyncMessage", map[string]any{"upstream": upstream})
+func (msgs Messages) GitSyncMessage() string {
+	return Catalog.Format(msgs.locale, "gitSyncMessage", nil)
 }
 
 // GitUpstreamChanged says "当前分支或上游已变化，请刷新后重试"
@@ -9632,4 +9572,160 @@ func GitConflictManual() string {
 // in the language of msgs.
 func (msgs Messages) GitConflictManual() string {
 	return Catalog.Format(msgs.locale, "gitConflictManual", nil)
+}
+
+// GitYes says "是"
+// in the language the app shows.
+func GitYes() string {
+	return Catalog.Say("gitYes", nil)
+}
+
+// GitYes says "是"
+// in the language of msgs.
+func (msgs Messages) GitYes() string {
+	return Catalog.Format(msgs.locale, "gitYes", nil)
+}
+
+// GitOk says "确定"
+// in the language the app shows.
+func GitOk() string {
+	return Catalog.Say("gitOk", nil)
+}
+
+// GitOk says "确定"
+// in the language of msgs.
+func (msgs Messages) GitOk() string {
+	return Catalog.Format(msgs.locale, "gitOk", nil)
+}
+
+// GitDiscardFile says "放弃文件"
+// in the language the app shows.
+func GitDiscardFile() string {
+	return Catalog.Say("gitDiscardFile", nil)
+}
+
+// GitDiscardFile says "放弃文件"
+// in the language of msgs.
+func (msgs Messages) GitDiscardFile() string {
+	return Catalog.Format(msgs.locale, "gitDiscardFile", nil)
+}
+
+// GitDiscardFiles says "放弃所有 {count, number} 个文件"
+// in the language the app shows.
+func GitDiscardFiles(count int) string {
+	return Catalog.Say("gitDiscardFiles", map[string]any{"count": count})
+}
+
+// GitDiscardFiles says "放弃所有 {count, number} 个文件"
+// in the language of msgs.
+func (msgs Messages) GitDiscardFiles(count int) string {
+	return Catalog.Format(msgs.locale, "gitDiscardFiles", map[string]any{"count": count})
+}
+
+// GitDiscardAllWarning says "此操作不可撤消!\n如果继续操作，你当前的工作集将永久丢失。"
+// in the language the app shows.
+func GitDiscardAllWarning() string {
+	return Catalog.Say("gitDiscardAllWarning", nil)
+}
+
+// GitDiscardAllWarning says "此操作不可撤消!\n如果继续操作，你当前的工作集将永久丢失。"
+// in the language of msgs.
+func (msgs Messages) GitDiscardAllWarning() string {
+	return Catalog.Format(msgs.locale, "gitDiscardAllWarning", nil)
+}
+
+// GitRestoreOne says "是否确实要还原“{path}”?"
+// in the language the app shows.
+func GitRestoreOne(path string) string {
+	return Catalog.Say("gitRestoreOne", map[string]any{"path": path})
+}
+
+// GitRestoreOne says "是否确实要还原“{path}”?"
+// in the language of msgs.
+func (msgs Messages) GitRestoreOne(path string) string {
+	return Catalog.Format(msgs.locale, "gitRestoreOne", map[string]any{"path": path})
+}
+
+// GitRestoreFile says "还原文件"
+// in the language the app shows.
+func GitRestoreFile() string {
+	return Catalog.Say("gitRestoreFile", nil)
+}
+
+// GitRestoreFile says "还原文件"
+// in the language of msgs.
+func (msgs Messages) GitRestoreFile() string {
+	return Catalog.Format(msgs.locale, "gitRestoreFile", nil)
+}
+
+// GitRestoreMany says "是否确定要还原全部 {count, number} 个文件?"
+// in the language the app shows.
+func GitRestoreMany(count int) string {
+	return Catalog.Say("gitRestoreMany", map[string]any{"count": count})
+}
+
+// GitRestoreMany says "是否确定要还原全部 {count, number} 个文件?"
+// in the language of msgs.
+func (msgs Messages) GitRestoreMany(count int) string {
+	return Catalog.Format(msgs.locale, "gitRestoreMany", map[string]any{"count": count})
+}
+
+// GitRestoreFiles says "还原所有 {count, number} 文件"
+// in the language the app shows.
+func GitRestoreFiles(count int) string {
+	return Catalog.Say("gitRestoreFiles", map[string]any{"count": count})
+}
+
+// GitRestoreFiles says "还原所有 {count, number} 文件"
+// in the language of msgs.
+func (msgs Messages) GitRestoreFiles(count int) string {
+	return Catalog.Format(msgs.locale, "gitRestoreFiles", map[string]any{"count": count})
+}
+
+// GitDeleteUntrackedOne says "是否确实要删除以下未跟踪的文件： ”{path}”？"
+// in the language the app shows.
+func GitDeleteUntrackedOne(path string) string {
+	return Catalog.Say("gitDeleteUntrackedOne", map[string]any{"path": path})
+}
+
+// GitDeleteUntrackedOne says "是否确实要删除以下未跟踪的文件： ”{path}”？"
+// in the language of msgs.
+func (msgs Messages) GitDeleteUntrackedOne(path string) string {
+	return Catalog.Format(msgs.locale, "gitDeleteUntrackedOne", map[string]any{"path": path})
+}
+
+// GitDeleteUntrackedMany says "是否确实要删除 {count, number} 个未跟踪的文件?"
+// in the language the app shows.
+func GitDeleteUntrackedMany(count int) string {
+	return Catalog.Say("gitDeleteUntrackedMany", map[string]any{"count": count})
+}
+
+// GitDeleteUntrackedMany says "是否确实要删除 {count, number} 个未跟踪的文件?"
+// in the language of msgs.
+func (msgs Messages) GitDeleteUntrackedMany(count int) string {
+	return Catalog.Format(msgs.locale, "gitDeleteUntrackedMany", map[string]any{"count": count})
+}
+
+// GitPushQuestion says "是否要将“{branch}”中的提交推送到“{upstream}”?"
+// in the language the app shows.
+func GitPushQuestion(branch string, upstream string) string {
+	return Catalog.Say("gitPushQuestion", map[string]any{"branch": branch, "upstream": upstream})
+}
+
+// GitPushQuestion says "是否要将“{branch}”中的提交推送到“{upstream}”?"
+// in the language of msgs.
+func (msgs Messages) GitPushQuestion(branch string, upstream string) string {
+	return Catalog.Format(msgs.locale, "gitPushQuestion", map[string]any{"branch": branch, "upstream": upstream})
+}
+
+// GitPublishQuestion says "分支“{branch}”没有远程分支。是否要发布此分支?"
+// in the language the app shows.
+func GitPublishQuestion(branch string) string {
+	return Catalog.Say("gitPublishQuestion", map[string]any{"branch": branch})
+}
+
+// GitPublishQuestion says "分支“{branch}”没有远程分支。是否要发布此分支?"
+// in the language of msgs.
+func (msgs Messages) GitPublishQuestion(branch string) string {
+	return Catalog.Format(msgs.locale, "gitPublishQuestion", map[string]any{"branch": branch})
 }

@@ -145,8 +145,8 @@ func TestGitResolveConflictInEditor(t *testing.T) {
 	until(t, tt, func() bool { return !d.modified() && !d.saving.Peek() && tt.HasExactText(loc.GitConflictsEdited()) })
 	tt.MoveTo(ui.Point{X: 0, Y: 0})
 	click(t, tt, loc.GitStageChanges())
-	until(t, tt, func() bool { return tt.HasExactText(loc.GitMarkResolved()) })
-	click(t, tt, loc.GitStageChanges())
+	until(t, tt, func() bool { return tt.HasExactText(loc.GitMarkResolved("readme.md")) })
+	click(t, tt, loc.GitYes())
 	gitIdle(t, a, tt)
 	if got := git("ls-files", "-u"); got != "" {
 		t.Fatal(got)

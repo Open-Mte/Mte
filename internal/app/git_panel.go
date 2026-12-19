@@ -236,12 +236,13 @@ func (a *app) pushGit() {
 		return
 	}
 	label, run := loc.GitPush(), gitview.Push
-	message := loc.GitPushMessage(g.Branch, g.Upstream)
+	title, message := loc.GitPushQuestion(g.Branch, g.Upstream), ""
 	if g.Upstream == "" {
 		label, run = loc.GitPublishBranch(), gitview.Publish
+		title = loc.GitPublishQuestion(g.Branch)
 		message = loc.GitPublishMessage(g.Branch)
 	}
-	a.askGit(gitQuestion{title: loc.GitConfirmAction(label), message: message, accept: label, run: func() {
+	a.askGit(gitQuestion{title: title, message: message, accept: label, run: func() {
 		a.runGit(label, false, onBranch(g, run), func() { ui.Current().Toast(loc.GitActionSucceeded(label)) })
 	}})
 }
@@ -251,7 +252,7 @@ func (a *app) syncGit() {
 	if g == nil || g.Upstream == "" {
 		return
 	}
-	a.askGit(gitQuestion{title: loc.GitSyncQuestion(), accept: loc.GitSync(), message: loc.GitSyncMessage(g.Upstream), run: func() {
+	a.askGit(gitQuestion{title: loc.GitSyncQuestion(g.Upstream), accept: loc.GitOk(), message: loc.GitSyncMessage(), run: func() {
 		a.updateBranch(loc.GitSyncChanges(), onBranch(g, func(ctx context.Context, root string) error {
 			if err := gitview.Pull(ctx, root); err != nil {
 				return err
@@ -276,18 +277,14 @@ func onBranch(g *gitview.Status, run gitCommand) gitCommand {
 }
 
 func (a *app) gitDialogs() {
-	ui.DynamicOn(a.scm.question.Get, func(q *gitQuestion) {
-		if q == nil {
-			return
+	confirmDialog(a.scm.question, func(q *gitQuestion) confirmation {
+		return confirmation{
+			body: func() confirmBody {
+				return confirmBody{message: q.title, detail: q.message, warning: true}
+			},
+			action: q.accept,
+			accept: q.run,
 		}
-		open := ui.NewSignal(true)
-		ui.AlertDialog(open, q.title, q.message, ui.AlertButton{Label: loc.Cancel()},
-			ui.AlertButton{Label: q.accept, Destructive: q.destructive, OnClick: q.run})
-		ui.Watch(open.Get, func(on, _ bool) {
-			if !on && a.scm.question.Peek() == q {
-				a.scm.question.Set(nil)
-			}
-		})
 	})
 	quickPickPanel(a.scm.creating, loc.GitCreateBranch(), func() {
 		name := ui.NewSignal("")

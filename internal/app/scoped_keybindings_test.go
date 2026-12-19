@@ -102,7 +102,7 @@ func TestGitCommitRemappedShortcut(t *testing.T) {
 		t.Fatal("old commit shortcut still active")
 	}
 	tt.Key(ui.Cmd, ui.KeyF7)
-	if !a.scm.dialogOpen() || !tt.HasExactText(loc.GitStageCommit()) {
+	if !a.scm.dialogOpen() || !tt.HasExactText(loc.GitStageCommitQuestion()) || !tt.HasExactText(loc.GitYes()) {
 		t.Fatal("new commit shortcut did not request confirmation", tt.Texts())
 	}
 	click(t, tt, loc.Cancel())

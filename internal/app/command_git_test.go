@@ -100,10 +100,14 @@ func TestGitPaletteDiffAndConfirmation(t *testing.T) {
 		t.Fatal("cannot switch back to split view")
 	}
 	run("放弃更改")
-	if dialog := a.scm.question.Peek(); dialog == nil || !dialog.destructive || !tt.HasText("放弃 “test.go” 的更改？") {
+	if dialog := a.scm.question.Peek(); dialog == nil || !tt.HasExactText("是否确实要放弃“test.go”中的更改?") ||
+		!tt.Focused("放弃文件") || dialog.message != "" {
 		t.Fatal("discard bypassed confirmation")
 	}
-	click(t, tt, "取消")
+	tt.Key(0, ui.KeyEscape)
+	if a.scm.dialogOpen() || a.scm.running.Peek() != "" || a.git.Peek() != g || d.diff.New.String() != "new" {
+		t.Fatal("cancelling discard changed the comparison or started a Git operation")
+	}
 	run("创建分支")
 	if !tt.Focused("新分支名称") {
 		t.Fatal("create branch did not open the existing name input")
