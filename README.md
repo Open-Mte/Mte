@@ -31,7 +31,7 @@ go run .              # Restore the last workspace
 
 - MTE uses Go and [MyGo](https://github.com/egoist/mygo) for a lightweight native interface without Node.js or a WebView.
 - Folders load on demand. Path indexing and workspace search run in the background.
-- Each tab keeps its own cursor, selection, scroll position, and undo history.
+- Split views of a file share edits and undo history. Each pane keeps its own selection and scroll position.
 - Search includes unsaved edits. You can undo bulk replacements file by file.
 - MTE checks for external changes before saving to avoid overwriting newer edits.
 
@@ -40,30 +40,22 @@ go run .              # Restore the last workspace
 | Area | Features |
 | --- | --- |
 | Code editing | Syntax highlighting, multiple cursors, bracket matching, line and block comments, folding, word wrap, minimap |
+| Editing assistance | Word and keyword completion, snippets with linked placeholders |
 | Text tools | Move, copy, sort, or deduplicate lines. Convert case and naming styles. Trim trailing whitespace. |
-| Workspace | Drag and drop, recent files and folders, workspace restore, exclusion rules |
-| Integrated terminal | Choose **View → Terminal** or press <kbd>Ctrl</kbd> + <kbd>&#96;</kbd> to toggle the terminal. Choose **Terminal → New Terminal** or add <kbd>Shift</kbd> to create a session. Split panes, search output, or open a terminal from a folder’s context menu. |
-| File management | Create, copy, move, rename, or trash files and folders. Copy paths. |
-| Previews | Single-click to preview, double-click to keep a tab open. Render Markdown, view images, edit SVG source. |
 | Quick Open | Fuzzy file search, `:` line and column, `@` file symbols, `#` workspace symbols, `%` text search, `>` commands |
-| Find and replace | Find in selection, cross-file replacement, path filters, whole words, regex, Preserve Case |
+| Navigation | Breadcrumbs, file outline, declaration lookup by name, back and forward navigation |
+| Find and replace | Selection and folder search, search history, path filters, whole words, regex, case preservation, cross-file replace previews |
+| Workspace | Drag and drop, recent files and folders, exclusion rules, session restore with split panes, tabs, and drafts |
+| Files | Create, copy, move, rename, or trash files. Copy paths, save under a new name, or enable auto save. |
+| Previews | Reusable preview tabs, Markdown rendering, image previews, SVG source editing |
+| Local history | Compare and restore versions from the file timeline. Recover deleted files with saved history. |
+| Integrated terminal | Open sessions in any project folder, split panes, search output, and follow file links to a line and column |
 | Status bar | File size, line and column navigation, indentation detection and conversion, encoding, line endings, language mode |
-| Git operations | Repository setup, split and inline diffs, staging, commits, branches, fetch, pull, push, sync |
+| Git operations | Repository setup, staging, commits, branches, fetch, pull, push, sync |
+| Git diffs | Inline and side-by-side diffs, gutter markers, staging, unstaging, and reverting by line or hunk |
+| Merge conflicts | Three-way comparison, per-conflict resolution, editing and staging the result |
 | Repositories and history | Multiple repositories, worktrees, submodules, commit timeline, branch graph, historical diffs |
-| Git changes | Click a gutter indicator to preview a change. Save the file to stage a block or select text and choose **Stage Selected Lines** from the context menu. |
-| Merge conflicts | Open a file under **Merge Changes** to compare each conflict and accept the current change, the incoming change, or both. Save and confirm staging. |
-| Local history | Right-click a file tab and choose **Show Local History** to compare and restore saved versions. MTE keeps up to 20 previous versions per file on this device, limited to 1 MiB each and 512 versions or 64 MiB in total. |
-| Search and replace preview | Right-click a folder and choose **Find in Folder…**. The Search panel lets you recall or clear workspace searches and review each file’s diff before replacing. |
-| Preferences | Display language, theme, font size, line numbers, user and workspace settings |
-
-## Editing assistance
-
-- Type two characters to suggest nearby words from the current document and keywords for the active language. Press `Ctrl+Space` to request suggestions, `Tab` or `Enter` to accept, or `Esc` to dismiss.
-- Choose **Configure Snippets** in the command palette to add a prefix and template for the user or workspace. In `pair(${1:key}, ${2:value}, $1)$0`, both occurrences of `$1` update together. Type the prefix or choose **Insert Snippet**, then use `Tab` and `Shift+Tab` to move between fields. The cursor finishes at `$0`.
-- Click a folder or file in the breadcrumbs to switch files, or a symbol to jump to its declaration. Expand **File Outline** in Explorer to filter and navigate symbols. Press `F12` or enter `#=Name` in Quick Open to find declarations with that exact name and case across the workspace.
-- Hold `Cmd` (`Ctrl` on Windows and Linux) and click a name in the editor to find matching symbols, or click `main.go:42:7` in the terminal to open line 42, column 7.
-
-You can turn these features off individually in Settings. They run without a language server.
+| Preferences | Display language, theme, font size, line numbers, key bindings, user and workspace settings |
 
 ## Build and test
 
