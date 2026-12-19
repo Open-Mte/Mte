@@ -3,6 +3,7 @@ package app
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -146,6 +147,105 @@ func TestLocalHistoryDirtyDiskAndDisabled(t *testing.T) {
 	if files, err := os.ReadDir(filepath.Join(dir, "local-history")); err != nil || len(files) != 2 {
 		t.Fatal("failed restore created history", files, err)
 	}
+}
+
+func TestHistoryTimelineMixedSourcesAndCompare(t *testing.T) {
+	root, git := gitWorkspace(t)
+	write(t, root, "tracked.txt", "before\n")
+	git("add", ".")
+	git("commit", "-m", "first tracked commit")
+	write(t, root, "other.txt", "other")
+	git("add", ".")
+	git("commit", "-m", "different file")
+	a, tt, _ := preferenceApp(t, root, settings.Store{Dir: t.TempDir()})
+	d := openPreferenceFile(t, a, tt, "tracked.txt")
+	tt.Type("saved ")
+	tt.Key(ui.Cmd, ui.KeyS)
+	until(t, tt, func() bool { return !d.modified() && !d.saving.Peek() && a.git.Peek() != nil })
+	if tt.HasExactText("first tracked commit") {
+		t.Fatal("collapsed timeline mounted")
+	}
+	click(t, tt, loc.GitTimeline())
+	until(t, tt, func() bool { return tt.HasExactText(loc.HistorySaved()) && tt.HasExactText("first tracked commit") })
+	local, hasLocal := tt.AccessNamed(loc.HistorySaved())
+	gitEntry, hasGit := tt.AccessNamed("first tracked commit")
+	if tt.HasExactText("different file") || !hasLocal || !hasGit || !strings.Contains(local.Description, loc.HistorySource()) || !strings.Contains(gitEntry.Description, loc.HistoryGitSource()) {
+		t.Fatal("wrong chronology/source", tt.Texts())
+	}
+	versions, err := textfile.TimelineHistory(a.historyDirectory(), d.path)
+	if err != nil || len(versions) == 0 {
+		t.Fatal("missing local versions", err)
+	}
+	if stamp, ok := tt.Find(versions[0].Time.Local().Format("01-02 15:04")); !ok || !local.Bounds.Contains(stamp.Center()) || stamp.X < local.Bounds.X+local.Bounds.W/2 {
+		t.Fatalf("timestamp must share the row with the save label: %v, %v", stamp, local.Bounds)
+	}
+	click(t, tt, loc.HistoryFilter())
+	if err := tt.ChooseMenuItem(loc.HistoryGitSource()); err != nil {
+		t.Fatal(err)
+	}
+	until(t, tt, func() bool { return !tt.HasExactText("first tracked commit") && tt.HasExactText(loc.HistoryBefore()) })
+	click(t, tt, loc.HistoryBefore())
+	p := waitHistoryComparison(t, tt, a, nil)
+	if p.diff.Peek().Old.String() != "before\n" || p.diff.Peek().New.String() != "saved before\n" || !tt.HasExactText(loc.HistorySaved()) {
+		t.Fatal("wrong comparison", tt.Texts())
+	}
+	click(t, tt, loc.HistorySaved())
+	p = waitHistoryComparison(t, tt, a, p)
+	if p.diff.Peek().Old.String() != "saved before\n" || a.current() != d || len(a.tabs.Peek()) != 1 {
+		t.Fatal("switching history entries changed the source")
+	}
+	explorerMenu(t, tt, loc.HistoryBefore())
+	chooseExplorerItem(t, tt, loc.HistoryCompareFile())
+	p = waitHistoryComparison(t, tt, a, p)
+	if p.diff.Peek().Old.String() != "before\n" {
+		t.Fatal("context comparison opened the wrong entry")
+	}
+	explorerMenu(t, tt, loc.HistoryBefore())
+	chooseExplorerItem(t, tt, loc.LocalHistoryRestore())
+	until(t, tt, func() bool { return a.historyUI.restore.Peek() != nil })
+	checkBytes(t, d, "saved before\n")
+	tt.Key(0, ui.KeyEscape)
+	if a.historyUI.restore.Peek() != nil || a.localHistory.Peek() == nil {
+		t.Fatal("cancel must return to preview")
+	}
+	click(t, tt, loc.HistoryFilter())
+	if err := tt.ChooseMenuItem(loc.HistoryGitSource()); err != nil {
+		t.Fatal(err)
+	}
+	until(t, tt, func() bool { return tt.HasExactText("first tracked commit") })
+	click(t, tt, "first tracked commit")
+	until(t, tt, func() bool { return a.current() != nil && a.current().commit != nil })
+	if a.current().diff.New.String() != "before\n" || a.localHistory.Peek() != nil {
+		t.Fatal(a.current().diff.New.String())
+	}
+	if len(tt.Untracked()) > 0 || len(tt.StaticEffects()) > 0 {
+		t.Fatal(tt.Untracked(), tt.StaticEffects())
+	}
+}
+
+func TestLocalHistoryFollowsActiveSplit(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "notes.txt", "before")
+	a, tt, _ := preferenceApp(t, root, settings.Store{Dir: t.TempDir()})
+	d := openPreferenceFile(t, a, tt, "notes.txt")
+	tt.Type("saved ")
+	tt.Key(ui.Cmd, ui.KeyS)
+	until(t, tt, func() bool { return !d.modified() && !d.saving.Peek() })
+	source := a.tabs.active.Peek()
+	tt.Key(ui.Cmd, ui.KeyBackslash)
+	other := a.tabs.active.Peek()
+	click(t, tt, loc.GitTimeline())
+	until(t, tt, func() bool { return tt.HasExactText(loc.HistoryBefore()) })
+	click(t, tt, loc.HistoryBefore())
+	p := waitHistoryComparison(t, tt, a, nil)
+	if p.group != other || p.doc != other.current() || p.doc == d {
+		t.Fatal("timeline jumped to the first editor group")
+	}
+	tt.ClickAt(source.editor.Bounds().Center())
+	if a.localHistory.Peek() != nil || a.tabs.active.Peek() != source || a.current() != d {
+		t.Fatal("switching groups left an inactive comparison")
+	}
+	checkBytes(t, d, "saved before")
 }
 
 func TestHistoryRecoveredFromKeyboard(t *testing.T) {

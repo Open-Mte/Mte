@@ -9886,6 +9886,42 @@ func (msgs Messages) HistoryEntryPicker() string {
 	return Catalog.Format(msgs.locale, "historyEntryPicker", nil)
 }
 
+// HistorySource says "本地历史记录"
+// in the language the app shows.
+func HistorySource() string {
+	return Catalog.Say("historySource", nil)
+}
+
+// HistorySource says "本地历史记录"
+// in the language of msgs.
+func (msgs Messages) HistorySource() string {
+	return Catalog.Format(msgs.locale, "historySource", nil)
+}
+
+// HistoryGitSource says "Git 历史记录"
+// in the language the app shows.
+func HistoryGitSource() string {
+	return Catalog.Say("historyGitSource", nil)
+}
+
+// HistoryGitSource says "Git 历史记录"
+// in the language of msgs.
+func (msgs Messages) HistoryGitSource() string {
+	return Catalog.Format(msgs.locale, "historyGitSource", nil)
+}
+
+// HistoryFilter says "筛选时间线"
+// in the language the app shows.
+func HistoryFilter() string {
+	return Catalog.Say("historyFilter", nil)
+}
+
+// HistoryFilter says "筛选时间线"
+// in the language of msgs.
+func (msgs Messages) HistoryFilter() string {
+	return Catalog.Format(msgs.locale, "historyFilter", nil)
+}
+
 // HistorySaved says "文件保存"
 // in the language the app shows.
 func HistorySaved() string {
@@ -9920,6 +9956,42 @@ func HistoryRestored() string {
 // in the language of msgs.
 func (msgs Messages) HistoryRestored() string {
 	return Catalog.Format(msgs.locale, "historyRestored", nil)
+}
+
+// HistoryCompareFile says "与文件比较"
+// in the language the app shows.
+func HistoryCompareFile() string {
+	return Catalog.Say("historyCompareFile", nil)
+}
+
+// HistoryCompareFile says "与文件比较"
+// in the language of msgs.
+func (msgs Messages) HistoryCompareFile() string {
+	return Catalog.Format(msgs.locale, "historyCompareFile", nil)
+}
+
+// HistoryNoFile says "选择文件以查看历史记录。"
+// in the language the app shows.
+func HistoryNoFile() string {
+	return Catalog.Say("historyNoFile", nil)
+}
+
+// HistoryNoFile says "选择文件以查看历史记录。"
+// in the language of msgs.
+func (msgs Messages) HistoryNoFile() string {
+	return Catalog.Format(msgs.locale, "historyNoFile", nil)
+}
+
+// HistoryNoEvents says "此文件暂无时间线记录。"
+// in the language the app shows.
+func HistoryNoEvents() string {
+	return Catalog.Say("historyNoEvents", nil)
+}
+
+// HistoryNoEvents says "此文件暂无时间线记录。"
+// in the language of msgs.
+func (msgs Messages) HistoryNoEvents() string {
+	return Catalog.Format(msgs.locale, "historyNoEvents", nil)
 }
 
 // MergeOpen says "在合并编辑器中打开"

@@ -22,6 +22,19 @@ type Commit struct {
 // History walks the repository graph without a path filter. Filtering the
 // walk to a subfolder would rewrite parents and hide some merge commits.
 func History(ctx context.Context, root string, all bool, limit int) ([]Commit, bool, error) {
+	return history(ctx, root, all, limit, "")
+}
+
+// FileHistory limits the walk to the active file. Use a literal pathspec so
+// names containing glob characters never select another file's commits.
+func FileHistory(ctx context.Context, root, path string, limit int) ([]Commit, bool, error) {
+	if !validPath(path) {
+		return nil, false, errors.New(loc.GitInvalidPath())
+	}
+	return history(ctx, root, false, limit, path)
+}
+
+func history(ctx context.Context, root string, all bool, limit int, path string) ([]Commit, bool, error) {
 	if root == "" {
 		return nil, false, ErrNotRepository
 	}
@@ -49,7 +62,11 @@ func History(ctx context.Context, root string, all bool, limit int) ([]Commit, b
 	if all {
 		args = append(args, "--branches", "--remotes", "--tags")
 	}
-	out, err := command(ctx, root, append(args, "--")...).Output()
+	args = append(args, "--")
+	if path != "" {
+		args = append(args, ":(literal)"+path)
+	}
+	out, err := command(ctx, root, args...).Output()
 	if err != nil || len(out) == 0 {
 		return nil, false, err
 	}
