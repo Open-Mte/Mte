@@ -17,9 +17,9 @@ var defaultFileExclusions = []string{
 	"**/.DS_Store", "**/Thumbs.db", "**/node_modules",
 }
 
-func (p *preferenceState) exclusionLayer(scope int) map[string]bool {
+func (p *preferenceState) exclusionLayer(scope int, key string) map[string]bool {
 	// Structural validation is done at the settings file boundary.
-	if raw := p.layers[scope].Peek()[filesExclude]; raw != "" {
+	if raw := p.layers[scope].Peek()[key]; raw != "" {
 		if m, err := settings.ParseExclusions(raw); err == nil {
 			return m
 		}
@@ -40,7 +40,7 @@ func (p *preferenceState) exclusionMap(scope int, search bool) map[string]bool {
 		}
 	}
 	for i := userScope; i <= scope; i++ {
-		maps.Copy(m, p.exclusionLayer(i))
+		maps.Copy(m, p.exclusionLayer(i, filesExclude))
 	}
 	m[gitMetadata] = true
 	return m
@@ -91,12 +91,27 @@ func (p *preferenceState) refreshExclusions() {
 	p.searchExclusions.Set(compile(true))
 }
 
+func (p *preferenceState) patternsFor(scope int, key string) map[string]bool {
+	if key == filesExclude {
+		return p.exclusionMap(scope, false)
+	}
+	m := map[string]bool{}
+	for i := userScope; i <= scope; i++ {
+		maps.Copy(m, p.exclusionLayer(i, key))
+	}
+	return m
+}
+
 func (a *app) editExclusion(scope int, previous, next string) {
-	if previous == next || previous == gitMetadata {
+	a.editPattern(scope, filesExclude, previous, next)
+}
+
+func (a *app) editPattern(scope int, key, previous, next string) {
+	if previous == next || key == filesExclude && previous == gitMetadata {
 		return
 	}
-	inherited := a.prefs.exclusionMap(scope-1, false)
-	layer := a.prefs.exclusionLayer(scope)
+	inherited := a.prefs.patternsFor(scope-1, key)
+	layer := a.prefs.exclusionLayer(scope, key)
 	set := func(pattern string, enabled bool) {
 		if pattern == "" {
 			return
@@ -114,5 +129,5 @@ func (a *app) editExclusion(scope int, previous, next string) {
 		raw, _ := json.Marshal(layer)
 		value = string(raw)
 	}
-	a.changePreference(scope, filesExclude, value)
+	a.changePreference(scope, key, value)
 }

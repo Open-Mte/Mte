@@ -38,6 +38,10 @@ const (
 	gitLineMarkers       = "scm.diffDecorations"
 	mergeActions         = "merge-conflict.codeLens.enabled"
 	mergeByDefault       = "git.mergeEditor"
+	localHistorySize     = "workbench.localHistory.maxFileSize"
+	localHistoryCount    = "workbench.localHistory.maxFileEntries"
+	localHistoryWindow   = "workbench.localHistory.mergeWindow"
+	localHistoryExclude  = settings.HistoryExclude
 	localHistoryEnabled  = "workbench.localHistory.enabled"
 	searchHistoryEnabled = "search.history.enabled"
 	autoSave             = "files.autoSave"
@@ -98,12 +102,31 @@ var preferences = []preference{
 	{fileEOL, fileSettings, loc.Messages.EndOfLine, loc.EndOfLineDescription, "auto", []string{"auto", "LF", "CRLF", "CR"}},
 	{defaultLanguage, fileSettings, loc.Messages.DefaultLanguage, loc.DefaultLanguageDescription, "plain", languageOptions()},
 	{localHistoryEnabled, fileSettings, loc.Messages.LocalHistoryEnabled, loc.LocalHistoryEnabledDescription, "true", nil},
+	{localHistorySize, fileSettings, loc.Messages.LocalHistorySize, loc.LocalHistorySizeDescription, "256", nil},
+	{localHistoryCount, fileSettings, loc.Messages.LocalHistoryCount, loc.LocalHistoryCountDescription, "50", nil},
+	{localHistoryWindow, fileSettings, loc.Messages.LocalHistoryWindow, loc.LocalHistoryWindowDescription, "10", nil},
+	{localHistoryExclude, fileSettings, loc.Messages.LocalHistoryExclude, loc.LocalHistoryExcludeDescription, "", nil},
 	{previewMode, workbenchSettings, loc.Messages.EnablePreview, loc.EnablePreviewDescription, "true", nil},
 	{breadcrumbsEnabled, workbenchSettings, loc.Messages.Breadcrumbs, loc.BreadcrumbsDescription, "true", nil},
 	{outlineEnabled, workbenchSettings, loc.Messages.FileOutline, loc.OutlineDescription, "true", nil},
 	{terminalLinksEnabled, workbenchSettings, loc.Messages.TerminalLinks, loc.TerminalLinksDescription, "true", nil},
 	{searchHistoryEnabled, workbenchSettings, loc.Messages.SearchHistoryEnabled, loc.SearchHistoryEnabledDescription, "true", nil},
 	{sidebarVisible, windowSettings, loc.Messages.ShowSidebar, loc.ShowSidebarDescription, "true", nil},
+}
+
+// Per-file limits never exceed the archive-wide count or the editor's
+// bounded text loader. Zero seconds turns off save coalescing.
+func historyBounds(key string) (int, int, bool) {
+	switch key {
+	case localHistorySize:
+		return 1, 4096, true
+	case localHistoryCount:
+		return 1, 512, true
+	case localHistoryWindow:
+		return 0, 86400, true
+	default:
+		return 0, 0, false
+	}
 }
 
 func encodingOptions() []string {
@@ -197,12 +220,15 @@ func (p *preferenceState) load(scope int, root string) {
 	}
 	// Ignore unknown values without changing the user's configuration file.
 	for _, def := range preferences {
-		if def.key == filesExclude || def.key == snippetTemplates {
+		if def.key == filesExclude || def.key == snippetTemplates || def.key == localHistoryExclude {
 			continue // Structured settings have their own editors.
 		}
 		if x, ok := v[def.key]; ok {
 			valid := slices.Contains(def.options, x)
-			if def.options == nil {
+			if lo, hi, number := historyBounds(def.key); number {
+				n, err := strconv.Atoi(x)
+				valid = err == nil && n >= lo && n <= hi
+			} else if def.options == nil {
 				valid = x == "true" || x == "false"
 			}
 			if !valid {
@@ -320,6 +346,8 @@ func (a *app) switchPreferences(root string) {
 
 func (a *app) applyPreference(key string) {
 	switch key {
+	case localHistorySize, localHistoryCount, localHistoryWindow, localHistoryExclude, localHistoryEnabled:
+		return
 	case minimapEnabled, minimapSide, autoSave, autoSaveDelay, mergeByDefault:
 		return // The editor and file observers bind these directly.
 	case displayLanguage:

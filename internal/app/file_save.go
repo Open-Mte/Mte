@@ -162,17 +162,25 @@ func (a *app) writeVersion(d *document, enc textfile.Encoding, target string, do
 	d.saving.Set(true)
 	snap, original := d.edit.Buffer.Snapshot(), d.file
 	dir := a.historyDirectory()
+	path := d.path
+	if target != "" {
+		path = target
+	}
+	history := a.captureHistory(path)
 	c := ui.Current()
 	go func() {
 		var file *textfile.File
 		var err error
-		var previous textfile.Version
+
 		if restore != nil {
-			err = restore.version.Restore(original, &previous)
+			err = restore.version.RestoreWithHistory(original, history)
 		} else {
-			file, err = original.SaveWithPrevious(target, snap, enc, &previous)
+			file, err = original.SaveWithHistory(target, snap, enc, history)
 		}
-		historyErr := previous.Archive(dir)
+		var historyErr error
+		if err == nil {
+			historyErr = history.Archive(dir, restore != nil)
+		}
 		c.Post(func() {
 			if target != "" {
 				a.files.busy, a.files.savingTo = false, ""

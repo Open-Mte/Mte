@@ -191,7 +191,8 @@ func (a *app) preferenceList(scope int, group *ui.Signal[int], query *ui.Signal[
 					case lineNumbers, minimapEnabled, minimapSide, sidebarVisible, previewMode, filesExclude, autoSaveDelay,
 						wordSuggestions, keywordSuggestions, snippetSuggestions, snippetTemplates, sameNameEnabled,
 						breadcrumbsEnabled, outlineEnabled, terminalLinksEnabled,
-						gitLineMarkers, mergeActions, mergeByDefault, localHistoryEnabled, searchHistoryEnabled:
+						gitLineMarkers, mergeActions, mergeByDefault, localHistoryEnabled, searchHistoryEnabled,
+						localHistorySize, localHistoryCount, localHistoryWindow, localHistoryExclude:
 						return false
 					}
 					return true
@@ -229,7 +230,7 @@ func (a *app) preferenceRow(scope int, def preference) {
 			ui.Box().Style(flex)
 			if scope == userScope && def.key != displayLanguage {
 				note := loc.WorkspaceOverride()
-				if def.key == filesExclude {
+				if def.key == filesExclude || def.key == localHistoryExclude {
 					note = loc.ExcludeWorkspaceOverrides()
 				}
 				ui.Text(note).Style(single, s.FontSize(11), s.TextColor(pickMuted)).Hidden(func() bool { return p.layers[workspaceScope].Get()[def.key] == "" })
@@ -239,6 +240,20 @@ func (a *app) preferenceRow(scope int, def preference) {
 					OnClick(func() { a.changePreference(scope, def.key, "") }).Children(func() { ui.Text(loc.Reset()).Style(s.FontSize(12)) })
 			})
 		})
+		// Keep focus while typing multiple digits. External resets update
+		// the input without remounting it after every keystroke.
+		if lo, hi, ok := historyBounds(def.key); ok {
+			ui.Text(def.description()).Style(s.LineHeight(1.45), s.TextColor(settingsDescription))
+			current := ui.NewSignal(float64(lo))
+			ui.Watch(func() string { return p.get(def.key, scope) }, func(x, _ string) {
+				n, _ := strconv.Atoi(x)
+				current.Set(float64(n))
+			})
+			ui.NumberInput(current, float64(lo), float64(hi), 1).Label(name).OnChange(func() {
+				a.changePreference(scope, def.key, strconv.Itoa(int(current.Peek())))
+			})
+			return
+		}
 		// A change or reset remounts only the affected control.
 		ui.DynamicOn(func() string { return p.layers[scope].Get()[def.key] }, func(_ string) {
 			if def.key == snippetTemplates {
@@ -246,9 +261,9 @@ func (a *app) preferenceRow(scope int, def preference) {
 				a.snippetEditor(scope)
 				return
 			}
-			if def.key == filesExclude {
+			if def.key == filesExclude || def.key == localHistoryExclude {
 				ui.Text(def.description()).Style(s.LineHeight(1.45), s.TextColor(settingsDescription))
-				a.exclusionEditor(scope)
+				a.exclusionEditor(scope, def.key)
 				return
 			}
 			value := p.value(def.key, scope)

@@ -156,11 +156,25 @@ func (f *File) SaveTo(path string, src io.WriterTo, enc Encoding) (*File, error)
 // SaveWithPrevious saves in place for an empty path. When requested, retain
 // the exact bytes checked just before replacement, only on a successful save.
 func (f *File) SaveWithPrevious(path string, src io.WriterTo, enc Encoding, previous *Version) (*File, error) {
+	var history *HistoryCapture
+	if previous != nil {
+		history = &HistoryCapture{MaxSize: HistorySizeLimit}
+	}
+	saved, err := f.SaveWithHistory(path, src, enc, history)
+	if err == nil && previous != nil {
+		*previous = history.before
+	}
+	return saved, err
+}
+
+// SaveWithHistory captures both versions at the atomic save boundary. The
+// exact saved bytes remain recoverable if the file is later deleted.
+func (f *File) SaveWithHistory(path string, src io.WriterTo, enc Encoding, history *HistoryCapture) (*File, error) {
 	if path == "" {
 		if f.IsUntitled() {
 			return nil, os.ErrInvalid
 		}
-		return f, f.write(src, enc, false, previous)
+		return f, f.write(src, enc, false, history)
 	}
 	dst := &File{path: path}
 	_, err := os.Lstat(path)
@@ -179,21 +193,21 @@ func (f *File) SaveWithPrevious(path string, src io.WriterTo, enc Encoding, prev
 		}
 		dst.sum, dst.size = sha256.Sum256(old), len(old)
 	}
-	if err := dst.write(src, enc, create, previous); err != nil {
+	if err := dst.write(src, enc, create, history); err != nil {
 		return nil, err
 	}
 	return dst, nil
 }
 
-func (f *File) write(src io.WriterTo, enc Encoding, create bool, previous *Version) error {
+func (f *File) write(src io.WriterTo, enc Encoding, create bool, history *HistoryCapture) error {
 	b := make(text, 0, f.size)
 	if err := encode(&b, src, enc); err != nil {
 		return err
 	}
-	return f.replace(b, enc, create, previous)
+	return f.replace(b, enc, create, history)
 }
 
-func (f *File) replace(b text, enc Encoding, create bool, previous *Version) error {
+func (f *File) replace(b text, enc Encoding, create bool, history *HistoryCapture) error {
 	tmp, err := os.CreateTemp(filepath.Dir(f.path), ".mte-*")
 	if err != nil {
 		return fmt.Errorf("%s%w", loc.FilesCreateTempFailed(), err)
@@ -218,9 +232,16 @@ func (f *File) replace(b text, enc Encoding, create bool, previous *Version) err
 	// Reuse the serialized buffer to check the original just before replacing
 	// it. A change to the contents may leave both size and mtime unchanged.
 	sum := sha256.Sum256(b)
-	var prior Version
+	var prior, saved Version
+	if history != nil && len(b) <= history.MaxSize {
+		saved = Version{path: f.path, encoding: enc, data: b}
+	}
 	if !create {
-		old, mode, err := read(f.path, b)
+		scratch := b
+		if saved.path != "" {
+			scratch = nil // keep the new bytes for history
+		}
+		old, mode, err := read(f.path, scratch)
 		if err != nil || sha256.Sum256(old) != f.sum {
 			return ErrChanged
 		}
@@ -230,7 +251,7 @@ func (f *File) replace(b text, enc Encoding, create bool, previous *Version) err
 		if err := tmp.Chmod(mode); err != nil {
 			return fmt.Errorf("%s%w", loc.FilesPermissionsFailed(), err)
 		}
-		if previous != nil && sum != f.sum && len(old) <= HistorySizeLimit {
+		if history != nil && sum != f.sum && len(old) <= history.MaxSize {
 			format := detect(old)
 			if known := f.enc.Load(); known != nil {
 				format = *known
@@ -256,8 +277,8 @@ func (f *File) replace(b text, enc Encoding, create bool, previous *Version) err
 	if err != nil {
 		return fmt.Errorf("%s%w", loc.FilesReplaceFailed(), err)
 	}
-	if previous != nil {
-		*previous = prior
+	if history != nil {
+		history.before, history.after = prior, saved
 	}
 	f.sum, f.size = sum, len(b)
 	f.enc.Store(&enc)

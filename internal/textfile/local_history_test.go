@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestLocalHistoryRestoresExactBytes(t *testing.T) {
@@ -125,5 +126,107 @@ func TestLocalHistorySaveAsAndLimits(t *testing.T) {
 	}
 	if entries, err := os.ReadDir(filepath.Dir(path)); err != nil || len(entries) != 1 {
 		t.Fatal("history leaked into project", entries, err)
+	}
+}
+
+func TestHistorySaveAndRecoverMissing(t *testing.T) {
+	dir, root := t.TempDir(), t.TempDir()
+	path := filepath.Join(root, "docs", "nested", "note.txt")
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		t.Fatal(err)
+	}
+	restore := func(s string) {
+		f := Untitled(UTF8BOM)
+		c := HistoryCapture{MaxSize: HistorySizeLimit, MaxEntries: 50}
+		if _, err := f.SaveWithHistory(path, strings.NewReader(s), UTF8BOM, &c); err != nil {
+			t.Fatal(err)
+		}
+		if err := c.Archive(dir, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	restore("hello\r\n世界\n")
+	if err := os.RemoveAll(filepath.Join(root, "docs")); err != nil {
+		t.Fatal(err)
+	}
+	if files, err := HistoryFiles(t.Context(), dir, t.TempDir()); err != nil || len(files) != 0 {
+		t.Fatal("leaked other workspace", files, err)
+	}
+	files, err := HistoryFiles(t.Context(), dir, root)
+	if err != nil || len(files) != 1 || files[0] != path {
+		t.Fatal(files, err)
+	}
+	entries, err := TimelineHistory(dir, path)
+	if err != nil || len(entries) != 1 {
+		t.Fatal(entries, err)
+	}
+	v, _, err := entries[0].Read()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := v.RestoreDeleted(t.TempDir()); err == nil {
+		t.Fatal("escaped workspace")
+	}
+	if err := v.RestoreDeleted(root); err != nil {
+		t.Fatal(err)
+	}
+	checkDisk(t, path, bom+"hello\r\n世界\n")
+	if err := os.WriteFile(path, []byte("external"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.RestoreDeleted(root); err == nil {
+		t.Fatal("overwrote existing entry")
+	}
+	checkDisk(t, path, "external")
+	if err := os.RemoveAll(filepath.Join(root, "docs")); err != nil {
+		t.Fatal(err)
+	}
+	outside := t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(root, "docs")); err == nil {
+		if err := v.RestoreDeleted(root); err == nil {
+			t.Fatal("followed symlink")
+		}
+		if _, err := os.Stat(filepath.Join(outside, "nested")); !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestHistorySaveMergeAndRetention(t *testing.T) {
+	dir := t.TempDir()
+	path := sample(t, "original")
+	_, f, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	save := func(s string, window time.Duration, limit int) []HistoryEntry {
+		c := HistoryCapture{MaxEntries: limit, MaxSize: HistorySizeLimit, MergeWindow: window}
+		if _, err := f.SaveWithHistory("", strings.NewReader(s), UTF8, &c); err != nil {
+			t.Fatal(err)
+		}
+		if err := c.Archive(dir, false); err != nil {
+			t.Fatal(err)
+		}
+		items, err := TimelineHistory(dir, path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return items
+	}
+	save("first", time.Minute, 50)
+	if items := save("second", time.Minute, 50); len(items) != 2 {
+		t.Fatal(items)
+	}
+	if items := save("third", 0, 50); len(items) != 3 {
+		t.Fatal(items)
+	}
+	items := save("fourth", 0, 2)
+	if len(items) != 2 {
+		t.Fatal(items)
+	}
+	for i, want := range []string{"fourth", "third"} {
+		if _, text, err := items[i].Read(); err != nil || text != want {
+			t.Fatal(text, err)
+		}
 	}
 }

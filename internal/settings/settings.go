@@ -19,6 +19,7 @@ import (
 type Values map[string]string
 
 const FilesExclude = "files.exclude"
+const HistoryExclude = "workbench.localHistory.exclude"
 const Snippets = "editor.snippets"
 
 // Preference layers use comparable strings, including JSON for structured
@@ -103,7 +104,7 @@ func (s Store) Load(root string) (Values, error) {
 			values[key] = string(data)
 			continue
 		}
-		if key == FilesExclude {
+		if key == FilesExclude || key == HistoryExclude {
 			rules, err := ParseExclusions(string(data))
 			if err != nil {
 				return nil, err
@@ -163,7 +164,7 @@ func (s Store) Save(root string, values Values) error {
 	object := make(map[string]any, len(values))
 	for k, v := range values {
 		switch k {
-		case FilesExclude:
+		case FilesExclude, HistoryExclude:
 			rules, err := ParseExclusions(v)
 			if err != nil {
 				return err

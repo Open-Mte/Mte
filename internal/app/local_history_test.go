@@ -97,7 +97,65 @@ func TestLocalHistoryDirtyDiskAndDisabled(t *testing.T) {
 	if a.canShowLocalHistory(d) || a.historyDirectory() != "" {
 		t.Fatal("local history still enabled")
 	}
-	if files, err := os.ReadDir(filepath.Join(dir, "local-history")); err != nil || len(files) != 1 {
+	// Exactly the pre-edit baseline and the last successful save. A failed
+	// restore must not add either a third entry or a duplicate baseline.
+	if files, err := os.ReadDir(filepath.Join(dir, "local-history")); err != nil || len(files) != 2 {
 		t.Fatal("failed restore created history", files, err)
+	}
+}
+
+func TestLocalHistoryPreferencesAndExclusions(t *testing.T) {
+	root := t.TempDir()
+	store := settings.Store{Dir: t.TempDir()}
+	if err := store.Save("", settings.Values{localHistoryExclude: `{"**/*.secret":true}`}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Save(root, settings.Values{localHistorySize: "512", localHistoryCount: "5", localHistoryWindow: "0", localHistoryExclude: `{"folder/ignored":true}`}); err != nil {
+		t.Fatal(err)
+	}
+	a, _, _ := preferenceApp(t, root, store)
+	p := a.captureHistory(filepath.Join(root, "note.txt"))
+	if p == nil || p.MaxSize != 512<<10 || p.MaxEntries != 5 || p.MergeWindow != 0 {
+		t.Fatal(p)
+	}
+	for _, f := range []string{"doc.secret", "folder/ignored", "folder/doc.secret", ".git/config"} {
+		if a.captureHistory(filepath.Join(root, f)) != nil {
+			t.Fatal("missed exclusion", f)
+		}
+	}
+}
+
+func TestLocalHistoryNumericPreferences(t *testing.T) {
+	root := t.TempDir()
+	store := settings.Store{Dir: t.TempDir()}
+	if err := store.Save("", settings.Values{localHistorySize: "4097", localHistoryCount: "oops", localHistoryWindow: "-1"}); err != nil {
+		t.Fatal(err)
+	}
+	a, tt, c := preferenceApp(t, root, store)
+	if a.pref(localHistorySize) != "256" || a.pref(localHistoryCount) != "50" || a.pref(localHistoryWindow) != "10" {
+		t.Fatal("invalid settings should fall back to defaults")
+	}
+	c.Post(func() { a.openSettingsAt(localHistoryCount) })
+	tt.Frame()
+	box, ok := tt.AccessByRole(ui.RoleGroup, loc.LocalHistoryCount())
+	if !ok {
+		t.Fatal("missing history count input", tt.Texts())
+	}
+	tt.ClickAt(ui.Point{X: box.Bounds.X + 20, Y: box.Bounds.Center().Y})
+	for _, tc := range []struct{ value, want string }{
+		{"1", "1"}, {"513", "1"}, {"512", "512"}, {"0", "512"}, {"bad", "512"}, {"73", "73"},
+	} {
+		tt.Key(ui.Cmd, ui.KeyA)
+		tt.Type(tc.value)
+		if actual := a.pref(localHistoryCount); actual != tc.want {
+			t.Fatalf("%q: got %s, want %s", tc.value, actual, tc.want)
+		}
+	}
+	a.prefs.wait()
+	if got := newConfiguredApp(root, store).pref(localHistoryCount); got != "73" {
+		t.Fatal("did not persist custom count", got)
+	}
+	if len(tt.Untracked()) > 0 || len(tt.StaticEffects()) > 0 {
+		t.Fatal(tt.Untracked(), tt.StaticEffects())
 	}
 }

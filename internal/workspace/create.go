@@ -16,6 +16,20 @@ import (
 // Create adds an empty file or folder below an existing tree directory
 // (empty for the workspace root). Only parents named in name may be created.
 func Create(root, dir, name string, folder bool) (string, error) {
+	return create(root, dir, name, folder, nil)
+}
+
+// RestoreMissing publishes an archived file below the workspace without
+// following linked parents or replacing a concurrently created file.
+func RestoreMissing(root, name string, data []byte) error {
+	if data == nil {
+		data = []byte{}
+	}
+	_, err := create(root, "", name, false, data)
+	return err
+}
+
+func create(root, dir, name string, folder bool, data []byte) (string, error) {
 	if !validPath(name) || name == "." {
 		return "", errors.New(loc.FilesInvalidPath())
 	}
@@ -62,7 +76,7 @@ func Create(root, dir, name string, folder bool) (string, error) {
 		return "", fmt.Errorf("%s%w", loc.FilesOpenTargetFailed(), err)
 	}
 	defer parent.Close()
-	if err := createNew(parent, parts, folder); err != nil {
+	if err := createNew(parent, parts, folder, data); err != nil {
 		if errors.Is(err, fs.ErrExist) {
 			return "", errors.New(loc.FilesAlreadyExists(parts[0]))
 		}
@@ -74,9 +88,9 @@ func Create(root, dir, name string, folder bool) (string, error) {
 	return dst, nil
 }
 
-func createNew(r *os.Root, parts []string, folder bool) error {
-	if len(parts) == 1 {
-		return createEmpty(r, parts[0], folder)
+func createNew(r *os.Root, parts []string, folder bool, data []byte) error {
+	if len(parts) == 1 && data == nil {
+		return createItem(r, parts[0], folder, nil)
 	}
 	// Build the entire missing subtree privately. A failure or a
 	// concurrent creator must not leave empty parents or replace data.
@@ -89,21 +103,34 @@ func createNew(r *os.Root, parts []string, folder bool) error {
 	if err := r.MkdirAll(filepath.Dir(target), 0o777); err != nil {
 		return err
 	}
-	if err := createEmpty(r, target, folder); err != nil {
+	if err := createItem(r, target, folder, data); err != nil {
 		return err
 	}
 	return renameExclusive(r, filepath.Join(tmp, parts[0]), parts[0])
 }
 
-func createEmpty(r *os.Root, path string, folder bool) error {
+func createItem(r *os.Root, path string, folder bool, data []byte) error {
 	if folder {
 		return r.Mkdir(path, 0o777)
 	}
-	f, err := r.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o666)
+	mode := os.FileMode(0o666)
+	if data != nil {
+		mode = 0o600
+	}
+	f, err := r.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
 	if err != nil {
 		return err
 	}
-	return f.Close()
+	if data != nil {
+		_, err = f.Write(data)
+		if err == nil {
+			err = f.Sync()
+		}
+	}
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
+	}
+	return err
 }
 
 // PublishNew moves a completed temporary file into place without replacing

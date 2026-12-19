@@ -15,8 +15,8 @@ var (
 	exclusionTool     = s.Of(s.Width(23), s.Height(22), s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1)))
 )
 
-func (a *app) exclusionEditor(scope int) {
-	rules := a.prefs.exclusionMap(scope, false)
+func (a *app) exclusionEditor(scope int, key string) {
+	rules := a.prefs.patternsFor(scope, key)
 	patterns := orderedPatterns(rules)
 	// nil is the list, a pointer to an empty name adds a new pattern.
 	editing := ui.NewSignal[*string](nil)
@@ -25,13 +25,13 @@ func (a *app) exclusionEditor(scope int) {
 		ui.Column().Style(s.Width(s.Fill), s.NoShrink(true)).Children(func() {
 			for _, pattern := range patterns {
 				if current != nil && *current == pattern {
-					a.exclusionInput(scope, pattern, rules, cancel)
+					a.exclusionInput(scope, key, pattern, rules, cancel)
 					continue
 				}
 				ui.Row().Group().Style(fixedRow, s.Width(s.Fill), s.Height(25), s.PaddingX(5), s.Gap(3),
 					s.Hover(s.Background(hover)), s.FocusWithin(s.Background(hover))).Children(func() {
 					label := ui.Text(pattern).Style(single, flex, s.Font("monospace"), s.FontSize(13)).Tooltip(pattern)
-					if pattern == gitMetadata {
+					if key == filesExclude && pattern == gitMetadata {
 						label.Tooltip(loc.ExcludeFixed())
 						icon(lockIcon, 14).Style(s.TextColor(muted), s.MarginRight(5)).Tooltip(loc.ExcludeFixed())
 						return
@@ -40,7 +40,7 @@ func (a *app) exclusionEditor(scope int) {
 						label.Style(s.TextColor(red)).Tooltip(loc.ExcludeInvalid())
 					}
 					iconButton(exclusionEditIcon, loc.ExcludeEdit(pattern), func() { editing.Set(&pattern) }).Style(exclusionTool)
-					iconButton(closeIcon, loc.ExcludeRemove(pattern), func() { a.editExclusion(scope, pattern, "") }).Style(exclusionTool)
+					iconButton(closeIcon, loc.ExcludeRemove(pattern), func() { a.editPattern(scope, key, pattern, "") }).Style(exclusionTool)
 				})
 			}
 			if current == nil {
@@ -49,13 +49,13 @@ func (a *app) exclusionEditor(scope int) {
 						OnClick(func() { editing.Set(new(string)) })
 				})
 			} else if *current == "" {
-				a.exclusionInput(scope, "", rules, cancel)
+				a.exclusionInput(scope, key, "", rules, cancel)
 			}
 		})
 	})
 }
 
-func (a *app) exclusionInput(scope int, previous string, rules map[string]bool, cancel func()) {
+func (a *app) exclusionInput(scope int, key, previous string, rules map[string]bool, cancel func()) {
 	text, problem := ui.NewSignal(previous), ui.NewSignal("")
 	apply := func() {
 		next := strings.TrimSpace(text.Peek())
@@ -67,7 +67,7 @@ func (a *app) exclusionInput(scope int, previous string, rules map[string]bool, 
 		case rules[next]:
 			problem.Set(loc.ExcludeDuplicate())
 		default:
-			a.editExclusion(scope, previous, next)
+			a.editPattern(scope, key, previous, next)
 		}
 	}
 	ui.Row().Style(fixedRow, s.Width(s.Fill), s.PaddingY(3), s.Gap(6)).OnShortcut(0, ui.KeyEscape, cancel).Children(func() {

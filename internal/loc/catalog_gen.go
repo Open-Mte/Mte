@@ -9118,13 +9118,13 @@ func (msgs Messages) LocalHistoryTitle(name string) string {
 	return Catalog.Format(msgs.locale, "localHistoryTitle", map[string]any{"name": name})
 }
 
-// LocalHistoryEmpty says "暂无本地版本。保存文件时会保留被覆盖的内容。"
+// LocalHistoryEmpty says "暂无本地记录。保存文件后即可查看历史版本。"
 // in the language the app shows.
 func LocalHistoryEmpty() string {
 	return Catalog.Say("localHistoryEmpty", nil)
 }
 
-// LocalHistoryEmpty says "暂无本地版本。保存文件时会保留被覆盖的内容。"
+// LocalHistoryEmpty says "暂无本地记录。保存文件后即可查看历史版本。"
 // in the language of msgs.
 func (msgs Messages) LocalHistoryEmpty() string {
 	return Catalog.Format(msgs.locale, "localHistoryEmpty", nil)
@@ -9214,13 +9214,13 @@ func (msgs Messages) LocalHistoryUnavailable(reason string) string {
 	return Catalog.Format(msgs.locale, "localHistoryUnavailable", map[string]any{"reason": reason})
 }
 
-// LocalHistoryLarge says "文件超过 1 MiB，已停用本地历史记录。"
+// LocalHistoryLarge says "此文件超过本地历史大小限制。"
 // in the language the app shows.
 func LocalHistoryLarge() string {
 	return Catalog.Say("localHistoryLarge", nil)
 }
 
-// LocalHistoryLarge says "文件超过 1 MiB，已停用本地历史记录。"
+// LocalHistoryLarge says "此文件超过本地历史大小限制。"
 // in the language of msgs.
 func (msgs Messages) LocalHistoryLarge() string {
 	return Catalog.Format(msgs.locale, "localHistoryLarge", nil)
@@ -9334,13 +9334,13 @@ func (msgs Messages) LocalHistoryEnabled() string {
 	return Catalog.Format(msgs.locale, "localHistoryEnabled", nil)
 }
 
-// LocalHistoryEnabledDescription says "保存时在本机保留不超过 1 MiB 的文件的最近 20 个旧版本，总容量上限为 64 MiB。"
+// LocalHistoryEnabledDescription says "在这台设备上保留本地保存记录，总容量上限为 64 MiB。"
 // in the language the app shows.
 func LocalHistoryEnabledDescription() string {
 	return Catalog.Say("localHistoryEnabledDescription", nil)
 }
 
-// LocalHistoryEnabledDescription says "保存时在本机保留不超过 1 MiB 的文件的最近 20 个旧版本，总容量上限为 64 MiB。"
+// LocalHistoryEnabledDescription says "在这台设备上保留本地保存记录，总容量上限为 64 MiB。"
 // in the language of msgs.
 func (msgs Messages) LocalHistoryEnabledDescription() string {
 	return Catalog.Format(msgs.locale, "localHistoryEnabledDescription", nil)
@@ -9752,6 +9752,138 @@ func KeySearchResult() string {
 // in the language of msgs.
 func (msgs Messages) KeySearchResult() string {
 	return Catalog.Format(msgs.locale, "keySearchResult", nil)
+}
+
+// LocalHistorySize says "本地历史记录：文件大小上限"
+// in the language the app shows.
+func LocalHistorySize() string {
+	return Catalog.Say("localHistorySize", nil)
+}
+
+// LocalHistorySize says "本地历史记录：文件大小上限"
+// in the language of msgs.
+func (msgs Messages) LocalHistorySize() string {
+	return Catalog.Format(msgs.locale, "localHistorySize", nil)
+}
+
+// LocalHistorySizeDescription says "超过此大小的文件不保留历史记录，单位为 KB。"
+// in the language the app shows.
+func LocalHistorySizeDescription() string {
+	return Catalog.Say("localHistorySizeDescription", nil)
+}
+
+// LocalHistorySizeDescription says "超过此大小的文件不保留历史记录，单位为 KB。"
+// in the language of msgs.
+func (msgs Messages) LocalHistorySizeDescription() string {
+	return Catalog.Format(msgs.locale, "localHistorySizeDescription", nil)
+}
+
+// LocalHistoryCount says "本地历史记录：每个文件的条目上限"
+// in the language the app shows.
+func LocalHistoryCount() string {
+	return Catalog.Say("localHistoryCount", nil)
+}
+
+// LocalHistoryCount says "本地历史记录：每个文件的条目上限"
+// in the language of msgs.
+func (msgs Messages) LocalHistoryCount() string {
+	return Catalog.Format(msgs.locale, "localHistoryCount", nil)
+}
+
+// LocalHistoryCountDescription says "为每个文件保留的最大版本数。"
+// in the language the app shows.
+func LocalHistoryCountDescription() string {
+	return Catalog.Say("localHistoryCountDescription", nil)
+}
+
+// LocalHistoryCountDescription says "为每个文件保留的最大版本数。"
+// in the language of msgs.
+func (msgs Messages) LocalHistoryCountDescription() string {
+	return Catalog.Format(msgs.locale, "localHistoryCountDescription", nil)
+}
+
+// LocalHistoryWindow says "本地历史记录：合并时间窗口"
+// in the language the app shows.
+func LocalHistoryWindow() string {
+	return Catalog.Say("localHistoryWindow", nil)
+}
+
+// LocalHistoryWindow says "本地历史记录：合并时间窗口"
+// in the language of msgs.
+func (msgs Messages) LocalHistoryWindow() string {
+	return Catalog.Format(msgs.locale, "localHistoryWindow", nil)
+}
+
+// LocalHistoryWindowDescription says "将间隔小于指定秒数的连续保存合并为一条记录。设为 0 可保留每次保存。"
+// in the language the app shows.
+func LocalHistoryWindowDescription() string {
+	return Catalog.Say("localHistoryWindowDescription", nil)
+}
+
+// LocalHistoryWindowDescription says "将间隔小于指定秒数的连续保存合并为一条记录。设为 0 可保留每次保存。"
+// in the language of msgs.
+func (msgs Messages) LocalHistoryWindowDescription() string {
+	return Catalog.Format(msgs.locale, "localHistoryWindowDescription", nil)
+}
+
+// LocalHistoryExclude says "本地历史记录：排除"
+// in the language the app shows.
+func LocalHistoryExclude() string {
+	return Catalog.Say("localHistoryExclude", nil)
+}
+
+// LocalHistoryExclude says "本地历史记录：排除"
+// in the language of msgs.
+func (msgs Messages) LocalHistoryExclude() string {
+	return Catalog.Format(msgs.locale, "localHistoryExclude", nil)
+}
+
+// LocalHistoryExcludeDescription says "符合以下模式的文件不记录本地历史。"
+// in the language the app shows.
+func LocalHistoryExcludeDescription() string {
+	return Catalog.Say("localHistoryExcludeDescription", nil)
+}
+
+// LocalHistoryExcludeDescription says "符合以下模式的文件不记录本地历史。"
+// in the language of msgs.
+func (msgs Messages) LocalHistoryExcludeDescription() string {
+	return Catalog.Format(msgs.locale, "localHistoryExcludeDescription", nil)
+}
+
+// HistorySaved says "文件保存"
+// in the language the app shows.
+func HistorySaved() string {
+	return Catalog.Say("historySaved", nil)
+}
+
+// HistorySaved says "文件保存"
+// in the language of msgs.
+func (msgs Messages) HistorySaved() string {
+	return Catalog.Format(msgs.locale, "historySaved", nil)
+}
+
+// HistoryBefore says "保存前"
+// in the language the app shows.
+func HistoryBefore() string {
+	return Catalog.Say("historyBefore", nil)
+}
+
+// HistoryBefore says "保存前"
+// in the language of msgs.
+func (msgs Messages) HistoryBefore() string {
+	return Catalog.Format(msgs.locale, "historyBefore", nil)
+}
+
+// HistoryRestored says "文件还原"
+// in the language the app shows.
+func HistoryRestored() string {
+	return Catalog.Say("historyRestored", nil)
+}
+
+// HistoryRestored says "文件还原"
+// in the language of msgs.
+func (msgs Messages) HistoryRestored() string {
+	return Catalog.Format(msgs.locale, "historyRestored", nil)
 }
 
 // MergeOpen says "在合并编辑器中打开"

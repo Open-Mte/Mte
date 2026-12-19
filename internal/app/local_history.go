@@ -3,6 +3,8 @@ package app
 import (
 	"context"
 	"path/filepath"
+	"strconv"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -10,6 +12,7 @@ import (
 
 	"mte/internal/loc"
 	"mte/internal/textfile"
+	"mte/internal/workspace"
 )
 
 func (a *app) historyDirectory() string {
@@ -19,17 +22,36 @@ func (a *app) historyDirectory() string {
 	return filepath.Join(a.prefs.store.Dir, "local-history")
 }
 
+func (a *app) captureHistory(path string) *textfile.HistoryCapture {
+	if a.historyDirectory() == "" || a.historyExcluded(path) {
+		return nil
+	}
+	maxSize, _ := strconv.Atoi(a.pref(localHistorySize))
+	maxEntries, _ := strconv.Atoi(a.pref(localHistoryCount))
+	window, _ := strconv.Atoi(a.pref(localHistoryWindow))
+	return &textfile.HistoryCapture{MaxSize: maxSize << 10, MaxEntries: maxEntries, MergeWindow: time.Duration(window) * time.Second}
+}
+
+func (a *app) historyExcluded(path string) bool {
+	patterns := orderedPatterns(a.prefs.patternsFor(workspaceScope, localHistoryExclude))
+	rules, err := workspace.CompileExclusions(patterns)
+	if err != nil {
+		return true
+	}
+	rel, err := filepath.Rel(a.root.Peek(), path)
+	if err != nil || !filepath.IsLocal(rel) {
+		rel = filepath.Base(path)
+	}
+	return rules.Hidden(rel, false)
+}
+
 func (a *app) canShowLocalHistory(d *document) bool {
 	return d != nil && d.edit != nil && !d.isUntitled() && d.canSaveAs() &&
 		a.prefs.store.Dir != "" && a.prefs.get(localHistoryEnabled, workspaceScope) == "true"
 }
 
 func (a *app) showLocalHistory(d *document) {
-	if !a.canShowLocalHistory(d) || !a.canRunMenu(false) {
-		return
-	}
-	if !d.file.HistoryEligible() || d.modified() && d.buffer.Len() > textfile.HistorySizeLimit {
-		ui.Current().Toast(loc.LocalHistoryLarge())
+	if !a.historyAvailable(d) {
 		return
 	}
 	if g, i := a.tabs.locate(d); g != nil {
@@ -37,6 +59,22 @@ func (a *app) showLocalHistory(d *document) {
 		a.activate(g, i, 0, 0)
 		a.localHistory.Set(d)
 	}
+}
+
+func (a *app) historyAvailable(d *document) bool {
+	if !a.canShowLocalHistory(d) || !a.workbenchReady(false) {
+		return false
+	}
+	history := a.captureHistory(d.path)
+	if history == nil {
+		ui.Current().Toast(loc.LocalHistoryEmpty())
+		return false
+	}
+	if !d.file.HistoryEligible(history.MaxSize) || d.modified() && d.buffer.Len() > history.MaxSize {
+		ui.Current().Toast(loc.LocalHistoryLarge())
+		return false
+	}
+	return true
 }
 
 func (a *app) localHistoryDialog() {
