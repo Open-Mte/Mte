@@ -58,7 +58,6 @@ type app struct {
 	picker       *ui.Signal[*statusPicker]
 	quick        quickOpenState
 	confirm      *ui.Signal[bool]
-	question     *ui.Signal[string]
 	pending      []*document
 	pendingGuard []*document
 	saveDialog   func(string) (string, error)
@@ -91,7 +90,7 @@ func newWorkbench(root string, history *openHistory) *app {
 		git:                ui.NewSignal[*gitview.Status](nil), gitError: ui.NewSignal[error](nil), scm: newGitControls(),
 		tabs: newEditorTabs(), terminals: newTerminalPanel(),
 		loading: ui.NewSignal(false), picker: ui.NewSignal[*statusPicker](nil),
-		confirm: ui.NewSignal(false), question: ui.NewSignal(""),
+		confirm: ui.NewSignal(false),
 	}
 }
 

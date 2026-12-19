@@ -44,6 +44,7 @@ const (
 	fileEncoding         = "files.encoding"
 	fileEOL              = "files.eol"
 	filesExclude         = settings.FilesExclude
+	confirmDelete        = "explorer.confirmDelete"
 	defaultLanguage      = "files.defaultLanguage"
 	displayLanguage      = "workbench.displayLanguage"
 	colorTheme           = "workbench.colorTheme"
@@ -87,6 +88,7 @@ var preferences = []preference{
 	{sameNameEnabled, editorSettings, loc.Messages.FindSameName, loc.SameNameDescription, "true", nil},
 	{gitLineMarkers, editorSettings, loc.Messages.GitLineMarkers, loc.GitLineMarkersDescription, "true", nil},
 	{mergeActions, editorSettings, loc.Messages.MergeActions, loc.MergeActionsDescription, "true", nil},
+	{confirmDelete, fileSettings, loc.Messages.ConfirmDelete, loc.ConfirmDeleteDescription, "true", nil},
 	{filesExclude, fileSettings, loc.Messages.FilesExclude, loc.FilesExcludeDescription, "", nil},
 	{autoSave, fileSettings, loc.Messages.AutoSave, loc.AutoSaveDescription, "off", []string{"off", "afterDelay", "onFocusChange", "onWindowChange"}},
 	{autoSaveDelay, fileSettings, loc.Messages.AutoSaveDelay, loc.AutoSaveDelayDescription, "1000", []string{"100", "250", "500", "750", "1000", "1500", "2000", "3000", "5000", "10000"}},

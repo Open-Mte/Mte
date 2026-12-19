@@ -82,7 +82,8 @@ func TestExplorerPaletteCommands(t *testing.T) {
 	// Select the directory without changing the active editor.
 	click(t, tt, "src")
 	run("删除")
-	if !a.files.confirm.Peek() || !tt.HasText("确定要删除“src”吗？") || !tt.HasText("1 个文件尚未保存") {
+	if !a.files.confirm.Peek() || !tt.HasExactText("你正在删除文件夹 src，但其中 1 个文件中有未保存的更改。是否要继续?") ||
+		!tt.HasExactText("如果不保存，你的更改将丢失。") {
 		t.Fatal(tt.Texts())
 	}
 	click(t, tt, "取消")

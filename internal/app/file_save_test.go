@@ -178,7 +178,7 @@ func TestSaveMultipleDraftsCancelClose(t *testing.T) {
 	if len(a.pending) != 2 {
 		t.Fatal("both edited drafts require confirmation")
 	}
-	click(t, tt, loc.Save())
+	click(t, tt, loc.SaveAll())
 	until(t, tt, func() bool { return len(canceled) != 0 && !second.saving.Peek() })
 	if len(a.tabs.Peek()) != 3 || a.current() != keep || first.modified() || !second.modified() || !second.isUntitled() {
 		t.Fatal("cancel should leave every tab open and preserve the remaining edits")

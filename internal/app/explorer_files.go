@@ -2,6 +2,7 @@ package app
 
 import (
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/egoist/mygo"
@@ -62,40 +63,79 @@ func (t *treeActions) paste(target workspace.Entry) {
 }
 
 func (t *treeActions) askDelete(e workspace.Entry) {
+	if t.app.pref(confirmDelete) == "false" && ui.Untrack(func() int { return t.unsavedIn(e) }) == 0 {
+		t.moveToTrash(e)
+		return
+	}
 	t.deleting = e
 	t.app.files.confirm.Set(true)
+}
+
+// Unsaved changes require their own warning even when the regular
+// Move to Trash confirmation is turned off.
+func (t *treeActions) unsavedIn(e workspace.Entry) int {
+	src := filepath.Join(t.root, e.Path)
+	n := 0
+	for _, d := range t.app.tabs.Get() {
+		if pathInside(d.path, src) && d.dirty() {
+			n++
+		}
+	}
+	return n
+}
+
+func (t *treeActions) moveToTrash(e workspace.Entry) {
+	trash := t.app.files.trash
+	t.change(e, true, func() (string, error) {
+		if err := workspace.CheckEntry(t.root, e); err != nil {
+			return "", err
+		}
+		return "", trash(filepath.Join(t.root, e.Path))
+	})
+}
+
+func trashRecoveryDetail(count int) string {
+	if runtime.GOOS == "windows" {
+		return loc.FilesRecoverableBin(count)
+	}
+	return loc.FilesRecoverable(count)
 }
 
 func (t *treeActions) deleteConfirmation() {
 	a := t.app
 	ui.OnCleanup(func() { a.files.confirm.Set(false) })
-	ui.AlertDialog(a.files.confirm, func() string {
-		return loc.FilesConfirmDelete(filepath.Base(t.deleting.Path))
-	}, func() string {
-		trash := trashName()
-		msg := loc.FilesRecoverable(trash)
-		if t.deleting.Dir {
-			msg = loc.FilesDeleteFolder(trash)
+	confirmDialog(a.files.confirm, func(bool) confirmation {
+		e := t.deleting
+		name := filepath.Base(e.Path)
+		skip := ui.NewSignal(false)
+		return confirmation{
+			body: func() confirmBody {
+				if n := t.unsavedIn(e); n > 0 {
+					message := loc.FilesDeleteDirty(name)
+					if e.Dir {
+						message = loc.FilesDeleteDirtyFolder(name, n)
+					}
+					return confirmBody{message: message, detail: loc.FilesUnsavedLoss(), warning: true}
+				}
+				message := loc.FilesConfirmDelete(name)
+				if e.Dir {
+					message = loc.FilesDeleteFolder(name)
+				}
+				return confirmBody{message: message, detail: trashRecoveryDetail(1), dontAsk: skip}
+			},
+			action: loc.FilesMoveToTrash(trashName()),
+			accept: func() {
+				if skip.Peek() && ui.Untrack(func() int { return t.unsavedIn(e) }) == 0 {
+					scope := userScope
+					if a.prefs.layers[workspaceScope].Peek()[confirmDelete] != "" {
+						scope = workspaceScope
+					}
+					a.changePreference(scope, confirmDelete, "false")
+				}
+				t.moveToTrash(e)
+			},
 		}
-		n := 0
-		for _, d := range a.tabs.Get() {
-			if pathInside(d.path, filepath.Join(t.root, t.deleting.Path)) && d.dirty() {
-				n++
-			}
-		}
-		if n > 0 {
-			msg = loc.FilesDeleteDirty(msg, n)
-		}
-		return msg
-	}, ui.AlertButton{Label: loc.Cancel()}, ui.AlertButton{Label: loc.FilesMoveToTrash(trashName()), Destructive: true, OnClick: func() {
-		e, trash := t.deleting, a.files.trash
-		t.change(e, true, func() (string, error) {
-			if err := workspace.CheckEntry(t.root, e); err != nil {
-				return "", err
-			}
-			return "", trash(filepath.Join(t.root, e.Path))
-		})
-	}})
+	})
 }
 
 type fileRevision struct {

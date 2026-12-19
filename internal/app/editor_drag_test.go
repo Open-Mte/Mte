@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+
+	"mte/internal/loc"
 )
 
 func dragBounds(t *testing.T, tt *ui.Tester, role ui.AccessRole, d *document) ui.Rect {
@@ -203,7 +205,7 @@ func TestDragRenderedPreview(t *testing.T) {
 	if len(a.pending) != 2 {
 		t.Fatal("workspace switch did not check both groups")
 	}
-	click(t, tt, "保存")
+	click(t, tt, loc.SaveAll())
 	until(t, tt, func() bool { return a.root.Peek() == next })
 	checkBytes(t, note, "draft note")
 	checkBytes(t, guide, "# Changes\n\n# Guide")

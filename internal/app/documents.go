@@ -5,6 +5,7 @@ import (
 	"errors"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
@@ -461,11 +462,6 @@ func (a *app) guardMany(targets []*document, proceed func()) {
 	a.pending = dirty
 	a.pendingGuard = targets
 	a.proceed = proceed
-	if len(dirty) == 1 {
-		a.question.Set(loc.FilesUnsavedOne(dirty[0].title()))
-	} else {
-		a.question.Set(loc.FilesUnsavedMany(len(dirty)))
-	}
 	a.confirm.Set(true)
 }
 
@@ -477,13 +473,35 @@ func (a *app) confirmation() {
 			a.proceed = nil
 		}
 	})
-	ui.AlertDialog(a.confirm, loc.FilesSaveChanges(), a.question,
-		ui.AlertButton{Label: loc.FilesDontSave(), Destructive: true, OnClick: func() { a.proceed() }},
-		ui.AlertButton{Label: loc.Cancel()},
-		ui.AlertButton{Label: loc.Save(), OnClick: func() {
-			targets, proceed := a.pendingGuard, a.proceed
-			a.saveDocuments(a.pending, func() { a.guardMany(targets, proceed) })
-		}})
+	confirmDialog(a.confirm, func(bool) confirmation {
+		targets, pending, proceed := a.pendingGuard, a.pending, a.proceed
+		action := loc.Save()
+		if len(pending) > 1 {
+			action = loc.SaveAll()
+		}
+		return confirmation{
+			body: func() confirmBody {
+				text := confirmBody{detail: loc.FilesUnsavedLoss(), warning: true}
+				if len(pending) == 1 {
+					text.message = loc.FilesUnsavedOne(pending[0].title())
+					return text
+				}
+				text.message = loc.FilesUnsavedMany(len(pending))
+				const limit = 10
+				var names []string
+				for _, d := range pending[:min(limit, len(pending))] {
+					names = append(names, d.title())
+				}
+				if len(pending) > limit {
+					names = append(names, loc.FilesMoreUnsaved(len(pending)-limit))
+				}
+				text.detail = strings.Join(names, "\n") + "\n\n" + text.detail
+				return text
+			},
+			action: action, discard: proceed,
+			accept: func() { a.saveDocuments(pending, func() { a.guardMany(targets, proceed) }) },
+		}
+	})
 }
 
 // Copy the starting position but never the editor's internal UI references

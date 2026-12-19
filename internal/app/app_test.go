@@ -352,7 +352,7 @@ func TestPreviewPinAndSaveAll(t *testing.T) {
 		t.Fatal("edit should pin preview")
 	}
 	tt.DropFiles(ui.Point{X: 500, Y: 300}, next)
-	click(t, tt, "保存")
+	click(t, tt, loc.SaveAll())
 	until(t, tt, func() bool { return a.root.Peek() == next })
 	for _, path := range []string{"b.txt", "c.txt"} {
 		data, err := os.ReadFile(filepath.Join(root, path))

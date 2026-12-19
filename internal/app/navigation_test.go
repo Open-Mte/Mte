@@ -182,13 +182,17 @@ func TestBulkCloseGuardAndSharedViews(t *testing.T) {
 	if !a.confirm.Peek() || len(a.pending) != 2 || len(a.tabs.Peek()) != 3 {
 		t.Fatal("expected single confirmation for exactly two unsaved documents")
 	}
+	if !tt.HasExactText("是否要保存对下列 2 个文件的更改?") ||
+		!tt.HasExactText("first.txt\nsecond.txt\n\n如果不保存，你的更改将丢失。") {
+		t.Fatalf("expected the two closing files and the unsaved changes warning: %q", tt.Texts())
+	}
 	click(t, tt, loc.Cancel())
 	if !slices.Equal(a.tabs.Peek(), []*document{first, second, last}) {
 		t.Fatal("cancel closed a tab")
 	}
 	c.Post(func() { a.closeOthers(last) })
 	tt.Frame()
-	click(t, tt, loc.Save())
+	click(t, tt, loc.SaveAll())
 	until(t, tt, func() bool { return len(a.tabs.Peek()) == 1 })
 	checkBytes(t, first, "one text")
 	checkBytes(t, second, "two text")

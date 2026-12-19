@@ -8,6 +8,9 @@ import (
 
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
+
+	"mte/internal/loc"
+	"mte/internal/settings"
 )
 
 func explorerMenu(t *testing.T, tt *ui.Tester, target string) []string {
@@ -290,15 +293,19 @@ func TestExplorerTrash(t *testing.T) {
 	a.files.trash = func(path string) error { return os.Rename(path, filepath.Join(trash, filepath.Base(path))) }
 	explorerMenu(t, tt, "src")
 	chooseExplorerItem(t, tt, "删除")
-	if !tt.HasText("1 个文件尚未保存") {
+	if !tt.HasExactText("你正在删除文件夹 src，但其中 1 个文件中有未保存的更改。是否要继续?") ||
+		!tt.HasExactText("如果不保存，你的更改将丢失。") || !tt.Focused("移动到"+trashName()) || tt.HasExactText("不再询问") {
 		t.Fatalf("missing warning: %q", tt.Texts())
 	}
-	click(t, tt, "取消")
-	if len(a.tabs.Peek()) != 2 || a.files.busy {
+	tt.Key(0, ui.KeyEscape)
+	if a.files.confirm.Peek() || len(a.tabs.Peek()) != 2 || a.files.busy || a.current().edit.Buffer.String() != "dirty file" {
 		t.Fatal("cancel removed tab or started delete")
 	}
 	tt.Key(0, ui.KeyDelete)
-	click(t, tt, "移到"+trashName())
+	if !tt.Focused(loc.FilesMoveToTrash(trashName())) {
+		t.Fatal("Delete did not focus the move to trash button")
+	}
+	tt.Key(0, ui.KeyEnter)
 	until(t, tt, func() bool { return len(a.tabs.Peek()) == 1 && !a.expanded.PeekHas("src") })
 	if data, err := os.ReadFile(filepath.Join(trash, "src", "f")); err != nil || string(data) != "file" {
 		t.Fatalf("trash: %q, %v", data, err)
@@ -306,6 +313,73 @@ func TestExplorerTrash(t *testing.T) {
 	if a.current().title() != "src-other" || !a.current().modified() {
 		t.Fatal("unrelated tab affected")
 	}
+}
+
+func TestExplorerTrashConfirmationPreference(t *testing.T) {
+	root, trash := t.TempDir(), t.TempDir()
+	store := settings.Store{Dir: t.TempDir()}
+	for _, name := range []string{"first.txt", "second.txt", "dirty.txt"} {
+		write(t, root, name, name)
+	}
+	a, tt, _ := preferenceApp(t, root, store)
+	a.files.trash = func(path string) error { return os.Rename(path, filepath.Join(trash, filepath.Base(path))) }
+	remove := func(name string) {
+		t.Helper()
+		until(t, tt, func() bool { return tt.HasExactText(name) })
+		explorerMenu(t, tt, name)
+		chooseExplorerItem(t, tt, "删除")
+	}
+	action := loc.FilesMoveToTrash(trashName())
+	checkSkip := func() {
+		t.Helper()
+		remove("first.txt")
+		if !tt.Focused(action) || !tt.HasExactText("不再询问") || tt.Checked("不再询问") {
+			t.Fatalf("expected a focused delete action and an unchecked option: %q", tt.Texts())
+		}
+		click(t, tt, "不再询问")
+		if !tt.Checked("不再询问") {
+			t.Fatal("could not check the delete confirmation option")
+		}
+	}
+	checkSkip()
+	tt.Key(0, ui.KeyEscape)
+	a.prefs.wait()
+	if saved, err := store.Load(""); err != nil || saved[confirmDelete] != "" || a.pref(confirmDelete) != "true" {
+		t.Fatalf("cancel changed the delete preference: %v, %v", saved, err)
+	}
+	if data, err := os.ReadFile(filepath.Join(root, "first.txt")); err != nil || string(data) != "first.txt" || a.files.busy || a.files.confirm.Peek() {
+		t.Fatalf("cancel did not keep the file: %q, %v", data, err)
+	}
+
+	checkSkip()
+	click(t, tt, action)
+	until(t, tt, func() bool { return !a.files.busy && !tt.HasExactText("first.txt") })
+	a.prefs.wait()
+	if saved, err := store.Load(""); err != nil || saved[confirmDelete] != "false" || a.pref(confirmDelete) != "false" {
+		t.Fatalf("confirmation did not persist the delete preference: %v, %v", saved, err)
+	}
+	remove("second.txt")
+	if a.files.confirm.Peek() {
+		t.Fatal("a clean file still prompted after opting out")
+	}
+	until(t, tt, func() bool { return !a.files.busy && !tt.HasExactText("second.txt") })
+	for _, name := range []string{"first.txt", "second.txt"} {
+		if data, err := os.ReadFile(filepath.Join(trash, name)); err != nil || string(data) != name {
+			t.Fatalf("trash %s: %q, %v", name, data, err)
+		}
+	}
+
+	doc := openPreferenceFile(t, a, tt, "dirty.txt")
+	tt.Type("draft ")
+	remove("dirty.txt")
+	if !a.files.confirm.Peek() || !tt.Focused(action) || tt.HasExactText("不再询问") || !tt.HasExactText("如果不保存，你的更改将丢失。") {
+		t.Fatalf("missing unsaved changes confirmation: %q", tt.Texts())
+	}
+	tt.Key(0, ui.KeyEscape)
+	if a.files.confirm.Peek() || a.files.busy || a.current() != doc || doc.edit.Buffer.String() != "draft dirty.txt" {
+		t.Fatal("cancel lost the unsaved changes")
+	}
+	checkBytes(t, doc, "dirty.txt")
 }
 
 func TestExplorerPasteboardReplacement(t *testing.T) {
@@ -348,7 +422,10 @@ func TestExplorerFailedOperations(t *testing.T) {
 	a.files.trash = func(string) error { return os.ErrPermission }
 	explorerMenu(t, tt, "a.txt")
 	chooseExplorerItem(t, tt, "删除")
-	click(t, tt, "移到"+trashName())
+	if !tt.HasExactText("你正在删除具有未保存更改的 a.txt。是否要继续?") || !tt.HasExactText("如果不保存，你的更改将丢失。") {
+		t.Fatalf("missing warning: %q", tt.Texts())
+	}
+	click(t, tt, loc.FilesMoveToTrash(trashName()))
 	until(t, tt, func() bool { return !a.files.busy })
 	if a.current() != doc || !doc.modified() || doc.path != filepath.Join(root, "a.txt") || a.files.moving != "" {
 		t.Fatal("failed operation changed document state")
@@ -374,7 +451,7 @@ func TestExplorerTrashKeepsInterveningEdits(t *testing.T) {
 	a.files.trash = func(path string) error { <-resume; return os.Rename(path, filepath.Join(trash, "a.txt")) }
 	explorerMenu(t, tt, "a.txt")
 	chooseExplorerItem(t, tt, "删除")
-	click(t, tt, "移到"+trashName())
+	click(t, tt, loc.FilesMoveToTrash(trashName()))
 	d.edit.Insert("keep ")
 	close(resume)
 	until(t, tt, func() bool { return !a.files.busy })

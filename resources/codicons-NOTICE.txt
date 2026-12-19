@@ -1,0 +1,9 @@
+Microsoft Codicons
+Copyright (c) Microsoft Corporation and contributors
+https://github.com/microsoft/vscode-codicons
+
+The check, close, info and warning symbols used in MTE confirmation dialogs
+were redrawn as SVG primitives on a 24-unit grid from the Codicons designs.
+The original icons are licensed under Creative Commons Attribution 4.0
+International (CC BY 4.0).
+https://creativecommons.org/licenses/by/4.0/

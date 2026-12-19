@@ -1414,6 +1414,18 @@ func (msgs Messages) Close() string {
 	return Catalog.Format(msgs.locale, "close", nil)
 }
 
+// CloseDialog says "关闭对话框"
+// in the language the app shows.
+func CloseDialog() string {
+	return Catalog.Say("closeDialog", nil)
+}
+
+// CloseDialog says "关闭对话框"
+// in the language of msgs.
+func (msgs Messages) CloseDialog() string {
+	return Catalog.Format(msgs.locale, "closeDialog", nil)
+}
+
 // Unsaved says "未保存"
 // in the language the app shows.
 func Unsaved() string {
@@ -2698,61 +2710,121 @@ func (msgs Messages) FilesRename(name string) string {
 	return Catalog.Format(msgs.locale, "filesRename", map[string]any{"name": name})
 }
 
-// FilesConfirmDelete says "确定要删除“{name}”吗？"
+// FilesConfirmDelete says "是否确实要删除“{name}”?"
 // in the language the app shows.
 func FilesConfirmDelete(name string) string {
 	return Catalog.Say("filesConfirmDelete", map[string]any{"name": name})
 }
 
-// FilesConfirmDelete says "确定要删除“{name}”吗？"
+// FilesConfirmDelete says "是否确实要删除“{name}”?"
 // in the language of msgs.
 func (msgs Messages) FilesConfirmDelete(name string) string {
 	return Catalog.Format(msgs.locale, "filesConfirmDelete", map[string]any{"name": name})
 }
 
-// FilesRecoverable says "可从{trash}中恢复。"
+// DoNotAskAgain says "不再询问"
 // in the language the app shows.
-func FilesRecoverable(trash string) string {
-	return Catalog.Say("filesRecoverable", map[string]any{"trash": trash})
+func DoNotAskAgain() string {
+	return Catalog.Say("doNotAskAgain", nil)
 }
 
-// FilesRecoverable says "可从{trash}中恢复。"
+// DoNotAskAgain says "不再询问"
 // in the language of msgs.
-func (msgs Messages) FilesRecoverable(trash string) string {
-	return Catalog.Format(msgs.locale, "filesRecoverable", map[string]any{"trash": trash})
+func (msgs Messages) DoNotAskAgain() string {
+	return Catalog.Format(msgs.locale, "doNotAskAgain", nil)
 }
 
-// FilesDeleteFolder says "文件夹及其所有内容都将移入{trash}。"
+// ConfirmDelete says "确认删除"
 // in the language the app shows.
-func FilesDeleteFolder(trash string) string {
-	return Catalog.Say("filesDeleteFolder", map[string]any{"trash": trash})
+func ConfirmDelete() string {
+	return Catalog.Say("confirmDelete", nil)
 }
 
-// FilesDeleteFolder says "文件夹及其所有内容都将移入{trash}。"
+// ConfirmDelete says "确认删除"
 // in the language of msgs.
-func (msgs Messages) FilesDeleteFolder(trash string) string {
-	return Catalog.Format(msgs.locale, "filesDeleteFolder", map[string]any{"trash": trash})
+func (msgs Messages) ConfirmDelete() string {
+	return Catalog.Format(msgs.locale, "confirmDelete", nil)
 }
 
-// FilesDeleteDirty says "{message}其中 {count, number} 个文件尚未保存，未保存的修改将丢失。"
+// ConfirmDeleteDescription says "控制在删除文件和文件夹时资源管理器是否应要求进行确认。"
 // in the language the app shows.
-func FilesDeleteDirty(message string, count int) string {
-	return Catalog.Say("filesDeleteDirty", map[string]any{"message": message, "count": count})
+func ConfirmDeleteDescription() string {
+	return Catalog.Say("confirmDeleteDescription", nil)
 }
 
-// FilesDeleteDirty says "{message}其中 {count, number} 个文件尚未保存，未保存的修改将丢失。"
+// ConfirmDeleteDescription says "控制在删除文件和文件夹时资源管理器是否应要求进行确认。"
 // in the language of msgs.
-func (msgs Messages) FilesDeleteDirty(message string, count int) string {
-	return Catalog.Format(msgs.locale, "filesDeleteDirty", map[string]any{"message": message, "count": count})
+func (msgs Messages) ConfirmDeleteDescription() string {
+	return Catalog.Format(msgs.locale, "confirmDeleteDescription", nil)
 }
 
-// FilesMoveToTrash says "移到{trash}"
+// FilesRecoverable says "{count, plural, =1 {您可以从回收站还原此文件。} other {您可以从回收站还原这些文件。}}"
+// in the language the app shows.
+func FilesRecoverable(count int) string {
+	return Catalog.Say("filesRecoverable", map[string]any{"count": count})
+}
+
+// FilesRecoverable says "{count, plural, =1 {您可以从回收站还原此文件。} other {您可以从回收站还原这些文件。}}"
+// in the language of msgs.
+func (msgs Messages) FilesRecoverable(count int) string {
+	return Catalog.Format(msgs.locale, "filesRecoverable", map[string]any{"count": count})
+}
+
+// FilesRecoverableBin says "{count, plural, =1 {您可以从回收站还原此文件。} other {您可以从回收站还原这些文件。}}"
+// in the language the app shows.
+func FilesRecoverableBin(count int) string {
+	return Catalog.Say("filesRecoverableBin", map[string]any{"count": count})
+}
+
+// FilesRecoverableBin says "{count, plural, =1 {您可以从回收站还原此文件。} other {您可以从回收站还原这些文件。}}"
+// in the language of msgs.
+func (msgs Messages) FilesRecoverableBin(count int) string {
+	return Catalog.Format(msgs.locale, "filesRecoverableBin", map[string]any{"count": count})
+}
+
+// FilesDeleteFolder says "是否确实要删除“{name}”及其内容?"
+// in the language the app shows.
+func FilesDeleteFolder(name string) string {
+	return Catalog.Say("filesDeleteFolder", map[string]any{"name": name})
+}
+
+// FilesDeleteFolder says "是否确实要删除“{name}”及其内容?"
+// in the language of msgs.
+func (msgs Messages) FilesDeleteFolder(name string) string {
+	return Catalog.Format(msgs.locale, "filesDeleteFolder", map[string]any{"name": name})
+}
+
+// FilesDeleteDirty says "你正在删除具有未保存更改的 {name}。是否要继续?"
+// in the language the app shows.
+func FilesDeleteDirty(name string) string {
+	return Catalog.Say("filesDeleteDirty", map[string]any{"name": name})
+}
+
+// FilesDeleteDirty says "你正在删除具有未保存更改的 {name}。是否要继续?"
+// in the language of msgs.
+func (msgs Messages) FilesDeleteDirty(name string) string {
+	return Catalog.Format(msgs.locale, "filesDeleteDirty", map[string]any{"name": name})
+}
+
+// FilesDeleteDirtyFolder says "你正在删除文件夹 {name}，{count, plural, =1 {但其中 # 个文件中有未保存的更改。} other {…"
+// in the language the app shows.
+func FilesDeleteDirtyFolder(name string, count int) string {
+	return Catalog.Say("filesDeleteDirtyFolder", map[string]any{"name": name, "count": count})
+}
+
+// FilesDeleteDirtyFolder says "你正在删除文件夹 {name}，{count, plural, =1 {但其中 # 个文件中有未保存的更改。} other {…"
+// in the language of msgs.
+func (msgs Messages) FilesDeleteDirtyFolder(name string, count int) string {
+	return Catalog.Format(msgs.locale, "filesDeleteDirtyFolder", map[string]any{"name": name, "count": count})
+}
+
+// FilesMoveToTrash says "移动到{trash}"
 // in the language the app shows.
 func FilesMoveToTrash(trash string) string {
 	return Catalog.Say("filesMoveToTrash", map[string]any{"trash": trash})
 }
 
-// FilesMoveToTrash says "移到{trash}"
+// FilesMoveToTrash says "移动到{trash}"
 // in the language of msgs.
 func (msgs Messages) FilesMoveToTrash(trash string) string {
 	return Catalog.Format(msgs.locale, "filesMoveToTrash", map[string]any{"trash": trash})
@@ -2878,40 +2950,52 @@ func (msgs Messages) FilesChangedDuringSave() string {
 	return Catalog.Format(msgs.locale, "filesChangedDuringSave", nil)
 }
 
-// FilesUnsavedMany says "有 {count, number} 个文件尚未保存。放弃修改后将无法恢复。"
+// FilesUnsavedMany says "是否要保存对下列 {count, number} 个文件的更改?"
 // in the language the app shows.
 func FilesUnsavedMany(count int) string {
 	return Catalog.Say("filesUnsavedMany", map[string]any{"count": count})
 }
 
-// FilesUnsavedMany says "有 {count, number} 个文件尚未保存。放弃修改后将无法恢复。"
+// FilesUnsavedMany says "是否要保存对下列 {count, number} 个文件的更改?"
 // in the language of msgs.
 func (msgs Messages) FilesUnsavedMany(count int) string {
 	return Catalog.Format(msgs.locale, "filesUnsavedMany", map[string]any{"count": count})
 }
 
-// FilesUnsavedOne says "“{name}”尚未保存。放弃修改后将无法恢复。"
+// FilesUnsavedOne says "是否要保存对 {name} 的更改?"
 // in the language the app shows.
 func FilesUnsavedOne(name string) string {
 	return Catalog.Say("filesUnsavedOne", map[string]any{"name": name})
 }
 
-// FilesUnsavedOne says "“{name}”尚未保存。放弃修改后将无法恢复。"
+// FilesUnsavedOne says "是否要保存对 {name} 的更改?"
 // in the language of msgs.
 func (msgs Messages) FilesUnsavedOne(name string) string {
 	return Catalog.Format(msgs.locale, "filesUnsavedOne", map[string]any{"name": name})
 }
 
-// FilesSaveChanges says "保存更改？"
+// FilesUnsavedLoss says "如果不保存，你的更改将丢失。"
 // in the language the app shows.
-func FilesSaveChanges() string {
-	return Catalog.Say("filesSaveChanges", nil)
+func FilesUnsavedLoss() string {
+	return Catalog.Say("filesUnsavedLoss", nil)
 }
 
-// FilesSaveChanges says "保存更改？"
+// FilesUnsavedLoss says "如果不保存，你的更改将丢失。"
 // in the language of msgs.
-func (msgs Messages) FilesSaveChanges() string {
-	return Catalog.Format(msgs.locale, "filesSaveChanges", nil)
+func (msgs Messages) FilesUnsavedLoss() string {
+	return Catalog.Format(msgs.locale, "filesUnsavedLoss", nil)
+}
+
+// FilesMoreUnsaved says "...{count, number} 个其他文件未显示"
+// in the language the app shows.
+func FilesMoreUnsaved(count int) string {
+	return Catalog.Say("filesMoreUnsaved", map[string]any{"count": count})
+}
+
+// FilesMoreUnsaved says "...{count, number} 个其他文件未显示"
+// in the language of msgs.
+func (msgs Messages) FilesMoreUnsaved(count int) string {
+	return Catalog.Format(msgs.locale, "filesMoreUnsaved", map[string]any{"count": count})
 }
 
 // FilesDontSave says "不保存"
@@ -8096,6 +8180,18 @@ func SearchConfirmText(files int, hits int) string {
 // in the language of msgs.
 func (msgs Messages) SearchConfirmText(files int, hits int) string {
 	return Catalog.Format(msgs.locale, "searchConfirmText", map[string]any{"files": files, "hits": hits})
+}
+
+// SearchConfirmWith says "{files, plural, =1 {是否将 # 文件中出现的 {hits, number} 替换为“{value}”?} other {是否将 # …"
+// in the language the app shows.
+func SearchConfirmWith(files int, hits int, value string) string {
+	return Catalog.Say("searchConfirmWith", map[string]any{"files": files, "hits": hits, "value": value})
+}
+
+// SearchConfirmWith says "{files, plural, =1 {是否将 # 文件中出现的 {hits, number} 替换为“{value}”?} other {是否将 # …"
+// in the language of msgs.
+func (msgs Messages) SearchConfirmWith(files int, hits int, value string) string {
+	return Catalog.Format(msgs.locale, "searchConfirmWith", map[string]any{"files": files, "hits": hits, "value": value})
 }
 
 // SearchDetails says "切换搜索详细信息"
