@@ -33,6 +33,8 @@ func workbenchKeySpecs() []keySpec {
 	add(loc.CmdNavigation(), "workbench.quickOpen", loc.QuickFiles(), "quick open", keyOf(ui.Cmd, ui.KeyP))
 	add(loc.Search(), "workbench.find", loc.FindInFiles(), "find in files 全局搜索", keyOf(ui.Cmd|ui.Shift, ui.KeyF))
 	add(loc.Search(), "workbench.replace", loc.KeyReplaceFiles(), "replace in files", keyOf(ui.Cmd|ui.Shift, ui.KeyH))
+	add(loc.Search(), "workbench.nextSearchResult", loc.SearchFocusNextResult(), "focus next search result", keyOf(0, ui.KeyF4))
+	add(loc.Search(), "workbench.previousSearchResult", loc.SearchFocusPreviousResult(), "focus previous search result", keyOf(ui.Shift, ui.KeyF4))
 	add(loc.View(), "workbench.explorer", loc.ShowExplorer(), "show explorer", keyOf(ui.Cmd|ui.Shift, ui.KeyE))
 	add(loc.View(), "workbench.git", loc.CmdShowSource(), "source control git", keyOf(ui.Cmd|ui.Shift, ui.KeyG))
 	add(loc.View(), "workbench.sidebar", loc.ToggleSidebar(), "toggle sidebar", keyOf(ui.Cmd, ui.KeyB))
@@ -51,8 +53,22 @@ func workbenchKeySpecs() []keySpec {
 	return append(list, fileAndNavigationKeys()...)
 }
 
+// A comparison tab owns Close and keeps sidebar navigation available.
+// Commands targeting the hidden source document must wait until it returns.
+func (a *app) canRunWorkbench(id string) bool {
+	if a.searchOptions.preview.Peek() != nil || a.localHistory.Peek() != nil {
+		switch id {
+		case "workbench.close", "workbench.find", "workbench.replace", "workbench.nextSearchResult",
+			"workbench.previousSearchResult", "workbench.explorer", "workbench.git", "workbench.sidebar":
+		default:
+			return false
+		}
+	}
+	return a.workbenchReady(id == "workbench.commands")
+}
+
 func (a *app) runWorkbench(id string) {
-	if !a.canRunMenu(id == "workbench.commands") {
+	if !a.canRunWorkbench(id) {
 		return
 	}
 	switch id {
@@ -67,6 +83,12 @@ func (a *app) runWorkbench(id string) {
 	case "workbench.save":
 		a.saveCurrent()
 	case "workbench.close":
+		if !a.terminalFocused() {
+			if p := a.previewFor(a.tabs.active.Peek()); p != nil {
+				p.close()
+				return
+			}
+		}
 		a.closeFocused()
 	case "workbench.quickOpen":
 		a.quickOpen()
@@ -77,6 +99,10 @@ func (a *app) runWorkbench(id string) {
 	case "workbench.replace":
 		a.searchOptions.replacing.Set(true)
 		a.find(1)
+	case "workbench.nextSearchResult", "workbench.previousSearchResult":
+		if v := a.searchOptions.view; v != nil {
+			v.moveMatch(id == "workbench.previousSearchResult")
+		}
 	case "workbench.explorer":
 		a.showPanel(explorer)
 	case "workbench.git":
@@ -242,7 +268,7 @@ func (a *app) scopedKey(e ui.KeyEvent, actions map[string]func()) bool {
 			}
 		}
 	}
-	if id, ok := k.global[h]; ok && a.canRunMenu(id == "workbench.commands") {
+	if id, ok := k.global[h]; ok && a.canRunWorkbench(id) {
 		if !e.Repeat {
 			a.runWorkbench(id)
 		}
@@ -251,7 +277,7 @@ func (a *app) scopedKey(e ui.KeyEvent, actions map[string]func()) bool {
 	if !prefix.IsZero() {
 		return true
 	}
-	if starts || k.globalPrefixes[stroke] && a.canRunMenu(false) {
+	if starts || k.globalPrefixes[stroke] && a.workbenchReady(false) {
 		if !e.Repeat {
 			a.startChord(stroke)
 		}

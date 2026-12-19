@@ -7,6 +7,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
+
+	"mte/internal/loc"
 )
 
 func waitSearch(t *testing.T, tt *ui.Tester, text string) {
@@ -58,6 +60,7 @@ func TestSidebarSearchGroupsAndKeyboard(t *testing.T) {
 	waitSearch(t, tt, "2 个文件中有 3 个结果")
 	click(t, tt, "全字匹配")
 	waitSearch(t, tt, "1 个文件中有 2 个结果")
+	tt.Key(ui.Cmd, ui.KeyDown)
 	tt.Key(0, ui.KeyDown)
 	tt.Key(0, ui.KeyEnter)
 	until(t, tt, func() bool { return a.current() != nil })
@@ -109,7 +112,7 @@ func TestSidebarSearchFiltersAndModes(t *testing.T) {
 	}
 	tt.Key(ui.Cmd|ui.Shift, ui.KeyF)
 	tt.Key(0, ui.KeyEscape)
-	if a.mode.Peek() != 1 || a.query.Peek() != "" {
+	if a.mode.Peek() != 1 || a.query.Peek() != "src/a" || a.searchOptions.view.results.Peek().pending {
 		t.Fatal(tt.Texts())
 	}
 }
@@ -129,11 +132,12 @@ func TestSidebarSearchReplaceAndUndo(t *testing.T) {
 	tt.Type("blue")
 	click(t, tt, "Replace All")
 	click(t, tt, "Cancel")
-	if len(a.tabs.Peek()) != 0 {
+	if len(a.tabs.Peek()) != 0 || a.searchOptions.confirm.Peek() != nil || a.searchOptions.preview.Peek() != nil {
 		t.Fatal("cancel opened editors")
 	}
 	click(t, tt, "Replace All")
-	click(t, tt, "Replace")
+	waitReplacementReady(t, tt)
+	click(t, tt, loc.CmdReplace())
 	until(t, tt, func() bool { return a.current() != nil && !a.searchOptions.busy.Peek() })
 	d := a.current()
 	if d.edit.Buffer.String() != "blue blue" || !d.modified() {
@@ -170,19 +174,14 @@ func TestSidebarReplaceSelection(t *testing.T) {
 	tt.Type("red")
 	waitSearch(t, tt, "2 个文件中有 3 个结果")
 	click(t, tt, "替换此匹配项")
-	if !tt.HasText("将删除 1 个文件中的 1 处匹配") {
-		t.Fatal(tt.Texts())
-	}
-	click(t, tt, "替换")
 	waitSearch(t, tt, "2 个文件中有 2 个结果")
 	d := a.current()
-	if d == nil || d.title() != "a.txt" || d.edit.Buffer.String() != " red" {
+	if a.searchOptions.confirm.Peek() != nil || d == nil || d.title() != "a.txt" || d.edit.Buffer.String() != " red" {
 		t.Fatal(tt.Texts())
 	}
 	click(t, tt, "替换文件中的所有匹配项")
-	click(t, tt, "替换")
 	waitSearch(t, tt, "1 个文件中有 1 个结果")
-	if d.edit.Buffer.String() != " " || len(a.tabs.Peek()) != 1 || !tt.HasExactText("b.txt") {
+	if a.searchOptions.confirm.Peek() != nil || d.edit.Buffer.String() != " " || len(a.tabs.Peek()) != 1 || !tt.HasExactText("b.txt") {
 		t.Fatal(tt.Texts())
 	}
 	checkBytes(t, d, "red red")

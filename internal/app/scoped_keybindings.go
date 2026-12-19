@@ -38,6 +38,7 @@ func scopedKeySpecs() []keySpec {
 	tree("explorer.copyRelativePath", loc.CopyRelativePath(), "copy relative path", relative...)
 	tree("explorer.copyPath", loc.CopyPath(), "copy absolute path", keyOf(ui.Alt|ui.Shift, ui.KeyC))
 	tree("explorer.reveal", revealLabel(), "reveal in file manager", keyOf(ui.Alt|ui.Shift, ui.KeyR))
+	tree("explorer.findInFolder", loc.SearchInFolder(), "find search in folder", keyOf(ui.Alt|ui.Shift, ui.KeyF))
 	tree("explorer.rename", loc.RenameMenu(), "rename file", keyOf(0, ui.KeyF2))
 	tree("explorer.delete", loc.Delete(), "delete file", keyOf(0, ui.KeyDelete), keyOf(0, ui.KeyBackspace), keyOf(ui.Cmd, ui.KeyBackspace))
 
@@ -57,9 +58,24 @@ func scopedKeySpecs() []keySpec {
 	}
 
 	add(loc.Search(), loc.KeySearch(), "search.details", loc.SearchDetails(), "toggle search details", keyOf(ui.Cmd|ui.Shift, ui.KeyJ))
-	add(loc.Search(), loc.KeySearch(), "search.previous", loc.SearchHistoryPrevious(), "search history previous", keyOf(ui.Alt, ui.KeyUp))
-	add(loc.Search(), loc.KeySearch(), "search.next", loc.SearchHistoryNext(), "search history next", keyOf(ui.Alt, ui.KeyDown))
+	add(loc.Search(), loc.KeySearchInput(), "search.previous", loc.SearchHistoryPrevious(), "search history previous", keyOf(0, ui.KeyUp), keyOf(ui.Alt, ui.KeyUp))
+	add(loc.Search(), loc.KeySearchInput(), "search.next", loc.SearchHistoryNext(), "search history next", keyOf(0, ui.KeyDown), keyOf(ui.Alt, ui.KeyDown))
+	add(loc.Search(), loc.KeySearchInput(), "search.nextInput", loc.SearchFocusNext(), "focus next input", keyOf(ui.Cmd, ui.KeyDown))
+	add(loc.Search(), loc.CmdReplace(), "search.closeReplace", loc.SearchCloseReplace(), "close replace widget", keyOf(0, ui.KeyEscape))
+	add(loc.Search(), loc.KeySearch(), "search.previousInput", loc.SearchFocusPrevious(), "focus previous input", keyOf(ui.Cmd, ui.KeyUp))
+	add(loc.Search(), loc.KeySearch(), "search.matchCase", loc.SearchMatchCase(), "match case", keyOf(option, ui.KeyC))
+	add(loc.Search(), loc.KeySearch(), "search.wholeWord", loc.SearchWholeWord(), "whole word", keyOf(option, ui.KeyW))
+	add(loc.Search(), loc.KeySearch(), "search.regex", loc.SearchRegex(), "use regular expression", keyOf(option, ui.KeyR))
 	add(loc.Search(), loc.KeySearch(), "search.preserveCase", loc.SearchPreserveCase(), "preserve case", keyOf(option, ui.KeyP))
+	add(loc.Search(), loc.KeySearch(), "search.replaceAll", loc.SearchReplaceAll(), "replace all", keyOf(ui.Cmd|ui.Alt, ui.KeyEnter))
+	add(loc.Search(), loc.KeySearchResult(), "search.replaceSelected", loc.SearchReplaceSelected(), "replace selected", keyOf(ui.Cmd|ui.Shift, ui.Key1))
+	add(loc.Search(), loc.KeySearchResult(), "search.replaceFile", loc.SearchReplaceFile(), "replace all in file", keyOf(ui.Cmd|ui.Shift, ui.KeyEnter))
+	open := []hotkey{keyOf(0, ui.KeyEnter)}
+	if ui.Cmd == ui.Super {
+		open = append(open, keyOf(ui.Cmd, ui.KeyDown))
+	}
+	add(loc.Search(), loc.KeySearchResult(), "search.open", loc.SearchOpenMatch(), "open match", open...)
+	add(loc.Search(), loc.KeySearchResult(), "search.openSide", loc.SearchOpenSide(), "open match to side", keyOf(ui.Ctrl, ui.KeyEnter))
 	add("Git", loc.KeyGit(), "git.commit", loc.GitCommit(), "commit", keyOf(ui.Cmd, ui.KeyEnter))
 	return specs
 }

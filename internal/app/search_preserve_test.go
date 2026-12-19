@@ -45,7 +45,9 @@ func TestSidebarPreserveCaseReplaceAll(t *testing.T) {
 			}
 			click(t, tt, tc.toggle)
 			click(t, tt, loc.SearchReplaceAll())
-			if !tt.HasExactText(loc.SearchConfirmText(2, 5)) || d.edit.Buffer.String() != "CAT\n"+first || len(a.tabs.Peek()) != 1 {
+			waitReplacementReady(t, tt)
+			if a.searchOptions.confirm.Peek() == nil || a.searchOptions.preview.Peek() != nil || !tt.HasText(loc.SearchConfirmWith(2, 5, "dog")) ||
+				d.edit.Buffer.String() != "CAT\n"+first || len(a.tabs.Peek()) != 1 {
 				t.Fatal("replacement changed documents before confirmation", tt.Texts())
 			}
 			click(t, tt, loc.CmdReplace())

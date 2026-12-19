@@ -8098,30 +8098,6 @@ func (msgs Messages) SearchReplaceOne() string {
 	return Catalog.Format(msgs.locale, "searchReplaceOne", nil)
 }
 
-// SearchConfirmTitle says "确认替换？"
-// in the language the app shows.
-func SearchConfirmTitle() string {
-	return Catalog.Say("searchConfirmTitle", nil)
-}
-
-// SearchConfirmTitle says "确认替换？"
-// in the language of msgs.
-func (msgs Messages) SearchConfirmTitle() string {
-	return Catalog.Format(msgs.locale, "searchConfirmTitle", nil)
-}
-
-// SearchConfirmText says "将在 {files, number} 个文件中替换 {hits, number} …"
-// in the language the app shows.
-func SearchConfirmText(files int, hits int) string {
-	return Catalog.Say("searchConfirmText", map[string]any{"files": files, "hits": hits})
-}
-
-// SearchConfirmText says "将在 {files, number} 个文件中替换 {hits, number} …"
-// in the language of msgs.
-func (msgs Messages) SearchConfirmText(files int, hits int) string {
-	return Catalog.Format(msgs.locale, "searchConfirmText", map[string]any{"files": files, "hits": hits})
-}
-
 // SearchConfirmWith says "{files, plural, =1 {是否将 # 文件中出现的 {hits, number} 替换为“{value}”?} other {是否将 # …"
 // in the language the app shows.
 func SearchConfirmWith(files int, hits int, value string) string {
@@ -8314,13 +8290,13 @@ func (msgs Messages) SearchPathsMode() string {
 	return Catalog.Format(msgs.locale, "searchPathsMode", nil)
 }
 
-// SearchConfirmDelete says "替换文本为空，将删除 {files, number} 个文件中的 {hits, number} …"
+// SearchConfirmDelete says "{files, plural, =1 {是否替换 # 文件中的 {hits, number} 个匹配项？} other {是否替换 # …"
 // in the language the app shows.
 func SearchConfirmDelete(files int, hits int) string {
 	return Catalog.Say("searchConfirmDelete", map[string]any{"files": files, "hits": hits})
 }
 
-// SearchConfirmDelete says "替换文本为空，将删除 {files, number} 个文件中的 {hits, number} …"
+// SearchConfirmDelete says "{files, plural, =1 {是否替换 # 文件中的 {hits, number} 个匹配项？} other {是否替换 # …"
 // in the language of msgs.
 func (msgs Messages) SearchConfirmDelete(files int, hits int) string {
 	return Catalog.Format(msgs.locale, "searchConfirmDelete", map[string]any{"files": files, "hits": hits})
@@ -9010,13 +8986,13 @@ func (msgs Messages) SearchHistoryNext() string {
 	return Catalog.Format(msgs.locale, "searchHistoryNext", nil)
 }
 
-// SearchPreview says "替换差异预览"
+// SearchPreview says "替换预览"
 // in the language the app shows.
 func SearchPreview() string {
 	return Catalog.Say("searchPreview", nil)
 }
 
-// SearchPreview says "替换差异预览"
+// SearchPreview says "替换预览"
 // in the language of msgs.
 func (msgs Messages) SearchPreview() string {
 	return Catalog.Format(msgs.locale, "searchPreview", nil)
@@ -9046,40 +9022,16 @@ func (msgs Messages) SearchPreviewUnchanged() string {
 	return Catalog.Format(msgs.locale, "searchPreviewUnchanged", nil)
 }
 
-// SearchPreviewPrevious says "上一个文件"
+// SearchPreviewNoChanges says "替换前后内容相同，无需替换。"
 // in the language the app shows.
-func SearchPreviewPrevious() string {
-	return Catalog.Say("searchPreviewPrevious", nil)
+func SearchPreviewNoChanges() string {
+	return Catalog.Say("searchPreviewNoChanges", nil)
 }
 
-// SearchPreviewPrevious says "上一个文件"
+// SearchPreviewNoChanges says "替换前后内容相同，无需替换。"
 // in the language of msgs.
-func (msgs Messages) SearchPreviewPrevious() string {
-	return Catalog.Format(msgs.locale, "searchPreviewPrevious", nil)
-}
-
-// SearchPreviewNext says "下一个文件"
-// in the language the app shows.
-func SearchPreviewNext() string {
-	return Catalog.Say("searchPreviewNext", nil)
-}
-
-// SearchPreviewNext says "下一个文件"
-// in the language of msgs.
-func (msgs Messages) SearchPreviewNext() string {
-	return Catalog.Format(msgs.locale, "searchPreviewNext", nil)
-}
-
-// SearchPreviewFiles says "选择要预览的文件"
-// in the language the app shows.
-func SearchPreviewFiles() string {
-	return Catalog.Say("searchPreviewFiles", nil)
-}
-
-// SearchPreviewFiles says "选择要预览的文件"
-// in the language of msgs.
-func (msgs Messages) SearchPreviewFiles() string {
-	return Catalog.Format(msgs.locale, "searchPreviewFiles", nil)
+func (msgs Messages) SearchPreviewNoChanges() string {
+	return Catalog.Format(msgs.locale, "searchPreviewNoChanges", nil)
 }
 
 // SearchPreviewMore says "更多操作"
@@ -9694,6 +9646,114 @@ func (msgs Messages) KeyGitStaged() string {
 	return Catalog.Format(msgs.locale, "keyGitStaged", nil)
 }
 
+// SearchFocusNext says "聚焦下一个输入框"
+// in the language the app shows.
+func SearchFocusNext() string {
+	return Catalog.Say("searchFocusNext", nil)
+}
+
+// SearchFocusNext says "聚焦下一个输入框"
+// in the language of msgs.
+func (msgs Messages) SearchFocusNext() string {
+	return Catalog.Format(msgs.locale, "searchFocusNext", nil)
+}
+
+// SearchFocusPrevious says "聚焦上一个输入框"
+// in the language the app shows.
+func SearchFocusPrevious() string {
+	return Catalog.Say("searchFocusPrevious", nil)
+}
+
+// SearchFocusPrevious says "聚焦上一个输入框"
+// in the language of msgs.
+func (msgs Messages) SearchFocusPrevious() string {
+	return Catalog.Format(msgs.locale, "searchFocusPrevious", nil)
+}
+
+// SearchFocusNextResult says "聚焦下一个搜索结果"
+// in the language the app shows.
+func SearchFocusNextResult() string {
+	return Catalog.Say("searchFocusNextResult", nil)
+}
+
+// SearchFocusNextResult says "聚焦下一个搜索结果"
+// in the language of msgs.
+func (msgs Messages) SearchFocusNextResult() string {
+	return Catalog.Format(msgs.locale, "searchFocusNextResult", nil)
+}
+
+// SearchFocusPreviousResult says "聚焦上一个搜索结果"
+// in the language the app shows.
+func SearchFocusPreviousResult() string {
+	return Catalog.Say("searchFocusPreviousResult", nil)
+}
+
+// SearchFocusPreviousResult says "聚焦上一个搜索结果"
+// in the language of msgs.
+func (msgs Messages) SearchFocusPreviousResult() string {
+	return Catalog.Format(msgs.locale, "searchFocusPreviousResult", nil)
+}
+
+// SearchOpenSide says "在侧边打开匹配项"
+// in the language the app shows.
+func SearchOpenSide() string {
+	return Catalog.Say("searchOpenSide", nil)
+}
+
+// SearchOpenSide says "在侧边打开匹配项"
+// in the language of msgs.
+func (msgs Messages) SearchOpenSide() string {
+	return Catalog.Format(msgs.locale, "searchOpenSide", nil)
+}
+
+// SearchOpenMatch says "打开匹配项"
+// in the language the app shows.
+func SearchOpenMatch() string {
+	return Catalog.Say("searchOpenMatch", nil)
+}
+
+// SearchOpenMatch says "打开匹配项"
+// in the language of msgs.
+func (msgs Messages) SearchOpenMatch() string {
+	return Catalog.Format(msgs.locale, "searchOpenMatch", nil)
+}
+
+// SearchReplaceSelected says "替换所选匹配项或文件"
+// in the language the app shows.
+func SearchReplaceSelected() string {
+	return Catalog.Say("searchReplaceSelected", nil)
+}
+
+// SearchReplaceSelected says "替换所选匹配项或文件"
+// in the language of msgs.
+func (msgs Messages) SearchReplaceSelected() string {
+	return Catalog.Format(msgs.locale, "searchReplaceSelected", nil)
+}
+
+// KeySearchInput says "搜索输入框"
+// in the language the app shows.
+func KeySearchInput() string {
+	return Catalog.Say("keySearchInput", nil)
+}
+
+// KeySearchInput says "搜索输入框"
+// in the language of msgs.
+func (msgs Messages) KeySearchInput() string {
+	return Catalog.Format(msgs.locale, "keySearchInput", nil)
+}
+
+// KeySearchResult says "搜索结果列表"
+// in the language the app shows.
+func KeySearchResult() string {
+	return Catalog.Say("keySearchResult", nil)
+}
+
+// KeySearchResult says "搜索结果列表"
+// in the language of msgs.
+func (msgs Messages) KeySearchResult() string {
+	return Catalog.Format(msgs.locale, "keySearchResult", nil)
+}
+
 // MergeOpen says "在合并编辑器中打开"
 // in the language the app shows.
 func MergeOpen() string {
@@ -9836,6 +9896,18 @@ func MergeResolved() string {
 // in the language of msgs.
 func (msgs Messages) MergeResolved() string {
 	return Catalog.Format(msgs.locale, "mergeResolved", nil)
+}
+
+// SearchCloseReplace says "关闭替换输入框"
+// in the language the app shows.
+func SearchCloseReplace() string {
+	return Catalog.Say("searchCloseReplace", nil)
+}
+
+// SearchCloseReplace says "关闭替换输入框"
+// in the language of msgs.
+func (msgs Messages) SearchCloseReplace() string {
+	return Catalog.Format(msgs.locale, "searchCloseReplace", nil)
 }
 
 // MergeByDefault says "在合并编辑器中打开冲突"

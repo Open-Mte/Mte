@@ -16,6 +16,43 @@ var (
 	diffFoldIcon  = glyph(`<path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16"/>`)
 )
 
+// Search and local history share the active editor group without adding
+// a document to the list of files to save or restore in the next session.
+type comparisonEditor interface {
+	tab(width func() float32)
+	editor()
+	actions(compact func() bool)
+	close()
+}
+
+func (a *app) previewFor(g *editorGroup) comparisonEditor {
+	if p := a.searchOptions.preview.Get(); p != nil && p.group == g {
+		return p
+	}
+	return nil
+}
+
+func (a *app) dismissComparison() {
+	a.searchOptions.preview.Set(nil)
+	a.localHistory.Set(nil)
+}
+
+func comparisonTab(title, path string, width func() float32, closeTab, focus func()) {
+	tab := ui.ButtonBase().Role(ui.RoleTab).Label(title).Tooltip(path).Checked(true).
+		Style(fixedRow, s.Height(s.Fill), s.Padding(0, 8, 0, 12), s.Gap(7), s.MaxWidth(width),
+			s.TextColor(bright), s.Background(canvas), s.BorderWidth(0, 1, 0, 0), s.BorderColor(line)).
+		OnClick(focus)
+	tab.Children(func() {
+		ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(2), s.Background(blue))
+		fileMark(path)
+		ui.Text(title).Style(single, s.Italic(true))
+		iconButton(closeIcon, loc.CloseTab(), closeTab).Style(searchToolStyle)
+	})
+	ui.Watch(width, func(_, _ float32) {
+		tab.ScrollIntoView(ui.ScrollIntoViewOptions{NearestContainer: true})
+	})
+}
+
 // The view mode belongs to the window. Automatic layout uses each visible
 // editor's own width, including when groups are resized independently.
 type diffControls struct {
@@ -97,6 +134,10 @@ func (a *app) moveDiff(diff *editor.DiffState, step int) {
 		i++
 	}
 	target := (i + step + n) % n
+	// A pending first layout or later switch must follow the last navigation.
+	if p := a.searchOptions.preview.Peek(); p != nil && p.diff.Peek() == diff {
+		p.line.Set(hunks[target].OldStart + 1)
+	}
 	diff.GoToHunk(target)
 	diff.Focus()
 }

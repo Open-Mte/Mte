@@ -2,6 +2,7 @@ package app
 
 import (
 	"log"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -19,6 +20,8 @@ type searchHistory struct {
 	last    string
 	terms   []string
 	pending chan struct{}
+	// Keep replacement text and path filters in memory only.
+	fields [searchFieldCount][]string
 }
 
 func (h *searchHistory) wait() {
@@ -77,10 +80,33 @@ func (h *searchHistory) sync(store settings.Store, save bool) {
 	}()
 }
 
+// Use an immutable list while browsing. A delayed load of the workspace's
+// older terms cannot change which entry Down returns to.
+type searchCursor struct {
+	values []string
+	index  int
+}
+
+func (c *searchCursor) active(value string) bool {
+	return len(c.values) > 0 && c.values[c.index] == value
+}
+
 func (v *searchView) rememberSearch() {
 	h := &v.controls.history
 	r := v.results.Peek()
-	if h.root == "" || h.root != v.root || v.historyIndex >= 0 || !r.complete || h.last == r.query.text {
+	if h.root == "" || h.root != v.root || !r.complete || r.query.paths {
+		return
+	}
+	for which := replaceInput; which < searchFieldCount; which++ {
+		if which == replaceInput && !v.controls.replacing.Peek() {
+			continue
+		}
+		value := v.value(which).Peek()
+		if value != "" && !v.cursors[which].active(value) {
+			h.fields[which] = recentSearches(append([]string{value}, h.fields[which]...))
+		}
+	}
+	if v.cursors[queryInput].active(r.query.text) || h.last == r.query.text {
 		return
 	}
 	h.last = r.query.text
@@ -91,27 +117,33 @@ func (v *searchView) rememberSearch() {
 	}
 }
 
-func (v *searchView) recallSearch(step int) {
-	terms := v.controls.history.terms
-	if len(terms) == 0 {
-		return
-	}
-	if v.historyIndex < 0 {
+func (v *searchView) recallSearch(which searchInput, step int) {
+	h := &v.controls.history
+	cursor := &v.cursors[which]
+	value := v.value(which)
+	if !cursor.active(value.Peek()) {
 		if step < 0 {
 			return
 		}
-		v.historyDraft = v.a.query.Peek()
-		if v.historyDraft == terms[0] {
-			v.historyIndex = 0
+		terms := h.fields[which]
+		if which == queryInput {
+			terms = h.terms
 		}
+		draft := value.Peek()
+		if len(terms) > 0 && terms[0] == draft {
+			terms = terms[1:]
+		}
+		if len(terms) == 0 {
+			return
+		}
+		*cursor = searchCursor{values: append([]string{draft}, terms...)}
 	}
-	v.historyIndex = min(len(terms)-1, max(-1, v.historyIndex+step))
-	query := v.historyDraft
-	if v.historyIndex >= 0 {
-		query = terms[v.historyIndex]
+	cursor.index = min(len(cursor.values)-1, max(0, cursor.index+step))
+	value.Set(cursor.values[cursor.index])
+	v.inputs[which].SetTextSelection(0, math.MaxInt)
+	if cursor.index == 0 {
+		*cursor = searchCursor{}
 	}
-	v.a.query.Set(query)
-	v.a.focusSearch()
 }
 
 var searchHistoryIcon = glyph(`<path d="M3 12a9 9 0 1 1 3 6.7M3 5v7h7m2-5v5l4 2"/>`)
@@ -126,7 +158,8 @@ func (v *searchView) historyButton() {
 		}
 		if h.root != root {
 			h.root, h.last, h.terms = root, "", nil
-			v.historyIndex = -1
+			h.fields = [searchFieldCount][]string{}
+			v.cursors = [searchFieldCount]searchCursor{}
 			h.sync(v.a.prefs.store, false)
 		}
 	})
@@ -134,10 +167,19 @@ func (v *searchView) historyButton() {
 		c := ui.Current()
 		// Searching is deliberately faster than saving history. Don't
 		// record each prefix while the user is still typing a term.
-		ui.Watch(v.results.Get, func(r, _ *searchResults) {
-			if i := v.historyIndex; i >= 0 && (i >= len(h.terms) || h.terms[i] != r.query.text) {
-				v.historyIndex = -1
-			}
+		for which := range v.cursors {
+			ui.Watch(v.value(searchInput(which)).Get, func(value, _ string) {
+				if cursor := &v.cursors[which]; !cursor.active(value) {
+					*cursor = searchCursor{}
+				}
+			})
+		}
+		type inputs struct {
+			results *searchResults
+			replace string
+		}
+		ui.Watch(func() inputs { return inputs{v.results.Get(), v.controls.replace.Get()} }, func(next, _ inputs) {
+			r := next.results
 			if r.query.text == "" {
 				h.last = ""
 			} else if r.complete {
@@ -152,7 +194,7 @@ func (v *searchView) historyButton() {
 			}
 			for _, query := range h.terms {
 				m.Item(query).OnClick(func() {
-					v.historyIndex = -1
+					v.cursors = [searchFieldCount]searchCursor{}
 					v.a.query.Set(query)
 					v.a.focusSearch()
 				})
@@ -160,7 +202,8 @@ func (v *searchView) historyButton() {
 			m.Separator()
 			m.Item(loc.SearchHistoryClear()).OnClick(func() {
 				h.terms = nil
-				v.historyIndex = -1
+				h.fields = [searchFieldCount][]string{}
+				v.cursors = [searchFieldCount]searchCursor{}
 				h.sync(v.a.prefs.store, true)
 			})
 		}).Children(func() { icon(searchHistoryIcon, 16) })

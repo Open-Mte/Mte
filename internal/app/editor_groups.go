@@ -258,16 +258,7 @@ func (a *app) transferTab(d *document, target *editorGroup, side editorDrop, bef
 		if !duplicate && source == target && len(target.tabs.Peek()) == 1 {
 			return
 		}
-		added := newEditorGroup(nil)
-		split := &editorLayout{
-			first: &editorLayout{group: target}, second: &editorLayout{group: added},
-			stacked: side == dropTop || side == dropBottom, percent: ui.NewSignal[float32](50),
-		}
-		if side == dropLeft || side == dropTop {
-			split.first, split.second = split.second, split.first
-		}
-		a.tabs.layout.Set(root.replace(target, split))
-		target, before = added, 0
+		target, before = a.addEditorGroup(target, side), 0
 	}
 	a.stopLoad()
 	d.preview.Set(false)
@@ -306,4 +297,17 @@ func (a *app) transferTab(d *document, target *editorGroup, side editorDrop, bef
 	if visible {
 		target.focus()
 	}
+}
+
+func (a *app) addEditorGroup(target *editorGroup, side editorDrop) *editorGroup {
+	added := newEditorGroup(nil)
+	split := &editorLayout{
+		first: &editorLayout{group: target}, second: &editorLayout{group: added},
+		stacked: side == dropTop || side == dropBottom, percent: ui.NewSignal[float32](50),
+	}
+	if side == dropLeft || side == dropTop {
+		split.first, split.second = split.second, split.first
+	}
+	a.tabs.layout.Set(a.tabs.layout.Peek().replace(target, split))
+	return added
 }

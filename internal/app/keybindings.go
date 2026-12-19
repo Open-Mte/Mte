@@ -206,6 +206,11 @@ func (a *app) keyRows() []keyRow {
 func sameKeyScope(left, right string) bool {
 	x, _, _ := strings.Cut(left, ".")
 	y, _, _ := strings.Cut(right, ".")
+	if x == "search" && y == "search" {
+		// Input-only and tree-only commands can share a stroke (Cmd+Down
+		// on macOS). Search toggles apply in either context.
+		return searchKeyScope(left)&searchKeyScope(right) != 0
+	}
 	if isGitLineKey(left) && y == "editor" || isGitLineKey(right) && x == "editor" {
 		return true
 	}

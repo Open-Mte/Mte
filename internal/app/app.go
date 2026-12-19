@@ -215,8 +215,11 @@ func (a *app) reloadContents() {
 }
 
 func (a *app) canRunMenu(allowQuickOpen bool) bool {
-	return !a.sessionBusy() && !a.disk.dialogOpen() && !a.keys.open.Peek() && !a.confirm.Peek() && !a.files.confirm.Peek() && !a.scm.dialogOpen() &&
-		a.localHistory.Peek() == nil && a.searchOptions.preview.Peek() == nil &&
+	return a.searchOptions.preview.Peek() == nil && a.localHistory.Peek() == nil && a.workbenchReady(allowQuickOpen)
+}
+
+func (a *app) workbenchReady(allowQuickOpen bool) bool {
+	return a.searchOptions.confirm.Peek() == nil && !a.sessionBusy() && !a.disk.dialogOpen() && !a.keys.open.Peek() && !a.confirm.Peek() && !a.files.confirm.Peek() && !a.scm.dialogOpen() &&
 		a.picker.Peek() == nil && !a.prefs.open.Peek() && (allowQuickOpen || !a.quick.open.Peek())
 }
 

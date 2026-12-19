@@ -114,6 +114,7 @@ func TestSearchInSelectedFolder(t *testing.T) {
 	if !tt.HasExactText("a.txt") || tt.HasExactText("b.txt") || tt.HasExactText("c.txt") {
 		t.Fatal("folder name was interpreted as a glob", tt.Texts())
 	}
+	tt.Key(ui.Cmd, ui.KeyDown)
 	tt.Key(0, ui.KeyEnter)
 	until(t, tt, func() bool { return a.current() != nil })
 	if a.current().path != filepath.Join(root, dir, "a.txt") {
@@ -137,41 +138,35 @@ func TestSearchPreviewRegexAndDraft(t *testing.T) {
 	waitSearch(t, tt, loc.SearchCount(2, 3))
 	click(t, tt, loc.CmdReplace())
 	tt.Type("y-$1")
-	click(t, tt, loc.SearchReplaceAll())
-	p := a.searchOptions.preview.Peek()
-	if p == nil || !tt.HasExactText(loc.SearchPreview()) || a.canRunMenu(false) {
-		t.Fatal("missing preview", tt.Texts())
-	}
-	checkPreview := func(path, old, after string) {
+	checkPreview := func(row, path, old, after string) {
 		t.Helper()
-		until(t, tt, func() bool { return p.diff.Peek() != nil })
+		click(t, tt, row)
+		p := a.searchOptions.preview.Peek()
+		if _, ok := tt.Find(loc.SearchPreview()); !ok || p == nil || p.path != path || a.searchOptions.confirm.Peek() != nil {
+			t.Fatal("expected the selected file in the preview editor", path, tt.Texts())
+		}
+		until(t, tt, func() bool { return p.diff.Peek() != nil || p.failure.Peek() != "" })
 		diff := p.diff.Peek()
-		if p.files[p.current.Peek()] != path || diff.Editable || diff.Old.String() != old || diff.New.String() != after || len(a.tabs.Peek()) != 1 || d.edit.Buffer.String() != "draft x1 x2\n" {
+		if diff == nil || diff.Old == nil || diff.New == nil {
+			t.Fatal("missing diff", path, p.failure.Peek())
+		}
+		if diff.Editable || diff.Layout != editor.DiffUnified || diff.Old.String() != old || diff.New.String() != after || len(a.tabs.Peek()) != 1 || d.edit.Buffer.String() != "draft x1 x2\n" {
 			t.Fatalf("bad preview %s: %q -> %q", path, diff.Old.String(), diff.New.String())
 		}
 	}
-	checkPreview("a.txt", "draft x1 x2\n", "draft y-1 y-2\n")
-	click(t, tt, loc.GitInline())
-	if p.diff.Peek().Layout != editor.DiffUnified {
-		t.Fatal("layout not changed")
-	}
-	click(t, tt, loc.SearchPreviewNext())
-	checkPreview("b.txt", "x3", "y-3")
-	click(t, tt, loc.SearchPreviewPrevious())
-	checkPreview("a.txt", "draft x1 x2\n", "draft y-1 y-2\n")
+	checkPreview("a.txt:1:7 draft x1 x2", "a.txt", "draft x1 x2\n", "draft y-1 y-2\n")
+	checkPreview("b.txt:1:1 x3", "b.txt", "x3", "y-3")
+	checkPreview("a.txt:1:10 draft x1 x2", "a.txt", "draft x1 x2\n", "draft y-1 y-2\n")
 	tt.Key(0, ui.KeyEscape)
 	if a.searchOptions.preview.Peek() != nil || len(a.tabs.Peek()) != 1 || d.edit.Buffer.String() != "draft x1 x2\n" {
 		t.Fatal("cancel affected editor")
 	}
 	click(t, tt, loc.SearchReplaceOne())
-	p = a.searchOptions.preview.Peek()
-	checkPreview("a.txt", "draft x1 x2\n", "draft y-1 x2\n")
-	click(t, tt, loc.CmdReplace())
 	until(t, tt, func() bool { return !a.searchOptions.busy.Peek() && d.edit.Buffer.String() == "draft y-1 x2\n" })
 	checkBytes(t, d, "x1 x2\r\n")
 }
 
-func TestSearchPreviewRejectsChangedFile(t *testing.T) {
+func TestSearchReplaceAllRejectsChangedFile(t *testing.T) {
 	root := t.TempDir()
 	write(t, root, "a.txt", "red")
 	write(t, root, "b.txt", "red")
@@ -180,10 +175,9 @@ func TestSearchPreviewRejectsChangedFile(t *testing.T) {
 	tt.Type("red")
 	waitSearch(t, tt, loc.SearchCount(2, 2))
 	click(t, tt, loc.SearchReplaceAll())
-	p := a.searchOptions.preview.Peek()
-	until(t, tt, func() bool { return p.diff.Peek() != nil })
-	if p.diff.Peek().New.String() != "" {
-		t.Fatal("expected deletion")
+	waitReplacementReady(t, tt)
+	if a.searchOptions.preview.Peek() != nil || a.canRunMenu(false) || !tt.HasText(loc.SearchConfirmDelete(2, 2)) {
+		t.Fatal("expected confirmation of a two-file deletion", tt.Texts())
 	}
 	write(t, root, "b.txt", "red\nexternal")
 	click(t, tt, loc.CmdReplace())

@@ -33,6 +33,7 @@ type searchBatch struct {
 	message            string
 	pending, truncated bool
 	complete           bool
+	cancel             context.CancelFunc // Only available while the search is pending.
 }
 
 func (q searchQuery) find(ctx context.Context, root string, buffers map[string]func() string) ([]workspace.ContentMatch, bool, error) {
@@ -78,9 +79,12 @@ func watchSearch(a *app, root string, query func() searchQuery, show func(search
 			show(searchBatch{message: loc.QuickEnterText()})
 			return
 		}
-		show(searchBatch{message: loc.QuickSearching(), pending: true})
 		ctx, cancel := context.WithCancel(context.Background())
+		show(searchBatch{message: loc.QuickSearching(), pending: true, cancel: cancel})
 		stop := c.After(120*time.Millisecond, func() {
+			if ctx.Err() != nil {
+				return
+			}
 			// Only immutable snapshots cross the UI thread boundary.
 			buffers := make(map[string]func() string, len(q.versions))
 			for d := range q.versions {

@@ -1,7 +1,6 @@
 package app
 
 import (
-	"maps"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -34,12 +33,15 @@ type searchControls struct {
 	matchCase, wholeWord, regex, openOnly  *ui.Signal[bool]
 	details, replacing, preserveCase, busy *ui.Signal[bool]
 	include, exclude, replace, folder      *ui.Signal[string]
+	view                                   *searchView
 	history                                searchHistory
 	preview                                *ui.Signal[*replacementPreview]
+	confirm                                *ui.Signal[*searchReplacementRequest]
 }
 
 func (a *app) findInFolder(path string) {
 	a.searchOptions.folder.Set(path)
+	a.searchOptions.include.Set("")
 	a.searchOptions.openOnly.Set(false)
 	a.find(1)
 }
@@ -49,7 +51,7 @@ func newSearchControls() searchControls {
 		matchCase: ui.NewSignal(false), wholeWord: ui.NewSignal(false), regex: ui.NewSignal(false), openOnly: ui.NewSignal(false),
 		details: ui.NewSignal(false), replacing: ui.NewSignal(false), preserveCase: ui.NewSignal(false), busy: ui.NewSignal(false),
 		include: ui.NewSignal(""), exclude: ui.NewSignal(""), replace: ui.NewSignal(""), folder: ui.NewSignal(""),
-		preview: ui.NewSignal[*replacementPreview](nil),
+		preview: ui.NewSignal[*replacementPreview](nil), confirm: ui.NewSignal[*searchReplacementRequest](nil),
 	}
 }
 
@@ -57,14 +59,14 @@ type searchView struct {
 	a            *app
 	root         string
 	controls     *searchControls
-	input        *ui.TextInputElement
+	inputs       [searchFieldCount]*ui.TextInputElement
 	results      *ui.Signal[*searchResults]
 	selected     *ui.Signal[workspace.ContentMatch]
 	expanded     *ui.Set[workspace.ContentMatch]
 	tree         *ui.TreeElement[workspace.ContentMatch, workspace.ContentMatch]
 	queued       bool
-	historyIndex int
-	historyDraft string
+	focusDetails bool
+	cursors      [searchFieldCount]searchCursor
 }
 
 func (v *searchView) query() searchQuery {
@@ -78,12 +80,27 @@ func (v *searchView) query() searchQuery {
 }
 
 func (a *app) searchPane(root string) {
-	v := &searchView{a: a, root: root, controls: &a.searchOptions, historyIndex: -1,
+	v := &searchView{a: a, root: root, controls: &a.searchOptions,
 		results: ui.NewSignal(&searchResults{}), selected: ui.NewSignal(workspace.ContentMatch{}), expanded: ui.NewSet[workspace.ContentMatch]()}
+	v.controls.view = v
+	ui.OnCleanup(func() {
+		v.controls.preview.Set(nil)
+		v.controls.confirm.Set(nil)
+		v.controls.view = nil
+	})
+	// The search form remains editable while its preview is open.
+	ui.Watch(func() bool {
+		p := v.controls.preview.Get()
+		return p != nil && (!v.controls.replacing.Get() || v.results.Get() != p.results || a.tabs.active.Get() != p.group)
+	}, func(stale, _ bool) {
+		if stale {
+			v.controls.preview.Set(nil)
+		}
+	})
 	v.header()
 	v.form()
 	v.resultTree()
-	v.replacementDialog()
+	v.replaceAllDialog()
 	watchSearch(a, root, v.query, v.show)
 	a.focusSearch()
 }
@@ -158,30 +175,6 @@ func (v *searchView) form() {
 	a, f := v.a, v.controls
 	content := func() bool { return a.mode.Get() == 1 }
 	replace := func() bool { return content() && f.replacing.Get() }
-	toggleDetails := func() {
-		if a.mode.Peek() == 1 {
-			f.details.Set(!f.details.Peek())
-		}
-	}
-	actions := map[string]func(){
-		"search.details": toggleDetails,
-		"search.preserveCase": func() {
-			if a.mode.Peek() == 1 && f.replacing.Peek() {
-				f.preserveCase.Set(!f.preserveCase.Peek())
-			}
-		},
-	}
-	field := func(text *ui.Signal[string], label string, placeholder func() string) *ui.TextInputElement {
-		in := searchField(text, label, placeholder)
-		keys := actions
-		if text == a.query {
-			keys = maps.Clone(actions)
-			keys["search.previous"] = func() { v.recallSearch(1) }
-			keys["search.next"] = func() { v.recallSearch(-1) }
-		}
-		in.OnKey(func(k ui.KeyEvent) bool { return !in.Composing() && a.scopedKey(k, keys) })
-		return in
-	}
 	ui.Column().Style(s.NoShrink(true), s.Width(s.Fill), s.Padding(2, 12, 0, 2)).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.Stretch)).Children(func() {
 			ui.Show(content, func() {
@@ -195,32 +188,38 @@ func (v *searchView) form() {
 			})
 			ui.Column().Style(flex, s.Width(0), s.Gap(4)).Children(func() {
 				ui.Row().Style(searchFieldStyle).Children(func() {
-					v.input = field(a.query, loc.FilesSearchQuery(), func() string {
+					a.searchInput = v.field(queryInput, loc.FilesSearchQuery(), func() string {
 						if content() {
 							return loc.Search()
 						}
 						return loc.FilesNameOrPath()
-					}).Search().OnSubmit(v.submit).OnTextKey(v.key)
-					a.searchInput = v.input
+					}).Search().OnTextKey(v.key)
 					ui.OnCleanup(func() {
-						if a.searchInput == v.input {
+						if a.searchInput == v.inputs[queryInput] {
 							a.searchInput = nil
 						}
 					})
 					ui.Show(content, func() {
-						searchToggle(loc.SearchMatchCase(), f.matchCase, func() { ui.Text("Aa").Style(s.FontSize(13)) })
-						searchToggle(loc.SearchWholeWord(), f.wholeWord, func() { ui.Text("ab").Style(s.FontSize(12), s.Underline(true)) })
-						searchToggle(loc.SearchRegex(), f.regex, func() { icon(regexSearchIcon, 16) })
+						searchToggle(loc.SearchMatchCase(), f.matchCase, func() { ui.Text("Aa").Style(s.FontSize(13)) }).
+							Tooltip(a.keys.hint(loc.SearchMatchCase(), "search.matchCase"))
+						searchToggle(loc.SearchWholeWord(), f.wholeWord, func() { ui.Text("ab").Style(s.FontSize(12), s.Underline(true)) }).
+							Tooltip(a.keys.hint(loc.SearchWholeWord(), "search.wholeWord"))
+						searchToggle(loc.SearchRegex(), f.regex, func() { icon(regexSearchIcon, 16) }).
+							Tooltip(a.keys.hint(loc.SearchRegex(), "search.regex"))
 					})
 				})
 				ui.Show(replace, func() {
 					ui.Row().Style(fixedRow, s.Width(s.Fill), s.Gap(3)).Children(func() {
 						ui.Row().Style(searchFieldStyle, flex, s.Width(0)).Children(func() {
-							field(f.replace, loc.CmdReplace(), loc.CmdReplace).OnSubmit(v.submit)
+							v.field(replaceInput, loc.CmdReplace(), loc.CmdReplace)
 							a.preserveCaseToggle(f.preserveCase, "search.preserveCase")
 						})
-						iconButton(replaceAllIcon, loc.SearchReplaceAll(), func() { v.askReplace(v.results.Peek().hits) }).
-							Disabled(func() bool { r := v.results.Get(); return f.busy.Get() || len(r.hits) == 0 || r.truncated })
+						iconButton(replaceAllIcon, loc.SearchReplaceAll(), v.askReplaceAll).
+							Tooltip(a.keys.hint(loc.SearchReplaceAll(), "search.replaceAll")).
+							Disabled(func() bool {
+								r := v.results.Get()
+								return f.busy.Get() || len(r.hits) == 0 || r.truncated || v.unchanged(r.hits)
+							})
 					})
 				})
 			})
@@ -234,7 +233,7 @@ func (v *searchView) form() {
 						a.focusSearch()
 					}).Style(searchToolStyle, s.Height(18))
 				})
-				iconButton(searchMoreIcon, loc.SearchDetails(), toggleDetails).Style(searchToolStyle, s.Height(18),
+				iconButton(searchMoreIcon, loc.SearchDetails(), v.toggleDetails).Style(searchToolStyle, s.Height(18),
 					s.When(func() bool {
 						return !f.details.Get() && (f.include.Get() != "" || f.exclude.Get() != "" || f.openOnly.Get())
 					}, s.Background(chosen), s.TextColor(link))).
@@ -244,12 +243,12 @@ func (v *searchView) form() {
 				ui.Column().Style(s.Width(s.Fill), s.Padding(0, 0, 8, 18), s.Gap(4)).Children(func() {
 					ui.Text(loc.SearchIncludes()).Style(small)
 					ui.Row().Style(searchFieldStyle).Children(func() {
-						field(f.include, loc.SearchIncludes(), func() string { return "*.go, src" }).OnSubmit(v.submit)
+						v.field(includeInput, loc.SearchIncludes(), func() string { return "*.go, src" })
 						searchToggle(loc.SearchInOpen(), f.openOnly, func() { icon(filesIcon, 15) })
 					})
 					ui.Text(loc.SearchExcludes()).Style(small, s.PaddingTop(3))
 					ui.Row().Style(searchFieldStyle).Children(func() {
-						field(f.exclude, loc.SearchExcludes(), func() string { return "**/test/**, *.log" }).OnSubmit(v.submit)
+						v.field(excludeInput, loc.SearchExcludes(), func() string { return "**/test/**, *.log" })
 					})
 				})
 			})

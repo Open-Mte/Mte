@@ -184,6 +184,7 @@ func (a *app) addTab(doc *document, line, col int, preview bool, replace *docume
 }
 
 func (a *app) activate(g *editorGroup, index, line, col int) {
+	a.dismissComparison()
 	a.selectGroup(g)
 	d := g.tabs.Peek()[index]
 	if d.diff == nil && !d.isUntitled() {

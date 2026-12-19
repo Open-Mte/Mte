@@ -161,7 +161,7 @@ func (a *app) activityBar() {
 
 func (a *app) editors() {
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.MinWidth(0), s.Background(canvas)).Children(func() {
-		ui.Show(func() bool { return len(a.tabs.Get()) > 0 }, func() {
+		ui.Show(func() bool { return len(a.tabs.Get()) > 0 || a.searchOptions.preview.Get() != nil }, func() {
 			ui.DynamicOn(a.tabs.layout.Get, a.editorLayout)
 		}, a.welcome)
 	})
@@ -194,7 +194,14 @@ func (a *app) editorPane(g *editorGroup) {
 	})
 	pane.Children(func() {
 		a.tabbar(g)
-		body := ui.Column().TabStop(false).Style(fill, s.Height(0), s.Overflow(s.Clip)).
+		// Keep the source mounted to preserve unsaved edits, scroll and selection.
+		preview := func() comparisonEditor { return a.previewFor(g) }
+		ui.DynamicOn(preview, func(p comparisonEditor) {
+			if p != nil {
+				p.editor()
+			}
+		})
+		body := ui.Column().TabStop(false).Hidden(func() bool { return preview() != nil }).Style(fill, s.Height(0), s.Overflow(s.Clip)).
 			OnPressInside(func() { a.selectGroup(g) })
 		g.body = body
 		a.editorDropTarget(body, g)
@@ -255,6 +262,8 @@ func (a *app) tabbar(g *editorGroup) {
 	}
 	compact := func() bool { return narrower(242) }
 	bar.Children(func() {
+		preview := func() comparisonEditor { return a.previewFor(g) }
+		showingPreview := func() bool { return preview() != nil }
 		tabs := ui.TabsBase(g.index)
 		available := tabs.List.Size()
 		tabWidth := func() float32 {
@@ -266,6 +275,7 @@ func (a *app) tabbar(g *editorGroup) {
 		elements := make(map[*document]ui.Element)
 		a.tabDropTarget(tabs.List, g, elements)
 		tabs.List.OnChange(func() {
+			a.dismissComparison()
 			a.stopLoad()
 			a.selectGroup(g)
 		})
@@ -278,7 +288,7 @@ func (a *app) tabbar(g *editorGroup) {
 				tab := tabs.Tab().KeepFocus().Drag(d).Label(d.title()).Tooltip(d.tabDescription).ContextMenu(a.tabMenu(d)).Style(fixedRow, s.Padding(0, 9, 0, 12), s.Gap(7),
 					s.MaxWidth(tabWidth), s.When(compact, s.PaddingX(5), s.Gap(4)),
 					s.TextColor(muted), s.BorderWidth(0, 1, 0, 0), s.BorderColor(line),
-					s.Hover(s.Background(hover)), s.Checked(s.Background(canvas), s.TextColor(bright)))
+					s.Hover(s.Background(hover)), s.Checked(s.Background(canvas), s.TextColor(bright)), s.When(showingPreview, s.Background(panelBG), s.TextColor(muted)))
 				elements[d] = tab
 				ui.OnCleanup(func() { delete(elements, d) })
 				ui.Watch(func() bool { return g.current() == d }, func(active, _ bool) {
@@ -308,13 +318,14 @@ func (a *app) tabbar(g *editorGroup) {
 					// A click on the visible tab of another group does not
 					// change its index. A drag sends PointerCancel instead.
 					if ev.Kind == ui.PointerRelease && ev.Button == 0 && tab.Bounds().Contains(ev.Window) && g.current() == d {
+						a.dismissComparison()
 						a.selectGroup(g)
 						g.focus()
 					}
 				})
 				tab.Children(func() {
 					ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(2),
-						s.When(func() bool { return a.current() == d }, s.Background(blue)))
+						s.When(func() bool { return a.current() == d && !showingPreview() }, s.Background(blue)))
 					if d.diff != nil {
 						icon(diffIcon, 15).Style(s.TextColor(link))
 					} else {
@@ -324,8 +335,18 @@ func (a *app) tabbar(g *editorGroup) {
 					a.tabAction(d)
 				})
 			})
+			ui.DynamicOn(preview, func(p comparisonEditor) {
+				if p != nil {
+					p.tab(tabWidth)
+				}
+			})
 		})
-		ui.Row().Style(fixedRow, s.PaddingX(8), s.Gap(2), s.When(compact, s.PaddingX(3))).OnPressInside(func() {
+		ui.DynamicOn(preview, func(p comparisonEditor) {
+			if p != nil {
+				ui.Row().Style(fixedRow, s.PaddingX(8), s.Gap(2)).Children(func() { p.actions(func() bool { return narrower(374) }) })
+			}
+		})
+		ui.Row().Hidden(showingPreview).Style(fixedRow, s.PaddingX(8), s.Gap(2), s.When(compact, s.PaddingX(3))).OnPressInside(func() {
 			if a.tabs.active.Peek() != g {
 				a.selectGroup(g)
 				g.focus()
@@ -491,15 +512,24 @@ func (a *app) statusbar() {
 			})
 		})
 		ui.Text(loc.Opening()).Hidden(func() bool { return !a.loading.Get() })
-		ui.DynamicOn(a.currentView, func(view documentView) {
-			d := view.doc
-			if d == nil {
-				return
+		type statusView struct {
+			documentView
+			preview bool
+		}
+		ui.DynamicOn(func() statusView {
+			if a.searchOptions.preview.Get() != nil || a.localHistory.Get() != nil {
+				return statusView{preview: true}
 			}
-			if d.diff != nil {
+			return statusView{documentView: a.currentView()}
+		}, func(view statusView) {
+			d := view.doc
+			if view.preview || d != nil && d.diff != nil {
 				ui.Box().Style(flex)
 				icon(lockIcon, 13)
 				ui.Text(loc.ReadOnlyDiff())
+				return
+			}
+			if d == nil {
 				return
 			}
 			if d.image != nil {

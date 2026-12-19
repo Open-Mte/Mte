@@ -34,7 +34,7 @@ func (t *treeActions) bindCommands(selected func() workspace.Entry, collapsed *u
 		add(revealLabel(), "reveal in finder file explorer file manager", "explorer.reveal", func() { t.reveal(e) })
 		add(loc.CopyPath(), "copy path 复制绝对路径", "explorer.copyPath", func() { t.copyPath(e, false) })
 		if e.Dir {
-			add(loc.SearchInFolder(), "find search in folder 文件夹内搜索", "", func() { a.findInFolder(e.Path) })
+			add(loc.SearchInFolder(), "find search in folder 文件夹内搜索", "explorer.findInFolder", func() { a.findInFolder(e.Path) })
 		}
 		if e.Path != "" {
 			add(loc.CopyRelativePath(), "copy relative path", "explorer.copyRelativePath", func() { t.copyPath(e, true) })

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"maps"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -56,7 +57,7 @@ func (t *treeActions) menu(e workspace.Entry) func(*ui.Menu) {
 			m.Item(loc.FilesNewFileMenu()).Disabled(t.app.files.busy).OnClick(func() { t.startCreate(e.Path, false) })
 			m.Item(loc.FilesNewFolderMenu()).Disabled(t.app.files.busy).OnClick(func() { t.startCreate(e.Path, true) })
 			m.Item(loc.OpenInTerminal()).OnClick(func() { t.app.openTerminal(filepath.Join(t.root, e.Path), false) })
-			m.Item(loc.SearchInFolder()).OnClick(func() { t.app.findInFolder(e.Path) })
+			t.app.scopedMenuItem(m, loc.SearchInFolder(), "explorer.findInFolder").OnClick(func() { t.app.findInFolder(e.Path) })
 			m.Separator()
 		} else if isMarkdown(e.Path) {
 			m.Item(loc.FilesPreview()).OnClick(func() {
@@ -111,6 +112,8 @@ func (t *treeActions) shortcuts(selected func() workspace.Entry, open func(works
 		"explorer.rename":           withItem(func(e workspace.Entry) { t.renaming.Set(e.Path) }),
 		"explorer.delete":           withItem(t.askDelete),
 	}
+	folderActions := maps.Clone(actions)
+	folderActions["explorer.findInFolder"] = func() { t.app.findInFolder(selected().Path) }
 	// AppKit validates the Edit menu against registered shortcuts. Limit
 	// them to the tree itself so an inline input retains normal text editing.
 	ui.Show(t.tree.Focused, func() {
@@ -128,7 +131,11 @@ func (t *treeActions) shortcuts(selected func() workspace.Entry, open func(works
 		if !t.tree.Focused() {
 			return false
 		}
-		if t.app.scopedKey(k, actions) {
+		bindings := actions
+		if e := selected(); e.Dir && e.Path == t.selected.Peek() {
+			bindings = folderActions
+		}
+		if t.app.scopedKey(k, bindings) {
 			return true
 		}
 		switch {
