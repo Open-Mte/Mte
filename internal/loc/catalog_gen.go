@@ -9154,13 +9154,13 @@ func (msgs Messages) LocalHistoryPrevious() string {
 	return Catalog.Format(msgs.locale, "localHistoryPrevious", nil)
 }
 
-// LocalHistoryRestore says "恢复并保存"
+// LocalHistoryRestore says "还原内容…"
 // in the language the app shows.
 func LocalHistoryRestore() string {
 	return Catalog.Say("localHistoryRestore", nil)
 }
 
-// LocalHistoryRestore says "恢复并保存"
+// LocalHistoryRestore says "还原内容…"
 // in the language of msgs.
 func (msgs Messages) LocalHistoryRestore() string {
 	return Catalog.Format(msgs.locale, "localHistoryRestore", nil)
@@ -9850,6 +9850,42 @@ func (msgs Messages) LocalHistoryExcludeDescription() string {
 	return Catalog.Format(msgs.locale, "localHistoryExcludeDescription", nil)
 }
 
+// HistoryFindEntry says "本地历史记录：查找要还原的条目"
+// in the language the app shows.
+func HistoryFindEntry() string {
+	return Catalog.Say("historyFindEntry", nil)
+}
+
+// HistoryFindEntry says "本地历史记录：查找要还原的条目"
+// in the language of msgs.
+func (msgs Messages) HistoryFindEntry() string {
+	return Catalog.Format(msgs.locale, "historyFindEntry", nil)
+}
+
+// HistoryFilePicker says "选择要查看本地历史记录的文件"
+// in the language the app shows.
+func HistoryFilePicker() string {
+	return Catalog.Say("historyFilePicker", nil)
+}
+
+// HistoryFilePicker says "选择要查看本地历史记录的文件"
+// in the language of msgs.
+func (msgs Messages) HistoryFilePicker() string {
+	return Catalog.Format(msgs.locale, "historyFilePicker", nil)
+}
+
+// HistoryEntryPicker says "选择要打开的本地历史记录条目"
+// in the language the app shows.
+func HistoryEntryPicker() string {
+	return Catalog.Say("historyEntryPicker", nil)
+}
+
+// HistoryEntryPicker says "选择要打开的本地历史记录条目"
+// in the language of msgs.
+func (msgs Messages) HistoryEntryPicker() string {
+	return Catalog.Format(msgs.locale, "historyEntryPicker", nil)
+}
+
 // HistorySaved says "文件保存"
 // in the language the app shows.
 func HistorySaved() string {
@@ -10066,6 +10102,30 @@ func (msgs Messages) MergeByDefaultDescription() string {
 	return Catalog.Format(msgs.locale, "mergeByDefaultDescription", nil)
 }
 
+// HistoryConfirmRestore says "是否要还原“{name}”的内容?"
+// in the language the app shows.
+func HistoryConfirmRestore(name string) string {
+	return Catalog.Say("historyConfirmRestore", map[string]any{"name": name})
+}
+
+// HistoryConfirmRestore says "是否要还原“{name}”的内容?"
+// in the language of msgs.
+func (msgs Messages) HistoryConfirmRestore(name string) string {
+	return Catalog.Format(msgs.locale, "historyConfirmRestore", map[string]any{"name": name})
+}
+
+// HistoryRestore says "还原"
+// in the language the app shows.
+func HistoryRestore() string {
+	return Catalog.Say("historyRestore", nil)
+}
+
+// HistoryRestore says "还原"
+// in the language of msgs.
+func (msgs Messages) HistoryRestore() string {
+	return Catalog.Format(msgs.locale, "historyRestore", nil)
+}
+
 // GitYes says "是"
 // in the language the app shows.
 func GitYes() string {
@@ -10220,4 +10280,16 @@ func GitPublishQuestion(branch string) string {
 // in the language of msgs.
 func (msgs Messages) GitPublishQuestion(branch string) string {
 	return Catalog.Format(msgs.locale, "gitPublishQuestion", map[string]any{"branch": branch})
+}
+
+// HistoryRestoreVersion says "将用 {time} 的版本替换当前文件的内容。"
+// in the language the app shows.
+func HistoryRestoreVersion(time_ string) string {
+	return Catalog.Say("historyRestoreVersion", map[string]any{"time": time_})
+}
+
+// HistoryRestoreVersion says "将用 {time} 的版本替换当前文件的内容。"
+// in the language of msgs.
+func (msgs Messages) HistoryRestoreVersion(time_ string) string {
+	return Catalog.Format(msgs.locale, "historyRestoreVersion", map[string]any{"time": time_})
 }

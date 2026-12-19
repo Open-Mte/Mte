@@ -40,6 +40,7 @@ func fileAndNavigationKeys() []keySpec {
 	add(loc.File(), "workbench.saveAll", loc.SaveAll(), "save all 保存全部", saveAll)
 	add(loc.File(), "workbench.autoSave", loc.AutoSave(), "toggle auto save", hotkey{})
 	add(loc.File(), "workbench.localHistory", loc.ShowLocalHistory(), "local history restore version 恢复版本", hotkey{})
+	add(loc.File(), "workbench.action.localHistory.restoreViaPicker", loc.HistoryFindEntry(), "local history find entry to restore 还原已删除文件", hotkey{})
 	add(loc.CmdNavigation(), "workbench.goBack", loc.GoBack(), "go back", back)
 	add(loc.CmdNavigation(), "workbench.goForward", loc.GoForward(), "go forward", forward)
 	add(loc.CmdNavigation(), "workbench.lastEdit", loc.GoLastEdit(), "go to last edit location", chord(ui.Cmd, ui.KeyQ))
@@ -67,6 +68,10 @@ func (a *app) fileAndNavigationAction(id string, d *document) func() {
 	case "workbench.localHistory":
 		if a.canShowLocalHistory(d) {
 			return func() { a.showLocalHistory(d) }
+		}
+	case "workbench.action.localHistory.restoreViaPicker":
+		if a.root.Get() != "" && a.prefs.store.Dir != "" && a.prefs.get(localHistoryEnabled, workspaceScope) == "true" {
+			return a.findHistoryEntry
 		}
 	case "workbench.goBack":
 		if a.canGoBack() {

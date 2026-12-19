@@ -12,6 +12,22 @@ import (
 	"mte/internal/textfile"
 )
 
+func waitHistoryComparison(t *testing.T, tt *ui.Tester, a *app, previous *historyComparison) *historyComparison {
+	t.Helper()
+	until(t, tt, func() bool {
+		p := a.localHistory.Peek()
+		return p != nil && p != previous && (p.diff.Peek() != nil || p.failure.Peek() != "")
+	})
+	p := a.localHistory.Peek()
+	if p.failure.Peek() != "" {
+		t.Fatal(p.failure.Peek())
+	}
+	if _, ok := tt.AccessByRole(ui.RoleTab, p.title()); !ok || !tt.HasExactText(loc.LocalHistoryTitle(p.doc.title())) || p.diff.Peek().Editable {
+		t.Fatal("missing read-only history comparison tab", tt.Texts())
+	}
+	return p
+}
+
 func TestLocalHistorySelectRestoreAndUndo(t *testing.T) {
 	root := t.TempDir()
 	const original = "\ufeffone\r\ntwo\n"
@@ -30,14 +46,32 @@ func TestLocalHistorySelectRestoreAndUndo(t *testing.T) {
 	tt.Key(ui.Cmd|ui.Shift, ui.KeyP)
 	tt.Type("local history")
 	tt.Key(0, ui.KeyEnter)
-	until(t, tt, func() bool { return tt.HasText(loc.LocalHistoryRestore()) })
-	if a.canRunMenu(false) || !tt.HasText(loc.LocalHistoryPrevious()+" · UTF-8 ·") {
-		t.Fatal("wrong default version", tt.Texts())
+	until(t, tt, func() bool { return a.picker.Peek() != nil && a.picker.Peek().title == loc.HistoryEntryPicker() })
+	if len(a.picker.Peek().items) != 2 {
+		t.Fatal("expected two older versions", tt.Texts())
 	}
 	tt.Key(0, ui.KeyDown)
-	until(t, tt, func() bool { return tt.HasText(loc.LocalHistoryPrevious() + " · UTF-8 BOM ·") })
+	tt.Key(0, ui.KeyEnter)
+	p := waitHistoryComparison(t, tt, a, nil)
+	if p.doc != view || p.group != a.tabs.active.Peek() || a.current() != view || p.preview.version.Encoding() != textfile.UTF8BOM || p.diff.Peek().New != view.buffer {
+		t.Fatal("wrong version or split", tt.Texts())
+	}
+	if !a.workbenchReady(false) || tt.HasExactText(loc.Cancel()) {
+		t.Fatal("history opened a modal before restore")
+	}
 	tt.Resize(740, 430)
 	click(t, tt, loc.LocalHistoryRestore())
+	until(t, tt, func() bool { return a.historyUI.restore.Peek() == p })
+	if a.workbenchReady(false) || !tt.HasText(loc.LocalHistoryPrevious()+" · UTF-8 BOM ·") || !tt.HasText(loc.LocalHistoryCurrent()+" · UTF-8 ·") {
+		t.Fatal("confirmation does not describe both versions", tt.Texts())
+	}
+	checkBytes(t, d, "first second one\r\ntwo\n")
+	click(t, tt, loc.Cancel())
+	if a.localHistory.Peek() != p || a.historyUI.restore.Peek() != nil || view.saving.Peek() {
+		t.Fatal("cancel discarded the comparison or wrote a file")
+	}
+	click(t, tt, loc.LocalHistoryRestore())
+	click(t, tt, loc.HistoryRestore())
 	until(t, tt, func() bool { return a.localHistory.Peek() == nil && !view.saving.Peek() })
 	checkBytes(t, d, original)
 	if d.modified() || view.encoding.Peek() != textfile.UTF8BOM || d.buffer.String() != "one\ntwo\n" || !d.buffer.MixedLineEndings() {
@@ -64,32 +98,42 @@ func TestLocalHistoryDirtyDiskAndDisabled(t *testing.T) {
 	write(t, root, "note.txt", "disk")
 	a, tt, c := preferenceApp(t, root, settings.Store{Dir: dir})
 	d := openPreferenceFile(t, a, tt, "note.txt")
-	open := func() {
-		c.Post(func() { a.showLocalHistory(d) })
-		until(t, tt, func() bool { return a.localHistory.Peek() == d })
-	}
-	open()
+	c.Post(func() { a.showLocalHistory(d) })
 	until(t, tt, func() bool { return tt.HasText(loc.LocalHistoryEmpty()) })
-	tt.Key(0, ui.KeyEscape)
-	until(t, tt, func() bool { return a.localHistory.Peek() == nil })
+	if a.localHistory.Peek() != nil || a.picker.Peek() != nil {
+		t.Fatal("empty history opened a comparison")
+	}
 	tt.Type("new ")
 	tt.Key(ui.Cmd, ui.KeyS)
 	until(t, tt, func() bool { return !d.modified() && !d.saving.Peek() })
 	tt.Type("draft ")
-	open()
-	until(t, tt, func() bool { return tt.HasText(loc.LocalHistoryDirty()) })
+	open := func() *historyComparison {
+		c.Post(func() { a.showLocalHistory(d) })
+		until(t, tt, func() bool { return a.picker.Peek() != nil && a.picker.Peek().title == loc.HistoryEntryPicker() })
+		tt.Key(0, ui.KeyEnter)
+		return waitHistoryComparison(t, tt, a, nil)
+	}
+	draft := d.buffer.String()
+	p := open()
+	if !d.modified() || p.diff.Peek().New.String() != draft || ui.Untrack(p.blocked) != loc.LocalHistoryDirty() {
+		t.Fatal("draft was not shown or was restorable", tt.Texts())
+	}
 	if btn, ok := tt.AccessByRole(ui.RoleButton, loc.LocalHistoryRestore()); !ok || !btn.Disabled {
 		t.Fatal("dirty file was restorable", tt.Texts())
 	}
-	click(t, tt, loc.Cancel())
+	tt.Key(ui.Cmd, ui.KeyW)
+	if a.localHistory.Peek() != nil || a.current() != d {
+		t.Fatal("close should dismiss just the comparison")
+	}
+	tt.Frame()
 	tt.Key(ui.Cmd, ui.KeyZ)
 	if d.modified() {
 		t.Fatal("closing comparison should restore focus")
 	}
 	open()
-	until(t, tt, func() bool { return tt.HasText(loc.LocalHistoryRestore()) })
 	write(t, root, "note.txt", "external")
 	click(t, tt, loc.LocalHistoryRestore())
+	click(t, tt, loc.HistoryRestore())
 	until(t, tt, func() bool { return !d.saving.Peek() && tt.HasText(loc.LocalHistoryStale()) })
 	checkBytes(t, d, "external")
 	c.Post(func() { a.changePreference(userScope, localHistoryEnabled, "false") })
@@ -101,6 +145,51 @@ func TestLocalHistoryDirtyDiskAndDisabled(t *testing.T) {
 	// restore must not add either a third entry or a duplicate baseline.
 	if files, err := os.ReadDir(filepath.Join(dir, "local-history")); err != nil || len(files) != 2 {
 		t.Fatal("failed restore created history", files, err)
+	}
+}
+
+func TestHistoryRecoveredFromKeyboard(t *testing.T) {
+	root := t.TempDir()
+	store := settings.Store{Dir: t.TempDir()}
+	write(t, root, "lost.txt", "original\r\n")
+	a, tt, _ := preferenceApp(t, root, store)
+	d := openPreferenceFile(t, a, tt, "lost.txt")
+	tt.Type("saved ")
+	tt.Key(ui.Cmd, ui.KeyS)
+	until(t, tt, func() bool { return !d.saving.Peek() && !d.modified() })
+	tt.Key(ui.Cmd, ui.KeyW)
+	if err := os.Remove(d.path); err != nil {
+		t.Fatal(err)
+	}
+	b, tt2, _ := preferenceApp(t, root, store)
+	if len(b.keys.peek("workbench.action.localHistory.restoreViaPicker")) != 0 {
+		t.Fatal("unexpected default keybinding")
+	}
+	open := func() {
+		tt2.Key(ui.Cmd|ui.Shift, ui.KeyP)
+		tt2.Type("find entry to restore")
+		tt2.Key(0, ui.KeyEnter)
+		until(t, tt2, func() bool { return b.picker.Peek() != nil && b.picker.Peek().title == loc.HistoryFilePicker() })
+	}
+	open()
+	tt2.Key(0, ui.KeyEscape)
+	until(t, tt2, func() bool { return b.picker.Peek() == nil })
+	open()
+	tt2.Type("lost")
+	tt2.Key(0, ui.KeyEnter)
+	until(t, tt2, func() bool { return b.picker.Peek() != nil && b.picker.Peek().title == loc.HistoryEntryPicker() })
+	tt2.Key(0, ui.KeyDown)
+	tt2.Key(0, ui.KeyUp)
+	tt2.Key(0, ui.KeyEnter)
+	until(t, tt2, func() bool { return b.historyUI.recover.Peek() != nil })
+	if _, err := os.Lstat(d.path); !os.IsNotExist(err) {
+		t.Fatal("created before confirmation", err)
+	}
+	click(t, tt2, loc.HistoryRestore())
+	until(t, tt2, func() bool { return b.current() != nil && !b.files.busy })
+	checkBytes(t, b.current(), "saved original\r\n")
+	if len(tt2.Untracked()) > 0 || len(tt2.StaticEffects()) > 0 {
+		t.Fatal(tt2.Untracked(), tt2.StaticEffects())
 	}
 }
 

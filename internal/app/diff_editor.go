@@ -29,6 +29,9 @@ func (a *app) previewFor(g *editorGroup) comparisonEditor {
 	if p := a.searchOptions.preview.Get(); p != nil && p.group == g {
 		return p
 	}
+	if p := a.localHistory.Get(); p != nil && p.group == g {
+		return p
+	}
 	return nil
 }
 

@@ -30,8 +30,9 @@ type app struct {
 	keys               *keymapState
 	prefs              *preferenceState
 	history            *openHistory
-	localHistory       *ui.Signal[*document]
+	localHistory       *ui.Signal[*historyComparison]
 	diffUI             diffControls
+	historyUI          historyState
 	win                *mygo.Window
 	setLocale          func(string)
 	root               *ui.Signal[string]
@@ -82,8 +83,9 @@ func newWorkbench(root string, history *openHistory) *app {
 	root = pathutil.Spelling(root)
 	return &app{
 		keys: newKeymap(history.store), prefs: prefs, history: history, quick: newQuickOpenState(),
-		localHistory: ui.NewSignal[*document](nil),
+		localHistory: ui.NewSignal[*historyComparison](nil),
 		diffUI:       newDiffControls(),
+		historyUI:    historyState{recover: ui.NewSignal[*historyRecovery](nil), restore: ui.NewSignal[*historyComparison](nil)},
 		root:         ui.NewSignal(root), panel: ui.NewSignal(explorer), hidden: ui.NewSignal(prefs.value(sidebarVisible, workspaceScope) == "false"),
 		width: ui.NewSignal[float32](252), expanded: ui.NewSet[string](),
 		files: newFileOperations(),
@@ -220,6 +222,7 @@ func (a *app) canRunMenu(allowQuickOpen bool) bool {
 
 func (a *app) workbenchReady(allowQuickOpen bool) bool {
 	return a.searchOptions.confirm.Peek() == nil && !a.sessionBusy() && !a.disk.dialogOpen() && !a.keys.open.Peek() && !a.confirm.Peek() && !a.files.confirm.Peek() && !a.scm.dialogOpen() &&
+		a.historyUI.restore.Peek() == nil && a.historyUI.recover.Peek() == nil &&
 		a.picker.Peek() == nil && !a.prefs.open.Peek() && (allowQuickOpen || !a.quick.open.Peek())
 }
 

@@ -759,7 +759,7 @@
   "localHistoryEmpty": "暂无本地记录。保存文件后即可查看历史版本。",
   "localHistoryCurrent": "当前版本",
   "localHistoryPrevious": "历史版本",
-  "localHistoryRestore": "恢复并保存",
+  "localHistoryRestore": "还原内容…",
   "localHistoryDirty": "请先保存或撤销未保存的更改，再恢复版本。",
   "localHistoryStale": "当前文件已更改，请重新打开本地历史记录。",
   "localHistoryDamaged": "无法读取此版本，历史记录已损坏。",
@@ -817,6 +817,9 @@
   "localHistoryWindowDescription": "将间隔小于指定秒数的连续保存合并为一条记录。设为 0 可保留每次保存。",
   "localHistoryExclude": "本地历史记录：排除",
   "localHistoryExcludeDescription": "符合以下模式的文件不记录本地历史。",
+  "historyFindEntry": "本地历史记录：查找要还原的条目",
+  "historyFilePicker": "选择要查看本地历史记录的文件",
+  "historyEntryPicker": "选择要打开的本地历史记录条目",
   "historySaved": "文件保存",
   "historyBefore": "保存前",
   "historyRestored": "文件还原",
@@ -835,6 +838,8 @@
   "searchCloseReplace": "关闭替换输入框",
   "mergeByDefault": "在合并编辑器中打开冲突",
   "mergeByDefaultDescription": "从源代码管理打开冲突文件时，默认使用三方合并编辑器。",
+  "historyConfirmRestore": "是否要还原“{name}”的内容?",
+  "historyRestore": "还原",
   "gitYes": "是",
   "gitOk": "确定",
   "gitDiscardFile": "放弃文件",
@@ -847,5 +852,6 @@
   "gitDeleteUntrackedOne": "是否确实要删除以下未跟踪的文件： ''{path}''？",
   "gitDeleteUntrackedMany": "是否确实要删除 {count, number} 个未跟踪的文件?",
   "gitPushQuestion": "是否要将“{branch}”中的提交推送到“{upstream}”?",
-  "gitPublishQuestion": "分支“{branch}”没有远程分支。是否要发布此分支?"
+  "gitPublishQuestion": "分支“{branch}”没有远程分支。是否要发布此分支?",
+  "historyRestoreVersion": "将用 {time} 的版本替换当前文件的内容。"
 }

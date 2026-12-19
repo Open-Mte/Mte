@@ -1,8 +1,8 @@
 package app
 
 import (
-	"context"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"time"
 
@@ -50,15 +50,13 @@ func (a *app) canShowLocalHistory(d *document) bool {
 		a.prefs.store.Dir != "" && a.prefs.get(localHistoryEnabled, workspaceScope) == "true"
 }
 
+// The active file's command skips the copy of the latest save, while the
+// workspace recovery picker must include it for files that no longer exist.
 func (a *app) showLocalHistory(d *document) {
 	if !a.historyAvailable(d) {
 		return
 	}
-	if g, i := a.tabs.locate(d); g != nil {
-		a.stopLoad()
-		a.activate(g, i, 0, 0)
-		a.localHistory.Set(d)
-	}
+	a.pickHistoryVersions(d.path, d)
 }
 
 func (a *app) historyAvailable(d *document) bool {
@@ -77,125 +75,213 @@ func (a *app) historyAvailable(d *document) bool {
 	return true
 }
 
-func (a *app) localHistoryDialog() {
-	size := ui.Current().Size()
-	ui.DynamicOn(a.localHistory.Get, func(d *document) {
-		if d == nil {
-			return
-		}
-		open := ui.NewSignal(true)
-		closePanel := func() { open.Set(false) }
-		ui.Watch(open.Get, func(on, _ bool) {
-			if !on && a.localHistory.Peek() == d {
-				a.localHistory.Set(nil)
-			}
-		})
-		ui.DialogBase(open, func(back, panel ui.Element) {
-			title := loc.LocalHistoryTitle(d.title())
-			back.Style(s.Background(s.RGBA(0, 0, 0, .48)))
-			panel.Label(title).OnShortcut(0, ui.KeyEscape, closePanel).Style(s.Dynamic(func() s.Attr {
-				v := size.Get()
-				return s.Of(s.Width(v.Width-36), s.Height(v.Height-72), s.Y(14))
-			}), s.BorderWidth(1), s.BorderColor(pickBorder), s.Radius(8), s.Overflow(s.Clip), s.Background(canvas), s.TextColor(ink), s.FontSize(13))
-			ui.Row().Style(fixedRow, s.Height(36), s.PaddingX(12), s.Gap(8), settingsRule, s.Background(panelBG)).Children(func() {
-				icon(diffIcon, 16).Style(s.TextColor(link))
-				ui.Text(title).Style(single, flex, s.FontWeight(s.Semibold)).Tooltip(d.path)
-				iconButton(closeIcon, loc.Close(), closePanel)
-			})
-			a.historyVersions(d)
-		})
-	})
-}
-
-func (a *app) historyVersions(d *document) {
-	dir, path := a.historyDirectory(), d.path
-	entries := ui.NewAsync[struct{}](nil, func(_ context.Context, _ struct{}) ([]textfile.HistoryEntry, error) {
-		return textfile.LocalHistory(dir, path)
-	})
-	ui.Errored(func(err error, _ func()) { hint(err.Error()) }, func() {
-		ui.Loading(func() { hint(loc.FilesLoading()) }, func() {
-			ui.DynamicOn(func() int { return len(entries.Get()) }, func(n int) {
-				if n == 0 {
-					hint(loc.LocalHistoryEmpty())
-					return
-				}
-				selected := ui.NewSignal(entries.Peek()[0])
-				const stamp = "2006-01-02 15:04:05.000"
-				ui.Row().Style(fill, s.Height(0), s.Align(s.Stretch)).Children(func() {
-					list := ui.List(entries, func(v textfile.HistoryEntry) textfile.HistoryEntry { return v }, func(v textfile.HistoryEntry, _ ui.ListRow) {
-						ui.Column().Style(flex, s.Gap(3)).Children(func() {
-							ui.Text(v.Time.Format(stamp)).Style(single)
-							ui.Text(formatSize(v.Size)).Style(small)
-						})
-					}).Select(selected).SelectionColor(chosen).SelectionTextColor(pickStrong).
-						RowHeight(45).RowStyle(pickRow).RowLabel(func(v textfile.HistoryEntry) string { return v.Time.Format(stamp) }).
-						Label(loc.LocalHistoryPrevious()).Style(s.Width(196), s.Height(s.Fill), s.Background(panelBG), s.BorderWidth(0, 1, 0, 0), s.BorderColor(line))
-					list.AutoFocus()
-					ui.Column().Style(flex, s.Width(0), s.Height(s.Fill)).Children(func() {
-						ui.DynamicOn(selected.Get, func(entry textfile.HistoryEntry) { a.localHistoryPreview(d, entry) })
-					})
-				})
-			})
-		})
-	})
-}
-
 type historyPreview struct {
 	version textfile.Version
 	text    string
 	buffer  *editor.Buffer
 }
 
-func (a *app) localHistoryPreview(d *document, entry textfile.HistoryEntry) {
-	lang := d.language.Peek()
-	preview := ui.NewAsync[struct{}](nil, func(ctx context.Context, _ struct{}) (*historyPreview, error) {
-		version, text, err := entry.Read()
-		if err != nil {
-			return nil, err
+// Only the historical side is a snapshot. Keeping the source document
+// mounted preserves the active group, shared drafts and undo history.
+type historyComparison struct {
+	a       *app
+	group   *editorGroup
+	doc     *document
+	entry   textfile.HistoryEntry
+	rev     fileRevision
+	preview *historyPreview
+	diff    *ui.Signal[*editor.DiffState]
+	failure *ui.Signal[string]
+}
+
+const historyStamp = "2006-01-02 15:04:05.000"
+
+func (a *app) showHistoryVersion(d *document, entry textfile.HistoryEntry, restore bool) {
+	if !a.historyAvailable(d) {
+		return
+	}
+	group, i := a.tabs.locate(d)
+	if group == nil {
+		return
+	}
+	a.stopLoad()
+	if a.current() != d {
+		a.activate(group, i, 0, 0)
+	}
+	a.searchOptions.preview.Set(nil)
+	p := &historyComparison{
+		a: a, group: group, doc: d, entry: entry, rev: revision(d),
+		diff: ui.NewSignal[*editor.DiffState](nil), failure: ui.NewSignal(""),
+	}
+	a.localHistory.Set(p)
+	dir, path, lang, c := a.historyDirectory(), d.path, d.language.Peek(), ui.Current()
+	go func() {
+		// The list or quick pick may have stayed open across history pruning.
+		entries, err := textfile.TimelineHistory(dir, path)
+		if err == nil && !slices.Contains(entries, entry) {
+			err = loc.Error(loc.LocalHistoryStale)
 		}
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
+		var snapshot historyPreview
+		if err == nil {
+			snapshot.version, snapshot.text, err = entry.Read()
 		}
-		buf := editor.NewBuffer(text)
-		buf.SetLanguage(lang)
-		return &historyPreview{version, text, buf}, nil
-	})
-	ui.Errored(func(err error, _ func()) { hint(err.Error()) }, func() {
-		ui.Loading(func() { hint(loc.FilesLoading()) }, func() {
-			ui.DynamicOn(preview.Get, func(p *historyPreview) {
-				rev := revision(d)
-				diff := a.newDiff(p.buffer, d.buffer, editor.DiffSplit)
-				diff.Bindings = a.keys.editorKeys.diff
-				ui.Row().Style(fixedRow, s.Height(32), settingsRule).Children(func() {
-					ui.Text(diskVersionLabel(loc.LocalHistoryPrevious(), p.version.Encoding(), p.buffer)).Style(single, small, s.PaddingX(12), s.Width(s.Percent(50)))
-					ui.Text(diskVersionLabel(loc.LocalHistoryCurrent(), d.encoding.Peek(), d.buffer)).Style(single, small, s.PaddingX(12), flex)
-				})
-				editor.DiffView(diff).Style(fill, s.Height(0))
-				blocked := func() string {
-					if d.dirty() {
-						return loc.LocalHistoryDirty()
-					}
-					if a.current() != d || !a.canShowLocalHistory(d) || revision(d) != rev {
-						return loc.LocalHistoryStale()
-					}
-					return ""
-				}
-				ui.Row().Style(fixedRow, s.Height(48), s.PaddingX(12), s.Gap(8), s.Background(panelBG), s.BorderWidth(1, 0, 0, 0), s.BorderColor(pickBorder)).Children(func() {
-					ui.Text(blocked).Style(small, flex)
-					ui.Button(loc.Cancel()).OnClick(func() { a.localHistory.Set(nil) })
-					ui.Button(loc.LocalHistoryRestore()).Disabled(func() bool { return blocked() != "" }).OnClick(func() {
-						if blocked() != "" || a.localHistory.Peek() != d {
-							return
-						}
-						if a.files.busy || composingText(a.tabs.viewsOf(d)) {
-							ui.Current().Toast(loc.FileBusy())
-							return
-						}
-						a.localHistory.Set(nil)
-						a.writeVersion(d, p.version.Encoding(), "", nil, p)
-					})
-				})
-			})
+		if err == nil {
+			snapshot.buffer = editor.NewBuffer(snapshot.text)
+			snapshot.buffer.SetLanguage(lang)
+		}
+		c.Post(func() {
+			if a.localHistory.Peek() != p || a.current() != d {
+				return
+			}
+			if err != nil {
+				p.failure.Set(err.Error())
+				return
+			}
+			p.preview = &snapshot
+			diff := a.newDiff(snapshot.buffer, d.buffer, editor.DiffSplit)
+			p.diff.Set(diff)
+			if restore {
+				p.requestRestore()
+			}
 		})
+	}()
+}
+
+func (p *historyComparison) title() string {
+	name := p.doc.title()
+	return name + " (" + p.entry.Label() + " • " + p.entry.Time.Format("2006-01-02 15:04:05") + ") ↔ " + name
+}
+
+func (p *historyComparison) close() {
+	if p.a.localHistory.Peek() == p {
+		p.a.localHistory.Set(nil)
+		// The source editor can regain focus once its hidden parent has laid out.
+		ui.Current().Post(func() {
+			if p.a.current() == p.doc && p.a.canRunMenu(false) {
+				p.group.focus()
+			}
+		})
+	}
+}
+
+func (p *historyComparison) tab(width func() float32) {
+	comparisonTab(p.title(), p.doc.path, width, p.close, func() {
+		if diff := p.diff.Peek(); diff != nil {
+			diff.Focus()
+		}
+	})
+}
+
+func (p *historyComparison) editor() {
+	ui.Column().Role(ui.RoleRegion).Label(loc.LocalHistoryTitle(p.doc.title())).
+		Style(fill, s.Height(0), s.Background(canvas), s.Overflow(s.Clip)).
+		OnShortcut(0, ui.KeyEscape, p.close).Children(func() {
+		ui.DynamicOn(p.diff.Get, func(diff *editor.DiffState) {
+			if diff == nil {
+				ui.Text(func() string {
+					if msg := p.failure.Get(); msg != "" {
+						return msg
+					}
+					return loc.FilesLoading()
+				}).Role(ui.RoleStatus).Style(fill, s.Padding(16), s.When(func() bool { return p.failure.Get() != "" }, s.TextColor(red)))
+				return
+			}
+			p.a.diffViewer(diff, nil)
+		})
+	})
+}
+
+var historyRestoreIcon = glyph(`<path d="M3 5v6h6M3 11a9 9 0 1 1 2 7M12 7v5l3 2"/>`)
+
+func (p *historyComparison) actions(compact func() bool) {
+	p.a.diffActions(p.diff.Get, compact, func() {
+		iconButton(historyRestoreIcon, loc.LocalHistoryRestore(), p.requestRestore).
+			Disabled(func() bool { return p.blocked() != "" }).
+			Tooltip(func() string {
+				if msg := p.blocked(); msg != "" {
+					return msg
+				}
+				return loc.LocalHistoryRestore()
+			})
+	}, func(m *ui.Menu) {
+		m.Item(loc.LocalHistoryRestore()).Disabled(p.blocked() != "").OnClick(p.requestRestore)
+		m.Separator()
+		m.Item(loc.CloseTab()).OnClick(p.close)
+	})
+}
+
+func (p *historyComparison) blocked() string {
+	switch {
+	case p.doc.dirty():
+		return loc.LocalHistoryDirty()
+	case p.a.localHistory.Get() != p || p.a.current() != p.doc || !p.a.canShowLocalHistory(p.doc) || revision(p.doc) != p.rev:
+		return loc.LocalHistoryStale()
+	case p.diff.Get() == nil:
+		if err := p.failure.Get(); err != "" {
+			return err
+		}
+		return loc.FilesLoading()
+	}
+	return ""
+}
+
+func (p *historyComparison) requestRestore() {
+	if !p.a.workbenchReady(false) {
+		return
+	}
+	if msg := p.blocked(); msg != "" {
+		ui.Current().Toast(msg)
+		return
+	}
+	p.a.historyUI.restore.Set(p)
+}
+
+func (p *historyComparison) restore() {
+	a, d := p.a, p.doc
+	if msg := p.blocked(); msg != "" {
+		ui.Current().Toast(msg)
+		return
+	}
+	if !a.historyAvailable(d) {
+		return
+	}
+	if a.files.busy || composingText(a.tabs.viewsOf(d)) {
+		ui.Current().Toast(loc.FileBusy())
+		return
+	}
+	p.close()
+	a.writeVersion(d, p.preview.version.Encoding(), "", nil, p.preview)
+}
+
+func (a *app) localHistoryDialog() {
+	a.historyRecoveryDialog()
+	ui.Watch(func() bool {
+		p := a.localHistory.Get()
+		return p != nil && (a.tabs.active.Get() != p.group || a.current() != p.doc)
+	}, func(stale, _ bool) {
+		if stale {
+			a.localHistory.Set(nil)
+		}
+	})
+	ui.Watch(a.localHistory.Get, func(p, _ *historyComparison) {
+		if a.historyUI.restore.Peek() != p {
+			a.historyUI.restore.Set(nil)
+		}
+	})
+	confirmDialog(a.historyUI.restore, func(p *historyComparison) confirmation {
+		return confirmation{
+			body: func() confirmBody {
+				past, current := p.preview.buffer, p.doc.buffer
+				detail := loc.HistoryRestoreVersion(p.entry.Time.Format(historyStamp))
+				// A restore can also change the file's encoding and line endings.
+				if p.preview.version.Encoding() != p.doc.encoding.Get() || past.LineEnding() != current.LineEnding() ||
+					past.MixedLineEndings() || current.MixedLineEndings() {
+					detail += "\n" + diskVersionLabel(loc.LocalHistoryPrevious(), p.preview.version.Encoding(), past) +
+						"\n" + diskVersionLabel(loc.LocalHistoryCurrent(), p.doc.encoding.Get(), current)
+				}
+				return confirmBody{message: loc.HistoryConfirmRestore(p.doc.title()), detail: detail, warning: true}
+			},
+			action: loc.HistoryRestore(), disabled: func() bool { return p.blocked() != "" }, accept: p.restore,
+		}
 	})
 }

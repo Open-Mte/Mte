@@ -759,7 +759,7 @@
   "localHistoryEmpty": "No local versions yet. Save a file to record its history.",
   "localHistoryCurrent": "Current Version",
   "localHistoryPrevious": "Previous Version",
-  "localHistoryRestore": "Restore and Save",
+  "localHistoryRestore": "Restore Contents…",
   "localHistoryDirty": "Save or undo your unsaved changes before restoring a version.",
   "localHistoryStale": "The file has changed. Reopen Local History.",
   "localHistoryDamaged": "This version cannot be read because the history entry is damaged.",
@@ -817,6 +817,9 @@
   "localHistoryWindowDescription": "Combine consecutive saves within this many seconds. Set to 0 to keep each save.",
   "localHistoryExclude": "Local History: Exclude",
   "localHistoryExcludeDescription": "Glob patterns for files to exclude from local history.",
+  "historyFindEntry": "Local History: Find Entry to Restore",
+  "historyFilePicker": "Select the file to show local history for",
+  "historyEntryPicker": "Select the local history entry to open",
   "historySaved": "File Saved",
   "historyBefore": "Before Save",
   "historyRestored": "File Restored",
@@ -835,6 +838,8 @@
   "searchCloseReplace": "Close Replace Widget",
   "mergeByDefault": "Open Conflicts in Merge Editor",
   "mergeByDefaultDescription": "Open conflicted files in the three-way merge editor from Source Control.",
+  "historyConfirmRestore": "Do you want to restore the contents of ''{name}''?",
+  "historyRestore": "Restore",
   "gitYes": "Yes",
   "gitOk": "OK",
   "gitDiscardFile": "Discard File",
@@ -847,5 +852,6 @@
   "gitDeleteUntrackedOne": "Are you sure you want to DELETE the following untracked file: ''{path}''?",
   "gitDeleteUntrackedMany": "Are you sure you want to DELETE the {count, number} untracked files?",
   "gitPushQuestion": "Do you want to push commits from \"{branch}\" to \"{upstream}\"?",
-  "gitPublishQuestion": "The branch \"{branch}\" has no remote branch. Would you like to publish this branch?"
+  "gitPublishQuestion": "The branch \"{branch}\" has no remote branch. Would you like to publish this branch?",
+  "historyRestoreVersion": "The version from {time} will replace the current contents of this file."
 }
