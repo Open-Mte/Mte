@@ -1,0 +1,343 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+
+	"mte/internal/gitview"
+	"mte/internal/loc"
+	"mte/internal/pathutil"
+	"mte/internal/workspace"
+)
+
+type gitControls struct {
+	repositoryControls
+	draft, running *ui.Signal[string]
+	input          ui.Element
+	creating       *ui.Signal[bool]
+	question       *ui.Signal[*gitQuestion]
+	hideChanges    *ui.Signal[bool]
+	treeView       *ui.Signal[bool]
+	hideTimeline   *ui.Signal[bool]
+	allBranches    *ui.Signal[bool]
+}
+
+func newGitControls() gitControls {
+	return gitControls{
+		repositoryControls: newRepositoryControls(),
+		draft:              ui.NewSignal(""), running: ui.NewSignal(""),
+		creating: ui.NewSignal(false), question: ui.NewSignal[*gitQuestion](nil),
+		treeView:    ui.NewSignal(false),
+		hideChanges: ui.NewSignal(false), hideTimeline: ui.NewSignal(false), allBranches: ui.NewSignal(true),
+	}
+}
+
+func (s gitControls) busy() bool { return s.running.Get() != "" }
+
+func (s gitControls) dialogOpen() bool { return s.creating.Peek() || s.question.Peek() != nil }
+
+type gitQuestion struct {
+	title, message, accept string
+	destructive            bool
+	run                    func()
+}
+
+func (a *app) askGit(q gitQuestion) {
+	if !a.scm.dialogOpen() && a.scm.running.Peek() == "" {
+		q.run = a.selectedGitAction(q.run)
+		a.scm.question.Set(&q)
+	}
+}
+
+// A repository may disappear while a menu or confirmation is open. A
+// matching relative path in a different repository is never the same action.
+func (a *app) selectedGitAction(run func()) func() {
+	root := a.gitRoot()
+	return func() {
+		if root == a.gitRoot() {
+			run()
+		}
+	}
+}
+
+func checkGitTarget(ctx context.Context, workspaceRoot, root string) error {
+	if root == workspaceRoot {
+		return nil // A workspace can be opened on a subdirectory of a repository.
+	}
+	if rel, err := filepath.Rel(workspaceRoot, root); err == nil && filepath.IsLocal(rel) {
+		// A parent directory of a nested checkout could now be a symlink.
+		if err := workspace.CheckEntry(workspaceRoot, workspace.Entry{Path: rel, Dir: true}); err != nil {
+			return err
+		}
+	}
+	if !gitview.IsCheckoutRoot(ctx, root) {
+		return gitview.ErrNotRepository
+	}
+	return nil
+}
+
+type gitCommand func(context.Context, string) error
+
+// A refresh can supersede another status read, never a write. Keep actions
+// disabled until the new index and any changed editor buffers are visible.
+func (a *app) runGit(label string, writesFiles bool, run gitCommand, success func()) {
+	workspaceRoot, root, c := a.root.Peek(), a.gitRoot(), ui.Current()
+	if root == "" || a.scm.running.Peek() != "" {
+		return
+	}
+	if a.files.busy {
+		c.Toast(loc.FileBusy())
+		return
+	}
+	if writesFiles {
+		for _, d := range a.tabs.Peek() {
+			if d.edit != nil && pathInside(d.path, root) && d.saving.Peek() {
+				c.Toast(loc.SavingBusy())
+				return
+			}
+		}
+		a.stopLoad()
+		a.files.busy, a.files.moving = true, root
+	}
+	if a.cancelGit != nil {
+		a.cancelGit()
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	if root != workspaceRoot {
+		ctx = gitview.AtRoot(ctx)
+	}
+	a.cancelGit = cancel
+	a.scm.running.Set(label)
+	go func() {
+		defer cancel()
+		targetErr := checkGitTarget(ctx, workspaceRoot, root)
+		var status gitview.Status
+		err, readErr := targetErr, targetErr
+		if targetErr == nil {
+			err = run(ctx, root)
+		}
+		if ctx.Err() == context.DeadlineExceeded {
+			err = errors.New(loc.GitTimedOut())
+		}
+		if targetErr == nil {
+			status, readErr = gitview.Read(ctx, root)
+		}
+		c.Post(func() {
+			current := func() bool { return workspaceRoot == a.root.Peek() && root == a.gitRoot() }
+			finish := func() {
+				if writesFiles {
+					a.files.busy, a.files.moving = false, ""
+					a.quick.resetIndex(a.root.Peek())
+					// A checkout, pull or restore can replace ignore rules.
+					a.scm.rescan()
+					a.refresh.Update(func(n int) int { return n + 1 })
+				}
+				a.scm.running.Set("")
+				if !current() || ctx.Err() == context.DeadlineExceeded {
+					a.readGit()
+				} else {
+					a.showGitStatus(status, readErr)
+				}
+				if err != nil {
+					c.AddToast(ui.Toast{Title: loc.GitActionFailed(label), Description: err.Error(), Type: "error"})
+				} else if current() && success != nil {
+					success()
+				}
+			}
+			if writesFiles && current() && targetErr == nil {
+				a.stopLoad()
+				a.refreshGitDocuments(root, finish)
+			} else {
+				finish()
+			}
+		})
+	}()
+}
+
+func (a *app) hasGitChanges() bool {
+	root := a.gitRoot()
+	for _, d := range a.tabs.Peek() {
+		if d.edit != nil && pathInside(d.path, root) && (d.modified() || d.saving.Peek()) {
+			return true
+		}
+	}
+	return false
+}
+
+func (a *app) unsavedGitFile(changes []gitview.Change) *document {
+	// Git uses forward slashes on every platform. Fold only for the
+	// candidate lookup: a case-sensitive directory can contain both names.
+	var dirty map[string][]*document
+	for _, d := range a.tabs.Peek() {
+		if d.edit != nil && (d.modified() || d.saving.Peek()) {
+			if dirty == nil {
+				dirty = make(map[string][]*document)
+			}
+			key := pathutil.Fold(filepath.ToSlash(a.gitRelative(d.path)))
+			dirty[key] = append(dirty[key], d)
+		}
+	}
+	if len(dirty) == 0 {
+		return nil
+	}
+	for _, ch := range changes {
+		for _, name := range []string{ch.Path, ch.OldPath} {
+			for _, d := range dirty[pathutil.Fold(name)] {
+				if pathutil.Same(d.path, filepath.Join(a.gitRoot(), name)) {
+					return d
+				}
+			}
+		}
+	}
+	return nil
+}
+
+func (a *app) savedForGit(changes []gitview.Change) bool {
+	if d := a.unsavedGitFile(changes); d != nil {
+		ui.Current().Toast(loc.GitSaveFirst(d.title()))
+		return false
+	}
+	return true
+}
+
+func (a *app) stage(changes []gitview.Change) {
+	if len(changes) == 0 {
+		return
+	}
+	run := func() {
+		if !a.savedForGit(changes) {
+			return
+		}
+		a.runGit(loc.GitStageChanges(), false, func(ctx context.Context, root string) error {
+			return gitview.Stage(ctx, root, changes)
+		}, nil)
+	}
+	if len(changes) == 1 && changes[0].Status == "U" {
+		if !a.savedForGit(changes) {
+			return
+		}
+		a.askGit(gitQuestion{title: loc.GitMarkResolved(), message: loc.GitResolvePrompt(changes[0].Path),
+			accept: loc.GitStageChanges(), run: run})
+		return
+	}
+	run()
+}
+
+func (a *app) unstage(changes []gitview.Change) {
+	if len(changes) == 0 {
+		return
+	}
+	a.runGit(loc.GitUnstage(), false, func(ctx context.Context, root string) error {
+		return gitview.Unstage(ctx, root, changes)
+	}, nil)
+}
+
+func (a *app) commit() {
+	g, draft := a.git.Peek(), a.scm.draft.Peek()
+	if g == nil || len(g.Changes) == 0 || a.scm.running.Peek() != "" {
+		return
+	}
+	if strings.TrimSpace(draft) == "" {
+		ui.Current().Toast(loc.GitEnterMessage())
+		return
+	}
+	groups := groupChanges(g)
+	if len(groups[conflicts]) > 0 {
+		ui.Current().Toast(loc.GitResolveBeforeCommit())
+		return
+	}
+	done := func() {
+		if a.scm.draft.Peek() == draft {
+			a.scm.draft.Set("")
+		}
+		ui.Current().Toast(loc.GitCommittedTo(branchLabel(g)))
+	}
+	if staged := groups[indexChanges]; len(staged) != 0 {
+		a.runGit(loc.GitCommit(), false, onBranch(g, func(ctx context.Context, root string) error {
+			return gitview.CommitStaged(ctx, root, draft, staged)
+		}), done)
+		return
+	}
+	changes := groups[workChanges]
+	if !a.savedForGit(changes) {
+		return
+	}
+	a.askGit(gitQuestion{title: loc.GitStageCommitQuestion(), accept: loc.GitStageCommit(),
+		message: loc.GitStageCommitMessage(len(changes), branchLabel(g)),
+		run: func() {
+			a.runGit(loc.GitCommit(), false, onBranch(g, func(ctx context.Context, root string) error {
+				return gitview.StageAndCommit(ctx, root, draft, changes)
+			}), done)
+		}})
+}
+
+func (a *app) discard(changes []gitview.Change) {
+	if len(changes) == 0 || !a.savedForGit(changes) {
+		return
+	}
+	var tracked, untracked []gitview.Change
+	for _, ch := range changes {
+		if ch.Staged || ch.Status == "U" {
+			return
+		}
+		if ch.Status == "?" {
+			untracked = append(untracked, ch)
+		} else {
+			tracked = append(tracked, ch)
+		}
+	}
+	title := loc.GitDiscardMany(len(changes))
+	if len(changes) == 1 {
+		title = loc.GitDiscardOne(changes[0].Path)
+	}
+	message := ""
+	if len(tracked) > 0 {
+		message = loc.GitRestoreTracked(len(tracked))
+	}
+	if len(untracked) > 0 {
+		if message != "" {
+			message += "\n"
+		}
+		message += loc.GitTrashUntracked(len(untracked), trashName())
+	}
+	trash := a.files.trash
+	a.askGit(gitQuestion{title: title, message: message, accept: loc.GitDiscardChanges(), destructive: true, run: func() {
+		a.runGit(loc.GitDiscardChanges(), true, func(ctx context.Context, root string) error {
+			// Never trash a path that has since been staged or replaced by a directory.
+			if len(untracked) > 0 {
+				g, err := gitview.Read(ctx, root)
+				if err != nil {
+					return err
+				}
+				current := make(map[gitview.Change]bool)
+				for _, ch := range g.Changes {
+					current[ch] = true
+				}
+				for _, ch := range untracked {
+					if !current[ch] {
+						return errors.New(loc.GitUntrackedChanged())
+					}
+				}
+			}
+			if len(tracked) > 0 {
+				if err := gitview.Discard(ctx, root, tracked); err != nil {
+					return err
+				}
+			}
+			for _, ch := range untracked {
+				if err := workspace.CheckEntry(root, workspace.Entry{Path: filepath.FromSlash(ch.Path)}); err != nil {
+					return err
+				}
+				if err := trash(filepath.Join(root, ch.Path)); err != nil {
+					return err
+				}
+			}
+			return nil
+		}, nil)
+	}})
+}

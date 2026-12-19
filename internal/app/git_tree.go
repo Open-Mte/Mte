@@ -1,0 +1,293 @@
+package app
+
+import (
+	"fmt"
+	"path/filepath"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+
+	"mte/internal/gitview"
+	"mte/internal/loc"
+)
+
+// Group IDs stay fixed across locale changes and status refreshes.
+const (
+	conflicts    = "合并更改"
+	indexChanges = "已暂存的更改"
+	workChanges  = "更改"
+)
+
+func changeGroupLabel(group string) string {
+	switch group {
+	case conflicts:
+		return loc.GitMergeChanges()
+	case indexChanges:
+		return loc.GitStagedChanges()
+	}
+	return loc.GitChanges()
+}
+
+var (
+	stageIcon   = glyph(`<path d="M4 12h16M12 4v16"/>`)
+	unstageIcon = glyph(`<path d="M4 12h16"/>`)
+	discardIcon = glyph(`<path d="M9 4 3 10l6 6M3 10h11a6 6 0 0 1 0 12h-3"/>`)
+)
+
+func groupChanges(g *gitview.Status) map[string][]gitview.Change {
+	groups := make(map[string][]gitview.Change)
+	if g != nil {
+		for _, ch := range g.Changes {
+			key := workChanges
+			if ch.Staged {
+				key = indexChanges
+			} else if ch.Status == "U" {
+				key = conflicts
+			}
+			groups[key] = append(groups[key], ch)
+		}
+	}
+	return groups
+}
+
+var (
+	gitTreeIcon = glyph(`<path d="M3 4h18M6 4v16h15M6 12h15"/>`)
+	gitListIcon = glyph(`<path d="M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12"/>`)
+)
+
+func (a *app) changeViewButton() {
+	tree := a.scm.treeView
+	label := func() string {
+		if tree.Get() {
+			return loc.GitShowList()
+		}
+		return loc.GitShowTree()
+	}
+	ui.ButtonBase().Label(label).Tooltip(label).Style(tool).KeepFocus().
+		OnClick(func() { tree.Set(!tree.Peek()) }).Children(func() {
+		ui.Show(tree, func() { icon(gitListIcon, 16) }, func() { icon(gitTreeIcon, 16) })
+	})
+}
+
+// A folder belongs to a single status group. Files keep their original
+// change as the key across both layouts, including partially staged files.
+type changeRow struct {
+	group, dir string
+	file       gitview.Change
+}
+
+type changeRows struct {
+	roots    []changeRow
+	groups   map[string][]gitview.Change
+	children map[changeRow][]changeRow
+	folders  map[changeRow]string // displayed labels can change as paths compact
+}
+
+func makeChangeRows(g *gitview.Status, tree bool) *changeRows {
+	rows := &changeRows{groups: groupChanges(g), children: make(map[changeRow][]changeRow), folders: make(map[changeRow]string)}
+	for _, group := range []string{conflicts, indexChanges, workChanges} {
+		items := rows.groups[group]
+		if len(items) == 0 {
+			continue
+		}
+		header := changeRow{group: group}
+		rows.roots = append(rows.roots, header)
+		if !tree {
+			for _, ch := range items {
+				rows.children[header] = append(rows.children[header], changeRow{file: ch})
+			}
+			continue
+		}
+		rows.children[header] = gitFileTree(items, func(dir, label string, children []changeRow) changeRow {
+			folder := changeRow{group: group, dir: dir}
+			rows.folders[folder] = label
+			rows.children[folder] = children
+			return folder
+		}, func(ch gitview.Change) changeRow { return changeRow{file: ch} })
+	}
+	return rows
+}
+
+func (a *app) changeTree() {
+	rows := ui.NewMemo(func() *changeRows { return makeChangeRows(a.git.Get(), a.scm.treeView.Get()) })
+	expanded := ui.NewSet(changeRow{group: conflicts}, changeRow{group: indexChanges}, changeRow{group: workChanges})
+	// Open new directories once. Refreshes and a round trip through the
+	// flat list should leave a manually collapsed directory closed.
+	var known map[changeRow]string
+	ui.Watch(rows.Get, func(current, _ *changeRows) {
+		if !a.scm.treeView.Peek() {
+			return
+		}
+		for item := range current.folders {
+			if _, ok := known[item]; !ok {
+				expanded.Add(item)
+			}
+		}
+		for item := range known {
+			if _, ok := current.folders[item]; !ok {
+				expanded.Delete(item)
+			}
+		}
+		known = current.folders
+	})
+	selected := ui.NewSignal(changeRow{})
+	ui.Watch(a.current, func(d, _ *document) {
+		if d != nil && d.diff != nil && d.commit == nil {
+			selected.Set(changeRow{file: d.change})
+		}
+	})
+	open := func(item changeRow) {
+		if item.group != "" {
+			expanded.Toggle(item)
+		} else if item.file.Path != "" {
+			selected.Set(item)
+			if item.file.Status == "U" && a.pref(mergeActions) == "true" {
+				a.openConflict(item.file)
+			} else {
+				a.openDiff(item.file)
+			}
+		}
+	}
+	tree := ui.Tree(func() []changeRow { return rows.Get().roots }, func(item changeRow) changeRow { return item },
+		func(item changeRow) []changeRow { return rows.Get().children[item] }, func(item changeRow, r ui.TreeRow) {
+			row := r.Element().OnClick(func() { open(item) })
+			if item.dir != "" {
+				row.Tooltip(filepath.FromSlash(item.dir))
+				folderMark(item.dir, r.Expanded)
+				ui.Text(func() string { return rows.Get().folders[item] }).Style(single, flex)
+				color := amber
+				if item.group == conflicts {
+					color = red
+				}
+				ui.Box().Style(s.Width(7), s.Height(7), s.Radius(4), s.Background(color), s.Opacity(0.55), s.MarginRight(5), s.NoShrink(true))
+				return
+			}
+			hovered := ui.NewSignal(false)
+			row.OnHover(hovered.Set)
+			if group := item.group; group != "" {
+				items := func() []gitview.Change { return rows.Peek().groups[group] }
+				ui.Text(func() string { return changeGroupLabel(group) }).Style(single, flex, s.FontWeight(s.Semibold), s.FontSize(12))
+				if group != conflicts {
+					row.ContextMenu(func(m *ui.Menu) { a.changeGroupMenu(m, group, items()) })
+					if group == indexChanges {
+						a.changeButton(unstageIcon, loc.GitUnstageAll(), func() { a.unstage(items()) })
+					} else {
+						a.changeButton(discardIcon, loc.GitDiscardAll(), func() { a.discard(items()) }).Hidden(func() bool { return !hovered.Get() })
+						a.changeButton(stageIcon, loc.GitStageAll(), func() { a.stage(items()) })
+					}
+				}
+				ui.Text(func() string { return fmt.Sprint(len(rows.Get().groups[group])) }).Style(small, s.PaddingRight(4))
+				return
+			}
+			a.changeFileRow(row, item.file, hovered)
+		}).Expanded(expanded).Select(selected).RowHeight(26).Label(loc.GitChangesTree()).Style(fill)
+	tree.Prefix(func(r ui.TreeRow) {
+		depth := r.Depth()
+		ui.Row().Style(fixedRow).Children(func() {
+			if depth > 0 {
+				ui.Box().Style(s.Height(26), s.Width(6), s.When(a.scm.treeView, s.Width(float32(min(depth, 6)*12)))).
+					Draw(func(p *ui.Painter, b ui.Rect) {
+						for x := b.X + 8; x < b.X+b.W; x += 12 {
+							p.Line(x, b.Y, x, b.Y+b.H, 1, line)
+						}
+					})
+			}
+			r.Arrow().Style(s.Width(16), s.Height(26), s.Justify(s.Center)).Children(func() {
+				if r.HasChildren() {
+					icon(downIcon, 14).Style(s.When(func() bool { return !r.Expanded() }, s.Rotate(-90)))
+				}
+			})
+		})
+	})
+	tree.RowStyle(s.Of(s.Radius(0), s.Gap(5), s.Padding(0, 9), s.Hover(s.Background(hover))))
+	tree.OnShortcut(0, ui.KeyEnter, func() { open(selected.Peek()) })
+}
+
+func (a *app) changeFileRow(row ui.Element, ch gitview.Change, hovered *ui.Signal[bool]) {
+	row.ContextMenu(func(m *ui.Menu) { a.changeMenu(m, ch) })
+	tip := filepath.FromSlash(ch.Path)
+	if ch.OldPath != "" {
+		tip = filepath.FromSlash(ch.OldPath) + " → " + tip
+	}
+	row.Tooltip(tip)
+	color := amber
+	switch ch.Status {
+	case "?", "A":
+		color = green
+	case "U", "D":
+		color = red
+	case "R":
+		color = link
+	}
+	fileMark(ch.Path)
+	ui.Text(filepath.Base(ch.Path)).Style(single, s.TextColor(color), s.When(a.scm.treeView, s.TextColor(ink)), s.Strikethrough(ch.Status == "D"))
+	dir := filepath.Dir(ch.Path)
+	if dir == "." {
+		dir = ""
+	}
+	ui.Text(func() string {
+		if a.scm.treeView.Get() {
+			return ""
+		}
+		return dir
+	}).Style(flex, single, small)
+	ui.Row().Style(fixedRow).Hidden(func() bool { return !hovered.Get() }).Children(func() {
+		if ch.Status != "D" {
+			a.changeButton(fileIcon, loc.OpenFile(), func() { a.openChangeFile(ch) }).Hidden(func() bool { return a.width.Get() < 222 })
+		}
+		one := []gitview.Change{ch}
+		if ch.Staged {
+			a.changeButton(unstageIcon, loc.GitUnstageChanges(), func() { a.unstage(one) })
+		} else {
+			if ch.Status != "U" {
+				a.changeButton(discardIcon, loc.GitDiscardChanges(), func() { a.discard(one) })
+			}
+			a.changeButton(stageIcon, loc.GitStageChanges(), func() { a.stage(one) })
+		}
+	})
+	ui.Text(ch.Status).Style(s.FontWeight(s.Semibold), s.TextColor(color), s.Width(15), s.NoShrink(true))
+}
+
+func (a *app) changeButton(svg *ui.SVG, title string, run func()) ui.Element {
+	return iconButton(svg, title, run).TabStop(false).Style(s.Width(21), s.Height(21)).Disabled(a.scm.busy)
+}
+
+func (a *app) openChangeFile(ch gitview.Change) {
+	a.openFile(filepath.Join(a.gitRoot(), ch.Path), 0, 0)
+}
+
+func (a *app) changeGroupMenu(m *ui.Menu, group string, items []gitview.Change) {
+	disabled := a.scm.running.Peek() != "" || len(items) == 0
+	if group == indexChanges {
+		m.Item(loc.GitUnstageAll()).Disabled(disabled).OnClick(a.selectedGitAction(func() { a.unstage(items) }))
+	} else {
+		m.Item(loc.GitStageAll()).Disabled(disabled).OnClick(a.selectedGitAction(func() { a.stage(items) }))
+		m.Item(loc.GitDiscardAllMenu()).Danger().Disabled(disabled).OnClick(a.selectedGitAction(func() { a.discard(items) }))
+	}
+}
+
+func (a *app) changeMenu(m *ui.Menu, ch gitview.Change) {
+	one := []gitview.Change{ch}
+	path := filepath.Join(a.gitRoot(), ch.Path)
+	disabled := a.scm.running.Peek() != ""
+	if ch.Status == "U" && a.pref(mergeActions) == "true" {
+		m.Item(loc.GitResolveFile()).OnClick(a.selectedGitAction(func() { a.openConflict(ch) }))
+	}
+	m.Item(loc.GitOpenChanges()).OnClick(a.selectedGitAction(func() { a.openDiff(ch) }))
+	if ch.Status != "D" {
+		m.Item(loc.OpenFile()).OnClick(func() { a.openFile(path, 0, 0) })
+		m.Item(revealLabel()).OnClick(func() { a.files.reveal(path) })
+	}
+	m.Separator()
+	if ch.Staged {
+		m.Item(loc.GitUnstageChanges()).Disabled(disabled).OnClick(a.selectedGitAction(func() { a.unstage(one) }))
+	} else {
+		m.Item(loc.GitStageChanges()).Disabled(disabled).OnClick(a.selectedGitAction(func() { a.stage(one) }))
+		if ch.Status != "U" {
+			m.Item(loc.GitDiscardMenu()).Danger().Disabled(disabled).OnClick(a.selectedGitAction(func() { a.discard(one) }))
+		}
+	}
+	m.Separator()
+	m.Item(loc.CopyPath()).OnClick(func() { ui.Current().WriteClipboard(path) })
+	m.Item(loc.CopyRelativePath()).OnClick(func() { ui.Current().WriteClipboard(filepath.FromSlash(ch.Path)) })
+}
