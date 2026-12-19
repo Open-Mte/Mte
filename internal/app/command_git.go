@@ -81,11 +81,22 @@ func (a *app) gitCommands(cmds *commandList, d *document) {
 	if d == nil || d.commit != nil || d.isUntitled() {
 		return
 	}
+	line := func(title, aliases, id string, run func()) {
+		cmds.add("Git", title, aliases, a.keys.text(id), run)
+	}
 	if d.gitEdit != nil && !d.showingPreview() {
 		if d.gitEdit.conflicts != nil {
 			d.gitEdit.conflictCommands(add)
 		} else {
-			d.gitEdit.lineCommands(add)
+			d.gitEdit.lineCommands(line)
+		}
+	}
+	if diff && canPatchDiff(d) && d.diff.ActiveSide() == editor.DiffNew {
+		if d.change.Staged {
+			line(loc.GitUnstageLines(), "unstage selected ranges", unstageRanges, func() { a.runGitLineKey(d, unstageRanges) })
+		} else {
+			line(loc.GitStageLines(), "stage selected ranges", stageRanges, func() { a.runGitLineKey(d, stageRanges) })
+			line(loc.GitRevertLines(), "revert selected ranges", revertRanges, func() { a.runGitLineKey(d, revertRanges) })
 		}
 	}
 	// A single file can have both staged and unstaged changes. Actions in a

@@ -148,13 +148,61 @@ func lastEnding(s string) string {
 	return ""
 }
 
+// RevertEdits returns only the selected splices in editor coordinates (LF
+// offsets). Buffer.Edit keeps the working file's existing line endings,
+// even when the Git index uses LF and the working file uses CRLF.
+func RevertEdits(before, after string, selected []editor.DiffHunk) ([]editor.Edit, error) {
+	a, err := lineText(before)
+	if err != nil {
+		return nil, err
+	}
+	b, err := lineText(after)
+	if err != nil {
+		return nil, err
+	}
+	return selectionEdits(a, b, selected, true)
+}
+
 func stagedText(before, after string, selected []editor.DiffHunk) (string, error) {
+	return applySelection(before, after, selected, false)
+}
+
+func applySelection(before, after string, selected []editor.DiffHunk, reverse bool) (string, error) {
+	edits, err := selectionEdits(before, after, selected, reverse)
+	if err != nil {
+		return "", err
+	}
+	if reverse {
+		before = after
+	}
+	old := strings.TrimPrefix(before, utf8BOM)
+	var out strings.Builder
+	out.WriteString(before[:len(before)-len(old)])
+	at := 0
+	for _, e := range edits {
+		out.WriteString(old[at:e.Start])
+		out.WriteString(e.Text)
+		at = e.End
+	}
+	out.WriteString(old[at:])
+	if out.String() == before {
+		return "", errors.New(loc.GitNoChangesAvailable())
+	}
+	return out.String(), nil
+}
+
+// Validate in display order before inverting: recomputing the diff backwards
+// can match repeated lines differently and move a change to another block.
+// Splices refer to the source bytes after its optional BOM.
+func selectionEdits(before, after string, selected []editor.DiffHunk, reverse bool) ([]editor.Edit, error) {
 	changes := LineChanges(before, after)
+	if reverse {
+		before, after = after, before
+	}
 	old := strings.TrimPrefix(before, utf8BOM)
 	cur := strings.TrimPrefix(after, utf8BOM)
 	a, b := lineStarts(old), lineStarts(cur)
-	var out strings.Builder
-	out.WriteString(before[:len(before)-len(old)])
+	var edits []editor.Edit
 	at := 0
 	for _, h := range selected {
 		// Accept only ranges from the actual diff, in order and at most once.
@@ -162,35 +210,37 @@ func stagedText(before, after string, selected []editor.DiffHunk) (string, error
 			changes = changes[1:]
 		}
 		if len(changes) == 0 {
-			return "", errors.New(loc.GitFileStatusChanged())
+			return nil, errors.New(loc.GitFileStatusChanged())
 		}
 		if h != changes[0] {
 			part := SelectedLines(changes[:1], h.NewStart, h.NewEnd)
 			if len(part) != 1 || part[0] != h {
-				return "", errors.New(loc.GitFileStatusChanged())
+				return nil, errors.New(loc.GitFileStatusChanged())
 			}
 		}
 		changes = changes[1:]
+		if reverse {
+			h.OldStart, h.NewStart = h.NewStart, h.OldStart
+			h.OldEnd, h.NewEnd = h.NewEnd, h.OldEnd
+		}
 		prefix := old[at:a[h.OldStart]]
 		change := cur[b[h.NewStart]:b[h.NewEnd]]
 		at = a[h.OldEnd]
-		out.WriteString(prefix)
 		// A clipped replacement can turn a final, unterminated line into
 		// an interior line. Borrow the corresponding break from the side
 		// where it exists, so the two lines never run together.
 		if prefix != "" && change != "" && lastEnding(prefix) == "" {
-			out.WriteString(lastEnding(cur[:b[h.NewStart]]))
+			change = lastEnding(cur[:b[h.NewStart]]) + change
 		}
-		out.WriteString(change)
 		if change != "" && at < len(old) && lastEnding(change) == "" {
-			out.WriteString(lastEnding(old[:at]))
+			change += lastEnding(old[:at])
 		}
+		edits = append(edits, editor.Edit{Start: a[h.OldStart], End: at, Text: change})
 	}
-	out.WriteString(old[at:])
-	if out.String() == before {
-		return "", errors.New(loc.GitNoChangesAvailable())
+	if len(edits) == 0 {
+		return nil, errors.New(loc.GitNoChangesAvailable())
 	}
-	return out.String(), nil
+	return edits, nil
 }
 
 // Let Git decide which line endings this path would stage (attributes,
@@ -279,6 +329,73 @@ func StageHunks(ctx context.Context, root, path, before, after string, hunks []e
 	if latest != raw {
 		return errors.New(loc.GitFileStatusChanged())
 	}
+	return applyIndexPatch(ctx, root, args, patch)
+}
+
+func CanUnstageHunks(ch Change) bool {
+	switch ch.Status {
+	case "M", "A", "D", "R", "C":
+		return ch.Staged
+	}
+	return false
+}
+
+// UnstageHunks removes lines from the staged side of a HEAD → index
+// comparison. Neither the working file nor a live editor is an input.
+func UnstageHunks(ctx context.Context, root string, ch Change, head, index string, hunks []editor.DiffHunk) error {
+	if root == "" || !validPath(ch.Path) || ch.OldPath != "" && !validPath(ch.OldPath) {
+		return errors.New(loc.GitInvalidPath())
+	}
+	if !CanUnstageHunks(ch) {
+		return errors.New(loc.GitFileStatusChanged())
+	}
+	if len(hunks) == 0 {
+		return errors.New(loc.GitNoChangesAvailable())
+	}
+	if _, err := checkedPaths(ctx, root, []Change{ch}, true); err != nil {
+		return err
+	}
+	prefix, err := worktreePrefix(ctx, root)
+	if err != nil {
+		return err
+	}
+	if err := checkFilters(ctx, root, ch.Path+"\x00"); err != nil {
+		return err
+	}
+	args, err := filterArgs(ctx, root)
+	if err != nil {
+		return err
+	}
+	next, err := applySelection(head, index, hunks, true)
+	if err != nil {
+		return err
+	}
+	name := prefix + ch.Path
+	patch := editor.DiffPatch(name, name, index, next).Format()
+	old, current, err := Compare(ctx, root, ch)
+	if err != nil {
+		return err
+	}
+	if old != head || current != index {
+		return errIndexChanged
+	}
+	// A whole-file deletion has just one hunk. Removing all the lines
+	// of an addition should leave it untracked, not staged as empty.
+	if ch.Status == "D" {
+		return Unstage(ctx, root, []Change{ch})
+	}
+	if current, err := IndexText(ctx, root, ch.Path); err != nil {
+		return err
+	} else if current != index {
+		return errIndexChanged
+	}
+	if ch.Status == "A" && strings.TrimPrefix(next, utf8BOM) == "" {
+		return Unstage(ctx, root, []Change{ch})
+	}
+	return applyIndexPatch(ctx, root, args, patch)
+}
+
+func applyIndexPatch(ctx context.Context, root string, args []string, patch string) error {
 	// apply --cached takes the index lock and checks the patch against the
 	// index itself. No writes to the working tree, even if Git rejects it.
 	cmd := command(ctx, root, append(args, "-c", "apply.ignoreWhitespace=no", "apply", "--cached", "--whitespace=nowarn", "-")...)

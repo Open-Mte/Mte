@@ -9406,13 +9406,13 @@ func (msgs Messages) GitStageHunk() string {
 	return Catalog.Format(msgs.locale, "gitStageHunk", nil)
 }
 
-// GitStageLines says "暂存所选行"
+// GitStageLines says "暂存所选范围"
 // in the language the app shows.
 func GitStageLines() string {
 	return Catalog.Say("gitStageLines", nil)
 }
 
-// GitStageLines says "暂存所选行"
+// GitStageLines says "暂存所选范围"
 // in the language of msgs.
 func (msgs Messages) GitStageLines() string {
 	return Catalog.Format(msgs.locale, "gitStageLines", nil)
@@ -9632,6 +9632,66 @@ func GitConflictManual() string {
 // in the language of msgs.
 func (msgs Messages) GitConflictManual() string {
 	return Catalog.Format(msgs.locale, "gitConflictManual", nil)
+}
+
+// GitUnstageHunk says "取消暂存此更改块"
+// in the language the app shows.
+func GitUnstageHunk() string {
+	return Catalog.Say("gitUnstageHunk", nil)
+}
+
+// GitUnstageHunk says "取消暂存此更改块"
+// in the language of msgs.
+func (msgs Messages) GitUnstageHunk() string {
+	return Catalog.Format(msgs.locale, "gitUnstageHunk", nil)
+}
+
+// GitUnstageLines says "取消暂存所选范围"
+// in the language the app shows.
+func GitUnstageLines() string {
+	return Catalog.Say("gitUnstageLines", nil)
+}
+
+// GitUnstageLines says "取消暂存所选范围"
+// in the language of msgs.
+func (msgs Messages) GitUnstageLines() string {
+	return Catalog.Format(msgs.locale, "gitUnstageLines", nil)
+}
+
+// GitRevertLines says "还原所选范围"
+// in the language the app shows.
+func GitRevertLines() string {
+	return Catalog.Say("gitRevertLines", nil)
+}
+
+// GitRevertLines says "还原所选范围"
+// in the language of msgs.
+func (msgs Messages) GitRevertLines() string {
+	return Catalog.Format(msgs.locale, "gitRevertLines", nil)
+}
+
+// KeyGitWorking says "工作文件或工作区差异右侧"
+// in the language the app shows.
+func KeyGitWorking() string {
+	return Catalog.Say("keyGitWorking", nil)
+}
+
+// KeyGitWorking says "工作文件或工作区差异右侧"
+// in the language of msgs.
+func (msgs Messages) KeyGitWorking() string {
+	return Catalog.Format(msgs.locale, "keyGitWorking", nil)
+}
+
+// KeyGitStaged says "已暂存差异右侧"
+// in the language the app shows.
+func KeyGitStaged() string {
+	return Catalog.Say("keyGitStaged", nil)
+}
+
+// KeyGitStaged says "已暂存差异右侧"
+// in the language of msgs.
+func (msgs Messages) KeyGitStaged() string {
+	return Catalog.Format(msgs.locale, "keyGitStaged", nil)
 }
 
 // GitYes says "是"

@@ -209,11 +209,7 @@ func (a *app) gitDiffActions(g *editorGroup, d *document, narrower func(float32)
 	resolve := live && d.change.Status == "U" && a.pref(mergeActions) == "true"
 	a.diffActions(func() *editor.DiffState { return d.diff }, compact, func() {
 		if live {
-			if d.change.Staged {
-				iconButton(unstageIcon, loc.GitUnstageChanges(), func() { a.unstage([]gitview.Change{d.change}) }).Disabled(a.scm.busy)
-			} else {
-				a.diffStageActions(d)
-			}
+			a.diffStageActions(d)
 			if resolve {
 				iconButton(codeIcon, loc.GitResolveFile(), func() { a.openConflict(d.change) }).Hidden(compact)
 			} else if d.change.Status != "D" {
@@ -263,4 +259,20 @@ func (a *app) gitDiffMenu(m *ui.Menu, d *document) {
 			a.stage([]gitview.Change{change})
 		}
 	})
+	if !canPatchDiff(d) {
+		return
+	}
+	add := func(label, id string) {
+		a.scopedMenuItem(m, label, id).Disabled(!valid()).OnClick(func() {
+			if valid() {
+				a.runGitLineKey(d, id)
+			}
+		})
+	}
+	if change.Staged {
+		add(loc.GitUnstageLines(), unstageRanges)
+	} else {
+		add(loc.GitStageLines(), stageRanges)
+		add(loc.GitRevertLines(), revertRanges)
+	}
 }

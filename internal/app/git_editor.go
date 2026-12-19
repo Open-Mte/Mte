@@ -118,8 +118,12 @@ func (g *gitEditor) watchBase() {
 			return
 		}
 		menu.Separator()
-		g.lineCommands(func(title, _ string, run func()) {
-			menu.Item(title).OnClick(run)
+		g.lineCommands(func(title, _, id string, run func()) {
+			if id == "" {
+				menu.Item(title).OnClick(run)
+			} else {
+				g.a.scopedMenuItem(menu, title, id).OnClick(run)
+			}
 		})
 	}
 	ui.OnCleanup(func() {
@@ -181,18 +185,23 @@ func (g *gitEditor) gutterPress(e editor.InputEvent) bool {
 	return true
 }
 
-func (g *gitEditor) lineCommands(add func(string, string, func())) {
+func (g *gitEditor) lineCommands(add func(string, string, string, func())) {
 	if g.base.Get() == nil {
 		return
 	}
 	d := g.doc
-	add(loc.GitPeekChange(), "peek change diff", func() { g.peekLine(d.edit.CursorPos().Line) })
-	if g.change.Status == "M" && !d.dirty() {
+	add(loc.GitPeekChange(), "peek change diff", "", func() { g.peekLine(d.edit.CursorPos().Line) })
+	if g.change.Status != "M" {
+		return
+	}
+	if !d.dirty() {
 		if d.edit.Selection().Empty() {
-			add(loc.GitStageHunk(), "stage hunk", func() { g.stageSelection(d.edit.Selection()) })
-		} else {
-			add(loc.GitStageLines(), "stage selected ranges", func() { g.stageSelection(d.edit.Selection()) })
+			add(loc.GitStageHunk(), "stage hunk", "", func() { g.applySelection("", d.edit.Selection()) })
 		}
+		add(loc.GitStageLines(), "stage selected ranges", stageRanges, func() { g.applySelection(stageRanges, d.edit.Selection()) })
+	}
+	if !d.edit.ReadOnly {
+		add(loc.GitRevertLines(), "revert selected ranges", revertRanges, func() { g.applySelection(revertRanges, d.edit.Selection()) })
 	}
 }
 
@@ -239,10 +248,10 @@ func (g *gitEditor) compareLines(ready func(*gitBase, editor.Snapshot, string, [
 	}()
 }
 
-func (g *gitEditor) stageSelection(sel editor.Selection) {
+func (g *gitEditor) applySelection(id string, sel editor.Selection) {
 	g.compareLines(func(base *gitBase, snap editor.Snapshot, raw string, hunks []editor.DiffHunk) {
 		line := snap.LineOf(sel.Start())
-		if sel.Empty() {
+		if id == "" {
 			i := hunkAt(hunks, line, snap)
 			if i < 0 {
 				ui.Current().Toast(loc.GitNoLineChange())
@@ -250,23 +259,33 @@ func (g *gitEditor) stageSelection(sel editor.Selection) {
 			}
 			hunks = hunks[i : i+1]
 		} else {
-			hunks = gitview.SelectedLines(hunks, line, snap.LineOf(sel.End()-1)+1)
+			hunks = gitview.SelectedLines(hunks, line, snap.LineOf(max(sel.Start(), sel.End()-1))+1)
+		}
+		if id == revertRanges {
+			g.a.revertLines(g.doc, base.raw, raw, hunks)
+			return
 		}
 		g.a.stageLines(g.root, g.change, base.raw, raw, hunks)
 	})
 }
 
 func (a *app) stageLines(root string, ch gitview.Change, before, after string, hunks []editor.DiffHunk) {
-	if root != a.gitRoot() || ch.Status != "M" || ch.Staged || !a.savedForGit([]gitview.Change{ch}) {
+	if root != a.gitRoot() {
 		return
 	}
 	if len(hunks) == 0 {
 		ui.Current().Toast(loc.GitNoLineChange())
 		return
 	}
-	a.runGit(loc.GitStageLines(), false, func(ctx context.Context, root string) error {
-		return gitview.StageHunks(ctx, root, ch.Path, before, after, hunks)
-	}, nil)
+	if ch.Staged {
+		a.runGit(loc.GitUnstageLines(), false, func(ctx context.Context, root string) error {
+			return gitview.UnstageHunks(ctx, root, ch, before, after, hunks)
+		}, nil)
+	} else if ch.Status == "M" && a.savedForGit([]gitview.Change{ch}) {
+		a.runGit(loc.GitStageLines(), false, func(ctx context.Context, root string) error {
+			return gitview.StageHunks(ctx, root, ch.Path, before, after, hunks)
+		}, nil)
+	}
 }
 
 func lineRange(snap editor.Snapshot, start, end int) string {
@@ -353,24 +372,16 @@ func (g *gitEditor) peekView(p *gitPeek) {
 	})
 }
 
-// The read-only working-tree comparison has immutable buffers. Stage the
-// displayed block, or the lines selected by dragging the new line numbers.
+// Both kinds of live comparison are immutable. Never read the working
+// file to unstage a block from the displayed HEAD → index comparison.
 func (a *app) diffStageActions(d *document) {
-	diff := d.diff
-	stageFile := func() {
-		iconButton(stageIcon, loc.GitStageChanges(), func() { a.stage([]gitview.Change{d.change}) }).Disabled(a.scm.busy)
-	}
-	if d.change.Status != "M" ||
-		!gitview.CanCompareLines(diff.Old.Len(), diff.Old.LineCount()) ||
-		!gitview.CanCompareLines(diff.New.Len(), diff.New.LineCount()) {
-		stageFile()
+	diff, ch, root := d.diff, d.change, a.gitRoot()
+	if !canPatchDiff(d) {
 		return
 	}
-	root := a.gitRoot()
-	stage := func(hunks []editor.DiffHunk) {
-		// Refreshing an unrelated file also replaces the status pointer.
-		// StageHunks checks the actual index and working copy for this path.
-		a.stageLines(root, d.change, snapshotBytes(diff.Old.Snapshot()), snapshotBytes(diff.New.Snapshot()), hunks)
+	id, block, ranges, glyph := stageRanges, loc.GitStageHunk(), loc.GitStageLines(), stageIcon
+	if ch.Staged {
+		id, block, ranges, glyph = unstageRanges, loc.GitUnstageHunk(), loc.GitUnstageLines(), unstageIcon
 	}
 	r, ok := diff.SelectedLines()
 	selected := ui.NewSignal(ok && r.Side == editor.DiffNew)
@@ -380,16 +391,19 @@ func (a *app) diffStageActions(d *document) {
 	}
 	diff.HunkActions = true
 	diff.RenderHunkActions = func(_ ui.Element, target *editor.DiffHunkActions) {
-		gitTextButton(loc.GitStageHunk(), func() { stage([]editor.DiffHunk{target.Hunk}) }).
-			Style(s.Background(s.Palette.Surface), s.Height(18), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).
+		gitTextButton(block, func() {
+			if root == a.gitRoot() {
+				a.applyDiffLines(d, id, []editor.DiffHunk{target.Hunk})
+			}
+		}).Style(s.Background(s.Palette.Surface), s.Height(18), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).
 			Disabled(a.scm.busy)
 	}
-	// Keep the same toolbar height while dragging across lines.
+	// Only present the range shortcut while the right side has a selection.
 	ui.Show(selected, func() {
-		gitTextButton(loc.GitStageLines(), func() {
-			if r, ok := diff.SelectedLines(); ok && r.Side == editor.DiffNew {
-				stage(gitview.SelectedLines(diff.Hunks(), r.Start, r.End+1))
+		iconButton(glyph, ranges, func() {
+			if r, ok := diff.SelectedLines(); ok && r.Side == editor.DiffNew && root == a.gitRoot() {
+				a.applyDiffLines(d, id, gitview.SelectedLines(diff.Hunks(), r.Start, r.End+1))
 			}
-		}).Disabled(a.scm.busy)
-	}, stageFile)
+		}).Tooltip(a.keys.hint(ranges, id)).Disabled(a.scm.busy)
+	})
 }

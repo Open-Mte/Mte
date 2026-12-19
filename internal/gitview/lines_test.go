@@ -225,3 +225,138 @@ func TestStageHunksGuards(t *testing.T) {
 		}
 	}
 }
+
+func TestUnstageHunksKeepsUnselectedChangesAndDisk(t *testing.T) {
+	dir, git, write := repository(t)
+	ctx := t.Context()
+	git("config", "core.autocrlf", "false")
+	root, name := filepath.Join(dir, "src"), "a [1].txt"
+	path := "src/" + name
+	head, index := "\ufeffone\r\ntwo\nthree\rfour\n", "\ufeffONE\r\nTWO\nthree\rFOUR\n"
+	write(path, head)
+	write("other", "before")
+	git("add", ".")
+	git("commit", "-m", "base")
+	write(path, index)
+	write("other", "keep staged")
+	git("add", ".")
+	write(path, "completely different on disk")
+	write("other", "not staged")
+	ch := Change{Path: name, Staged: true, Status: "M"}
+	hunks := LineChanges(head, index)
+	if len(hunks) != 2 {
+		t.Fatalf("hunks = %+v", hunks)
+	}
+	if err := UnstageHunks(ctx, root, ch, head, index, SelectedLines(hunks, 1, 2)); err != nil {
+		t.Fatal(err)
+	}
+	want := "\ufeffONE\r\ntwo\nthree\rFOUR\n"
+	if got, err := IndexText(ctx, root, name); err != nil || got != want {
+		t.Fatalf("index %q %v", got, err)
+	}
+	if err := UnstageHunks(ctx, root, ch, head, index, hunks[1:]); !errors.Is(err, errIndexChanged) {
+		t.Fatalf("stale index accepted: %v", err)
+	}
+	if err := UnstageHunks(ctx, root, ch, "bad"+head, want, LineChanges("bad"+head, want)); !errors.Is(err, errIndexChanged) {
+		t.Fatalf("stale HEAD accepted: %v", err)
+	}
+	if err := UnstageHunks(ctx, root, ch, head, want, LineChanges(head, want)[1:]); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := IndexText(ctx, root, name); err != nil || got != "\ufeffONE\r\ntwo\nthree\rfour\n" {
+		t.Fatalf("index %q %v", got, err)
+	}
+	if got, err := IndexText(ctx, dir, "other"); err != nil || got != "keep staged" {
+		t.Fatalf("other index entry %q %v", got, err)
+	}
+	if got, err := disk(root, name); err != nil || got != "completely different on disk" {
+		t.Fatalf("working copy %q %v", got, err)
+	}
+}
+
+func TestUnstageHunksAdditionAndDeletion(t *testing.T) {
+	dir, git, write := repository(t)
+	ctx := t.Context()
+	const data = "alpha\nbeta\ngamma\n"
+	write("added", data)
+	git("add", ".")
+	ch := Change{Path: "added", Staged: true, Status: "A"}
+	hs := LineChanges("", data)
+	if err := UnstageHunks(ctx, dir, ch, "", data, SelectedLines(hs, 1, 2)); err != nil {
+		t.Fatal(err)
+	}
+	const rest = "alpha\ngamma\n"
+	if got, err := IndexText(ctx, dir, "added"); err != nil || got != rest {
+		t.Fatalf("partial addition %q %v", got, err)
+	}
+	if err := UnstageHunks(ctx, dir, ch, "", rest, LineChanges("", rest)); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := disk(dir, "added"); err != nil || got != data {
+		t.Fatalf("expected untracked file %q %v", got, err)
+	}
+	if _, err := IndexText(ctx, dir, "added"); err == nil {
+		t.Fatal("unstaged file still present in index")
+	}
+	git("add", ".")
+	git("commit", "-m", "add")
+	git("rm", "added")
+	ch.Status = "D"
+	if err := UnstageHunks(ctx, dir, ch, data, "", LineChanges(data, "")); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := IndexText(ctx, dir, "added"); err != nil || got != data {
+		t.Fatalf("deleted index entry %q %v", got, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "added")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("unstaging recreated the working copy", err)
+	}
+}
+
+func TestRevertedTextValidatesSelection(t *testing.T) {
+	for _, tc := range []struct {
+		before, after string
+		start, end    int
+		want          string
+	}{
+		{"one\ntwo\nthree", "ONE\nTWO\nTHREE", 1, 2, "ONE\ntwo\nTHREE"},
+		{"x\ny", "a\nb\nc", 2, 3, "a\nb\n"},
+		{"a\nb\nc\n", "a\nc\n", 1, 2, "a\nb\nc\n"},
+		{"a\nb\n", "a\nX\nY\nb\n", 2, 3, "a\nX\nb\n"},
+		{"one\ntwo", "ONE\nTWO\nextra", 1, 2, "ONE\ntwo\nextra"},
+	} {
+		all := LineChanges(tc.before, tc.after)
+		selected := SelectedLines(all, tc.start, tc.end)
+		if got, err := applySelection(tc.before, tc.after, selected, true); err != nil || got != tc.want {
+			t.Errorf("%q -> %q lines %d:%d: %q, %v", tc.before, tc.after, tc.start, tc.end, got, err)
+		}
+	}
+	for _, bad := range [][]editor.DiffHunk{nil, {{OldStart: -1}}, {{NewEnd: 3}}, {{NewEnd: 1, OldEnd: 1}, {NewEnd: 1, OldEnd: 1}}} {
+		if _, err := RevertEdits("a\n", "A\n", bad); err == nil {
+			t.Fatal("accepted", bad)
+		}
+	}
+}
+
+func TestRevertEditsPreservesWorkingLineEndings(t *testing.T) {
+	const head = "one\ntwo\nthree\nfour\n"
+	const raw = "ONE\r\nTWO\r\nthree\rFOUR\n"
+	hs := SelectedLines(LineChanges(head, raw), 1, 4)
+	edits, err := RevertEdits(head, raw, hs)
+	if err != nil || len(edits) != 2 || edits[0].Start != 4 || edits[0].End != 8 || edits[1].Start != 14 {
+		t.Fatal(edits, err)
+	}
+	buf := editor.NewBuffer(raw)
+	buf.Edit(edits...)
+	var out strings.Builder
+	buf.WriteTo(&out)
+	if got := out.String(); got != "ONE\r\ntwo\r\nthree\rfour\n" {
+		t.Fatalf("mixed endings changed: %q", got)
+	}
+	buf.Undo()
+	out.Reset()
+	buf.WriteTo(&out)
+	if out.String() != raw {
+		t.Fatal("undo did not restore mixed endings")
+	}
+}

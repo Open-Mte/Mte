@@ -131,6 +131,9 @@ func (k *keymapState) indexBindings() {
 					k.editorPrefixes[h.first] = true
 				}
 			}
+			if !h.second.IsZero() && isGitLineKey(id) {
+				k.editorPrefixes[h.first] = true
+			}
 		}
 	}
 	k.indexEditorKeys()
@@ -265,6 +268,9 @@ func (a *app) editorChord(e ui.KeyEvent) bool {
 	}
 	k := a.keys
 	stroke := ui.KeyShortcut{Mods: e.Mods, Key: e.Key}
+	if a.gitLineKey(e, stroke) {
+		return true
+	}
 	if first := k.prefix.Peek(); !first.IsZero() {
 		if e.Repeat {
 			return true

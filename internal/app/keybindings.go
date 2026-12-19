@@ -106,7 +106,7 @@ type keyRow struct {
 }
 
 func allKeySpecs() []keySpec {
-	return slices.Concat(workbenchKeySpecs(), editorKeySpecs(), scopedKeySpecs())
+	return slices.Concat(workbenchKeySpecs(), editorKeySpecs(), scopedKeySpecs(), gitLineKeySpecs())
 }
 
 type keyTable map[string][]hotkey
@@ -206,6 +206,9 @@ func (a *app) keyRows() []keyRow {
 func sameKeyScope(left, right string) bool {
 	x, _, _ := strings.Cut(left, ".")
 	y, _, _ := strings.Cut(right, ".")
+	if isGitLineKey(left) && y == "editor" || isGitLineKey(right) && x == "editor" {
+		return true
+	}
 	if x == y || x == "workbench" || y == "workbench" {
 		return true
 	}
