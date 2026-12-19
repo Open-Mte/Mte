@@ -32,20 +32,19 @@ type textModel struct {
 
 type document struct {
 	*textModel
-	path       string
-	edit       *editor.State
-	gitEdit    *gitEditor // Mounted text view only.
-	indent     *ui.Signal[editor.Indentation]
-	preview    *ui.Signal[bool] // Temporary tab, independent of its content.
-	pinned     *ui.Signal[bool] // Each view can be pinned independently.
-	rendered   *ui.Signal[bool] // Show the text buffer as Markdown or SVG.
-	image      *imagePreview    // Raster images have no text buffer.
-	change     gitview.Change
-	status     *gitview.Status
-	commit     *gitview.Commit
-	parent     string
-	diff       *editor.DiffState
-	diffLayout *ui.Signal[int]
+	path     string
+	edit     *editor.State
+	gitEdit  *gitEditor // Mounted text view only.
+	indent   *ui.Signal[editor.Indentation]
+	preview  *ui.Signal[bool] // Temporary tab, independent of its content.
+	pinned   *ui.Signal[bool] // Each view can be pinned independently.
+	rendered *ui.Signal[bool] // Show the text buffer as Markdown or SVG.
+	image    *imagePreview    // Raster images have no text buffer.
+	change   gitview.Change
+	status   *gitview.Status
+	commit   *gitview.Commit
+	parent   string
+	diff     *editor.DiffState
 }
 
 func (d *document) title() string {
@@ -519,7 +518,6 @@ func (a *app) copyView(source *document) *document {
 		view.diff = a.newDiff(old.Old, old.New, old.Layout)
 		view.diff.SplitPercent = old.SplitPercent
 		view.diff.SetScrollY(old.ScrollY())
-		view.diffLayout = nil
 	}
 	return &view
 }

@@ -7,12 +7,12 @@ import (
 	"fmt"
 	"path/filepath"
 
-	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
 	"mte/internal/gitview"
 	"mte/internal/loc"
+	"mte/internal/pathutil"
 )
 
 func (a *app) readGit() {
@@ -81,9 +81,15 @@ func (a *app) openCommitDiff(commit *gitview.Commit, parent string, ch gitview.C
 func (a *app) loadDiff(doc *document) {
 	root := a.gitRoot()
 	nested := root != a.root.Peek()
-	layout := editor.DiffSplit
-	if d := a.current(); d != nil && d.diff != nil {
-		layout = d.diff.Layout
+	// A repository scan can finish while the first comparison is opening.
+	// Re-read both sides, but keep the mounted editor (and its find bar,
+	// selection and scroll position) when the underlying bytes are unchanged.
+	current := a.current()
+	refresh := doc.commit == nil && current != nil && current.diff != nil && current.commit == nil &&
+		current.change == doc.change && current.status != doc.status && current.path == filepath.Join(root, doc.change.Path)
+	var previousOld, previousNew editor.Snapshot
+	if refresh {
+		previousOld, previousNew = current.diff.Old.Snapshot(), current.diff.New.Snapshot()
 	}
 	a.load(func(ctx context.Context) (*document, error) {
 		if nested {
@@ -100,13 +106,16 @@ func (a *app) loadDiff(doc *document) {
 		if err != nil {
 			return nil, fmt.Errorf("%s · %w", loc.GitPreviewFailed(ch.Path), err)
 		}
+		if refresh && snapshotBytes(previousOld) == old && snapshotBytes(previousNew) == newText {
+			return current, nil
+		}
 		before, after := editor.NewBuffer(old), editor.NewBuffer(newText)
 		before.SetLanguage(editor.LanguageForText(cmp.Or(ch.OldPath, ch.Path), old))
 		after.SetLanguage(editor.LanguageForText(ch.Path, newText))
 		doc.path = filepath.Join(root, ch.Path)
-		doc.diff = a.newDiff(before, after, layout)
+		doc.diff = a.newDiff(before, after, editor.DiffSplit)
 		return doc, nil
-	}, func(doc *document, err error) {
+	}, func(loaded *document, err error) {
 		if root != a.gitRoot() {
 			return
 		}
@@ -114,7 +123,11 @@ func (a *app) loadDiff(doc *document) {
 			ui.Current().Toast(err.Error())
 			return
 		}
-		a.addTab(doc, 0, 0, false, nil)
+		if refresh && loaded == current {
+			current.status = doc.status
+			return
+		}
+		a.addTab(loaded, 0, 0, false, nil)
 	})
 }
 
@@ -155,61 +168,99 @@ func (a *app) watchLiveDiff(d *document) {
 	})
 }
 
+func (d *document) tabDescription() string {
+	if d.diff == nil {
+		return d.path
+	}
+	var base string
+	switch {
+	case d.commit != nil:
+		base = cmp.Or(shortCommitHash(d.parent), loc.GitEmptyTree()) + " → " + shortCommitHash(d.commit.Hash) + " · " + d.commit.Subject
+	case d.change.Staged:
+		base = loc.GitHeadToIndex()
+	case d.change.Status == "?":
+		base = loc.GitUntrackedToWorktree()
+	case d.change.Status == "U":
+		base = loc.GitConflictToWorktree()
+	default:
+		base = loc.GitIndexToWorktree()
+	}
+	added, removed := d.diff.Stats()
+	return fmt.Sprintf("%s\n%s  +%d  −%d", d.path, base, added, removed)
+}
+
 func (a *app) diffPage(d *document) {
 	if d.commit == nil {
 		a.watchLiveDiff(d)
 	}
-	diff := d.diff
-	diff.Bindings = a.keys.editorKeys.diff
-	if d.diffLayout == nil {
-		d.diffLayout = ui.NewSignal(int(diff.Layout))
-	}
-	layout := d.diffLayout
-	ui.Row().Style(fixedRow, s.Height(40), s.PaddingX(10), s.Gap(10), s.BorderWidth(0, 0, 1, 0), s.BorderColor(line)).Children(func() {
-		ui.Text(func() string {
-			switch {
-			case d.commit != nil:
-				return cmp.Or(shortCommitHash(d.parent), loc.GitEmptyTree()) + " → " + shortCommitHash(d.commit.Hash)
-			case d.change.Staged:
-				return loc.GitHeadToIndex()
-			case d.change.Status == "?":
-				return loc.GitUntrackedToWorktree()
-			case d.change.Status == "U":
-				return loc.GitConflictToWorktree()
-			}
-			return loc.GitIndexToWorktree()
-		}).Style(small, single)
-		ui.Text(func() string { n, _ := diff.Stats(); return fmt.Sprintf("+%d", n) }).Style(s.TextColor(green))
-		ui.Text(func() string { _, n := diff.Stats(); return fmt.Sprintf("−%d", n) }).Style(s.TextColor(red))
-		if d.commit != nil {
-			ui.Text(d.commit.Subject).Style(small, single, flex).Tooltip(d.commit.Hash + "\n" + d.commit.Subject)
-		} else {
-			ui.Box().Style(flex)
+	a.diffViewer(d.diff, func(viewer ui.Element) {
+		viewer.OnKey(a.editorChord)
+		// Background refreshes must not steal focus from the commit field.
+		if ui.Untrack(a.current) == d && !ui.Untrack(a.scm.input.Focused) {
+			d.diff.Focus()
 		}
-		ui.Segmented(layout, loc.GitSplit(), loc.GitInline()).Label(loc.GitDiffLayout())
-		if d.commit != nil {
+	})
+}
+
+func (a *app) gitDiffActions(g *editorGroup, d *document, narrower func(float32) bool) {
+	compact := func() bool { return narrower(420) }
+	live := d.commit == nil
+	open := func() { a.openFile(d.path, 0, 0) }
+	resolve := live && d.change.Status == "U" && a.pref(mergeActions) == "true"
+	a.diffActions(func() *editor.DiffState { return d.diff }, compact, func() {
+		if live {
+			if d.change.Staged {
+				iconButton(unstageIcon, loc.GitUnstageChanges(), func() { a.unstage([]gitview.Change{d.change}) }).Disabled(a.scm.busy)
+			} else {
+				a.diffStageActions(d)
+			}
+			if resolve {
+				iconButton(codeIcon, loc.GitResolveFile(), func() { a.openConflict(d.change) }).Hidden(compact)
+			} else if d.change.Status != "D" {
+				iconButton(fileIcon, loc.GitOpenWorkingFile(), open).Hidden(compact)
+			}
+		}
+		ui.Show(func() bool { return !compact() }, func() { a.splitEditorButton(g) })
+	}, func(m *ui.Menu) {
+		if live {
+			if resolve {
+				m.Item(loc.GitResolveFile()).OnClick(func() { a.openConflict(d.change) })
+			}
+			if d.change.Status != "D" {
+				m.Item(loc.GitOpenWorkingFile()).OnClick(open)
+			}
+			m.Item(loc.GitRefreshDiff()).OnClick(a.readGit)
+			a.gitDiffMenu(m, d)
+			m.Separator()
+		}
+		m.Item(loc.SplitEditorRight()).OnClick(func() { a.splitEditorTo(g, dropRight) })
+		m.Item(loc.CloseTab()).OnClick(func() { a.closeTab(d) })
+	})
+}
+
+// Repository actions belong to the live comparison. A historical path can
+// be identical to a modified path in the workspace and must never stage it.
+func (a *app) gitDiffMenu(m *ui.Menu, d *document) {
+	if d.commit != nil || d.diff.ActiveSide() != editor.DiffNew {
+		return
+	}
+	root, change := a.gitRoot(), d.change
+	valid := func() bool {
+		return a.current() == d && a.gitRoot() == root && pathutil.Same(d.path, filepath.Join(root, change.Path)) && !a.scm.busy() && !a.files.busy
+	}
+	m.Separator()
+	label := loc.GitStageChanges()
+	if change.Staged {
+		label = loc.GitUnstageChanges()
+	}
+	m.Item(label).Disabled(!valid()).OnClick(func() {
+		if !valid() {
 			return
 		}
-		if d.change.Staged {
-			iconButton(unstageIcon, loc.GitUnstageChanges(), func() { a.unstage([]gitview.Change{d.change}) }).Disabled(a.scm.busy)
+		if change.Staged {
+			a.unstage([]gitview.Change{change})
 		} else {
-			a.diffStageActions(d)
-		}
-		if d.change.Status != "D" {
-			if d.change.Status == "U" && a.pref(mergeActions) == "true" {
-				gitTextButton(loc.GitResolveFile(), func() { a.openConflict(d.change) })
-			} else {
-				iconButton(fileIcon, loc.GitOpenWorkingFile(), func() { a.openFile(d.path, 0, 0) })
-			}
-		}
-		iconButton(refreshIcon, loc.GitRefreshDiff(), a.readGit)
-	})
-	ui.DynamicOn(layout.Get, func(mode int) {
-		diff.Layout = editor.DiffLayout(mode)
-		editor.DiffView(diff).Style(fill).OnKey(a.editorChord)
-		// A status refresh can remount the comparison in the background.
-		if ui.Untrack(a.current) == d && !ui.Untrack(a.scm.input.Focused) {
-			diff.Focus()
+			a.stage([]gitview.Change{change})
 		}
 	})
 }

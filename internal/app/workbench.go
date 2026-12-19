@@ -271,7 +271,7 @@ func (a *app) tabbar(g *editorGroup) {
 				if d.pinned == nil {
 					d.pinned = ui.NewSignal(false)
 				}
-				tab := tabs.Tab().KeepFocus().Drag(d).Label(d.title()).Tooltip(d.path).ContextMenu(a.tabMenu(d)).Style(fixedRow, s.Padding(0, 9, 0, 12), s.Gap(7),
+				tab := tabs.Tab().KeepFocus().Drag(d).Label(d.title()).Tooltip(d.tabDescription).ContextMenu(a.tabMenu(d)).Style(fixedRow, s.Padding(0, 9, 0, 12), s.Gap(7),
 					s.MaxWidth(tabWidth), s.When(compact, s.PaddingX(5), s.Gap(4)),
 					s.TextColor(muted), s.BorderWidth(0, 1, 0, 0), s.BorderColor(line),
 					s.Hover(s.Background(hover)), s.Checked(s.Background(canvas), s.TextColor(bright)))
@@ -329,6 +329,10 @@ func (a *app) tabbar(g *editorGroup) {
 		}).Children(func() {
 			ui.DynamicOn(g.currentView, func(view documentView) {
 				d := view.doc
+				if d != nil && d.diff != nil {
+					a.gitDiffActions(g, d, narrower)
+					return
+				}
 				if d == nil || d.edit == nil {
 					return
 				}
@@ -345,7 +349,7 @@ func (a *app) tabbar(g *editorGroup) {
 						Hidden(func() bool { return narrower(144) })
 				}
 			})
-			a.splitEditorButton(g)
+			ui.Show(func() bool { d := g.current(); return d == nil || d.diff == nil }, func() { a.splitEditorButton(g) })
 		})
 	})
 }

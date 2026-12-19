@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
 
 	"mte/internal/gitview"
 	"mte/internal/loc"
@@ -125,19 +126,24 @@ func TestGitPanelDiffAndSmartCommit(t *testing.T) {
 	root, git := gitWorkspace(t)
 	write(t, root, "readme.md", "v2\n")
 	a, tt := sourceApp(t, root)
+	tt.Resize(1380, 800)
 	click(t, tt, "readme.md")
 	gitIdle(t, a, tt)
-	click(t, tt, "行内")
-	click(t, tt, "暂存更改")
+	chooseGitDiffLayout(t, tt, loc.GitInline())
+	click(t, tt, loc.SearchPreviewMore())
+	chooseExplorerItem(t, tt, loc.GitStageChanges())
 	gitIdle(t, a, tt)
-	if a.current() == nil || !a.current().change.Staged || !tt.HasText("HEAD → 暂存区") {
+	if d := a.current(); d == nil || !d.change.Staged || d.diff == nil || d.diff.Layout != editor.DiffUnified {
 		t.Fatalf("did not follow stage: %q", tt.Texts())
 	}
-	click(t, tt, "取消暂存更改")
+	checkGitDiffTab(t, tt, a.current(), loc.GitHeadToIndex())
+	click(t, tt, loc.SearchPreviewMore())
+	chooseExplorerItem(t, tt, loc.GitUnstageChanges())
 	gitIdle(t, a, tt)
-	if a.current() == nil || a.current().change.Staged || !tt.HasText("暂存区 → 工作区") {
+	if d := a.current(); d == nil || d.change.Staged || d.diff == nil || d.diff.Layout != editor.DiffUnified {
 		t.Fatalf("did not follow unstage: %q", tt.Texts())
 	}
+	checkGitDiffTab(t, tt, a.current(), loc.GitIndexToWorktree())
 	click(t, tt, "提交消息")
 	tt.Type("subject\n\nbody")
 	click(t, tt, "提交")

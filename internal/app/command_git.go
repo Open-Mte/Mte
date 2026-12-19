@@ -19,12 +19,12 @@ func (a *app) gitCommands(cmds *commandList, d *document) {
 	}
 	diff := d != nil && d.diff != nil
 	if diff {
-		if layout := d.diffLayout; layout != nil {
-			if d.diff.Layout == editor.DiffSplit {
-				cmds.add(loc.CmdDiff(), loc.CmdInline(), "diff inline unified", "", func() { layout.Set(int(editor.DiffUnified)) })
-			} else {
-				cmds.add(loc.CmdDiff(), loc.CmdSideBySide(), "diff split side by side", "", func() { layout.Set(int(editor.DiffSplit)) })
-			}
+		layout := a.diffUI.layout
+
+		if d.diff.Layout == editor.DiffSplit {
+			cmds.add(loc.CmdDiff(), loc.CmdInline(), "diff inline unified", "", func() { layout.Set(int(editor.DiffUnified)) })
+		} else {
+			cmds.add(loc.CmdDiff(), loc.CmdSideBySide(), "diff split side by side", "", func() { layout.Set(int(editor.DiffSplit)) })
 		}
 		if d.commit == nil && d.change.Status != "D" && pathutil.Same(d.path, filepath.Join(root, d.change.Path)) {
 			cmds.add(loc.CmdDiff(), loc.GitOpenWorkingFile(), "open working file", "", func() { a.openChangeFile(d.change) })

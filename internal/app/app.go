@@ -31,6 +31,7 @@ type app struct {
 	prefs              *preferenceState
 	history            *openHistory
 	localHistory       *ui.Signal[*document]
+	diffUI             diffControls
 	win                *mygo.Window
 	setLocale          func(string)
 	root               *ui.Signal[string]
@@ -82,6 +83,7 @@ func newWorkbench(root string, history *openHistory) *app {
 	return &app{
 		keys: newKeymap(history.store), prefs: prefs, history: history, quick: newQuickOpenState(),
 		localHistory: ui.NewSignal[*document](nil),
+		diffUI:       newDiffControls(),
 		root:         ui.NewSignal(root), panel: ui.NewSignal(explorer), hidden: ui.NewSignal(prefs.value(sidebarVisible, workspaceScope) == "false"),
 		width: ui.NewSignal[float32](252), expanded: ui.NewSet[string](),
 		files: newFileOperations(),

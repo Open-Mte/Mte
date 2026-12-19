@@ -80,7 +80,7 @@ func TestGitPaletteDiffAndConfirmation(t *testing.T) {
 		c = ui.Current()
 		a.diffPage(d)
 		a.gitDialogs()
-	}, 900, 500)
+	}, 1100, 500)
 	defer tt.Close()
 	run := func(title string) {
 		t.Helper()

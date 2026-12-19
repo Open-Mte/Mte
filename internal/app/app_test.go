@@ -204,6 +204,7 @@ func TestGitDiff(t *testing.T) {
 	}
 	write(t, root, "file.go", "package newer\n")
 	a, tt := testApp(t, root)
+	tt.Resize(1380, 800)
 	click(t, tt, "源代码管理")
 	until(t, tt, func() bool { return tt.HasText("Git 更改") && tt.HasText("file.go") })
 	click(t, tt, "file.go")
@@ -217,7 +218,12 @@ func TestGitDiff(t *testing.T) {
 		t.Fatal("find shortcut did not open the diff search bar")
 	}
 	tt.Key(0, ui.KeyEscape)
-	click(t, tt, "行内")
+	chooseGitDiffLayout(t, tt, loc.GitInline())
+	refresh := func() {
+		t.Helper()
+		click(t, tt, loc.SearchPreviewMore())
+		chooseExplorerItem(t, tt, loc.GitRefreshDiff())
+	}
 	tt.Type("x")
 	if d.diff.Layout != editor.DiffUnified || d.diff.New.String() != "package newer\n" || d.diff.Old.String() != "package old\n" {
 		t.Fatal("diff text or layout")
@@ -225,13 +231,13 @@ func TestGitDiff(t *testing.T) {
 	if err := os.Remove(filepath.Join(root, "file.go")); err != nil {
 		t.Fatal(err)
 	}
-	click(t, tt, "刷新差异")
+	refresh()
 	until(t, tt, func() bool { return a.current() != nil && a.current().change.Status == "D" })
 	if a.current().diff.New.Len() != 0 || a.current().diff.Layout != editor.DiffUnified {
 		t.Fatal("deletion refresh")
 	}
 	write(t, root, "file.go", "package restored\n")
-	click(t, tt, "刷新差异")
+	refresh()
 	until(t, tt, func() bool { return a.current() != nil && a.current().diff.New.String() == "package restored\n" })
 	click(t, tt, "打开工作区文件")
 	until(t, tt, func() bool { return a.current().edit != nil })
@@ -240,7 +246,7 @@ func TestGitDiff(t *testing.T) {
 	}
 	tt.Key(ui.Cmd, ui.KeyW)
 	write(t, root, "file.go", "package old\n")
-	click(t, tt, "刷新差异")
+	refresh()
 	until(t, tt, func() bool { return a.current() == nil && tt.HasText("没有待显示的更改") })
 }
 

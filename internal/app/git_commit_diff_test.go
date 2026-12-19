@@ -1,13 +1,35 @@
 package app
 
 import (
+	"strings"
 	"testing"
 
+	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
 	"mte/internal/gitview"
+	"mte/internal/loc"
 	"mte/internal/settings"
 )
+
+func checkGitDiffTab(t *testing.T, tt *ui.Tester, d *document, comparison string) {
+	t.Helper()
+	tab, ok := tt.AccessByRole(ui.RoleTab, d.title())
+	if !ok || !strings.Contains(tab.Description, comparison) || tt.HasExactText(comparison) {
+		t.Fatalf("expected %q in the diff tab tooltip only, got %q", comparison, tab.Description)
+	}
+	if d.commit != nil && !strings.Contains(tab.Description, d.commit.Subject) {
+		t.Fatalf("missing commit subject %q in %q", d.commit.Subject, tab.Description)
+	}
+}
+
+func chooseGitDiffLayout(t *testing.T, tt *ui.Tester, layout string) {
+	t.Helper()
+	click(t, tt, loc.SearchPreviewMore())
+	if err := tt.ChooseMenuItem(loc.SearchPreviewLayout(), layout); err != nil {
+		t.Fatal(err)
+	}
+}
 
 func TestCommitDiffIsIndependentOfLiveChanges(t *testing.T) {
 	root, git := gitWorkspace(t)
@@ -19,6 +41,7 @@ func TestCommitDiffIsIndependentOfLiveChanges(t *testing.T) {
 	git("add", "readme.md")
 	write(t, root, "readme.md", "disk\n")
 	a, tt, c := preferenceApp(t, root, settings.Store{})
+	tt.Resize(1380, 800)
 	until(t, tt, func() bool { return a.git.Peek() != nil })
 	run := func(fn func()) {
 		t.Helper()
@@ -37,7 +60,8 @@ func TestCommitDiffIsIndependentOfLiveChanges(t *testing.T) {
 	if d == nil || d.commit != next || d.diff.Editable || d.diff.Old.String() != "base\n" || d.diff.New.String() != "committed\n" {
 		t.Fatalf("wrong history comparison: %q", tt.Texts())
 	}
-	if !tt.HasExactText(base.Hash[:7]+" → "+next.Hash[:7]) || !tt.HasExactText("readme.md（"+next.Hash[:7]+"）") {
+	checkGitDiffTab(t, tt, d, base.Hash[:7]+" → "+next.Hash[:7])
+	if !tt.HasExactText("readme.md（" + next.Hash[:7] + "）") {
 		t.Fatalf("missing historical revisions: %q", tt.Texts())
 	}
 	cmds := gitPalette(t, a, d)
@@ -46,7 +70,7 @@ func TestCommitDiffIsIndependentOfLiveChanges(t *testing.T) {
 			t.Fatalf("history exposes live action %q", title)
 		}
 	}
-	click(t, tt, "行内")
+	chooseGitDiffLayout(t, tt, loc.GitInline())
 	tt.Type("ignored")
 	git("restore", "--staged", "readme.md")
 	git("restore", "readme.md")
@@ -59,9 +83,10 @@ func TestCommitDiffIsIndependentOfLiveChanges(t *testing.T) {
 	run(func() { a.openCommitDiff(base, "", gitview.Change{Path: file.Path, Status: "A"}) })
 	first := a.current()
 	if first == nil || first.commit != base || first.diff.Old.Len() != 0 || first.diff.New.String() != "base\n" ||
-		first.diff.Layout != editor.DiffUnified || !tt.HasExactText("空树 → "+base.Hash[:7]) {
+		first.diff.Layout != editor.DiffUnified {
 		t.Fatalf("wrong initial comparison: %q", tt.Texts())
 	}
+	checkGitDiffTab(t, tt, first, loc.GitEmptyTree()+" → "+base.Hash[:7])
 	if len(a.tabs.Peek()) != 2 || a.tabs.Peek()[0] != live {
 		t.Fatal("history replaced live diff or opened a duplicate tab")
 	}

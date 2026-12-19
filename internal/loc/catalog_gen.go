@@ -9082,6 +9082,66 @@ func (msgs Messages) SearchPreviewFiles() string {
 	return Catalog.Format(msgs.locale, "searchPreviewFiles", nil)
 }
 
+// SearchPreviewMore says "更多操作"
+// in the language the app shows.
+func SearchPreviewMore() string {
+	return Catalog.Say("searchPreviewMore", nil)
+}
+
+// SearchPreviewMore says "更多操作"
+// in the language of msgs.
+func (msgs Messages) SearchPreviewMore() string {
+	return Catalog.Format(msgs.locale, "searchPreviewMore", nil)
+}
+
+// SearchPreviewLayout says "差异视图"
+// in the language the app shows.
+func SearchPreviewLayout() string {
+	return Catalog.Say("searchPreviewLayout", nil)
+}
+
+// SearchPreviewLayout says "差异视图"
+// in the language of msgs.
+func (msgs Messages) SearchPreviewLayout() string {
+	return Catalog.Format(msgs.locale, "searchPreviewLayout", nil)
+}
+
+// SearchPreviewAuto says "自动（当前为{layout}）"
+// in the language the app shows.
+func SearchPreviewAuto(layout string) string {
+	return Catalog.Say("searchPreviewAuto", map[string]any{"layout": layout})
+}
+
+// SearchPreviewAuto says "自动（当前为{layout}）"
+// in the language of msgs.
+func (msgs Messages) SearchPreviewAuto(layout string) string {
+	return Catalog.Format(msgs.locale, "searchPreviewAuto", map[string]any{"layout": layout})
+}
+
+// SearchPreviewFold says "切换折叠未更改的区域"
+// in the language the app shows.
+func SearchPreviewFold() string {
+	return Catalog.Say("searchPreviewFold", nil)
+}
+
+// SearchPreviewFold says "切换折叠未更改的区域"
+// in the language of msgs.
+func (msgs Messages) SearchPreviewFold() string {
+	return Catalog.Format(msgs.locale, "searchPreviewFold", nil)
+}
+
+// SearchPreviewSpaces says "忽略空白差异"
+// in the language the app shows.
+func SearchPreviewSpaces() string {
+	return Catalog.Say("searchPreviewSpaces", nil)
+}
+
+// SearchPreviewSpaces says "忽略空白差异"
+// in the language of msgs.
+func (msgs Messages) SearchPreviewSpaces() string {
+	return Catalog.Format(msgs.locale, "searchPreviewSpaces", nil)
+}
+
 // ShowLocalHistory says "查看本地历史记录"
 // in the language the app shows.
 func ShowLocalHistory() string {
