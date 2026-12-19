@@ -9694,6 +9694,174 @@ func (msgs Messages) KeyGitStaged() string {
 	return Catalog.Format(msgs.locale, "keyGitStaged", nil)
 }
 
+// MergeOpen says "在合并编辑器中打开"
+// in the language the app shows.
+func MergeOpen() string {
+	return Catalog.Say("mergeOpen", nil)
+}
+
+// MergeOpen says "在合并编辑器中打开"
+// in the language of msgs.
+func (msgs Messages) MergeOpen() string {
+	return Catalog.Format(msgs.locale, "mergeOpen", nil)
+}
+
+// MergeReturn says "在文本编辑器中打开结果"
+// in the language the app shows.
+func MergeReturn() string {
+	return Catalog.Say("mergeReturn", nil)
+}
+
+// MergeReturn says "在文本编辑器中打开结果"
+// in the language of msgs.
+func (msgs Messages) MergeReturn() string {
+	return Catalog.Format(msgs.locale, "mergeReturn", nil)
+}
+
+// MergeEditor says "合并编辑器"
+// in the language the app shows.
+func MergeEditor() string {
+	return Catalog.Say("mergeEditor", nil)
+}
+
+// MergeEditor says "合并编辑器"
+// in the language of msgs.
+func (msgs Messages) MergeEditor() string {
+	return Catalog.Format(msgs.locale, "mergeEditor", nil)
+}
+
+// MergeResult says "合并结果"
+// in the language the app shows.
+func MergeResult() string {
+	return Catalog.Say("mergeResult", nil)
+}
+
+// MergeResult says "合并结果"
+// in the language of msgs.
+func (msgs Messages) MergeResult() string {
+	return Catalog.Format(msgs.locale, "mergeResult", nil)
+}
+
+// MergeBase says "共同祖先"
+// in the language the app shows.
+func MergeBase() string {
+	return Catalog.Say("mergeBase", nil)
+}
+
+// MergeBase says "共同祖先"
+// in the language of msgs.
+func (msgs Messages) MergeBase() string {
+	return Catalog.Format(msgs.locale, "mergeBase", nil)
+}
+
+// MergeShowBase says "显示共同祖先"
+// in the language the app shows.
+func MergeShowBase() string {
+	return Catalog.Say("mergeShowBase", nil)
+}
+
+// MergeShowBase says "显示共同祖先"
+// in the language of msgs.
+func (msgs Messages) MergeShowBase() string {
+	return Catalog.Format(msgs.locale, "mergeShowBase", nil)
+}
+
+// MergeHideBase says "隐藏共同祖先"
+// in the language the app shows.
+func MergeHideBase() string {
+	return Catalog.Say("mergeHideBase", nil)
+}
+
+// MergeHideBase says "隐藏共同祖先"
+// in the language of msgs.
+func (msgs Messages) MergeHideBase() string {
+	return Catalog.Format(msgs.locale, "mergeHideBase", nil)
+}
+
+// MergeSwitchInputs says "在合并编辑器输入之间切换"
+// in the language the app shows.
+func MergeSwitchInputs() string {
+	return Catalog.Say("mergeSwitchInputs", nil)
+}
+
+// MergeSwitchInputs says "在合并编辑器输入之间切换"
+// in the language of msgs.
+func (msgs Messages) MergeSwitchInputs() string {
+	return Catalog.Format(msgs.locale, "mergeSwitchInputs", nil)
+}
+
+// MergeComplete says "完成合并"
+// in the language the app shows.
+func MergeComplete() string {
+	return Catalog.Say("mergeComplete", nil)
+}
+
+// MergeComplete says "完成合并"
+// in the language of msgs.
+func (msgs Messages) MergeComplete() string {
+	return Catalog.Format(msgs.locale, "mergeComplete", nil)
+}
+
+// MergeStatus says "第 {current} 处，共 {total} 处冲突"
+// in the language the app shows.
+func MergeStatus(current string, total string) string {
+	return Catalog.Say("mergeStatus", map[string]any{"current": current, "total": total})
+}
+
+// MergeStatus says "第 {current} 处，共 {total} 处冲突"
+// in the language of msgs.
+func (msgs Messages) MergeStatus(current string, total string) string {
+	return Catalog.Format(msgs.locale, "mergeStatus", map[string]any{"current": current, "total": total})
+}
+
+// MergeManual says "此处内容与 Git 输入不同，请在合并结果中手动编辑。"
+// in the language the app shows.
+func MergeManual() string {
+	return Catalog.Say("mergeManual", nil)
+}
+
+// MergeManual says "此处内容与 Git 输入不同，请在合并结果中手动编辑。"
+// in the language of msgs.
+func (msgs Messages) MergeManual() string {
+	return Catalog.Format(msgs.locale, "mergeManual", nil)
+}
+
+// MergeResolved says "所有冲突均已解决"
+// in the language the app shows.
+func MergeResolved() string {
+	return Catalog.Say("mergeResolved", nil)
+}
+
+// MergeResolved says "所有冲突均已解决"
+// in the language of msgs.
+func (msgs Messages) MergeResolved() string {
+	return Catalog.Format(msgs.locale, "mergeResolved", nil)
+}
+
+// MergeByDefault says "在合并编辑器中打开冲突"
+// in the language the app shows.
+func MergeByDefault() string {
+	return Catalog.Say("mergeByDefault", nil)
+}
+
+// MergeByDefault says "在合并编辑器中打开冲突"
+// in the language of msgs.
+func (msgs Messages) MergeByDefault() string {
+	return Catalog.Format(msgs.locale, "mergeByDefault", nil)
+}
+
+// MergeByDefaultDescription says "从源代码管理打开冲突文件时，默认使用三方合并编辑器。"
+// in the language the app shows.
+func MergeByDefaultDescription() string {
+	return Catalog.Say("mergeByDefaultDescription", nil)
+}
+
+// MergeByDefaultDescription says "从源代码管理打开冲突文件时，默认使用三方合并编辑器。"
+// in the language of msgs.
+func (msgs Messages) MergeByDefaultDescription() string {
+	return Catalog.Format(msgs.locale, "mergeByDefaultDescription", nil)
+}
+
 // GitYes says "是"
 // in the language the app shows.
 func GitYes() string {

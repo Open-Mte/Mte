@@ -188,7 +188,7 @@ func TestFileAndNavigationCommandBindings(t *testing.T) {
 		}
 		for _, h := range spec.defaults {
 			for id, keys := range a.keys.current {
-				if id != spec.id && slices.Contains(keys, h) {
+				if id != spec.id && sameKeyScope(id, spec.id) && slices.Contains(keys, h) {
 					t.Errorf("binding %s collides: %s and %s", h, id, spec.id)
 				}
 			}

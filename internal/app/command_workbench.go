@@ -114,6 +114,7 @@ func (a *app) fileAndNavigationCommands(cmds *commandList, d *document) {
 // Rebuild the desktop menu only when the set of available actions changes,
 // not every time the user types or moves the cursor.
 type desktopActionState struct {
+	merging bool
 	navActions
 	auto, hasTab, pinned, save, saveAs, saveAll, others, right bool
 }
@@ -121,6 +122,7 @@ type desktopActionState struct {
 func (a *app) desktopActions() desktopActionState {
 	d := a.current()
 	return desktopActionState{
+		merging:    a.currentView().merge != nil,
 		navActions: a.nav.actions(), auto: a.prefs.get(autoSave, workspaceScope) != "off",
 		hasTab: d != nil, pinned: d.isPinned(),
 		save: d.canSave(), saveAs: d.canSaveAs(), saveAll: a.canSaveAll(),

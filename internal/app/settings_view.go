@@ -191,7 +191,7 @@ func (a *app) preferenceList(scope int, group *ui.Signal[int], query *ui.Signal[
 					case lineNumbers, minimapEnabled, minimapSide, sidebarVisible, previewMode, filesExclude, autoSaveDelay,
 						wordSuggestions, keywordSuggestions, snippetSuggestions, snippetTemplates, sameNameEnabled,
 						breadcrumbsEnabled, outlineEnabled, terminalLinksEnabled,
-						gitLineMarkers, mergeActions, localHistoryEnabled, searchHistoryEnabled:
+						gitLineMarkers, mergeActions, mergeByDefault, localHistoryEnabled, searchHistoryEnabled:
 						return false
 					}
 					return true

@@ -35,7 +35,7 @@ type conflictScan struct {
 
 // Conflict markers are meaningful only for Git's unmerged paths. Watch
 // just those buffers and discard results from superseded edits or tabs.
-func (g *gitEditor) conflictView() {
+func (g *gitEditor) watchConflicts() {
 	d, st, c := g.doc, g.doc.edit, ui.Current()
 	scan := ui.NewSignal[*conflictScan](nil)
 	g.conflicts = scan
@@ -44,7 +44,13 @@ func (g *gitEditor) conflictView() {
 		st.SetBlocks(nil)
 		st.Refresh()
 	}
-	ui.OnCleanup(clearMarkers)
+	ui.OnCleanup(func() {
+		// When replacing an inline editor with its three-pane view,
+		// the next owner may have decorated the shared state already.
+		if d.gitEdit == nil || d.gitEdit == g || d.gitEdit.conflicts == nil {
+			clearMarkers()
+		}
+	})
 	ui.Watch(d.contentVersion, func(_, _ uint64) {
 		snap := d.buffer.Snapshot()
 		result := &conflictScan{snapshot: snap}
@@ -81,7 +87,12 @@ func (g *gitEditor) conflictView() {
 			})
 		}()
 	})
-	ui.DynamicOn(scan.Get, func(r *conflictScan) {
+}
+
+func (g *gitEditor) conflictView() {
+	g.watchConflicts()
+	d := g.doc
+	ui.DynamicOn(g.conflicts.Get, func(r *conflictScan) {
 		if r == nil {
 			return
 		}
@@ -90,6 +101,7 @@ func (g *gitEditor) conflictView() {
 			switch {
 			case len(r.regions) > 0:
 				ui.Text(loc.GitConflictCount(strconv.Itoa(len(r.regions)))).Style(small, single, flex)
+				gitTextButton(loc.MergeOpen(), func() { g.a.openMerge(g.change) }).Disabled(g.a.scm.busy)
 				iconButton(navBackIcon, loc.GitPreviousConflict(), func() { g.moveConflict(r, -1) })
 				iconButton(navForwardIcon, loc.GitNextConflict(), func() { g.moveConflict(r, 1) })
 			case r.large:
@@ -136,16 +148,25 @@ func (g *gitEditor) moveConflict(r *conflictScan, direction int) {
 }
 
 func (g *gitEditor) conflictCommands(add func(string, string, func())) {
+	if g.doc.merge.Peek() == nil {
+		add(loc.MergeOpen(), "open in merge editor resolve in merge editor", func() { g.a.openMerge(g.change) })
+	}
 	r := g.conflicts.Get()
 	if r == nil || len(r.regions) == 0 {
 		return
 	}
 	add(loc.GitPreviousConflict(), "previous merge conflict", func() { g.moveConflict(r, -1) })
 	add(loc.GitNextConflict(), "next merge conflict", func() { g.moveConflict(r, 1) })
+	if m := g.doc.merge.Peek(); m != nil && m.noChoice() {
+		return
+	}
 	line := g.doc.edit.CursorPos().Line
 	for _, h := range r.regions {
 		if h.Start <= line && line <= h.End {
 			for action, name := range conflictActions {
+				if action == int(compareSides) && g.doc.merge.Peek() != nil {
+					continue
+				}
 				add(name(), "merge conflict", func() { g.resolveConflict(r.snapshot, h, conflictChoice(action)) })
 			}
 			break
@@ -168,6 +189,9 @@ func (g *gitEditor) decorateConflicts(r *conflictScan) {
 			editor.LineBackground{First: h.Divider, Last: h.End, Color: themed("#e0edff", "#1b3554")})
 		if h.Base >= 0 {
 			backgrounds = append(backgrounds, editor.LineBackground{First: h.Base, Last: h.Divider - 1, Color: themed("#efefef", "#343434")})
+		}
+		if g.doc.merge != nil && g.doc.merge.Peek() != nil {
+			continue
 		}
 		blocks = append(blocks, editor.Block{Line: h.Start, Above: true, Height: 25, Interactive: true,
 			Key: struct {

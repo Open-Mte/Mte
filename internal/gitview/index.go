@@ -16,12 +16,12 @@ var errIndexChanged = loc.Error(loc.GitIndexChanged)
 // Stage and Unstage take the rows displayed when the action was requested.
 // Even the group actions must never include newly arrived or hidden files.
 func Stage(ctx context.Context, root string, changes []Change) error {
-	return changeFiles(ctx, root, changes, "add", "--all")
+	return changeFiles(ctx, root, changes, "add", "--all", nil)
 }
 
 func Unstage(ctx context.Context, root string, changes []Change) error {
 	// Path-limited reset also works before the first commit.
-	return changeFiles(ctx, root, changes, "reset", "--quiet")
+	return changeFiles(ctx, root, changes, "reset", "--quiet", nil)
 }
 
 // Discard restores tracked files from the index, preserving staged edits.
@@ -31,7 +31,7 @@ func Discard(ctx context.Context, root string, changes []Change) error {
 			return errors.New(loc.GitRestoreTrackedOnly())
 		}
 	}
-	return changeFiles(ctx, root, changes, "restore", "--worktree")
+	return changeFiles(ctx, root, changes, "restore", "--worktree", nil)
 }
 
 type indexPaths map[string]bool
@@ -104,7 +104,7 @@ func checkTargets(root string, paths indexPaths) error {
 	return nil
 }
 
-func changeFiles(ctx context.Context, root string, changes []Change, action, flag string) error {
+func changeFiles(ctx context.Context, root string, changes []Change, action, flag string, verify func() error) error {
 	paths, err := checkedPaths(ctx, root, changes, action == "reset")
 	if err != nil {
 		return err
@@ -136,6 +136,11 @@ func changeFiles(ctx context.Context, root string, changes []Change, action, fla
 	args = append(args, "--literal-pathspecs", action, flag, "--pathspec-from-file=-", "--pathspec-file-nul")
 	cmd := command(ctx, root, args...)
 	cmd.Stdin = strings.NewReader(input.String())
+	if verify != nil {
+		if err := verify(); err != nil {
+			return err
+		}
+	}
 	return runGit(cmd)
 }
 

@@ -307,6 +307,9 @@ func (a *app) menuAccelerator(id string, terminal bool) string {
 	if len(keys) == 0 || !keys[0].second.IsZero() || a.keys.recording.Peek() || !a.keys.prefix.Peek().IsZero() {
 		return ""
 	}
+	if a.mergeOwnsKey(keys[0]) {
+		return ""
+	}
 	stroke := keys[0].first
 	if terminal && (stroke.Mods == ui.Cmd || id == "workbench.find") && id != "workbench.terminal" {
 		return ""

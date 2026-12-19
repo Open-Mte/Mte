@@ -37,6 +37,7 @@ const (
 	lineNumbers          = "editor.lineNumbers"
 	gitLineMarkers       = "scm.diffDecorations"
 	mergeActions         = "merge-conflict.codeLens.enabled"
+	mergeByDefault       = "git.mergeEditor"
 	localHistoryEnabled  = "workbench.localHistory.enabled"
 	searchHistoryEnabled = "search.history.enabled"
 	autoSave             = "files.autoSave"
@@ -88,6 +89,7 @@ var preferences = []preference{
 	{sameNameEnabled, editorSettings, loc.Messages.FindSameName, loc.SameNameDescription, "true", nil},
 	{gitLineMarkers, editorSettings, loc.Messages.GitLineMarkers, loc.GitLineMarkersDescription, "true", nil},
 	{mergeActions, editorSettings, loc.Messages.MergeActions, loc.MergeActionsDescription, "true", nil},
+	{mergeByDefault, editorSettings, loc.Messages.MergeByDefault, loc.MergeByDefaultDescription, "false", nil},
 	{confirmDelete, fileSettings, loc.Messages.ConfirmDelete, loc.ConfirmDeleteDescription, "true", nil},
 	{filesExclude, fileSettings, loc.Messages.FilesExclude, loc.FilesExcludeDescription, "", nil},
 	{autoSave, fileSettings, loc.Messages.AutoSave, loc.AutoSaveDescription, "off", []string{"off", "afterDelay", "onFocusChange", "onWindowChange"}},
@@ -318,7 +320,7 @@ func (a *app) switchPreferences(root string) {
 
 func (a *app) applyPreference(key string) {
 	switch key {
-	case minimapEnabled, minimapSide, autoSave, autoSaveDelay:
+	case minimapEnabled, minimapSide, autoSave, autoSaveDelay, mergeByDefault:
 		return // The editor and file observers bind these directly.
 	case displayLanguage:
 		tag := a.pref(displayLanguage)

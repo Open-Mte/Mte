@@ -47,6 +47,9 @@ func (a *app) availableCommands() commandList {
 	}
 	cmds.add(loc.View(), loc.ToggleSidebar(), "toggle sidebar 显示侧边栏 隐藏侧边栏", a.keys.text("workbench.sidebar"), a.toggleSidebar)
 	a.fileAndNavigationCommands(&cmds, d)
+	if m := a.currentView().merge; m != nil && m.g != nil {
+		m.commands(a, &cmds)
+	}
 	a.terminalCommands(&cmds)
 	cmds.add(loc.View(), loc.ShowExplorer(), "show explorer", a.keys.text("workbench.explorer"), func() { a.showPanel(explorer) })
 	cmds.add(loc.View(), loc.CmdShowSource(), "source control git", a.keys.text("workbench.git"), func() { a.showPanel(source) })

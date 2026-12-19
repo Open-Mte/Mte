@@ -208,6 +208,10 @@ func (a *app) editorPane(g *editorGroup) {
 					a.diffPage(d)
 					return
 				}
+				if view.merge != nil {
+					view.merge.mount(a, g, d)
+					return
+				}
 				a.breadcrumbs(g, view)
 				if view.rendered {
 					a.previewPage(d)
@@ -334,6 +338,10 @@ func (a *app) tabbar(g *editorGroup) {
 					return
 				}
 				if d == nil || d.edit == nil {
+					return
+				}
+				if view.merge != nil {
+					iconButton(codeIcon, loc.MergeReturn(), func() { d.merge.Set(nil) })
 					return
 				}
 				if view.rendered {

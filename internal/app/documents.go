@@ -35,6 +35,7 @@ type document struct {
 	path     string
 	edit     *editor.State
 	gitEdit  *gitEditor // Mounted text view only.
+	merge    *ui.Signal[*mergeEditor]
 	indent   *ui.Signal[editor.Indentation]
 	preview  *ui.Signal[bool] // Temporary tab, independent of its content.
 	pinned   *ui.Signal[bool] // Each view can be pinned independently.
@@ -234,6 +235,7 @@ type fileOpen struct {
 	pos       filePosition
 	temporary bool
 	render    bool
+	merge     *mergeEditor
 	// History may restore the file to a different group or tab position.
 	loaded func(*document)
 }
@@ -257,6 +259,9 @@ func (a *app) showFile(path string, opt fileOpen) {
 			col := 0
 			if d.edit != nil {
 				d.rendered.Set(opt.render)
+				if opt.merge != nil {
+					d.merge.Set(opt.merge)
+				}
 				col = opt.pos.column(d.edit.Buffer)
 			}
 			g, i := a.tabs.locate(d)
@@ -294,6 +299,7 @@ func (a *app) initTextDocument(doc, old *document) {
 	// Take the current bindings on the UI thread, after the file worker returns.
 	doc.edit.Bindings = a.keys.editorKeys.text
 	doc.rendered = ui.NewSignal(false)
+	doc.merge = ui.NewSignal[*mergeEditor](nil)
 	doc.version = ui.NewSignal(doc.buffer.Version())
 	doc.saving = ui.NewSignal(false)
 	doc.encoding = ui.NewSignal(doc.file.Encoding())
@@ -364,6 +370,7 @@ func (a *app) readDocument(path string, opt fileOpen, enc textfile.Encoding, old
 		}
 		a.initTextDocument(doc, old)
 		doc.rendered.Set(opt.render)
+		doc.merge.Set(opt.merge)
 		if opt.loaded != nil {
 			opt.loaded(doc)
 		} else {
@@ -523,6 +530,7 @@ func (a *app) copyView(source *document) *document {
 }
 
 func (a *app) restoreTextView(d, source *document) {
+	d.merge = ui.NewSignal[*mergeEditor](nil)
 	d.edit = a.textEditor(d.path, d.buffer)
 	st, prev := d.edit, source.edit
 	st.Bindings = a.keys.editorKeys.text

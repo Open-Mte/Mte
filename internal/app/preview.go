@@ -32,6 +32,7 @@ func (d *document) showingPreview() bool {
 type documentView struct {
 	doc      *document
 	rendered bool
+	merge    *mergeEditor
 }
 
 func (a *app) currentView() documentView {
@@ -40,7 +41,11 @@ func (a *app) currentView() documentView {
 
 func (g *editorGroup) currentView() documentView {
 	d := g.current()
-	return documentView{d, d != nil && d.showingPreview()}
+	v := documentView{doc: d, rendered: d != nil && d.showingPreview()}
+	if !v.rendered && d != nil && d.merge != nil {
+		v.merge = d.merge.Get()
+	}
+	return v
 }
 
 func (a *app) previewPage(d *document) {
