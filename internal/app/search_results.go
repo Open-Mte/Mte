@@ -5,13 +5,11 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
-	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"mte/internal/loc"
-	"mte/internal/replacecase"
 	"mte/internal/workspace"
 )
 
@@ -165,45 +163,7 @@ func (v *searchView) resultRow(m workspace.ContentMatch, row ui.TreeRow) {
 		}
 		return
 	}
-	el.Tooltip(fmt.Sprintf("%s:%d:%d\n%s", m.Path, m.Line, m.DisplayColumn, m.Text))
-	// Keep the highlighted occurrence in view in a narrow sidebar, even
-	// when the preview supplied by the scanner contains a long prefix.
-	c := ui.Current()
-	prefix := strings.ReplaceAll(m.Text[:m.Start], "\t", " ")
-	suffix := strings.ReplaceAll(m.Text[m.End:], "\t", " ")
-	match := m.Text[m.Start:m.End]
-	matched := match
-	if matched == "" {
-		matched = "│"
-	}
-	layout := c.ShapeText(prefix, s.FontSize(13), 0)
-	matchWidth := c.ShapeText(matched, s.Of(s.FontSize(13), s.FontWeight(s.Semibold)), 0).Width
-	ui.Spans(func() []ui.Span {
-		left := prefix
-		available := v.a.width.Get() - 78
-		if v.controls.replacing.Get() {
-			available -= 24
-		}
-		if layout.Width+matchWidth > available {
-			keep := min(available/2, max(0, available-matchWidth-16))
-			index := layout.IndexAt(layout.Width-keep, 0)
-			left = "…" + string(layout.Runes[index:])
-		}
-		spans := []ui.Span{{Text: left}, {Text: matched, Style: textHitStyle}}
-		if v.controls.replacing.Get() {
-			value, literal := replacecase.Literal(v.controls.replace.Get(), v.results.Get().query.options.Regex)
-			preserve := v.controls.preserveCase.Get()
-			// A truncated preview doesn't tell us the case of the entire match.
-			if literal && (!preserve || len(match) == m.Length) {
-				if preserve {
-					value = replacecase.Apply(match, value)
-				}
-				spans[1].Style = s.Of(s.Background(themed("#ffd6d6", "#6a3335")), s.Strikethrough(true))
-				spans = append(spans, ui.Span{Text: value, Style: s.Of(s.Background(themed("#cce9cb", "#234c36")))})
-			}
-		}
-		return append(spans, ui.Span{Text: suffix})
-	}).Style(single, flex, s.Width(0), s.FontSize(13))
+	v.resultSnippet(el, m)
 	ui.Text(":"+strconv.Itoa(m.Line)).Style(small, s.NoShrink(true), s.When(row.Selected, s.TextColor(pickStrong)))
 	v.replaceButton(loc.SearchReplaceOne(), replaceHitIcon, func() []workspace.ContentMatch { return []workspace.ContentMatch{m} }).Disabled(v.controls.busy)
 }
