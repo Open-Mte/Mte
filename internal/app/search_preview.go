@@ -78,7 +78,7 @@ func (v *searchView) watchPreview(p *replacementPreview) {
 				hits = append(hits, hit)
 			}
 		}
-		v.a.planSearchReplacements(ctx, v.root, p.results.query.text, p.replacement, p.options, hits, true, func(targets []*searchReplacement, err error) {
+		v.a.planSearchReplacements(ctx, v.root, p.results.query.text, p.replacement, p.options, hits, previewReplacements, func(targets []*searchReplacement, err error) {
 			if err != nil {
 				p.failure.Set(err.Error())
 				return

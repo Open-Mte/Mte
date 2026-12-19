@@ -20,6 +20,14 @@ import (
 
 var errSearchStale = loc.Error(loc.SearchReplaceStale)
 
+type searchReplacementMode uint8
+
+const (
+	inspectReplacements searchReplacementMode = iota
+	previewReplacements
+	applyReplacements
+)
+
 type searchReplacement struct {
 	name string
 	hits map[workspace.ContentMatch]bool
@@ -39,7 +47,7 @@ type searchReplacement struct {
 // Validate the entire selection before changing any buffer. A closed file is
 // opened as an unsaved editor tab, with the normal save and undo semantics.
 func (a *app) replaceSearchMatches(root, query, replacement string, opts workspace.SearchOptions, hits []workspace.ContentMatch, done func(error)) {
-	a.planSearchReplacements(context.Background(), root, query, replacement, opts, hits, false, func(targets []*searchReplacement, err error) {
+	a.planSearchReplacements(context.Background(), root, query, replacement, opts, hits, applyReplacements, func(targets []*searchReplacement, err error) {
 		if err == nil {
 			a.applySearchReplacements(targets)
 		}
@@ -47,9 +55,29 @@ func (a *app) replaceSearchMatches(root, query, replacement string, opts workspa
 	})
 }
 
-// The preview and confirmation validate the same fingerprints, snapshots and
-// expanded edits. Re-plan on confirmation to catch files changed while viewing.
-func (a *app) planSearchReplacements(ctx context.Context, root, query, replacement string, opts workspace.SearchOptions, hits []workspace.ContentMatch, preview bool, done func([]*searchReplacement, error)) {
+// Count changed occurrences, including a zero for files with only no-op matches.
+// Keep the expensive diff and editor construction for the selected file and
+// confirmation respectively.
+func (a *app) inspectSearchReplacements(ctx context.Context, root, query, replacement string, opts workspace.SearchOptions, hits []workspace.ContentMatch, done func(map[string]int, error)) {
+	a.planSearchReplacements(ctx, root, query, replacement, opts, hits, inspectReplacements, func(targets []*searchReplacement, err error) {
+		if err != nil {
+			done(nil, err)
+			return
+		}
+		counts := make(map[string]int, len(targets))
+		for _, p := range targets {
+			counts[p.name] = len(p.edits)
+		}
+		done(counts, nil)
+	})
+}
+
+// Counts, preview and confirmation validate the same fingerprints, snapshots
+// and expanded edits. Re-plan on confirmation to catch changes while viewing.
+func (a *app) planSearchReplacements(ctx context.Context, root, query, replacement string, opts workspace.SearchOptions, hits []workspace.ContentMatch, mode searchReplacementMode, done func([]*searchReplacement, error)) {
+	if ctx.Err() != nil {
+		return
+	}
 	if root == "" || query == "" || len(hits) == 0 || len(hits) > resultLimit {
 		done(nil, errSearchStale)
 		return
@@ -120,9 +148,16 @@ func (a *app) planSearchReplacements(ctx context.Context, root, query, replaceme
 		budget := 64 << 20
 		var err error
 		for _, p := range targets {
-			if err = a.prepareSearchReplacement(ctx, root, query, replacement, opts, preferred, p, &budget, preview); err != nil {
+			if ctx.Err() != nil {
+				return
+			}
+			if err = a.prepareSearchReplacement(ctx, root, query, replacement, opts, preferred, p, &budget, mode); err != nil {
 				err = fmt.Errorf("%s · %w", p.name, err)
 				break
+			}
+			if mode == inspectReplacements {
+				// Only the count is needed after inspecting each file.
+				clear(p.edits)
 			}
 		}
 		c.Post(func() {
@@ -137,7 +172,7 @@ func (a *app) planSearchReplacements(ctx context.Context, root, query, replaceme
 	}()
 }
 
-func (a *app) prepareSearchReplacement(ctx context.Context, root, query, replacement string, opts workspace.SearchOptions, preferred textfile.Encoding, p *searchReplacement, budget *int, preview bool) error {
+func (a *app) prepareSearchReplacement(ctx context.Context, root, query, replacement string, opts workspace.SearchOptions, preferred textfile.Encoding, p *searchReplacement, budget *int, mode searchReplacementMode) error {
 	if err := workspace.CheckEntry(root, workspace.Entry{Path: p.name}); err != nil {
 		return err
 	}
@@ -206,19 +241,24 @@ func (a *app) prepareSearchReplacement(ctx context.Context, root, query, replace
 		return nil
 	}
 	trial.Edit(p.edits...)
+	// Adjacent capture expansions can cancel each other out.
+	if !trial.Modified() {
+		p.edits = nil
+		return nil
+	}
 	if p.before.ending != "" {
 		trial.SetLineEnding(p.before.ending)
 	}
 	if _, err := textfile.EncodedSize(trial, f.Encoding()); err != nil {
 		return err
 	}
-	if preview {
+	if mode == previewReplacements {
 		before := editor.NewBuffer(original)
 		language := editor.LanguageForText(path, text)
 		before.SetLanguage(language)
 		trial.SetLanguage(language)
 		p.diff = a.newDiff(before, trial, editor.DiffSplit)
-	} else if p.live == nil {
+	} else if mode == applyReplacements && p.live == nil {
 		p.opened = a.textDocument(path, original, f)
 	}
 	return nil
