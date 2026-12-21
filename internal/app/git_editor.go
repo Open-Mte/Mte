@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -20,15 +21,18 @@ import (
 // Only visible text views own a comparison. A new status, a different
 // repository, or an unmount invalidates both the base and any pending peek.
 type gitEditor struct {
-	a           *app
-	doc         *document
-	root        string
-	change      gitview.Change
-	base        *ui.Signal[*gitBase]
-	conflicts   *ui.Signal[*conflictScan]
-	preview     *ui.Signal[*gitPeek]
-	lineMarkers bool
-	request     int
+	a              *app
+	doc            *document
+	root           string
+	change         gitview.Change
+	base           *ui.Signal[*gitBase]
+	conflicts      *ui.Signal[*conflictScan]
+	conflictBlocks []editor.Block
+	preview        *ui.Signal[*gitPeek]
+	hasBlocks      bool
+	lineMarkers    bool
+	request        int
+	peekSeq        int
 }
 
 type gitBase struct {
@@ -37,11 +41,19 @@ type gitBase struct {
 }
 
 type gitPeek struct {
+	id       int
+	line     int
+	above    bool
 	diff     *editor.DiffState
 	title    string
 	previous func()
 	next     func()
 	stage    func()
+	revert   func()
+}
+
+type gitPeekBlockKey struct {
+	id int
 }
 
 func (a *app) bindGitEditor(d *document) {
@@ -49,7 +61,7 @@ func (a *app) bindGitEditor(d *document) {
 		return
 	}
 	type target struct {
-		status  *gitview.Status
+		ready   bool
 		pending bool
 		root    string
 		change  gitview.Change
@@ -94,18 +106,26 @@ func (a *app) bindGitEditor(d *document) {
 			(ch.Status != "" && ch.Status != "M" && ch.Status != "?") {
 			return target{}
 		}
-		return target{status: status, root: root, change: ch}
+		return target{ready: true, root: root, change: ch}
 	}, func(t target) {
-		if t.status == nil && !t.pending {
+		if !t.ready && !t.pending {
 			return
 		}
 		prev := d.gitEdit
 		g := &gitEditor{a: a, doc: d, root: t.root, change: t.change,
 			base: ui.NewSignal[*gitBase](nil), preview: ui.NewSignal[*gitPeek](nil)}
 		d.gitEdit = g
+		if prev != nil && prev.hasBlocks {
+			g.hasBlocks = true
+		}
 		ui.OnCleanup(func() {
 			if d.gitEdit == g {
 				d.gitEdit = nil
+				if g.hasBlocks {
+					g.hasBlocks = false
+					d.edit.SetBlocks(nil)
+					d.edit.Refresh()
+				}
 			}
 		})
 		if t.pending {
@@ -121,7 +141,9 @@ func (a *app) bindGitEditor(d *document) {
 		} else {
 			g.watchBase(prev)
 		}
-		ui.DynamicOn(g.preview.Get, g.peekView)
+		ui.Watch(g.preview.Get, func(_, _ *gitPeek) {
+			g.syncBlocks()
+		})
 	})
 }
 
@@ -189,45 +211,84 @@ func (g *gitEditor) watchBase(prev *gitEditor) {
 		}
 		return
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	ui.OnCleanup(cancel)
 	c, workspace := ui.Current(), g.a.root.Peek()
-	if workspace != g.root {
-		ctx = gitview.AtRoot(ctx)
-	}
-	go func() {
-		var raw string
-		err := checkGitTarget(ctx, workspace, g.root)
-		if err == nil {
-			raw, err = gitview.IndexText(ctx, g.root, g.change.Path)
+	var cancelRead context.CancelFunc
+	ui.OnCleanup(func() {
+		if cancelRead != nil {
+			cancelRead()
 		}
-		if ctx.Err() != nil {
+	})
+	ui.Watch(g.a.git.Get, func(status, _ *gitview.Status) {
+		if status == nil {
 			return
 		}
-		if err != nil {
+		if cancelRead != nil {
+			cancelRead()
+		}
+		ctx, cancel := context.WithCancel(context.Background())
+		cancelRead = cancel
+		if workspace != g.root {
+			ctx = gitview.AtRoot(ctx)
+		}
+		go func() {
+			var raw string
+			err := checkGitTarget(ctx, workspace, g.root)
+			if err == nil {
+				raw, err = gitview.IndexText(ctx, g.root, g.change.Path)
+			}
+			if ctx.Err() != nil {
+				return
+			}
+			if err != nil {
+				c.Post(func() {
+					if ctx.Err() != nil || d.gitEdit != g {
+						return
+					}
+					if g.base.Peek() != nil {
+						g.base.Set(nil)
+					}
+					if g.preview.Peek() != nil {
+						g.preview.Set(nil)
+					}
+					if st.DiffBase != nil {
+						st.DiffBase = nil
+						st.Refresh()
+					}
+				})
+				return // Ignored, non-text, over limit, or no stage-zero entry.
+			}
 			c.Post(func() {
-				if ctx.Err() == nil && d.gitEdit == g && st.DiffBase != nil {
-					st.DiffBase = nil
-					st.Refresh()
+				if ctx.Err() != nil || d.gitEdit != g {
+					return
+				}
+				cur := g.base.Peek()
+				if cur != nil && cur.raw == raw {
+					if st.DiffBase != cur.buf {
+						st.DiffBase = cur.buf
+						st.Refresh()
+					}
+					return
+				}
+				base := prevBase
+				if base == nil || base.raw != raw {
+					base = &gitBase{raw, editor.NewBuffer(strings.TrimPrefix(raw, "\uFEFF"))}
+				}
+				set(base)
+				if cur != nil {
+					g.preview.Set(nil)
 				}
 			})
-			return // Ignored, non-text, over limit, or no stage-zero entry.
-		}
-		base := prevBase
-		if base == nil || base.raw != raw {
-			base = &gitBase{raw, editor.NewBuffer(strings.TrimPrefix(raw, "\uFEFF"))}
-		}
-		c.Post(func() {
-			if ctx.Err() == nil && d.gitEdit == g {
-				set(base)
-			}
-		})
-	}()
+		}()
+	})
 }
 
 // MyGo's OnGutterClick claims the entire line-number column. Handle just
 // the change strip so normal line selection, dragging and folding still work.
 func (g *gitEditor) gutterPress(e editor.InputEvent) bool {
+	if e.Kind == editor.InputKeyDown && e.Key == ui.KeyEscape && e.Mods == 0 && g.preview.Peek() != nil {
+		g.preview.Set(nil)
+		return true
+	}
 	st := g.doc.edit
 	if e.Kind != editor.InputPointerDown || e.Button != 0 || e.Mods != 0 || st.DiffBase == nil || e.X >= st.GutterWidth() {
 		return false
@@ -244,7 +305,7 @@ func (g *gitEditor) gutterPress(e editor.InputEvent) bool {
 	if !ok || e.X < edge-11 || e.X >= edge {
 		return false
 	}
-	g.peekLine(st.Buffer.Snapshot().LineOf(offset))
+	g.peekLineAt(st.Buffer.Snapshot().LineOf(offset), true)
 	return true
 }
 
@@ -361,7 +422,24 @@ func lineRange(snap editor.Snapshot, start, end int) string {
 	return snap.Slice(offset(start), offset(end))
 }
 
+func peekAnchor(h editor.DiffHunk, lineCount int) (line int, above bool) {
+	if lineCount <= 0 {
+		return 0, false
+	}
+	if h.NewEnd > h.NewStart {
+		return min(lineCount-1, max(0, h.NewEnd-1)), false
+	}
+	if h.NewStart <= 0 {
+		return 0, true
+	}
+	return min(lineCount-1, h.NewStart-1), false
+}
+
 func (g *gitEditor) peekLine(line int) {
+	g.peekLineAt(line, false)
+}
+
+func (g *gitEditor) peekLineAt(line int, toggle bool) {
 	g.compareLines(func(base *gitBase, snap editor.Snapshot, raw string, hunks []editor.DiffHunk) {
 		i := hunkAt(hunks, line, snap)
 		if i < 0 {
@@ -369,16 +447,29 @@ func (g *gitEditor) peekLine(line int) {
 			ui.Current().Toast(loc.GitNoLineChange())
 			return
 		}
-		var show func(int)
-		show = func(i int) {
+		var show func(int, bool)
+		show = func(i int, fromGutter bool) {
 			h := hunks[i]
+			anchorLine, above := peekAnchor(h, snap.LineCount())
+			if fromGutter {
+				if cur := g.preview.Peek(); cur != nil && cur.line == anchorLine && cur.above == above {
+					g.preview.Set(nil)
+					return
+				}
+			}
 			old := lineRange(base.buf.Snapshot(), h.OldStart, h.OldEnd)
 			now := lineRange(snap, h.NewStart, h.NewEnd)
-			p := &gitPeek{diff: g.compareText(old, now, editor.DiffUnified),
-				title: loc.GitChangePosition(strconv.Itoa(i+1), strconv.Itoa(len(hunks)))}
+			g.peekSeq++
+			p := &gitPeek{
+				id:    g.peekSeq,
+				line:  anchorLine,
+				above: above,
+				diff:  g.compareText(old, now, editor.DiffUnified),
+				title: loc.GitChangePosition(strconv.Itoa(i+1), strconv.Itoa(len(hunks))),
+			}
 			if len(hunks) > 1 {
-				p.previous = func() { show((i + len(hunks) - 1) % len(hunks)) }
-				p.next = func() { show((i + 1) % len(hunks)) }
+				p.previous = func() { show((i+len(hunks)-1)%len(hunks), false) }
+				p.next = func() { show((i+1)%len(hunks), false) }
 			}
 			if g.change.Status == "M" {
 				p.stage = func() {
@@ -386,12 +477,48 @@ func (g *gitEditor) peekLine(line int) {
 						g.a.stageLines(g.root, g.change, base.raw, raw, []editor.DiffHunk{h})
 					}
 				}
+				if !g.doc.edit.ReadOnly {
+					p.revert = func() {
+						if g.doc.gitEdit == g && g.doc.buffer.Version() == snap.Version() {
+							g.a.revertLines(g.doc, base.raw, raw, []editor.DiffHunk{h})
+						}
+					}
+				}
 			}
 			g.preview.Set(p)
-			g.doc.edit.GoTo(editor.Pos{Line: min(h.NewStart, snap.LineCount()-1)})
+			g.syncBlocks()
+			g.revealPeek(min(h.NewStart, snap.LineCount()-1), p, fromGutter)
 		}
-		show(i)
+		show(i, toggle)
 	})
+}
+
+func (g *gitEditor) revealPeek(startLine int, p *gitPeek, keepVisible bool) {
+	st := g.doc.edit
+	if p == nil {
+		return
+	}
+	viewH := st.ViewportHeight()
+	if !keepVisible || viewH <= 0 {
+		st.GoTo(editor.Pos{Line: startLine})
+		return
+	}
+	top := st.LineTop(startLine)
+	anchorTop := st.LineTop(p.line)
+	lineH := float64(max(18, st.Font.Size*1.45))
+	peekH := float64(g.peekHeight(p))
+	bottom := anchorTop + lineH + peekH
+	if p.above {
+		bottom = anchorTop + lineH
+	}
+	scrollY := st.ScrollY()
+	if top < scrollY || bottom > scrollY+viewH {
+		target := bottom - viewH + 16
+		if target > top-lineH {
+			target = top - lineH
+		}
+		st.SetScrollY(max(0, target))
+	}
 }
 
 func (g *gitEditor) compareText(left, right string, layout editor.DiffLayout) *editor.DiffState {
@@ -408,31 +535,104 @@ func gitTextButton(label string, run func()) ui.Element {
 	})
 }
 
-func (g *gitEditor) peekView(p *gitPeek) {
-	if p == nil {
+const peekMaxRows = 12
+
+func diffRowCount(d *editor.DiffState) int {
+	count := func(b *editor.Buffer) int {
+		if b.Len() == 0 {
+			return 0
+		}
+		n := b.LineCount()
+		if n >= 2 && b.Snapshot().LineStart(n-1) == b.Len() {
+			return n - 1
+		}
+		return n
+	}
+	oldN, newN := count(d.Old), count(d.New)
+	if d.Layout == editor.DiffUnified {
+		return max(1, oldN+newN)
+	}
+	return max(1, max(oldN, newN))
+}
+
+func (g *gitEditor) peekHeight(p *gitPeek) float32 {
+	rows := min(diffRowCount(p.diff), peekMaxRows)
+	lineH := max(float32(18), g.doc.edit.Font.Size*1.45)
+	return 32 + float32(rows)*lineH
+}
+
+func (g *gitEditor) syncBlocks() {
+	if g.doc.gitEdit != g {
 		return
 	}
-	rows := max(p.diff.Old.LineCount(), p.diff.New.LineCount())
-	if p.diff.Layout == editor.DiffUnified {
-		rows = p.diff.Old.LineCount() + p.diff.New.LineCount()
+	var blocks []editor.Block
+	if len(g.conflictBlocks) > 0 {
+		blocks = append(blocks, slices.Clone(g.conflictBlocks)...)
 	}
-	ui.Column().Style(s.Height(s.Percent(38)), s.MaxHeight(float32(44+min(rows, 11)*22)), s.BorderWidth(1, 0, 1, 0), s.BorderColor(blue)).Children(func() {
-		ui.Row().Style(fixedRow, s.Height(30), s.Gap(4), s.PaddingX(7), s.Background(panelBG)).Children(func() {
-			icon(diffIcon, 15).Style(s.TextColor(link))
-			ui.Text(p.title).Style(small, single, flex)
-			if p.previous != nil {
-				iconButton(navBackIcon, loc.CmdPrevChange(), p.previous)
-				iconButton(navForwardIcon, loc.CmdNextChange(), p.next)
-			}
-			if p.stage != nil {
-				ui.Show(g.doc.dirty, func() { ui.Text(loc.GitPreviewUnsaved()).Style(single, small) }, func() {
-					gitTextButton(loc.GitStageHunk(), p.stage).Disabled(func() bool { return g.a.scm.busy() || g.doc.saving.Get() })
-				})
-			}
-			iconButton(closeIcon, loc.Close(), func() { g.preview.Set(nil) })
-		})
-		editor.DiffView(p.diff).Style(fill, s.Height(0))
+	if p := g.preview.Peek(); p != nil {
+		blocks = append(blocks, g.peekBlock(p))
+	}
+	if len(blocks) == 0 && !g.hasBlocks {
+		return
+	}
+	g.hasBlocks = len(blocks) > 0
+	st := g.doc.edit
+	st.SetBlocks(blocks)
+	st.Refresh()
+}
+
+func (g *gitEditor) peekBlock(p *gitPeek) editor.Block {
+	fit := diffRowCount(p.diff) <= peekMaxRows
+	p.diff.FitContent = fit
+	h := g.peekHeight(p)
+	return editor.Block{
+		Line:        p.line,
+		Above:       p.above,
+		Height:      h,
+		Interactive: true,
+		Key:         gitPeekBlockKey{id: p.id},
+		Label:       p.title,
+		Content: func(el ui.Element, _ editor.Block) {
+			g.renderPeekBlock(el, p, h, fit)
+		},
+	}
+}
+
+func (g *gitEditor) renderPeekBlock(el ui.Element, p *gitPeek, height float32, fit bool) {
+	style := s.Of(s.Width(s.Fill), s.Direction(s.Vertical),
+		s.Background(canvas), s.BorderWidth(1, 0, 1, 0), s.BorderColor(blue),
+		s.Overflow(s.Clip))
+	if !fit {
+		style = s.Of(style, s.Height(height))
+	}
+	el.OnShortcut(0, ui.KeyEscape, func() { g.preview.Set(nil) }).Style(style)
+	ui.Row().Style(fixedRow, s.Height(30), s.Gap(4), s.PaddingX(8),
+		s.Background(themed("#eef5fc", "#1c2838")),
+		s.BorderWidth(0, 0, 1, 0), s.BorderColor(blue.Alpha(0.45))).Children(func() {
+		icon(diffIcon, 15).Style(s.TextColor(link))
+		if name := filepath.Base(g.doc.path); name != "" && name != "." {
+			ui.Text(name).Style(single, s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(bright))
+		}
+		ui.Text(p.title).Style(small, single, flex)
+		if p.stage != nil {
+			ui.Show(g.doc.dirty, func() { ui.Text(loc.GitPreviewUnsaved()).Style(single, small) }, func() {
+				iconButton(stageIcon, loc.GitStageHunk(), p.stage).Disabled(func() bool { return g.a.scm.busy() || g.doc.saving.Get() })
+			})
+		}
+		if p.revert != nil {
+			iconButton(discardIcon, loc.CmdRevertHunk(), p.revert).Disabled(func() bool { return g.a.scm.busy() || g.doc.saving.Get() })
+		}
+		if p.next != nil {
+			iconButton(findNextIcon, loc.CmdNextChange(), p.next)
+			iconButton(findPreviousIcon, loc.CmdPrevChange(), p.previous)
+		}
+		iconButton(closeIcon, loc.Close(), func() { g.preview.Set(nil) })
 	})
+	if fit {
+		editor.DiffView(p.diff).Style(s.Width(s.Fill))
+	} else {
+		editor.DiffView(p.diff).Style(fill, s.Height(0))
+	}
 }
 
 // Both kinds of live comparison are immutable. Never read the working

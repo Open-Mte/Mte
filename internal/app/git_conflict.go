@@ -41,7 +41,12 @@ func (g *gitEditor) watchConflicts() {
 	g.conflicts = scan
 	clearMarkers := func() {
 		st.LineBackgrounds = nil
-		st.SetBlocks(nil)
+		g.conflictBlocks = nil
+		if d.gitEdit == g {
+			g.syncBlocks()
+		} else if d.gitEdit == nil || !d.gitEdit.hasBlocks {
+			st.SetBlocks(nil)
+		}
 		st.Refresh()
 	}
 	ui.OnCleanup(func() {
@@ -208,7 +213,8 @@ func (g *gitEditor) decorateConflicts(r *conflictScan) {
 			}})
 	}
 	st.LineBackgrounds = backgrounds
-	st.SetBlocks(blocks)
+	g.conflictBlocks = blocks
+	g.syncBlocks()
 	st.Refresh()
 }
 
@@ -221,7 +227,16 @@ func (g *gitEditor) resolveConflict(snap editor.Snapshot, h gitview.Conflict, ch
 	if choice == compareSides {
 		left := lineRange(snap, h.Start+1, h.CurrentEnd())
 		right := lineRange(snap, h.Divider+1, h.End)
-		g.preview.Set(&gitPeek{title: loc.GitOurs() + "  →  " + loc.GitTheirs(), diff: g.compareText(left, right, editor.DiffSplit)})
+		g.peekSeq++
+		p := &gitPeek{
+			id:    g.peekSeq,
+			line:  min(snap.LineCount()-1, h.End),
+			title: loc.GitOurs() + "  →  " + loc.GitTheirs(),
+			diff:  g.compareText(left, right, editor.DiffSplit),
+		}
+		g.preview.Set(p)
+		g.syncBlocks()
+		g.revealPeek(h.Start, p, true)
 		return
 	}
 	// A single undo step. Deleting the marker sections instead of

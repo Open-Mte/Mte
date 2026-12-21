@@ -351,3 +351,115 @@ func TestGitEditorInitialOpenReservesGutter(t *testing.T) {
 		})
 	})
 }
+
+func TestGitEditorPeekInlineBelowLineAndScrolls(t *testing.T) {
+	root, git := gitWorkspace(t)
+	var baseLines, newLines []string
+	for i := range 60 {
+		line := "line " + strings.Repeat("x", 4) + "\n"
+		if i == 10 {
+			baseLines = append(baseLines, "old line 10\n")
+			newLines = append(newLines, "new line 10\n")
+		} else {
+			baseLines = append(baseLines, line)
+			newLines = append(newLines, line)
+		}
+	}
+	write(t, root, "long.txt", strings.Join(baseLines, ""))
+	git("add", "long.txt")
+	git("commit", "-m", "add long")
+	write(t, root, "long.txt", strings.Join(newLines, ""))
+
+	a, tt := testApp(t, root)
+	until(t, tt, func() bool { return a.git.Peek() != nil && tt.HasExactText("long.txt") })
+	click(t, tt, "long.txt")
+	until(t, tt, func() bool { return a.current() != nil && a.current().edit.DiffBase != nil })
+
+	d := a.current()
+	st := d.edit
+	snap := d.buffer.Snapshot()
+	line10Off := snap.LineStart(10)
+	line11Off := snap.LineStart(11)
+	r10, ok := st.Rect(line10Off)
+	if !ok {
+		t.Fatal("line 10 rect unavailable")
+	}
+	box := a.activeEditor().Bounds()
+	gutterPt := ui.Point{X: box.X + st.GutterWidth() - r10.H*.8 - 6, Y: box.Y + r10.Y + r10.H/2}
+	tt.ClickAt(gutterPt)
+	until(t, tt, func() bool { return tt.HasExactText(loc.GitStageHunk()) })
+	tt.Frame()
+
+	// The peek widget must be inserted inside the editor directly below line 10,
+	// pushing line 11 down below the peek block (not docked at the top above the editor),
+	// and fit tightly to its 2 unified diff rows (1 old + 1 new) without extra blank space.
+	r10After, ok10 := st.Rect(line10Off)
+	r11After, ok11 := st.Rect(line11Off)
+	if !ok10 || !ok11 {
+		t.Fatalf("missing line rects after peek: ok10=%v ok11=%v", ok10, ok11)
+	}
+	stageRect, ok := tt.Find(loc.GitStageHunk())
+	if !ok {
+		t.Fatal("stage hunk button not found")
+	}
+	stageY := stageRect.Y
+	line10Bottom := box.Y + r10After.Y + r10After.H
+	line11Top := box.Y + r11After.Y
+	if stageY < line10Bottom-2 {
+		t.Fatalf("peek header is above line 10 instead of below it: stageY=%v line10Bottom=%v editorTop=%v", stageY, line10Bottom, box.Y)
+	}
+	if line11Top <= stageY+20 {
+		t.Fatalf("line 11 was not pushed below inline peek block: line11Top=%v stageY=%v", line11Top, stageY)
+	}
+	peekBlockH := line11Top - line10Bottom
+	maxTightH := float32(34) + 2*r10After.H + 6
+	if peekBlockH > maxTightH {
+		t.Fatalf("inline peek has extra blank space: blockH=%v want <= %v (lineH=%v)", peekBlockH, maxTightH, r10After.H)
+	}
+
+	// Window blur -> focus triggers a Git refresh, which must keep the open inline peek intact.
+	beforeStatus := a.git.Peek()
+	tt.SetWindowActive(false)
+	tt.Frame()
+	tt.SetWindowActive(true)
+	until(t, tt, func() bool { return a.git.Peek() != beforeStatus })
+	tt.Frame()
+	if d.gitEdit.preview.Peek() == nil || !tt.HasExactText(loc.GitStageHunk()) || !tt.HasExactText(loc.CmdRevertHunk()) {
+		t.Fatalf("inline peek disappeared after window reactivate: preview=%v texts=%q", d.gitEdit.preview.Peek(), tt.Texts())
+	}
+
+	// Scrolling the editor moves the inline peek widget along with the document.
+	scrollBefore := st.ScrollY()
+	st.SetScrollY(scrollBefore + 60)
+	tt.Frame()
+	stageRectScrolled, ok := tt.Find(loc.GitStageHunk())
+	if !ok {
+		t.Fatal("stage hunk button disappeared after small scroll")
+	}
+	if delta := stageY - stageRectScrolled.Y; delta < 55 || delta > 65 {
+		t.Fatalf("inline peek did not scroll with editor: beforeY=%v afterY=%v delta=%v", stageY, stageRectScrolled.Y, delta)
+	}
+
+	// Escape closes the inline peek when the editor is focused.
+	tt.Key(0, ui.KeyEscape)
+	until(t, tt, func() bool { return d.gitEdit.preview.Peek() == nil && !tt.HasExactText(loc.GitStageHunk()) })
+
+	// Clicking the gutter opens it again, and clicking the same gutter toggles it closed.
+	r10Now, _ := st.Rect(line10Off)
+	togglePt := ui.Point{X: box.X + st.GutterWidth() - r10Now.H*.8 - 6, Y: box.Y + r10Now.Y + r10Now.H/2}
+	tt.ClickAt(togglePt)
+	until(t, tt, func() bool { return d.gitEdit.preview.Peek() != nil && tt.HasExactText(loc.GitStageHunk()) })
+	tt.ClickAt(togglePt)
+	until(t, tt, func() bool { return d.gitEdit.preview.Peek() == nil && !tt.HasExactText(loc.GitStageHunk()) })
+
+	// Clicking Revert Change in the inline peek reverts only this hunk with undo support.
+	tt.ClickAt(togglePt)
+	until(t, tt, func() bool { return tt.HasExactText(loc.CmdRevertHunk()) })
+	click(t, tt, loc.CmdRevertHunk())
+	until(t, tt, func() bool { return strings.Contains(d.buffer.String(), "old line 10\n") })
+	if d.gitEdit.preview.Peek() != nil {
+		t.Fatal("peek did not close after reverting hunk")
+	}
+	tt.Key(ui.Cmd, ui.KeyZ)
+	until(t, tt, func() bool { return strings.Contains(d.buffer.String(), "new line 10\n") })
+}
