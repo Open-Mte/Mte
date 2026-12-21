@@ -26,7 +26,7 @@ func (a *app) hasRepositoryTree() bool {
 func (a *app) repositorySection() {
 	ui.Show(a.hasRepositoryTree, func() {
 		fold := a.scm.hideRepos
-		ui.Row().Style(fixedRow, s.Height(27), s.BorderWidth(1, 0, 0, 0), s.BorderColor(line)).Children(func() {
+		ui.Row().Style(fixedRow, s.Height(27), s.BorderWidth(1, 0, 0, 0), s.BorderColor(line), s.Hover(s.Background(hover))).Children(func() {
 			gitSectionTitle(fold, loc.GitRepositories(), loc.GitRepositories)
 		})
 		a.repositoryTree().Hidden(fold)
@@ -125,7 +125,7 @@ func (a *app) repositoryRow(repo gitview.Repository, row ui.TreeRow, workspace s
 		}
 		m.Item(loc.CopyPath()).OnClick(func() { ui.Current().WriteClipboard(repo.Path) })
 	}
-	row.Element().Tooltip(tip).OnClick(selectRepo).ContextMenu(menu)
+	row.Element().Style(s.When(row.Selected, s.Hover())).Tooltip(tip).OnClick(selectRepo).ContextMenu(menu)
 	ui.Box().Style(s.Width(16), s.Height(17), s.NoShrink(true)).Children(func() {
 		icon(mark, 16)
 		ui.Show(active, func() {

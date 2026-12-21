@@ -287,12 +287,14 @@ func (a *app) gitDialogs() {
 		}
 	})
 	quickPickPanel(a.scm.creating, loc.GitCreateBranch(), func() {
-		name := ui.NewSignal("")
-		ui.TextInputBase(name).Placeholder(loc.GitBranchHint()).OnSubmit(func() {
-			if value := strings.TrimSpace(name.Peek()); value != "" {
-				a.scm.creating.Set(false)
-				a.switchBranch(value, true)
-			}
-		}).Label(loc.GitNewBranch()).Style(pickInput).FocusRing(false).Focus()
+		ui.Box().Style(s.Width(s.Fill), s.Padding(6)).Children(func() {
+			name := ui.NewSignal("")
+			ui.TextInputBase(name).Placeholder(loc.GitBranchHint()).OnSubmit(func() {
+				if value := strings.TrimSpace(name.Peek()); value != "" {
+					a.scm.creating.Set(false)
+					a.switchBranch(value, true)
+				}
+			}).Label(loc.GitNewBranch()).Style(pickInput).FocusRing(false).Focus()
+		})
 	})
 }

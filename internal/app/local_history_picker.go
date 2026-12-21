@@ -53,7 +53,7 @@ func (a *app) findHistoryEntry() {
 				if a.historyExcluded(path) {
 					continue
 				}
-				items = append(items, pickItem{ID: path, Title: filepath.Base(path), Detail: a.relative(path)})
+				items = append(items, pickItem{ID: path, Title: filepath.Base(path), Detail: a.relative(path), IconPath: path})
 			}
 			if len(items) == 0 {
 				c.Toast(loc.LocalHistoryEmpty())

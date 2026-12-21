@@ -43,8 +43,19 @@ func fakeTerminals(a *app) *[]*fakeTerminal {
 func TestTerminalPanel(t *testing.T) {
 	a, tt, d := openStatusFile(t, "file.go", "package test")
 	sessions := fakeTerminals(a)
-	if _, ok := tt.AccessByRole(ui.RoleButton, loc.ToggleTerminal()); ok {
-		t.Fatal("title bar still has a terminal toggle button")
+	quick, ok := tt.AccessByRole(ui.RoleButton, loc.QuickOpen())
+	sidebarBtn, hasSidebar := tt.AccessByRole(ui.RoleButton, loc.ToggleSidebar())
+	panelBtn, hasPanel := tt.AccessByRole(ui.RoleButton, loc.ToggleTerminal())
+	if !ok || !hasSidebar || !hasPanel || sidebarBtn.Bounds.X <= quick.Bounds.X+quick.Bounds.W || panelBtn.Bounds.X <= sidebarBtn.Bounds.X {
+		t.Fatalf("layout controls should sit to the right of quick open: quick=%+v sidebar=%+v panel=%+v", quick, sidebarBtn, panelBtn)
+	}
+	click(t, tt, loc.ToggleSidebar())
+	if !a.hidden.Peek() {
+		t.Fatal("titlebar sidebar toggle did not hide sidebar")
+	}
+	click(t, tt, loc.ToggleSidebar())
+	if a.hidden.Peek() {
+		t.Fatal("titlebar sidebar toggle did not restore sidebar")
 	}
 	editor := a.activeEditor()
 	before := editor.Bounds()
@@ -52,6 +63,18 @@ func TestTerminalPanel(t *testing.T) {
 	p := &a.terminals
 	if len(*sessions) != 1 || (*sessions)[0].dir != a.root.Peek() || !tt.Focused("Shell 1") || !a.terminalFocused() {
 		t.Fatalf("terminal did not start in the workspace or gain focus: %q", tt.Texts())
+	}
+	tt.ClickAt(editor.Bounds().Center())
+	if !d.edit.Focused() {
+		t.Fatal("editor did not take focus")
+	}
+	click(t, tt, loc.ToggleTerminal())
+	if p.visible.Peek() || !d.edit.Focused() {
+		t.Fatal("titlebar panel toggle should hide the visible terminal even from the editor")
+	}
+	click(t, tt, loc.ToggleTerminal())
+	if !p.visible.Peek() || !tt.Focused("Shell 1") {
+		t.Fatal("titlebar panel toggle did not reopen the terminal")
 	}
 	tt.ClickAt(editor.Bounds().Center())
 	if !d.edit.Focused() {

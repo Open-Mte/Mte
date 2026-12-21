@@ -76,21 +76,25 @@ func (a *app) tabMenu(d *document) func(*ui.Menu) {
 	}
 }
 
-func (a *app) tabAction(d *document) {
+func (a *app) tabAction(d *document, active func() bool) {
 	ui.Show(d.isPinned, func() {
 		ui.ButtonBase().KeepFocus().TabStop(false).Label(loc.UnpinTab()).Tooltip(a.keys.hint(loc.UnpinTab(), "workbench.pin")).
-			Style(action, s.Width(18), s.Height(18)).OnClick(func() { a.togglePin(d) }).Children(func() {
-			icon(pinnedIcon, 16)
+			Style(action, s.Width(20), s.Height(20)).OnClick(func() { a.togglePin(d) }).Children(func() {
+			icon(pinnedIcon, 14)
 			ui.Show(d.dirty, func() {
-				ui.Box().Label(loc.Unsaved()).Style(s.Position(s.Absolute), s.Top(0), s.Right(0), s.Width(6), s.Height(6), s.Radius(3), s.Background(ink))
+				ui.Box().Label(loc.Unsaved()).Style(s.Position(s.Absolute), s.Top(1), s.Right(1), s.Width(6), s.Height(6), s.Radius(3), s.Background(ink))
 			})
 		})
 	}, func() {
+		hovered := ui.NewSignal(false)
 		ui.ButtonBase().TabStop(false).KeepFocus().Label(loc.CloseNamed(d.title())).Tooltip(loc.Close()).
-			Style(action, s.Width(18), s.Height(18)).OnClick(func() { a.closeTab(d) }).Children(func() {
-			ui.Show(d.dirty, func() {
-				ui.Box().Label(loc.Unsaved()).Style(s.Width(9), s.Height(9), s.Radius(5), s.Background(ink))
-			}, func() { icon(closeIcon, 16) })
+			OnHover(hovered.Set).
+			Style(action, s.Width(20), s.Height(20), s.Opacity(0), s.GroupHover(s.Opacity(1)),
+				s.When(func() bool { return active() || d.dirty() }, s.Opacity(1))).
+			OnClick(func() { a.closeTab(d) }).Children(func() {
+			ui.Show(func() bool { return d.dirty() && !hovered.Get() }, func() {
+				ui.Box().Label(loc.Unsaved()).Style(s.Width(8), s.Height(8), s.Radius(4), s.Background(ink))
+			}, func() { icon(closeIcon, 14) })
 		})
 	})
 }

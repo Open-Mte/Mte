@@ -116,7 +116,10 @@ var (
 	downIcon    = glyph(`<path d="M5 9l7 7 7-7"/>`)
 	closeIcon   = glyph(`<path d="M6 6l12 12M18 6L6 18"/>`)
 	refreshIcon = glyph(`<path d="M21 4v6h-6M20 10a8.5 8.5 0 1 0 0 5"/>`)
-	layoutIcon  = glyph(`<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M9 4v16"/>`)
+	layoutSidebarOffIcon = glyph(`<rect x="2.5" y="4" width="19" height="16" rx="2"/><path d="M9.5 4v16"/>`)
+	layoutSidebarOnIcon  = glyph(`<rect x="2.5" y="4" width="19" height="16" rx="2"/><path fill="currentColor" stroke="none" d="M4.5 4h5v16h-5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/>`)
+	layoutPanelOffIcon   = glyph(`<rect x="2.5" y="4" width="19" height="16" rx="2"/><path d="M2.5 14h19"/>`)
+	layoutPanelOnIcon    = glyph(`<rect x="2.5" y="4" width="19" height="16" rx="2"/><path fill="currentColor" stroke="none" d="M2.5 14h19v4a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2Z"/>`)
 	diffIcon    = glyph(`<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 9h4M9 7v4m4 5h4"/>`)
 	lockIcon    = glyph(`<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/>`)
 

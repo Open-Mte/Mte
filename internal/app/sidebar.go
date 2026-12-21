@@ -18,11 +18,13 @@ func (a *app) sidebar() {
 	outlineFolded := ui.NewSignal(true)
 	timelineFolded := ui.NewSignal(true)
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(panelBG)).Children(func() {
-		ui.Row().Hidden(func() bool { return a.panel.Get() == search && a.root.Get() != "" }).Style(fixedRow, s.Height(36), s.Padding(0, 8, 0, 17), s.Gap(2)).Children(func() {
-			ui.Text(func() string { return []string{loc.Explorer(), loc.Search(), loc.SourceControl()}[a.panel.Get()] }).Style(single, s.FontSize(12))
+		ui.Row().Hidden(func() bool { return a.panel.Get() == search && a.root.Get() != "" }).Style(fixedRow, s.Height(36), s.Padding(0, 12, 0, 20), s.Gap(4)).Children(func() {
+			ui.Text(func() string {
+				return strings.ToUpper([]string{loc.Explorer(), loc.Search(), loc.SourceControl()}[a.panel.Get()])
+			}).Style(single, s.FontSize(12))
 			ui.Box().Style(flex)
 			ui.Show(func() bool { return a.panel.Get() != source }, func() {
-				iconButton(openIcon, loc.FilesChooseWorkspace(), func() { a.choosePath(true) })
+				iconButton(openIcon, loc.FilesChooseWorkspace(), func() { a.choosePath(true) }).Style(searchToolStyle)
 			})
 		})
 		ui.DynamicOn(a.root.Get, func(root string) {
@@ -67,7 +69,7 @@ func (t *treeActions) rootHeader(collapsed *ui.Signal[bool], menu func(*ui.Menu)
 	hovered := ui.NewSignal(false)
 	ui.Row().Style(fixedRow, s.Width(s.Fill), s.Height(26), s.Hover(s.Background(hover))).
 		OnHover(hovered.Set).ContextMenu(menu).Children(func() {
-		ui.ButtonBase().Style(flex, s.Width(0), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Start), s.PaddingX(8), s.Gap(6)).
+		ui.ButtonBase().Style(flex, s.Width(0), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Start), s.PaddingX(8), s.Gap(5)).
 			Label(loc.FilesWorkspaceFolder()).Tooltip(t.root).OnClick(func() { collapsed.Set(!collapsed.Peek()) }).Children(func() {
 			icon(downIcon, 14).Style(s.When(collapsed, s.Rotate(-90)))
 			ui.Text(strings.ToUpper(filepath.Base(t.root))).Style(single, s.FontWeight(s.Bold), s.FontSize(12))

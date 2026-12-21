@@ -128,7 +128,7 @@ func (a *app) symbolInput(query *ui.Signal[string], input *ui.TextInputElement) 
 		}
 	})
 	list = ui.List(items, key, func(row symbolRow, r ui.ListRow) {
-		r.Element().OnClick(func() { accept(row.target) })
+		r.Element().Style(s.When(r.Selected, s.Hover())).OnClick(func() { accept(row.target) })
 		mark := symbolMark(row.Kind)
 		icon(mark.icon, 15).Style(s.TextColor(mark.color))
 		ui.Text(row.Name).Style(single, s.MaxWidth(s.Percent(60)))
@@ -136,10 +136,14 @@ func (a *app) symbolInput(query *ui.Signal[string], input *ui.TextInputElement) 
 		ui.Text(mark.label).Style(small, s.NoShrink(true))
 		ui.Text(loc.QuickSymbolLine(strconv.Itoa(row.Line+1))).Style(small, s.NoShrink(true))
 	}).Select(selected).KeepFocus().SelectionColor(pickSelected).SelectionTextColor(pickStrong).
-		RowHeight(22).RowStyle(s.Of(pickRow, s.Gap(7))).RowLabel(func(row symbolRow) string { return row.Name }).Label(loc.QuickFileSymbols())
+		RowHeight(24).RowStyle(s.Of(pickRow, s.Gap(7))).RowLabel(func(row symbolRow) string { return row.Name }).Label(loc.QuickFileSymbols())
 	size, bar := c.Size(), c.TitleBar()
-	list.Style(s.Width(s.Fill), s.Height(func() float32 {
-		return min(22*float32(min(16, len(items.Get()))), max(0, size.Get().Height-max(38, bar.Get().Height)-80))
+	list.ScrollbarStyle(pickScrollbar).Style(s.Width(s.Fill), s.PaddingBottom(4), s.Height(func() float32 {
+		n := len(items.Get())
+		if n == 0 {
+			return 0
+		}
+		return min(24*float32(min(16, n))+4, max(0, size.Get().Height-max(38, bar.Get().Height)-80))
 	}))
 	ui.Text(message).Role(ui.RoleStatus).Style(single, small, s.Padding(3, 10)).Hidden(func() bool { return message.Get() == "" })
 	refresh := func() {

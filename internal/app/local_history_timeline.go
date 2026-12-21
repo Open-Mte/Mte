@@ -21,7 +21,7 @@ var localSaveIcon = glyph(`<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/
 // independent, and a collapsed timeline performs no file or Git reads.
 func (a *app) fileTimelineSection(folded *ui.Signal[bool]) {
 	local, git := ui.NewSignal(true), ui.NewSignal(true)
-	ui.Row().Style(fixedRow, s.Height(27), s.PaddingRight(6), s.BorderWidth(1, 0, 0, 0), s.BorderColor(line)).Children(func() {
+	ui.Row().Style(fixedRow, s.Height(27), s.PaddingRight(8), s.BorderWidth(1, 0, 0, 0), s.BorderColor(line), s.Hover(s.Background(hover))).Children(func() {
 		gitSectionTitle(folded, loc.GitTimeline(), loc.GitTimeline)
 		ui.Show(func() bool { return !folded.Get() }, func() {
 			button := func(iconSVG *ui.SVG, title string, menu func(*ui.Menu)) {
@@ -187,7 +187,7 @@ func (a *app) fileTimelineList(path string, local, git *ui.Signal[bool]) {
 			ui.Show(func() bool { return len(events.Get()) > 0 }, func() {
 				chosenEvent := ui.NewSignal[*fileEvent](nil)
 				ui.List(events, func(e *fileEvent) *fileEvent { return e }, func(e *fileEvent, row ui.ListRow) {
-					el := row.Element().OnClick(func() { open(e) })
+					el := row.Element().Style(s.When(row.Selected, s.Hover())).OnClick(func() { open(e) })
 					if e.more {
 						ui.Text(e.label()).Style(single, s.TextColor(link))
 						return
@@ -211,9 +211,9 @@ func (a *app) fileTimelineList(path string, local, git *ui.Signal[bool]) {
 					})
 					icon(mark, 15).Style(s.TextColor(color))
 					ui.Text(e.label()).Style(single, flex, s.Width(0), s.FontSize(13))
-					ui.Text(e.when.Local().Format("01-02 15:04")).Style(small, s.NoShrink(true), s.When(row.Selected, s.TextColor(pickStrong)))
-				}).Select(chosenEvent).RowHeight(24).SelectionColor(chosen).SelectionTextColor(pickStrong).
-					RowStyle(s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.PaddingX(10), s.Gap(6), s.TextColor(ink), s.Hover(s.Background(hover)))).
+					ui.Text(e.when.Local().Format("01-02 15:04")).Style(small, s.NoShrink(true))
+				}).Select(chosenEvent).RowHeight(24).
+					RowStyle(s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Radius(0), s.PaddingX(10), s.Gap(6), s.TextColor(ink), s.Hover(s.Background(hover)))).
 					RowLabel(func(e *fileEvent) string { return e.label() }).OnActivate(open).Label(loc.GitTimeline()).Style(fill, s.Width(s.Fill), s.Padding(0))
 			}, func() { hint(loc.HistoryNoEvents()) })
 		})

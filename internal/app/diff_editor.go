@@ -46,10 +46,11 @@ func comparisonTab(title, path string, width func() float32, closeTab, focus fun
 			s.TextColor(bright), s.Background(canvas), s.BorderWidth(0, 1, 0, 0), s.BorderColor(line)).
 		OnClick(focus)
 	tab.Children(func() {
-		ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(2), s.Background(blue))
+		ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(1), s.Background(blue))
 		fileMark(path)
 		ui.Text(title).Style(single, s.Italic(true))
-		iconButton(closeIcon, loc.CloseTab(), closeTab).Style(searchToolStyle)
+		ui.ButtonBase().TabStop(false).KeepFocus().Label(loc.CloseTab()).Tooltip(loc.CloseTab()).
+			Style(action, s.Width(20), s.Height(20)).OnClick(closeTab).Children(func() { icon(closeIcon, 14) })
 	})
 	ui.Watch(width, func(_, _ float32) {
 		tab.ScrollIntoView(ui.ScrollIntoViewOptions{NearestContainer: true})

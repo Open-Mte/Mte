@@ -177,7 +177,7 @@ func (a *app) keybindingList(panel ui.Element) {
 		selectQuery()
 	}
 	var recorded hotkey
-	ui.Row().Style(fixedRow, s.Height(31), s.PaddingX(4), s.Gap(2), s.MarginBottom(11), s.Radius(3),
+	ui.Row().Style(fixedRow, s.Height(30), s.PaddingX(4), s.Gap(2), s.MarginBottom(11), s.Radius(3),
 		s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.FocusWithin(s.BorderColor(s.Palette.Focus))).Children(func() {
 		icon(searchIcon, 15).Style(s.TextColor(muted), s.MarginX(4))
 		input = ui.TextInputBase(query).Placeholder(loc.KeySearchPlaceholder()).ReadOnly(record)
@@ -239,7 +239,7 @@ func (a *app) keybindingList(panel ui.Element) {
 	width := panel.Size()
 	compact := func() bool { return width.Get().Width < 800 }
 	list = ui.List(results, keyIdentity, func(r keyRow, row ui.ListRow) {
-		row.Element().Group().ContextMenu(func(m *ui.Menu) {
+		row.Element().Group().Style(s.When(row.Selected, s.Hover())).ContextMenu(func(m *ui.Menu) {
 			m.Item(loc.KeyEdit()).OnClick(func() { edit(r) })
 			if r.binding != (hotkey{}) {
 				m.Item(loc.KeyAdd()).OnClick(func() { added := r; added.index = -1; edit(added) })
@@ -270,7 +270,7 @@ func (a *app) keybindingList(panel ui.Element) {
 		}
 	}).Select(selected).OnActivate(edit).RowLabel(func(r keyRow) string { return loc.CmdGroup(r.group) + r.title }).
 		SelectionColor(chosen).SelectionTextColor(bright).
-		RowHeight(30).RowStyle(s.Of(fixedRow, s.Direction(s.Horizontal), s.PaddingX(6), s.Gap(0), settingsRowHover)).
+		RowHeight(30).RowStyle(s.Of(fixedRow, s.Direction(s.Horizontal), s.Radius(0), s.PaddingX(6), s.Gap(0), settingsRowHover)).
 		Label(loc.KeyboardShortcuts()).Style(fill, s.Height(0))
 	list.OnKey(func(k ui.KeyEvent) bool {
 		if k.Mods != 0 || (k.Key != ui.KeyDelete && k.Key != ui.KeyBackspace) {

@@ -152,7 +152,7 @@ func (a *app) changeTree() {
 	}
 	tree := ui.Tree(func() []changeRow { return rows.Get().roots }, func(item changeRow) changeRow { return item },
 		func(item changeRow) []changeRow { return rows.Get().children[item] }, func(item changeRow, r ui.TreeRow) {
-			row := r.Element().OnClick(func() { open(item) })
+			row := r.Element().Style(s.When(r.Selected, s.Hover())).OnClick(func() { open(item) })
 			if item.dir != "" {
 				row.Tooltip(filepath.FromSlash(item.dir))
 				folderMark(item.dir, r.Expanded)

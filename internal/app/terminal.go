@@ -86,6 +86,14 @@ func (a *app) toggleTerminal() {
 	}
 }
 
+func (a *app) toggleTerminalPanel() {
+	if a.terminals.visible.Peek() || a.terminals.pending != nil {
+		a.hideTerminal()
+	} else {
+		a.toggleTerminal()
+	}
+}
+
 func (a *app) hideTerminal() {
 	p := &a.terminals
 	p.pending = nil

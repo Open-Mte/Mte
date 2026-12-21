@@ -158,32 +158,35 @@ func (a *app) quickOpenView() {
 			}
 			return ""
 		})
-		input := ui.TextInputBase(query).Placeholder(loc.QuickPlaceholder())
-		q.input = input
-		ui.OnCleanup(func() { q.input = nil })
-		input.OnKey(func(k ui.KeyEvent) bool {
-			actions := map[string]func(){"workbench.commands": a.showCommands}
-			if mode.Peek() == "" {
-				actions["editor.goToLine"] = func() { a.quickMode(":") }
-			}
-			return !input.Composing() && a.scopedKey(k, actions)
+		var input *ui.TextInputElement
+		ui.Box().Style(pickInputBox).Children(func() {
+			input = ui.TextInputBase(query).Placeholder(loc.QuickPlaceholder())
+			q.input = input
+			ui.OnCleanup(func() { q.input = nil })
+			input.OnKey(func(k ui.KeyEvent) bool {
+				actions := map[string]func(){"workbench.commands": a.showCommands}
+				if mode.Peek() == "" {
+					actions["editor.goToLine"] = func() { a.quickMode(":") }
+				}
+				return !input.Composing() && a.scopedKey(k, actions)
+			})
+			input.Label(func() string {
+				switch mode.Get() {
+				case ":":
+					return loc.QuickJump()
+				case "@":
+					return loc.QuickSearchSymbols()
+				case "#":
+					return loc.QuickSearchWorkspaceSymbols()
+				case ">":
+					return loc.QuickSearchCommands()
+				case "%":
+					return loc.QuickSearchContent()
+				}
+				return loc.QuickSearchFiles()
+			}).Style(pickInput).FocusRing(false).Focus()
+			input.SetTextSelection(len(initial), len(initial))
 		})
-		input.Label(func() string {
-			switch mode.Get() {
-			case ":":
-				return loc.QuickJump()
-			case "@":
-				return loc.QuickSearchSymbols()
-			case "#":
-				return loc.QuickSearchWorkspaceSymbols()
-			case ">":
-				return loc.QuickSearchCommands()
-			case "%":
-				return loc.QuickSearchContent()
-			}
-			return loc.QuickSearchFiles()
-		}).Style(pickInput).FocusRing(false).Focus()
-		input.SetTextSelection(len(initial), len(initial))
 		checkedFiles := false
 		ui.Watch(mode.Get, func(prefix, _ string) {
 			if prefix == "" && !checkedFiles {
@@ -257,8 +260,8 @@ func (a *app) jumpInput(query *ui.Signal[string], input *ui.TextInputElement) {
 			hint.Set(message)
 		})
 	})
-	ui.ButtonBase().KeepFocus().OnClick(q.acceptJump).Style(fixedRow, s.Height(22), s.Width(s.Fill),
-		s.Justify(s.Start), s.PaddingX(11), s.Radius(3), s.Background(pickSelected), s.TextColor(pickStrong)).
+	ui.ButtonBase().KeepFocus().OnClick(q.acceptJump).Style(fixedRow, s.Height(24), s.Width(s.Fill),
+		s.Justify(s.Start), s.PaddingX(10), s.Radius(0), s.Background(pickSelected), s.TextColor(pickStrong)).
 		Children(func() { ui.Text(hint).Role(ui.RoleStatus).Style(single) })
 }
 
@@ -347,7 +350,7 @@ func (a *app) fileInput(query *ui.Signal[string], input *ui.TextInputElement) {
 		return false
 	})
 	list = ui.List(files, key, func(row fileChoice, r ui.ListRow) {
-		r.Element().OnClick(func() {
+		r.Element().Style(s.When(r.Selected, s.Hover())).OnClick(func() {
 			if !pending {
 				accept(row.id)
 			}
@@ -379,15 +382,19 @@ func (a *app) fileInput(query *ui.Signal[string], input *ui.TextInputElement) {
 			ui.Text(row.hint).Style(s.FontSize(11), s.NoShrink(true))
 		}
 	}).Select(selected).KeepFocus().SelectionColor(pickSelected).SelectionTextColor(pickStrong).
-		RowHeight(22).RowStyle(s.Of(pickRow, s.Gap(6))).RowLabel(func(r fileChoice) string {
+		RowHeight(24).RowStyle(s.Of(pickRow, s.Gap(6))).RowLabel(func(r fileChoice) string {
 		if action, ok := quickActions[r.id]; ok {
 			return action.label()
 		}
 		return a.relative(r.id)
 	}).Label(loc.QuickResults())
 	size, bar := c.Size(), c.TitleBar()
-	list.Style(s.Width(s.Fill), s.Height(func() float32 {
-		return min(22*float32(min(16, len(files.Get()))), max(0, size.Get().Height-max(38, bar.Get().Height)-80))
+	list.ScrollbarStyle(pickScrollbar).Style(s.Width(s.Fill), s.PaddingBottom(4), s.Height(func() float32 {
+		n := len(files.Get())
+		if n == 0 {
+			return 0
+		}
+		return min(24*float32(min(16, n))+4, max(0, size.Get().Height-max(38, bar.Get().Height)-80))
 	}))
 	ui.Text(message).Role(ui.RoleStatus).Style(single, small, s.Padding(3, 10)).Hidden(func() bool { return message.Get() == "" })
 	showRows := func(rows []fileChoice) {

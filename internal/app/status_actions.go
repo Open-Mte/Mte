@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -37,12 +38,23 @@ func lineTarget(text string, current, count int) (string, string) {
 	return line + ":" + col, loc.QuickGoLocation(line, col)
 }
 
+var statusAction = s.Of(action, s.Height(s.Fill), s.PaddingX(7), s.Gap(5), s.Radius(0))
+
 func (a *app) statusActions(d *document) {
 	ui.Row().Style(fixedRow, s.Height(s.Fill)).Children(func() {
 		button := func(label string, run func()) ui.Element {
-			return ui.ButtonBase().Style(action, s.Height(s.Fill), s.PaddingX(7), s.Gap(5), s.Radius(0)).
+			return ui.ButtonBase().Style(statusAction).
 				Label(label).Tooltip(label).KeepFocus().OnClick(run)
 		}
+		st := d.edit
+		buf := st.Buffer
+		button(loc.GoToLine(), func() { st.Run(editor.GoToLine) }).Children(func() {
+			ui.Text(func() string {
+				p := st.CursorPos()
+				col := utf8.RuneCountInString(buf.Slice(st.Cursor()-p.Col, st.Cursor()))
+				return loc.Location(strconv.Itoa(p.Line+1), strconv.Itoa(col+1))
+			}).Style(s.NoWrap(true))
+		})
 		button(loc.StatusIndent(), func() { a.pickIndent(d) }).Children(func() {
 			ui.Text(func() string { return indentLabel(d.indent.Get()) }).Style(s.NoWrap(true))
 		})
@@ -192,17 +204,27 @@ func (a *app) pickEnding(d *document) {
 	})
 }
 
+func languageIconPath(lang *editor.Language) string {
+	if len(lang.Extensions) > 0 {
+		return "file" + lang.Extensions[0]
+	}
+	if len(lang.Filenames) > 0 {
+		return lang.Filenames[0]
+	}
+	return lang.Name
+}
+
 func (a *app) pickLanguage(d *document) {
 	en := loc.In("en")
 	items := []pickItem{
 		{ID: "auto", Title: loc.AutoDetect(), Keywords: en.AutoDetect()},
-		{ID: "plain", Title: loc.PlainText(), Keywords: en.PlainText() + " txt"},
+		{ID: "plain", Title: loc.PlainText(), Keywords: en.PlainText() + " txt", IconPath: "plain.txt"},
 	}
 	langs := slices.Clone(editor.Languages())
 	slices.SortFunc(langs, func(x, y *editor.Language) int { return cmp.Compare(x.Name, y.Name) })
 	for _, lang := range langs {
 		keys := strings.Join(lang.Extensions, " ")
-		item := pickItem{ID: lang.Name, Title: lang.Name, Detail: keys, Keywords: keys}
+		item := pickItem{ID: lang.Name, Title: lang.Name, Detail: keys, Keywords: keys, IconPath: languageIconPath(lang)}
 		if lang == d.language.Peek() {
 			item.Hint = loc.StatusCurrentLanguage()
 		}

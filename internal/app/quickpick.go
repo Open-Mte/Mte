@@ -12,7 +12,7 @@ import (
 
 type pickItem struct {
 	ID, Title, Detail, Keywords string
-	Group, Hint                 string
+	Group, Hint, IconPath       string
 }
 
 type statusPicker struct {
@@ -30,14 +30,16 @@ var (
 	pickBorder   = themed("#e3e3e3", "#414141")
 	pickSelected = themed("#e8e8e8", "#04395e")
 	pickStrong   = themed("#101010", "#f1f1f1")
-	pickPanel    = s.Of(s.Width(602), s.MaxWidth(s.Fill), s.Background(themed("#f8f8f8", "#252526")),
-		s.Radius(12), s.BorderWidth(1), s.BorderColor(pickBorder),
-		s.Shadow(s.BoxShadow{Y: 6, Blur: 26, Color: s.RGBA(0, 0, 0, 0.20)}))
-	pickInput = s.Of(s.Width(s.Fill), s.Height(25), s.PaddingX(6), s.Radius(6),
+	pickPanel = s.Of(s.Width(602), s.MaxWidth(s.Fill), s.Background(themed("#f8f8f8", "#252526")),
+		s.Radius(6), s.Overflow(s.Clip), s.BorderWidth(1), s.BorderColor(pickBorder),
+		s.Shadow(s.BoxShadow{Y: 6, Blur: 26, Color: s.RGBA(0, 0, 0, 0.24)}))
+	pickInputBox = s.Of(s.Width(s.Fill), s.Padding(6, 6, 4, 6), s.NoShrink(true))
+	pickInput    = s.Of(s.Width(s.Fill), s.Height(26), s.PaddingX(6), s.Radius(3),
 		s.FontSize(13), s.TextColor(ink), s.PlaceholderColor(pickMuted), s.Background(s.Palette.Surface),
 		s.BorderWidth(1), s.BorderColor(s.Palette.Focus), s.NoShrink(true))
-	pickRow = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.PaddingX(11), s.Gap(10),
-		s.Radius(3), s.TextColor(ink), s.Hover(s.Background(themed("#efefef", "#303033"))))
+	pickRow = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.PaddingX(10), s.Gap(6),
+		s.Radius(0), s.TextColor(ink), s.Hover(s.Background(themed("#efefef", "#303033"))))
+	pickScrollbar = ui.ScrollbarStyle{TrackWidth: 6, ThumbWidth: 6, Flush: true}
 )
 
 // Center navigation and settings pickers below the window controls,
@@ -48,7 +50,7 @@ func quickPickPanel(open *ui.Signal[bool], title string, content func()) {
 		back.Style(s.Justify(s.Start), s.Align(s.Center), s.Padding(0, 12, 10, 12),
 			s.PaddingTop(func() float32 { return max(38, bar.Get().Height) + 6 }))
 		panel.Label(title).Style(pickPanel)
-		ui.Column().Style(s.Width(s.Fill), s.Padding(6), s.Gap(6), s.FontSize(13), s.TextColor(ink)).Children(content)
+		ui.Column().Style(s.Width(s.Fill), s.FontSize(13), s.TextColor(ink)).Children(content)
 	})
 }
 
@@ -117,26 +119,23 @@ func (p *statusPicker) content(choose func(string)) {
 	query := ui.NewSignal("")
 	results := ui.NewMemoFunc(func() []pickItem { return p.filter(query.Get()) }, slices.Equal)
 	chosen := ui.NewSignal("")
-	height := float32(28)
-	for _, it := range p.items {
-		if it.Detail != "" {
-			height = 44
-			break
-		}
-	}
+	const height float32 = 24
 	key := func(it pickItem) string { return it.ID }
 	var list *ui.ListElement[pickItem, string]
-	input := ui.TextInputBase(query).Placeholder(p.title).OnSubmit(func() {
-		if id := chosen.Peek(); id != "" {
-			choose(id)
-		}
-	}).OnTextKey(func(k ui.TextKey) bool {
-		return movePick(k, results.Peek(), key, chosen, list)
+	var input *ui.TextInputElement
+	ui.Box().Style(pickInputBox).Children(func() {
+		input = ui.TextInputBase(query).Placeholder(p.title).OnSubmit(func() {
+			if id := chosen.Peek(); id != "" {
+				choose(id)
+			}
+		}).OnTextKey(func(k ui.TextKey) bool {
+			return movePick(k, results.Peek(), key, chosen, list)
+		})
+		input.Label(p.title).Role(ui.RoleComboBox).Style(pickInput).FocusRing(false).Focus()
+		input.AutoComplete(ui.AutoCompleteList).HasPopup(ui.PopupListBox)
 	})
-	input.Label(p.title).Role(ui.RoleComboBox).Style(pickInput).FocusRing(false).Focus()
-	input.AutoComplete(ui.AutoCompleteList).HasPopup(ui.PopupListBox)
 	list = ui.List(results, key, func(it pickItem, row ui.ListRow) {
-		r := row.Element().OnClick(func() { choose(it.ID) })
+		r := row.Element().Style(s.When(row.Selected, s.Hover())).OnClick(func() { choose(it.ID) })
 		if it.Detail != "" {
 			r.Description(it.Detail)
 		}
@@ -145,30 +144,35 @@ func (p *statusPicker) content(choose func(string)) {
 				input.ActiveDescendant(r)
 			}
 		})
-		ui.Column().Style(flex, s.Gap(2)).Children(func() {
-			ui.Text(it.Title).Style(single, s.FontSize(13))
-			if it.Detail != "" {
-				ui.Text(it.Detail).Style(single, s.FontSize(13), s.TextColor(pickMuted), s.When(row.Selected, s.TextColor(pickStrong)))
-			}
-		})
+		if it.IconPath != "" {
+			fileMark(it.IconPath)
+		}
+		ui.Text(it.Title).Style(single, s.FontSize(13), s.When(it.Detail == "", flex))
+		if it.Detail != "" {
+			ui.Text(it.Detail).Style(single, flex, s.FontSize(12), s.TextColor(pickMuted), s.When(row.Selected, s.TextColor(pickStrong)))
+		}
 		if it.Group != "" {
 			ui.Show(func() bool {
 				i, items := row.Index(), results.Get()
 				return i == 0 || i > 0 && i < len(items) && items[i-1].Group != it.Group
 			}, func() {
-				ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(1), s.Right(1), s.Height(1), s.Background(pickBorder)).Hidden(func() bool { return row.Index() == 0 })
-				ui.Text(it.Group).Style(s.NoShrink(true), s.FontSize(11))
+				ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(1), s.Background(pickBorder)).Hidden(func() bool { return row.Index() == 0 })
+				ui.Text(it.Group).Style(s.NoShrink(true), s.FontSize(11), s.TextColor(pickMuted), s.When(row.Selected, s.TextColor(pickStrong)))
 			})
 		}
 		if it.Hint != "" {
-			ui.Text(it.Hint).Style(s.FontSize(12), s.NoShrink(true))
+			ui.Text(it.Hint).Style(s.FontSize(12), s.NoShrink(true), s.TextColor(pickMuted), s.When(row.Selected, s.TextColor(pickStrong)))
 		}
 	}).Select(chosen).KeepFocus().SelectionColor(pickSelected).SelectionTextColor(pickStrong).
 		RowHeight(height).RowStyle(pickRow).RowLabel(func(it pickItem) string { return it.Title }).Label(loc.QuickChoices())
 	size, bar := ui.Current().Size(), ui.Current().TitleBar()
-	list.Style(s.Width(s.Fill), s.Height(func() float32 {
+	list.ScrollbarStyle(pickScrollbar).Style(s.Width(s.Fill), s.PaddingBottom(4), s.Height(func() float32 {
 		available := size.Get().Height - max(38, bar.Get().Height) - 64
-		return min(max(0, available), float32(min(10, len(results.Get())))*height)
+		n := len(results.Get())
+		if n == 0 {
+			return 0
+		}
+		return min(max(0, available), float32(min(16, n))*height+4)
 	}))
 	input.Controls(list.Element)
 	ui.Watch(query.Get, func(_, _ string) {

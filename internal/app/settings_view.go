@@ -95,9 +95,11 @@ func (a *app) settingsView() {
 				settingsTool(closeIcon, loc.CloseSettings(), func() { state.open.Set(false) })
 			})
 			ui.Column().Style(fill, s.Padding(14, 24, 0, 24)).Children(func() {
-				ui.Row().Style(fixedRow, s.Height(27), s.Gap(4), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(4), s.PaddingX(3)).Children(func() {
+				ui.Row().Style(fixedRow, s.Height(30), s.PaddingX(4), s.Gap(2), s.Background(s.Palette.Surface),
+					s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(3), s.FocusWithin(s.BorderColor(s.Palette.Focus))).Children(func() {
+					icon(searchIcon, 15).Style(s.TextColor(muted), s.MarginX(4))
 					in := ui.TextInputBase(query).Placeholder(loc.SearchSettings())
-					in.Label(loc.SearchSettings()).Style(flex, s.Height(s.Fill), s.PaddingX(5), s.FontSize(13), s.PlaceholderColor(pickMuted)).FocusRing(false).Focus()
+					in.Label(loc.SearchSettings()).Style(flex, s.Height(s.Fill), s.FontSize(13), s.PlaceholderColor(pickMuted)).FocusRing(false).Focus()
 					settingsTool(closeIcon, loc.ClearSearch(), func() { query.Set(""); in.Focus() }).Hidden(func() bool { return query.Get() == "" })
 					settingsTool(filterIcon, loc.ShowModifiedSettings(), func() { modified.Set(!modified.Peek()) }).
 						Checked(modified).Style(s.Checked(s.Background(chosen), s.TextColor(link)))

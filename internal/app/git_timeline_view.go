@@ -27,7 +27,7 @@ func (a *app) showGitHistory() {
 func (a *app) gitSections() {
 	t := a.newTimeline()
 	fold := a.scm.hideChanges
-	ui.Row().Style(fixedRow, s.Height(27), s.PaddingRight(5), s.BorderWidth(1, 0, 0, 0), s.BorderColor(line)).Children(func() {
+	ui.Row().Style(fixedRow, s.Height(27), s.PaddingRight(8), s.BorderWidth(1, 0, 0, 0), s.BorderColor(line), s.Hover(s.Background(hover))).Children(func() {
 		gitSectionTitle(fold, loc.GitWorkspaceChanges(), func() string {
 			if fold.Get() || a.hasRepositoryTree() && a.width.Get() < 230 {
 				return loc.GitChanges()
@@ -64,18 +64,18 @@ func (a *app) gitSections() {
 }
 
 func gitSectionTitle(fold *ui.Signal[bool], label string, title func() string) {
-	ui.ButtonBase().Label(label).Style(action, s.Justify(s.Start), s.Height(26), s.PaddingX(6), s.Gap(3),
-		s.Grow(1), s.MinWidth(0), s.NoShrink(false), s.Radius(0)).
+	ui.ButtonBase().Label(label).Style(flex, s.Width(0), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Start),
+		s.PaddingX(8), s.Gap(5)).
 		OnClick(func() { fold.Set(!fold.Peek()) }).Children(func() {
-		icon(downIcon, 15).Style(s.When(fold, s.Rotate(-90)))
-		ui.Text(title).Style(single, s.FontSize(12), s.FontWeight(s.Semibold))
+		icon(downIcon, 14).Style(s.When(fold, s.Rotate(-90)))
+		ui.Text(title).Style(single, s.FontSize(12), s.FontWeight(s.Bold))
 	})
 }
 
 func (t *gitTimeline) header() {
 	a, all := t.app, t.app.scm.allBranches
-	ui.Row().Style(fixedRow, s.Height(27), s.PaddingRight(5), s.Gap(1), s.Background(panelBG),
-		s.BorderWidth(1, 0, 0, 0), s.BorderColor(line)).Children(func() {
+	ui.Row().Style(fixedRow, s.Height(27), s.PaddingRight(8), s.Gap(1), s.Background(panelBG),
+		s.BorderWidth(1, 0, 0, 0), s.BorderColor(line), s.Hover(s.Background(hover))).Children(func() {
 		gitSectionTitle(a.scm.hideTimeline, loc.GitTimeline(), loc.GitTimeline)
 		ui.Show(func() bool { return !a.scm.hideTimeline.Get() }, func() {
 			ui.ButtonBase().Label(loc.GitFilterBranches()).Tooltip(loc.GitHistoryScope()).Style(action, s.Height(23), s.PaddingX(4), s.Gap(3)).
@@ -207,7 +207,7 @@ func (t *gitTimeline) activate(n *timelineNode) {
 }
 
 func (t *gitTimeline) row(n *timelineNode, r ui.TreeRow) {
-	el := r.Element().OnClick(func() { t.activate(n) })
+	el := r.Element().Style(s.When(r.Selected, s.Hover())).OnClick(func() { t.activate(n) })
 	if n.notice != nil || n.kind == commitRow && n.label == "" {
 		// RowLabel runs at placement. Keep accessible text in sync in place.
 		el.Label(n.title)

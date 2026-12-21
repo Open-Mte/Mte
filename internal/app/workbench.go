@@ -4,9 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
-	"unicode/utf8"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -81,8 +79,7 @@ func (a *app) titlebar() {
 			b := bar.Get()
 			return s.Of(s.Height(max(38, b.Height)), s.Padding(0, b.Right+10, 0, b.Left+10))
 		})).Children(func() {
-		ui.Row().Style(flex, s.Width(0), s.Align(s.Center)).Children(func() {
-			iconButton(layoutIcon, loc.ToggleSidebar(), a.toggleSidebar)
+		ui.Row().Style(flex, s.Width(0), s.Align(s.Center), s.Gap(2), s.PaddingRight(8)).Children(func() {
 			ui.Box().Style(flex)
 			a.navigationButtons()
 		})
@@ -97,8 +94,28 @@ func (a *app) titlebar() {
 				return "MTE"
 			}).Style(single, s.FontSize(12))
 		})
-		ui.Box().Style(flex, s.Width(0))
+		ui.Row().Style(flex, s.Width(0), s.Align(s.Center), s.Justify(s.End), s.Gap(2), s.PaddingLeft(8)).Children(func() {
+			a.layoutButtons()
+		})
 	})
+}
+
+func (a *app) layoutButtons() {
+	toggle := func(label, keyID string, on func() bool, onIcon, offIcon *ui.SVG, run func()) {
+		ui.ButtonBase().Style(tool).KeepFocus().Label(label).Tooltip(a.keys.hint(label, keyID)).
+			OnClick(run).Children(func() {
+			ui.Icon(func() *ui.SVG {
+				if on() {
+					return onIcon
+				}
+				return offIcon
+			}).Style(s.Width(16), s.Height(16), s.NoShrink(true))
+		})
+	}
+	toggle(loc.ToggleSidebar(), "workbench.sidebar", func() bool { return !a.hidden.Get() },
+		layoutSidebarOnIcon, layoutSidebarOffIcon, a.toggleSidebar)
+	toggle(loc.ToggleTerminal(), "workbench.terminal", a.terminals.visible.Get,
+		layoutPanelOnIcon, layoutPanelOffIcon, a.toggleTerminalPanel)
 }
 
 const activityBarWidth = 48
@@ -254,7 +271,7 @@ func (a *app) relative(path string) string {
 }
 
 func (a *app) tabbar(g *editorGroup) {
-	bar := ui.Row().Style(fixedRow, s.Height(36), s.Background(panelBG), s.BorderWidth(0, 0, 1, 0), s.BorderColor(line))
+	bar := ui.Row().Style(fixedRow, s.Height(36), s.Background(panelBG))
 	size := bar.Size()
 	narrower := func(limit float32) bool {
 		w := size.Get().Width
@@ -285,10 +302,12 @@ func (a *app) tabbar(g *editorGroup) {
 				if d.pinned == nil {
 					d.pinned = ui.NewSignal(false)
 				}
-				tab := tabs.Tab().KeepFocus().Drag(d).Label(d.title()).Tooltip(d.tabDescription).ContextMenu(a.tabMenu(d)).Style(fixedRow, s.Padding(0, 9, 0, 12), s.Gap(7),
+				activeTab := func() bool { return g.current() == d && !showingPreview() }
+				tab := tabs.Tab().Group().KeepFocus().Drag(d).Label(d.title()).Tooltip(d.tabDescription).ContextMenu(a.tabMenu(d)).Style(fixedRow, s.Padding(0, 9, 0, 12), s.Gap(7),
 					s.MaxWidth(tabWidth), s.When(compact, s.PaddingX(5), s.Gap(4)),
 					s.TextColor(muted), s.BorderWidth(0, 1, 0, 0), s.BorderColor(line),
-					s.Hover(s.Background(hover)), s.Checked(s.Background(canvas), s.TextColor(bright)), s.When(showingPreview, s.Background(panelBG), s.TextColor(muted)))
+					s.Hover(s.Background(hover)),
+					s.When(activeTab, s.Background(canvas), s.TextColor(bright), s.Hover()))
 				elements[d] = tab
 				ui.OnCleanup(func() { delete(elements, d) })
 				ui.Watch(func() bool { return g.current() == d }, func(active, _ bool) {
@@ -324,15 +343,17 @@ func (a *app) tabbar(g *editorGroup) {
 					}
 				})
 				tab.Children(func() {
-					ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(2),
+					ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(1),
 						s.When(func() bool { return a.current() == d && !showingPreview() }, s.Background(blue)))
+					ui.Box().Style(s.Position(s.Absolute), s.Bottom(0), s.Left(0), s.Right(0), s.Height(1),
+						s.Background(line), s.When(activeTab, s.Background(s.Transparent)))
 					if d.diff != nil {
 						icon(diffIcon, 15).Style(s.TextColor(link))
 					} else {
 						fileMark(d.path)
 					}
 					ui.Text(d.title()).Style(single, s.MaxWidth(205), s.Italic(d.preview))
-					a.tabAction(d)
+					a.tabAction(d, activeTab)
 				})
 			})
 			ui.DynamicOn(preview, func(p comparisonEditor) {
@@ -340,18 +361,23 @@ func (a *app) tabbar(g *editorGroup) {
 					p.tab(tabWidth)
 				}
 			})
+			ui.Box().Style(flex, s.Height(s.Fill), s.BorderWidth(0, 0, 1, 0), s.BorderColor(line))
 		})
 		ui.DynamicOn(preview, func(p comparisonEditor) {
 			if p != nil {
-				ui.Row().Style(fixedRow, s.PaddingX(8), s.Gap(2)).Children(func() { p.actions(func() bool { return narrower(374) }) })
+				ui.Row().Style(fixedRow, s.Height(s.Fill), s.PaddingX(8), s.Gap(2)).Children(func() {
+					ui.Box().Style(s.Position(s.Absolute), s.Bottom(0), s.Left(0), s.Right(0), s.Height(1), s.Background(line))
+					p.actions(func() bool { return narrower(374) })
+				})
 			}
 		})
-		ui.Row().Hidden(showingPreview).Style(fixedRow, s.PaddingX(8), s.Gap(2), s.When(compact, s.PaddingX(3))).OnPressInside(func() {
+		ui.Row().Hidden(showingPreview).Style(fixedRow, s.Height(s.Fill), s.PaddingX(8), s.Gap(2), s.When(compact, s.PaddingX(3))).OnPressInside(func() {
 			if a.tabs.active.Peek() != g {
 				a.selectGroup(g)
 				g.focus()
 			}
 		}).Children(func() {
+			ui.Box().Style(s.Position(s.Absolute), s.Bottom(0), s.Left(0), s.Right(0), s.Height(1), s.Background(line))
 			ui.DynamicOn(g.currentView, func(view documentView) {
 				d := view.doc
 				if d != nil && d.diff != nil {
@@ -500,12 +526,13 @@ func (a *app) statusbar() {
 	ui.Row().Style(fixedRow, s.Height(24), s.PaddingRight(13), s.Gap(14), s.FontSize(12),
 		s.BorderWidth(1, 0, 0, 0), s.BorderColor(line)).Children(func() {
 		ui.ButtonBase().Style(fixedRow, s.Width(activityBarWidth), s.Height(s.Fill), s.Justify(s.Center),
-			s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText)).
+			s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText),
+			s.Hover(s.Background(themed("#0258a8", "#1f8ad2"))), s.Pressed(s.Background(themed("#004c94", "#0066b8")))).
 			Label(loc.ShowExplorer()).Tooltip("MTE · " + loc.ShowExplorer()).OnClick(func() { a.showPanel(explorer) }).Children(func() {
 			icon(appIcon, 16)
 		})
 		ui.Show(func() bool { return a.git.Get() != nil }, func() {
-			ui.ButtonBase().Style(action, s.NoShrink(false), s.MinWidth(0), s.Gap(5), s.PaddingX(4), s.Height(s.Fill), s.MaxWidth(175)).
+			ui.ButtonBase().Style(statusAction, s.NoShrink(false), s.MinWidth(0), s.MaxWidth(175)).
 				Label(loc.SwitchGitBranch()).Tooltip(loc.SwitchBranch()).Disabled(a.scm.busy).OnClick(a.chooseBranch).Children(func() {
 				icon(gitIcon, 14)
 				ui.Text(func() string { return branchLabel(a.git.Get()) }).Style(single)
@@ -525,8 +552,10 @@ func (a *app) statusbar() {
 			d := view.doc
 			if view.preview || d != nil && d.diff != nil {
 				ui.Box().Style(flex)
-				icon(lockIcon, 13)
-				ui.Text(loc.ReadOnlyDiff())
+				ui.Row().Style(fixedRow, s.Gap(5)).Children(func() {
+					icon(lockIcon, 13)
+					ui.Text(loc.ReadOnlyDiff())
+				})
 				return
 			}
 			if d == nil {
@@ -543,23 +572,16 @@ func (a *app) statusbar() {
 				ui.Text(loc.Saving()).Hidden(func() bool { return !d.saving.Get() })
 			}
 			if view.rendered {
-				icon(lockIcon, 13)
-				if d.image != nil || isSVG(d.path) {
-					ui.Text(loc.FilesImagePreview())
-				} else {
-					ui.Text(loc.FilesMarkdownPreview())
-				}
+				ui.Row().Style(fixedRow, s.Gap(5)).Children(func() {
+					icon(lockIcon, 13)
+					if d.image != nil || isSVG(d.path) {
+						ui.Text(loc.FilesImagePreview())
+					} else {
+						ui.Text(loc.FilesMarkdownPreview())
+					}
+				})
 				return
 			}
-			st := d.edit
-			buf := st.Buffer
-			ui.ButtonBase().Style(action, s.Height(s.Fill), s.PaddingX(4)).Tooltip(loc.GoToLine()).KeepFocus().OnClick(func() { st.Run(editor.GoToLine) }).Children(func() {
-				ui.Text(func() string {
-					p := st.CursorPos()
-					col := utf8.RuneCountInString(buf.Slice(st.Cursor()-p.Col, st.Cursor()))
-					return loc.Location(strconv.Itoa(p.Line+1), strconv.Itoa(col+1))
-				}).Style(s.NoWrap(true))
-			})
 			a.statusActions(d)
 		})
 	})

@@ -157,7 +157,7 @@ func (v *searchView) resultTree() {
 }
 
 func (v *searchView) resultRow(m workspace.ContentMatch, row ui.TreeRow) {
-	el := row.Element().OnClick(func() { v.open(m) })
+	el := row.Element().Style(s.When(row.Selected, s.Hover())).OnClick(func() { v.open(m) })
 	if m.Line == 0 {
 		el.Tooltip(m.Path)
 		fileMark(m.Path)

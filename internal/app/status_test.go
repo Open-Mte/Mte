@@ -1,11 +1,14 @@
 package app
 
 import (
+	"math"
 	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
+
+	"mte/internal/loc"
 )
 
 func TestStatusbarAppIcon(t *testing.T) {
@@ -83,6 +86,54 @@ func TestStatusIndentAndSize(t *testing.T) {
 		buf.SetLanguage(editor.LanguageFor(tc.name))
 		if got := indentLabel(fileIndent(buf)); got != tc.want {
 			t.Errorf("%s %q: got %s, want %s", tc.name, tc.text, got, tc.want)
+		}
+	}
+}
+
+func TestStatusbarHoverSquareAndAlignment(t *testing.T) {
+	root, _ := gitWorkspace(t)
+	a, tt := testApp(t, root)
+	tt.SetDark(true)
+	until(t, tt, func() bool { return a.git.Peek() != nil && tt.HasExactText("readme.md") })
+	click(t, tt, "readme.md")
+	until(t, tt, func() bool { return a.current() != nil && tt.HasExactText("行 1，列 1") })
+
+	// Right-side status bar actions should align flush with equal height.
+	locRect, ok := tt.Find(loc.GoToLine())
+	if !ok {
+		t.Fatal("missing cursor location status button")
+	}
+	indentRect, ok := tt.Find(loc.StatusIndent())
+	if !ok {
+		t.Fatal("missing indent status button")
+	}
+	if locRect.H != indentRect.H || locRect.Y != indentRect.Y {
+		t.Fatalf("status buttons misaligned: location=%v indent=%v", locRect, indentRect)
+	}
+	if diff := indentRect.X - (locRect.X + locRect.W); diff < -1 || diff > 1 {
+		t.Fatalf("unexpected gap between location (%v) and indent (%v): %.1f", locRect, indentRect, diff)
+	}
+
+	// Hovering status bar items should fill square corners (no rounded radius).
+	for _, target := range []string{loc.SwitchGitBranch(), loc.GoToLine(), loc.StatusIndent(), loc.StatusEncoding(), loc.StatusEnding(), loc.StatusLanguage()} {
+		rect, ok := tt.Find(target)
+		if !ok {
+			t.Fatalf("missing status button %q", target)
+		}
+		if err := tt.Hover(target); err != nil {
+			t.Fatalf("hover %q: %v", target, err)
+		}
+		img := tt.Image()
+		// Dark hover background is #37373d (55,55,61); panelBG is #181818 (24,24,24).
+		left := int(math.Ceil(float64(rect.X)))
+		right := int(math.Floor(float64(rect.X+rect.W))) - 1
+		top := int(math.Ceil(float64(rect.Y)))
+		bottom := int(math.Floor(float64(rect.Y+rect.H))) - 1
+		for _, pt := range [][2]int{{left, top}, {right, top}, {left, bottom}, {right, bottom}} {
+			c := img.RGBAAt(pt[0], pt[1])
+			if c.R < 40 || c.G < 40 || c.B < 45 {
+				t.Fatalf("%q corner (%d,%d) in %v looks rounded/unfilled: rgba=%v", target, pt[0], pt[1], rect, c)
+			}
 		}
 	}
 }

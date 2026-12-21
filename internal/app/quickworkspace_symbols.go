@@ -164,7 +164,7 @@ func (a *app) workspaceSymbolInput(query *ui.Signal[string], input *ui.TextInput
 	})
 	ui.Text(message).Role(ui.RoleStatus).Style(single, small, s.Padding(2, 10))
 	list = ui.List(results, key, func(hit *workspace.SymbolMatch, row ui.ListRow) {
-		item := row.Element().OnClick(func() { accept(hit) }).Tooltip(hit.Path)
+		item := row.Element().Style(s.When(row.Selected, s.Hover())).OnClick(func() { accept(hit) }).Tooltip(hit.Path)
 		ui.Effect(func() {
 			if row.Selected() {
 				input.ActiveDescendant(item)
@@ -192,9 +192,13 @@ func (a *app) workspaceSymbolInput(query *ui.Signal[string], input *ui.TextInput
 	input.Controls(list.Element)
 	ui.OnCleanup(func() { input.ActiveDescendant(ui.Element{}); input.Controls(ui.Element{}) })
 	size, bar := c.Size(), c.TitleBar()
-	list.Style(s.Width(s.Fill), s.Height(func() float32 {
+	list.ScrollbarStyle(pickScrollbar).Style(s.Width(s.Fill), s.PaddingBottom(4), s.Height(func() float32 {
 		available := size.Get().Height - max(38, bar.Get().Height) - 100
-		return 43 * float32(min(8, len(results.Get()), max(0, int(available/43))))
+		n := min(8, len(results.Get()), max(0, int(available/43)))
+		if n == 0 {
+			return 0
+		}
+		return 43*float32(n) + 4
 	}))
 
 	clear := func(label string) {
