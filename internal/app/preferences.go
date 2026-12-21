@@ -42,6 +42,7 @@ const (
 	gitLineMarkers       = "scm.diffDecorations"
 	mergeActions         = "merge-conflict.codeLens.enabled"
 	mergeByDefault       = "git.mergeEditor"
+	gitIntegratedAskPass = "git.useIntegratedAskPass"
 	localHistorySize     = "workbench.localHistory.maxFileSize"
 	localHistoryCount    = "workbench.localHistory.maxFileEntries"
 	localHistoryWindow   = "workbench.localHistory.mergeWindow"
@@ -118,6 +119,7 @@ var preferences = []preference{
 	{outlineSortOrder, workbenchSettings, loc.Messages.OutlineSortOrder, loc.OutlineSortOrderDescription, outlineSortPosition, []string{outlineSortPosition, outlineSortName, outlineSortCategory}},
 	{terminalLinksEnabled, workbenchSettings, loc.Messages.TerminalLinks, loc.TerminalLinksDescription, "true", nil},
 	{searchHistoryEnabled, workbenchSettings, loc.Messages.SearchHistoryEnabled, loc.SearchHistoryEnabledDescription, "true", nil},
+	{gitIntegratedAskPass, workbenchSettings, loc.Messages.GitIntegratedAskPass, loc.GitIntegratedAskPassDescription, "true", nil},
 	{sidebarVisible, windowSettings, loc.Messages.ShowSidebar, loc.ShowSidebarDescription, "true", nil},
 }
 
@@ -365,7 +367,7 @@ func (a *app) switchPreferences(root string) {
 
 func (a *app) applyPreference(key string) {
 	switch key {
-	case localHistorySize, localHistoryCount, localHistoryWindow, localHistoryExclude, localHistoryEnabled:
+	case localHistorySize, localHistoryCount, localHistoryWindow, localHistoryExclude, localHistoryEnabled, gitIntegratedAskPass:
 		return
 	case minimapEnabled, minimapSide, autoSave, autoSaveDelay, mergeByDefault, outlineFollowCursor, outlineFilterOnType, outlineSortOrder:
 		return // The editor and file observers bind these directly.

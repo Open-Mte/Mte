@@ -170,6 +170,8 @@ func (a *app) preferenceList(scope int, group *ui.Signal[int], query *ui.Signal[
 				terms = append(terms, "简体中文 English locale")
 			case filesExclude:
 				terms = append(terms, "忽略目录 排除 文件 文件夹 ignore glob")
+			case gitIntegratedAskPass:
+				terms = append(terms, "git askpass ssh 凭据 密钥 密码 认证")
 			}
 			text := strings.ToLower(strings.Join(terms, " "))
 			show := ui.NewMemo(func() bool {
@@ -193,7 +195,7 @@ func (a *app) preferenceList(scope int, group *ui.Signal[int], query *ui.Signal[
 					case lineNumbers, minimapEnabled, minimapSide, sidebarVisible, previewMode, filesExclude, autoSaveDelay,
 						wordSuggestions, keywordSuggestions, snippetSuggestions, snippetTemplates, sameNameEnabled,
 						breadcrumbsEnabled, outlineEnabled, outlineFollowCursor, outlineFilterOnType, outlineSortOrder, terminalLinksEnabled,
-						gitLineMarkers, mergeActions, mergeByDefault, localHistoryEnabled, searchHistoryEnabled,
+						gitLineMarkers, mergeActions, mergeByDefault, gitIntegratedAskPass, localHistoryEnabled, searchHistoryEnabled,
 						localHistorySize, localHistoryCount, localHistoryWindow, localHistoryExclude:
 						return false
 					}

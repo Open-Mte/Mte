@@ -10462,6 +10462,126 @@ func (msgs Messages) HistoryRestoreVersion(time_ string) string {
 	return Catalog.Format(msgs.locale, "historyRestoreVersion", map[string]any{"time": time_})
 }
 
+// GitIntegratedAskPass says "使用集成的 Git 凭据提示"
+// in the language the app shows.
+func GitIntegratedAskPass() string {
+	return Catalog.Say("gitIntegratedAskPass", nil)
+}
+
+// GitIntegratedAskPass says "使用集成的 Git 凭据提示"
+// in the language of msgs.
+func (msgs Messages) GitIntegratedAskPass() string {
+	return Catalog.Format(msgs.locale, "gitIntegratedAskPass", nil)
+}
+
+// GitIntegratedAskPassDescription says "使用 MTE 内置输入框处理 Git HTTPS 凭据、SSH …"
+// in the language the app shows.
+func GitIntegratedAskPassDescription() string {
+	return Catalog.Say("gitIntegratedAskPassDescription", nil)
+}
+
+// GitIntegratedAskPassDescription says "使用 MTE 内置输入框处理 Git HTTPS 凭据、SSH …"
+// in the language of msgs.
+func (msgs Messages) GitIntegratedAskPassDescription() string {
+	return Catalog.Format(msgs.locale, "gitIntegratedAskPassDescription", nil)
+}
+
+// GitAuthenticationCancelled says "已取消 Git 认证"
+// in the language the app shows.
+func GitAuthenticationCancelled() string {
+	return Catalog.Say("gitAuthenticationCancelled", nil)
+}
+
+// GitAuthenticationCancelled says "已取消 Git 认证"
+// in the language of msgs.
+func (msgs Messages) GitAuthenticationCancelled() string {
+	return Catalog.Format(msgs.locale, "gitAuthenticationCancelled", nil)
+}
+
+// GitAskpassTitle says "Git 认证"
+// in the language the app shows.
+func GitAskpassTitle() string {
+	return Catalog.Say("gitAskpassTitle", nil)
+}
+
+// GitAskpassTitle says "Git 认证"
+// in the language of msgs.
+func (msgs Messages) GitAskpassTitle() string {
+	return Catalog.Format(msgs.locale, "gitAskpassTitle", nil)
+}
+
+// GitAskpassHostTitle says "“{host}”的指纹为“{fingerprint}”"
+// in the language the app shows.
+func GitAskpassHostTitle(host string, fingerprint string) string {
+	return Catalog.Say("gitAskpassHostTitle", map[string]any{"host": host, "fingerprint": fingerprint})
+}
+
+// GitAskpassHostTitle says "“{host}”的指纹为“{fingerprint}”"
+// in the language of msgs.
+func (msgs Messages) GitAskpassHostTitle(host string, fingerprint string) string {
+	return Catalog.Format(msgs.locale, "gitAskpassHostTitle", map[string]any{"host": host, "fingerprint": fingerprint})
+}
+
+// GitAskpassContinueConnecting says "是否确定要继续连接?"
+// in the language the app shows.
+func GitAskpassContinueConnecting() string {
+	return Catalog.Say("gitAskpassContinueConnecting", nil)
+}
+
+// GitAskpassContinueConnecting says "是否确定要继续连接?"
+// in the language of msgs.
+func (msgs Messages) GitAskpassContinueConnecting() string {
+	return Catalog.Format(msgs.locale, "gitAskpassContinueConnecting", nil)
+}
+
+// GitAskpassPassphrase says "请输入 SSH 密钥密码短语"
+// in the language the app shows.
+func GitAskpassPassphrase() string {
+	return Catalog.Say("gitAskpassPassphrase", nil)
+}
+
+// GitAskpassPassphrase says "请输入 SSH 密钥密码短语"
+// in the language of msgs.
+func (msgs Messages) GitAskpassPassphrase() string {
+	return Catalog.Format(msgs.locale, "gitAskpassPassphrase", nil)
+}
+
+// GitAskpassPassphraseFile says "请输入密钥“{file}”的密码短语"
+// in the language the app shows.
+func GitAskpassPassphraseFile(file string) string {
+	return Catalog.Say("gitAskpassPassphraseFile", map[string]any{"file": file})
+}
+
+// GitAskpassPassphraseFile says "请输入密钥“{file}”的密码短语"
+// in the language of msgs.
+func (msgs Messages) GitAskpassPassphraseFile(file string) string {
+	return Catalog.Format(msgs.locale, "gitAskpassPassphraseFile", map[string]any{"file": file})
+}
+
+// GitAskpassHint says "按 Enter 确认，按 Esc 取消"
+// in the language the app shows.
+func GitAskpassHint() string {
+	return Catalog.Say("gitAskpassHint", nil)
+}
+
+// GitAskpassHint says "按 Enter 确认，按 Esc 取消"
+// in the language of msgs.
+func (msgs Messages) GitAskpassHint() string {
+	return Catalog.Format(msgs.locale, "gitAskpassHint", nil)
+}
+
+// GitNo says "否"
+// in the language the app shows.
+func GitNo() string {
+	return Catalog.Say("gitNo", nil)
+}
+
+// GitNo says "否"
+// in the language of msgs.
+func (msgs Messages) GitNo() string {
+	return Catalog.Format(msgs.locale, "gitNo", nil)
+}
+
 // OutlineCollapseAll says "全部折叠"
 // in the language the app shows.
 func OutlineCollapseAll() string {

@@ -83,7 +83,7 @@ func (a *app) watchRepositories() *ui.Signal[bool] {
 	// If the previous checkout vanished, wait for any active Git operation
 	// or confirmation to finish before switching the pane to a different one.
 	ui.Watch(func() string {
-		if scanning.Get() || a.scm.busy() || a.scm.creating.Get() || a.scm.question.Get() != nil || a.confirm.Get() || a.picker.Get() != nil {
+		if scanning.Get() || a.scm.busy() || a.scm.creating.Get() || a.scm.question.Get() != nil || a.scm.askpass.Get() != nil || a.confirm.Get() || a.picker.Get() != nil {
 			return ""
 		}
 		current, repos := cmp.Or(a.scm.repo.Get(), root), a.scm.repos.Get()

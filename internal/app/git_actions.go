@@ -21,6 +21,7 @@ type gitControls struct {
 	input          ui.Element
 	creating       *ui.Signal[bool]
 	question       *ui.Signal[*gitQuestion]
+	askpass        *ui.Signal[*gitAskpassPrompt]
 	hideChanges    *ui.Signal[bool]
 	treeView       *ui.Signal[bool]
 	hideTimeline   *ui.Signal[bool]
@@ -32,14 +33,17 @@ func newGitControls() gitControls {
 		repositoryControls: newRepositoryControls(),
 		draft:              ui.NewSignal(""), running: ui.NewSignal(""),
 		creating: ui.NewSignal(false), question: ui.NewSignal[*gitQuestion](nil),
-		treeView:    ui.NewSignal(false),
+		askpass:  ui.NewSignal[*gitAskpassPrompt](nil),
+		treeView: ui.NewSignal(false),
 		hideChanges: ui.NewSignal(false), hideTimeline: ui.NewSignal(false), allBranches: ui.NewSignal(true),
 	}
 }
 
 func (s gitControls) busy() bool { return s.running.Get() != "" }
 
-func (s gitControls) dialogOpen() bool { return s.creating.Peek() || s.question.Peek() != nil }
+func (s gitControls) dialogOpen() bool {
+	return s.creating.Peek() || s.question.Peek() != nil || s.askpass.Peek() != nil
+}
 
 type gitQuestion struct {
 	title, message, accept string
@@ -110,6 +114,7 @@ func (a *app) runGit(label string, writesFiles bool, run gitCommand, success fun
 	if root != workspaceRoot {
 		ctx = gitview.AtRoot(ctx)
 	}
+	ctx = a.gitAskpassContext(c, ctx)
 	a.cancelGit = cancel
 	a.scm.running.Set(label)
 	go func() {

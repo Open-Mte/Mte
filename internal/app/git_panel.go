@@ -253,12 +253,7 @@ func (a *app) syncGit() {
 		return
 	}
 	a.askGit(gitQuestion{title: loc.GitSyncQuestion(g.Upstream), accept: loc.GitOk(), message: loc.GitSyncMessage(), run: func() {
-		a.updateBranch(loc.GitSyncChanges(), onBranch(g, func(ctx context.Context, root string) error {
-			if err := gitview.Pull(ctx, root); err != nil {
-				return err
-			}
-			return onBranch(g, gitview.Push)(ctx, root)
-		}))
+		a.updateBranch(loc.GitSyncChanges(), onBranch(g, syncWithCachedAskpass(a, ui.Current(), gitview.Pull, onBranch(g, gitview.Push))))
 	}})
 }
 
@@ -297,4 +292,5 @@ func (a *app) gitDialogs() {
 			}).Label(loc.GitNewBranch()).Style(pickInput).FocusRing(false).Focus()
 		})
 	})
+	a.gitAskpassDialog()
 }

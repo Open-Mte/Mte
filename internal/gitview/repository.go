@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -186,10 +187,55 @@ func (b remoteBranch) transfer(ctx context.Context, root string, args ...string)
 	if bytes.Contains(keys, []byte("local\x00")) || bytes.Contains(keys, []byte("worktree\x00")) {
 		return errors.New(loc.GitCustomCommands())
 	}
-	flags := []string{"-c", "credential.interactive=false", "-c", "remote." + b.remote + ".mirror=false"}
-	cmd := command(ctx, root, append(flags, args...)...)
-	cmd.Env = append(cmd.Env, "GIT_ALLOW_PROTOCOL=https:http:ssh", "GIT_ASKPASS=", "GIT_SSH_COMMAND=ssh -oBatchMode=yes", "GCM_INTERACTIVE=never")
-	return runGit(cmd)
+	cfg := askpassFromContext(ctx)
+	flags := []string{"-c", "remote." + b.remote + ".mirror=false"}
+	var envUpdates []string
+	var srv *askpassServer
+	switch {
+	case cfg.handler != nil:
+		exe, err := askpassExecutable()
+		if err != nil {
+			return err
+		}
+		srv, err = startAskpassServer(ctx, cfg.handler)
+		if err != nil {
+			return err
+		}
+		defer srv.Close()
+		envUpdates = []string{
+			"GIT_ALLOW_PROTOCOL=https:http:ssh",
+			"GIT_ASKPASS=" + exe,
+			"SSH_ASKPASS=" + exe,
+			"SSH_ASKPASS_REQUIRE=force",
+			"GCM_INTERACTIVE=never",
+			askpassURLEnv + "=" + srv.url,
+			askpassTokenEnv + "=" + srv.token,
+		}
+	case cfg.external:
+		envUpdates = []string{
+			"GIT_ALLOW_PROTOCOL=https:http:ssh",
+		}
+	default:
+		flags = append(flags, "-c", "credential.interactive=false")
+		envUpdates = []string{
+			"GIT_ALLOW_PROTOCOL=https:http:ssh",
+			"GIT_ASKPASS=",
+			"SSH_ASKPASS=",
+			"SSH_ASKPASS_REQUIRE=force",
+			"GCM_INTERACTIVE=never",
+		}
+	}
+	fullArgs := append(flags, args...)
+	cmd := command(ctx, root, fullArgs...)
+	cmd.Env = setEnv(cmd.Env, envUpdates...)
+	if cfg.handler != nil && runtime.GOOS != "windows" && !hasNonEmptyEnv(cmd.Env, "DISPLAY") {
+		cmd.Env = setEnv(cmd.Env, "DISPLAY=:0")
+	}
+	err = runGitObserved(ctx, root, fullArgs, cmd)
+	if err != nil && srv != nil && srv.cancelled.Load() {
+		return errors.New(loc.GitAuthenticationCancelled())
+	}
+	return err
 }
 
 func Fetch(ctx context.Context, root string) error {

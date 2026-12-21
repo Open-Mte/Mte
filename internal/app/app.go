@@ -213,6 +213,7 @@ func (a *app) switchWorkspace(path string) {
 	a.scm.draft.Set("")
 	a.scm.question.Set(nil)
 	a.scm.creating.Set(false)
+	a.cancelGitAskpass()
 	a.switchPreferences(path)
 }
 
@@ -374,6 +375,9 @@ func (h *openHistory) startPath(args []string) (root, file string) {
 
 // Run starts MTE and runs its event loop until the application exits.
 func Run() {
+	if gitview.RunAskpass(os.Args[1:]) {
+		return
+	}
 	store, err := settings.Default()
 	if err != nil {
 		log.Printf("无法使用设置目录：%v", err)
