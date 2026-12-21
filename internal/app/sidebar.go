@@ -2,8 +2,11 @@ package app
 
 import (
 	"context"
+	"errors"
 	"maps"
+	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -53,10 +56,11 @@ func (a *app) sidebar() {
 func hint(message string) { ui.Text(message).Style(small, s.Padding(12, 16)) }
 
 type directoryRequest struct {
-	dirs       []string
-	refresh    int
-	gitScan    int
-	exclusions *workspace.Exclusions
+	dirs        []string
+	refresh     int
+	treeRefresh int
+	gitScan     int
+	exclusions  *workspace.Exclusions
 }
 
 var (
@@ -107,16 +111,18 @@ func (a *app) fileTree(root string) {
 	var published directoryRequest
 	message := ui.NewSignal(loc.FilesLoading())
 	ui.WatchFunc(func() directoryRequest {
-		return directoryRequest{a.expanded.Keys(), a.refresh.Get(), a.scm.scan.Get(), a.prefs.exclusions.Get()}
+		return directoryRequest{a.expanded.Keys(), a.refresh.Get(), a.treeRefresh.Get(), a.scm.scan.Get(), a.prefs.exclusions.Get()}
 	}, func(req, _ directoryRequest) {
 		ctx, cancel := context.WithCancel(context.Background())
 		ui.OnCleanup(cancel)
 		// An expansion may cancel a refresh. Reuse only the cache that
 		// actually reached the tree, and only under the same rules.
 		cache := contents{}
-		reuse := published.refresh == req.refresh && published.exclusions == req.exclusions
+		prevFiles, prevMessage := files.Peek(), message.Peek()
+		reuse := published.refresh == req.refresh && published.treeRefresh == req.treeRefresh && published.exclusions == req.exclusions
+		treeOnly := !reuse && published.refresh == req.refresh && published.exclusions == req.exclusions && published.gitScan == req.gitScan
 		if reuse {
-			cache = maps.Clone(files.Peek())
+			cache = maps.Clone(prevFiles)
 		}
 		if !reuse || published.gitScan != req.gitScan {
 			checked = nil
@@ -124,6 +130,7 @@ func (a *app) fileTree(root string) {
 		previous, matches := checked, ignored.Peek()
 		go func() {
 			var issue string
+			var missing []string
 			for _, dir := range append(req.dirs, "") {
 				if ctx.Err() != nil {
 					return
@@ -133,10 +140,22 @@ func (a *app) fileTree(root string) {
 				}
 				rows, err := workspace.ListFiltered(root, dir, req.exclusions)
 				if err != nil {
+					if dir != "" && errors.Is(err, os.ErrNotExist) {
+						missing = append(missing, dir)
+						continue
+					}
 					issue = err.Error()
 					continue
 				}
 				cache[dir] = rows
+			}
+			if treeOnly && issue == "" && len(missing) == 0 && prevMessage == "" && maps.EqualFunc(prevFiles, cache, slices.Equal) {
+				c.Post(func() {
+					if ctx.Err() == nil {
+						published = req
+					}
+				})
+				return
 			}
 			c.Post(func() {
 				if ctx.Err() != nil {
@@ -145,6 +164,9 @@ func (a *app) fileTree(root string) {
 				prev := files.Peek()
 				published = req
 				files.Set(cache)
+				for _, dir := range missing {
+					a.expanded.Delete(dir)
+				}
 				if draft := actions.creating.Peek(); draft != nil {
 					if _, ok := prev[draft.parent]; !ok {
 						if index := actions.draftRowIndex(cache, draft); index >= 0 {

@@ -14,6 +14,13 @@ import (
 type diskMonitor struct {
 	files    map[*textModel]*watchedFile
 	conflict *ui.Signal[*diskConflict]
+	poke     func()
+}
+
+func (m *diskMonitor) checkNow() {
+	if m.poke != nil {
+		m.poke()
+	}
 }
 
 type watchedFile struct {
@@ -38,9 +45,15 @@ func (a *app) watchOpenFiles() {
 			return
 		}
 		stopped := false
+		running := false
+		again := false
 		var cancel func()
 		var poll func(bool)
 		poll = func(force bool) {
+			if running {
+				again = true
+				return
+			}
 			var batch []fileCheck
 			for _, w := range a.disk.files {
 				if w.canRead(a) {
@@ -48,14 +61,22 @@ func (a *app) watchOpenFiles() {
 				}
 			}
 			reschedule := func() {
-				if !stopped {
-					cancel = c.After(1500*time.Millisecond, func() { poll(false) })
+				running = false
+				if stopped {
+					return
 				}
+				if again {
+					again = false
+					poll(false)
+					return
+				}
+				cancel = c.After(1500*time.Millisecond, func() { poll(false) })
 			}
 			if len(batch) == 0 {
 				reschedule()
 				return
 			}
+			running = true
 			go func() {
 				for _, check := range batch {
 					info, err := os.Lstat(check.path)
@@ -100,8 +121,23 @@ func (a *app) watchOpenFiles() {
 				c.Post(reschedule)
 			}()
 		}
+		a.disk.poke = func() {
+			if stopped {
+				return
+			}
+			if running {
+				again = true
+				return
+			}
+			if cancel != nil {
+				cancel()
+				cancel = nil
+			}
+			poll(false)
+		}
 		ui.OnCleanup(func() {
 			stopped = true
+			a.disk.poke = nil
 			if cancel != nil {
 				cancel()
 			}

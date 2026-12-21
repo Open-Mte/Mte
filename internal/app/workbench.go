@@ -97,6 +97,7 @@ func (a *app) view() {
 	a.gitDialogs()
 	a.localHistoryDialog()
 	a.watchDiskAndAutoSave()
+	a.watchWorkspace()
 	a.sessionView()
 }
 

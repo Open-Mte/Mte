@@ -58,6 +58,8 @@ type app struct {
 	scm                gitControls
 	cancelGit          context.CancelFunc
 	refresh            *ui.Signal[int]
+	treeRefresh        *ui.Signal[int]
+	watchFiles         watchFilesFunc
 
 	tabs         editorTabs
 	terminals    terminalPanel
@@ -107,7 +109,7 @@ func newWorkbench(root string, history *openHistory) *app {
 		timelineFolded: ui.NewSignal(true),
 		width: ui.NewSignal[float32](252), expanded: ui.NewSet[string](),
 		files: newFileOperations(),
-		query: ui.NewSignal(""), mode: ui.NewSignal(1), searchOptions: newSearchControls(), refresh: ui.NewSignal(0),
+		query: ui.NewSignal(""), mode: ui.NewSignal(1), searchOptions: newSearchControls(), refresh: ui.NewSignal(0), treeRefresh: ui.NewSignal(0),
 		editorPreserveCase: ui.NewSignal(false),
 		git:                ui.NewSignal[*gitview.Status](nil), gitError: ui.NewSignal[error](nil), scm: newGitControls(),
 		tabs: newEditorTabs(), terminals: newTerminalPanel(), output: output, lsp: newLSPManager(output),
