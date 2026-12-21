@@ -25,6 +25,7 @@
 - 避免在界面线程执行耗时操作。后台结果回到界面时，检查工作区和文档是否仍匹配。编辑与保存应保护未保存内容、撤销历史和磁盘上的外部修改。
 - 修改界面文案时，同步 `internal/loc/zh-Hans.json` 和 `internal/loc/en.json`，运行 `go tool mygo generate` 和 `go tool mygo i18n check -generated`。不要手改 `catalog_gen.go`。
 - 文件操作和 Git 行为测试使用临时目录、临时仓库和隔离配置，避免改动用户的真实文件、工作区状态或应用偏好。
+- 开发模式下，功能实现后帮我自动打包，并固定在 build/dev 目录下。
 
 ## 验证与交付
 
