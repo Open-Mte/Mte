@@ -35,6 +35,15 @@ func (a *app) availableCommands() commandList {
 	cmds.add(loc.CmdPreferences(), loc.ColorTheme(), "color theme 切换主题", "", func() { a.openSettingsAt(colorTheme) })
 	cmds.add(loc.File(), loc.OpenFileMenu(), "open file", a.keys.text("workbench.openFile"), func() { a.choosePath(false) })
 	cmds.add(loc.File(), loc.OpenFolderMenu(), "open folder workspace 打开工作区", a.keys.text("workbench.openFolder"), func() { a.choosePath(true) })
+	if a.manager != nil {
+		cmds.add(loc.File(), loc.OpenFolderNewWindow(), "open folder in new window 新窗口打开文件夹", a.keys.text("workbench.openFolderNewWindow"), a.chooseFolderNewWindow)
+	}
+	if len(a.history.recent.Get()) > 0 {
+		cmds.add(loc.File(), loc.OpenRecentMenu(), "open recent 打开最近", a.keys.text("workbench.openRecent"), func() { a.openRecentPicker(false) })
+		if a.manager != nil {
+			cmds.add(loc.File(), loc.OpenRecentNewWindow(), "open recent in new window 在新窗口中打开最近", a.keys.text("workbench.openRecentNewWindow"), func() { a.openRecentPicker(true) })
+		}
+	}
 	cmds.add(loc.CmdNavigation(), loc.QuickFiles(), "quick open 按文件名查找 搜索文件", a.keys.text("workbench.quickOpen"), a.quickOpen)
 	if d != nil && !d.showingPreview() {
 		cmds.add(loc.CmdNavigation(), loc.QuickJump(), "go to line 跳转到行", a.keys.text("editor.goToLine"), a.startJump)
@@ -69,8 +78,14 @@ func (a *app) availableCommands() commandList {
 		cmds.add(loc.Search(), loc.CmdSearchByName(), "search files by name", "", func() { a.find(0) })
 		cmds.add(loc.View(), loc.CmdRefreshExplorer(), "refresh explorer 重新加载工作区", "", a.reload)
 	}
+	if a.manager != nil {
+		cmds.add(loc.Window(), loc.NewWindow(), "new window 新建窗口", a.keys.text("workbench.newWindow"), a.openNewWindow)
+		cmds.add(loc.Window(), loc.SwitchWindow(), "switch window 切换窗口", a.keys.text("workbench.switchWindow"), a.switchWindowPicker)
+	}
+	if a.win != nil || a.manager != nil {
+		cmds.add(loc.Window(), loc.CmdCloseWindow(), "close window 关闭窗口", a.keys.text("workbench.closeWindow"), a.closeCurrentWindow)
+	}
 	if a.win != nil {
-		cmds.add(loc.Window(), loc.CmdCloseWindow(), "close window", "", a.win.Close)
 		cmds.add(loc.View(), loc.CmdFullScreen(), "toggle full screen", "", a.win.ToggleFullScreen)
 	}
 	if d != nil && !d.showingPreview() {

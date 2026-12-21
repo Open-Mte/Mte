@@ -61,7 +61,9 @@ func (a *app) applyTheme() {
 	mode := mygo.ThemeSource(a.pref(colorTheme))
 	// Match the app's native dialogs and frame to the content. The initial
 	// source is set before App.Run, before the native window exists.
-	if a.win != nil && mygo.Theme.Source() != mode {
+	if a.manager != nil {
+		a.manager.syncTheme(a)
+	} else if a.win != nil && mygo.Theme.Source() != mode {
 		mygo.Theme.SetSource(mode)
 	}
 	c := ui.Current()

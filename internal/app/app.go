@@ -36,6 +36,7 @@ type app struct {
 	localHistory       *ui.Signal[*historyComparison]
 	diffUI             diffControls
 	historyUI          historyState
+	manager            *windowManager
 	win                *mygo.Window
 	setLocale          func(string)
 	root               *ui.Signal[string]
@@ -162,7 +163,7 @@ func (a *app) choosePath(folder bool) {
 func (a *app) openPath(path string) {
 	if a.sessionBusy() {
 		if !a.session.closing {
-			a.session.queued = path
+			a.session.queued = append(a.session.queued, path)
 		}
 		return
 	}
@@ -176,8 +177,16 @@ func (a *app) openPath(path string) {
 	}
 	if !info.IsDir() {
 		if a.root.Peek() == "" && len(a.tabs.Peek()) == 0 {
+			dir := filepath.Dir(path)
+			if a.manager != nil {
+				if existing := a.manager.findByRoot(dir); existing != nil && existing != a {
+					a.manager.focus(existing)
+					a.manager.runOnWindow(existing, func() { existing.openFile(path, 0, 0) })
+					return
+				}
+			}
 			a.leaveSession()
-			a.switchWorkspace(filepath.Dir(path))
+			a.switchWorkspace(dir)
 			a.resumeSession(path)
 			return
 		}
@@ -190,11 +199,18 @@ func (a *app) openPath(path string) {
 		a.showPanel(explorer)
 		return
 	}
+	if a.manager != nil {
+		if existing := a.manager.findByRoot(path); existing != nil && existing != a {
+			a.manager.focus(existing)
+			return
+		}
+	}
 	a.guard(nil, func() {
 		a.stopLoad()
 		a.leaveSession()
 		a.tabs.Set(nil)
 		a.files.clip.Set(fileClip{})
+		a.files.compare = ""
 		a.switchWorkspace(path)
 		a.expanded.Clear()
 		a.query.Set("")
@@ -206,6 +222,9 @@ func (a *app) openPath(path string) {
 // Only a workspace change resets Quick Open history and Git state.
 // The same workbench can be mounted again when its language changes.
 func (a *app) switchWorkspace(path string) {
+	if a.manager != nil && path != "" {
+		a.manager.releaseEmptySession(a)
+	}
 	a.lsp.reset(a)
 	a.output.resetWorkspace()
 	a.terminals.closeAll()
@@ -277,7 +296,11 @@ func (a *app) menu(goos string) *mygo.Menu {
 	item := func(label, id string) *mygo.MenuItem {
 		acc := a.menuAccelerator(id, inTerminal)
 		return &mygo.MenuItem{Label: label, Accelerator: acc, Disabled: actions.disabled(id), Click: func(_ *mygo.MenuItem, _ *mygo.Window) {
-			a.win.Update(func() { a.runWorkbench(id) })
+			if a.manager != nil {
+				a.manager.runOnWindow(a, func() { a.runWorkbench(id) })
+			} else if a.win != nil {
+				a.win.Update(func() { a.runWorkbench(id) })
+			}
 		}}
 	}
 	auto := item(loc.AutoSave(), "workbench.autoSave")
@@ -286,17 +309,33 @@ func (a *app) menu(goos string) *mygo.Menu {
 	if actions.pinned {
 		pin = loc.UnpinTab()
 	}
+	fileMenu := []*mygo.MenuItem{
+		item(loc.OpenFileMenu(), "workbench.openFile"),
+		item(loc.OpenFolderMenu(), "workbench.openFolder"),
+		item(loc.OpenFolderNewWindow(), "workbench.openFolderNewWindow"),
+	}
+	if a.manager != nil {
+		fileMenu = append(fileMenu, a.manager.recentMenuItem(a))
+	} else {
+		fileMenu = append(fileMenu, (&windowManager{history: a.history, runOnWindow: func(w *app, fn func()) {
+			if w.win != nil {
+				w.win.Update(fn)
+			}
+		}}).recentMenuItem(a))
+	}
+	fileMenu = append(fileMenu,
+		mygo.Separator(),
+		item(loc.NewUntitled(), "workbench.newUntitled"),
+		item(loc.NewWindow(), "workbench.newWindow"),
+		item(loc.ReopenClosed(), "workbench.reopenClosed"),
+		mygo.Separator(), item(loc.Save(), "workbench.save"),
+		item(loc.SaveAs(), "workbench.saveAs"), item(loc.SaveAll(), "workbench.saveAll"), auto,
+		mygo.Separator(), item(loc.CloseTab(), "workbench.close"),
+		item(loc.CloseOthers(), "workbench.closeOthers"), item(loc.CloseRight(), "workbench.closeRight"),
+		item(loc.CmdCloseWindow(), "workbench.closeWindow"),
+	)
 	menus := []*mygo.MenuItem{
-		{Label: loc.File(), Submenu: []*mygo.MenuItem{
-			item(loc.OpenFileMenu(), "workbench.openFile"),
-			item(loc.OpenFolderMenu(), "workbench.openFolder"),
-			item(loc.NewUntitled(), "workbench.newUntitled"),
-			item(loc.ReopenClosed(), "workbench.reopenClosed"),
-			mygo.Separator(), item(loc.Save(), "workbench.save"),
-			item(loc.SaveAs(), "workbench.saveAs"), item(loc.SaveAll(), "workbench.saveAll"), auto,
-			mygo.Separator(), item(loc.CloseTab(), "workbench.close"),
-			item(loc.CloseOthers(), "workbench.closeOthers"), item(loc.CloseRight(), "workbench.closeRight"),
-		}},
+		{Label: loc.File(), Submenu: fileMenu},
 		{Role: mygo.RoleEditMenu},
 		{Label: loc.View(), Submenu: []*mygo.MenuItem{
 			item(loc.QuickCommands()+"…", "workbench.commands"),
@@ -337,20 +376,30 @@ func (a *app) menu(goos string) *mygo.Menu {
 }
 
 func (a *app) onClose(e *mygo.CloseEvent) {
-	if a.allowClose || (a.session.busy == nil && !hasChanges(a.tabs.Peek())) {
+	if a.allowClose || (!a.sessionEnabled() && !hasChanges(a.tabs.Peek())) {
 		return
 	}
 	e.PreventDefault()
 	quit := e.Quitting
+	if quit && a.manager != nil {
+		a.manager.continuingQuit = true
+	}
 	a.win.Update(func() {
 		a.finishSession(func() {
 			a.allowClose = true
 			if quit {
-				mygo.App.Quit()
+				if a.manager != nil {
+					a.manager.quitApp()
+				} else {
+					mygo.App.Quit()
+				}
 			} else {
 				a.win.Close()
 			}
 		})
+		if quit && a.manager != nil && !a.allowClose && !a.session.closing && !a.confirm.Peek() {
+			a.manager.onQuitCanceled()
+		}
 	})
 }
 
@@ -391,51 +440,55 @@ func Run() {
 	if gitview.RunAskpass(os.Args[1:]) {
 		return
 	}
+	if !mygo.App.RequestSingleInstanceLock() {
+		return
+	}
 	store, err := settings.Default()
 	if err != nil {
 		log.Printf("无法使用设置目录：%v", err)
 	}
 	history := newHistory(store)
-	root, initial := history.startPath(os.Args[1:])
-	a := newWorkbench(root, history)
-	if store.Dir != "" {
-		a.session.busy = ui.NewSignal(false)
-	}
-	mygo.Theme.SetSource(mygo.ThemeSource(a.pref(colorTheme)))
-	mygo.App.OnQuit(a.prefs.wait)
-	mygo.App.OnQuit(history.wait)
-	mygo.App.OnQuit(a.searchOptions.history.wait)
+	mgr := newWindowManager(store, history)
+	bootLangs, _ := languages.New(store.Dir)
+	bootPrefs := newPreferences(store, "", bootLangs)
+	mygo.Theme.SetSource(mygo.ThemeSource(bootPrefs.value(colorTheme, userScope)))
 	// The registered catalogs declare the supported languages. Respect the
 	// system's per-app choice until the user selects a language in MTE.
-	a.setLocale = mygo.App.SetLocale
-	if a.prefs.layers[userScope].Peek()[displayLanguage] != "" {
-		a.applyPreference(displayLanguage)
+	if lang := bootPrefs.layers[userScope].Peek()[displayLanguage]; lang != "" {
+		if lang == "system" {
+			lang = ""
+		}
+		mygo.App.SetLocale(lang)
+	}
+	mygo.App.OnSecondInstance(mgr.handleSecondInstance)
+	mygo.App.OnBeforeQuit(mgr.onBeforeQuit)
+	mygo.App.OnQuitCanceled(mgr.onQuitCanceled)
+	mygo.App.OnQuit(mgr.onQuit)
+	mygo.App.OnLocaleChanged(func(string) {
+		mgr.syncMenu()
+		mgr.syncTaskbarMenu()
+	})
+	if runtime.GOOS == "darwin" {
+		mygo.App.OnWindowAllClosed(func() {})
+		mygo.App.OnActivate(mgr.onActivate)
+		mygo.App.OnOpenFile(func(path string) {
+			mygo.App.WhenReady(func() { mgr.openExternalPath(path) })
+		})
 	}
 	mygo.App.WhenReady(func() {
-		a.win = mygo.NewWindow(mygo.WindowOptions{
-			Title: "MTE", Width: 1180, Height: 760, MinWidth: 740, MinHeight: 430,
-			TitleBarStyle: mygo.TitleBarHidden, TitleBarHeight: 38, BackgroundColor: "light-dark(#f8f8f8, #181818)",
-			StateKey: "main", Content: ui.View(a.view),
-		})
-		a.win.OnClose(a.onClose)
 		if runtime.GOOS == "darwin" {
-			history.dock = &dockHistory{docs: mygo.App, post: a.win.Update}
+			history.dock = &dockHistory{docs: mygo.App, post: mygo.App.WhenReady}
 			if recent := history.recent.Peek(); len(recent) > 0 {
 				history.dock.sync(recent, false)
 			}
 		}
-		updateMenu := func(string) {
-			if menu := a.menu(runtime.GOOS); menu != nil {
-				mygo.App.SetMenu(menu)
-			}
+		launches := history.startWindows(os.Args[1:], "")
+		for _, launch := range launches {
+			mgr.open(launch.root, launch.files, launch.restoreSession)
 		}
-		updateMenu(mygo.App.Locale())
-		mygo.App.OnLocaleChanged(updateMenu)
-		a.win.Update(func() { a.resumeSession(initial) })
+		mgr.syncMenu()
+		mgr.syncTaskbarMenu()
 	})
-	if runtime.GOOS == "darwin" {
-		mygo.App.OnOpenFile(a.openFromDock)
-	}
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)
 	}

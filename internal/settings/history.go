@@ -14,6 +14,7 @@ type RecentPath struct {
 // Keep LastDir even if opening many files pushes it out of Recent.
 type History struct {
 	LastDir string       `json:"lastDir"`
+	Windows []string     `json:"windows,omitempty"`
 	Recent  []RecentPath `json:"recent"`
 }
 

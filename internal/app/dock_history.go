@@ -84,6 +84,10 @@ func (d *dockHistory) clear() {
 // Dock selections may arrive before the main window exists at launch.
 func (a *app) openFromDock(path string) {
 	mygo.App.WhenReady(func() {
+		if a.manager != nil {
+			a.manager.openExternalPath(path)
+			return
+		}
 		if a.win == nil || a.win.IsDestroyed() {
 			return
 		}

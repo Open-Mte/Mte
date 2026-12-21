@@ -336,12 +336,39 @@ func (a *app) changePreference(scope int, key, value string) {
 	}
 	if p.store.Dir == "" {
 		p.saveNote.Set(loc.SessionOnly())
+		if scope == userScope && a.manager != nil {
+			a.manager.syncUserPreference(a, key, next)
+		}
+		return
+	}
+	if scope == userScope && a.manager != nil {
+		a.manager.syncUserPreference(a, key, next)
+	}
+	c := ui.Current()
+	p.saveNote.Set(loc.Saving())
+	if scope == userScope && a.manager != nil {
+		var done chan struct{}
+		done = a.manager.enqueueConfigWrite(func() error {
+			return p.store.Save(root, next)
+		}, func(err error) {
+			c.Post(func() {
+				if err != nil {
+					c.Toast(loc.SettingsSaveError(err.Error()))
+				}
+				if p.pending == done {
+					if err != nil {
+						p.saveNote.Set(loc.SaveFailed())
+					} else {
+						p.saveNote.Set(loc.Saved())
+					}
+				}
+			})
+		})
+		p.pending = done
 		return
 	}
 	prev, done := p.pending, make(chan struct{})
 	p.pending = done
-	p.saveNote.Set(loc.Saving())
-	c := ui.Current()
 	go func() {
 		if prev != nil {
 			<-prev
@@ -361,6 +388,23 @@ func (a *app) changePreference(scope int, key, value string) {
 			}
 		})
 	}()
+}
+
+func (a *app) applyRemoteUserPreference(key string, next settings.Values) {
+	p := a.prefs
+	if p.loadErr[userScope] != nil {
+		return
+	}
+	before := a.pref(key)
+	p.layers[userScope].Set(next)
+	if key == filesExclude {
+		p.refreshExclusions()
+	} else if key == lspServers || key == lspEnabled {
+		a.lsp.reset(a)
+		a.lsp.reconcile(a)
+	} else if key != displayLanguage && a.pref(key) != before {
+		a.applyPreference(key)
+	}
 }
 
 func (a *app) switchPreferences(root string) {

@@ -162,6 +162,9 @@ func (t *treeActions) menu(e workspace.Entry) func(*ui.Menu) {
 		if e.Dir {
 			m.Item(loc.FilesNewFileMenu()).Disabled(t.app.files.busy).OnClick(func() { t.startCreate(e.Path, false) })
 			m.Item(loc.FilesNewFolderMenu()).Disabled(t.app.files.busy).OnClick(func() { t.startCreate(e.Path, true) })
+			if e.Path != "" && t.app.manager != nil {
+				m.Item(loc.OpenInNewWindow()).OnClick(func() { t.app.openInNewWindow(full) })
+			}
 			m.Item(loc.OpenInTerminal()).OnClick(func() { t.app.openTerminal(full, false) })
 			t.app.scopedMenuItem(m, loc.SearchInFolder(), "explorer.findInFolder").OnClick(func() { t.app.findInFolder(e.Path) })
 			m.Separator()

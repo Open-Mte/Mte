@@ -11218,6 +11218,138 @@ func (msgs Messages) OutlineOrderCategory() string {
 	return Catalog.Format(msgs.locale, "outlineOrderCategory", nil)
 }
 
+// NewWindow says "新建窗口"
+// in the language the app shows.
+func NewWindow() string {
+	return Catalog.Say("newWindow", nil)
+}
+
+// NewWindow says "新建窗口"
+// in the language of msgs.
+func (msgs Messages) NewWindow() string {
+	return Catalog.Format(msgs.locale, "newWindow", nil)
+}
+
+// OpenFolderNewWindow says "在新窗口中打开文件夹…"
+// in the language the app shows.
+func OpenFolderNewWindow() string {
+	return Catalog.Say("openFolderNewWindow", nil)
+}
+
+// OpenFolderNewWindow says "在新窗口中打开文件夹…"
+// in the language of msgs.
+func (msgs Messages) OpenFolderNewWindow() string {
+	return Catalog.Format(msgs.locale, "openFolderNewWindow", nil)
+}
+
+// OpenInNewWindow says "在新窗口中打开"
+// in the language the app shows.
+func OpenInNewWindow() string {
+	return Catalog.Say("openInNewWindow", nil)
+}
+
+// OpenInNewWindow says "在新窗口中打开"
+// in the language of msgs.
+func (msgs Messages) OpenInNewWindow() string {
+	return Catalog.Format(msgs.locale, "openInNewWindow", nil)
+}
+
+// OpenRecent says "打开最近的文件"
+// in the language the app shows.
+func OpenRecent() string {
+	return Catalog.Say("openRecent", nil)
+}
+
+// OpenRecent says "打开最近的文件"
+// in the language of msgs.
+func (msgs Messages) OpenRecent() string {
+	return Catalog.Format(msgs.locale, "openRecent", nil)
+}
+
+// OpenRecentMenu says "打开最近的文件…"
+// in the language the app shows.
+func OpenRecentMenu() string {
+	return Catalog.Say("openRecentMenu", nil)
+}
+
+// OpenRecentMenu says "打开最近的文件…"
+// in the language of msgs.
+func (msgs Messages) OpenRecentMenu() string {
+	return Catalog.Format(msgs.locale, "openRecentMenu", nil)
+}
+
+// OpenRecentNewWindow says "在新窗口中打开最近的项目…"
+// in the language the app shows.
+func OpenRecentNewWindow() string {
+	return Catalog.Say("openRecentNewWindow", nil)
+}
+
+// OpenRecentNewWindow says "在新窗口中打开最近的项目…"
+// in the language of msgs.
+func (msgs Messages) OpenRecentNewWindow() string {
+	return Catalog.Format(msgs.locale, "openRecentNewWindow", nil)
+}
+
+// MoreEllipsis says "更多…"
+// in the language the app shows.
+func MoreEllipsis() string {
+	return Catalog.Say("moreEllipsis", nil)
+}
+
+// MoreEllipsis says "更多…"
+// in the language of msgs.
+func (msgs Messages) MoreEllipsis() string {
+	return Catalog.Format(msgs.locale, "moreEllipsis", nil)
+}
+
+// SwitchWindow says "切换窗口…"
+// in the language the app shows.
+func SwitchWindow() string {
+	return Catalog.Say("switchWindow", nil)
+}
+
+// SwitchWindow says "切换窗口…"
+// in the language of msgs.
+func (msgs Messages) SwitchWindow() string {
+	return Catalog.Format(msgs.locale, "switchWindow", nil)
+}
+
+// EmptyWindow says "空窗口"
+// in the language the app shows.
+func EmptyWindow() string {
+	return Catalog.Say("emptyWindow", nil)
+}
+
+// EmptyWindow says "空窗口"
+// in the language of msgs.
+func (msgs Messages) EmptyWindow() string {
+	return Catalog.Format(msgs.locale, "emptyWindow", nil)
+}
+
+// CurrentWindow says "当前窗口"
+// in the language the app shows.
+func CurrentWindow() string {
+	return Catalog.Say("currentWindow", nil)
+}
+
+// CurrentWindow says "当前窗口"
+// in the language of msgs.
+func (msgs Messages) CurrentWindow() string {
+	return Catalog.Format(msgs.locale, "currentWindow", nil)
+}
+
+// WindowOpenBadge says "已打开"
+// in the language the app shows.
+func WindowOpenBadge() string {
+	return Catalog.Say("windowOpenBadge", nil)
+}
+
+// WindowOpenBadge says "已打开"
+// in the language of msgs.
+func (msgs Messages) WindowOpenBadge() string {
+	return Catalog.Format(msgs.locale, "windowOpenBadge", nil)
+}
+
 // OutputShow says "切换输出面板"
 // in the language the app shows.
 func OutputShow() string {

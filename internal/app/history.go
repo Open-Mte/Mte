@@ -17,7 +17,9 @@ const historyLimit = 20
 type openHistory struct {
 	store   settings.Store
 	lastDir string
+	windows []string
 	recent  *ui.Signal[[]settings.RecentPath]
+	version *ui.Signal[int]
 	pending chan struct{}
 	dock    *dockHistory
 }
@@ -27,7 +29,34 @@ func newHistory(store settings.Store) *openHistory {
 	if err != nil {
 		log.Printf("读取打开记录失败：%v", err)
 	}
-	return &openHistory{store: store, lastDir: h.LastDir, recent: ui.NewSignalFunc(uniquePaths(h.Recent), slices.Equal)}
+	return &openHistory{
+		store:   store,
+		lastDir: h.LastDir,
+		windows: uniqueWindowRoots(h.Windows),
+		recent:  ui.NewSignalFunc(uniquePaths(h.Recent), slices.Equal),
+		version: ui.NewSignal(0),
+	}
+}
+
+func uniqueWindowRoots(roots []string) []string {
+	var out []string
+	for _, root := range roots {
+		if root == "" {
+			out = append(out, "")
+			continue
+		}
+		if !filepath.IsAbs(root) {
+			continue
+		}
+		root = pathutil.Spelling(filepath.Clean(root))
+		if slices.ContainsFunc(out, func(other string) bool {
+			return other != "" && pathutil.Same(other, root)
+		}) {
+			continue
+		}
+		out = append(out, root)
+	}
+	return out
 }
 
 func uniquePaths(paths []settings.RecentPath) []settings.RecentPath {
@@ -86,14 +115,35 @@ func (h *openHistory) update(last string, recent []settings.RecentPath, opened b
 	}
 	h.lastDir = last
 	h.recent.Set(recent)
+	if h.version != nil {
+		h.version.Set(h.version.Peek() + 1)
+	}
 	if h.dock != nil {
 		h.dock.sync(recent, opened)
 	}
+	h.persist()
+}
+
+func (h *openHistory) saveWindows(roots []string) {
+	next := uniqueWindowRoots(roots)
+	if slices.Equal(next, h.windows) {
+		return
+	}
+	h.windows = next
+	h.persist()
+}
+
+func (h *openHistory) persist() {
 	if h.store.Dir == "" {
 		return
 	}
 	// Each worker owns an immutable snapshot. A slower write must never
 	// replace a newer history, even if the app quits immediately.
+	snapshot := settings.History{
+		LastDir: h.lastDir,
+		Windows: slices.Clone(h.windows),
+		Recent:  slices.Clone(h.recent.Peek()),
+	}
 	prev, done := h.pending, make(chan struct{})
 	h.pending = done
 	go func() {
@@ -101,7 +151,7 @@ func (h *openHistory) update(last string, recent []settings.RecentPath, opened b
 		if prev != nil {
 			<-prev
 		}
-		if err := h.store.SaveHistory(settings.History{LastDir: last, Recent: recent}); err != nil {
+		if err := h.store.SaveHistory(snapshot); err != nil {
 			log.Printf("保存打开记录失败：%v", err)
 		}
 	}()

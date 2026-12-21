@@ -623,11 +623,14 @@ func (a *app) guardMany(targets []*document, proceed func()) {
 }
 
 func (a *app) confirmation() {
-	ui.Watch(a.confirm.Get, func(open, _ bool) {
+	ui.Watch(a.confirm.Get, func(open, wasOpen bool) {
 		if !open {
 			a.pending = nil
 			a.pendingGuard = nil
 			a.proceed = nil
+			if wasOpen && a.manager != nil && !a.allowClose {
+				a.manager.onQuitCanceled()
+			}
 		}
 	})
 	confirmDialog(a.confirm, func(bool) confirmation {

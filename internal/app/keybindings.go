@@ -333,10 +333,23 @@ func (a *app) applyKeys(id string, list []hotkey) error {
 	k.overrides = overrides
 	a.refreshEditorKeys()
 	k.version.Set(k.version.Peek() + 1)
+	if a.manager != nil {
+		a.manager.syncKeymap(a, id, list, overrides)
+	}
 	// Share the ordered settings queue so quitting also flushes the last edit.
 	p := a.prefs
 	if p.store.Dir != "" {
 		c := ui.Current()
+		if a.manager != nil {
+			p.pending = a.manager.enqueueConfigWrite(func() error {
+				return p.store.SaveKeybindings(overrides)
+			}, func(err error) {
+				if err != nil {
+					c.Post(func() { c.Toast(loc.SettingsSaveError(err.Error())) })
+				}
+			})
+			return nil
+		}
 		prev, done := p.pending, make(chan struct{})
 		p.pending = done
 		go func() {
@@ -351,4 +364,19 @@ func (a *app) applyKeys(id string, list []hotkey) error {
 		}()
 	}
 	return nil
+}
+
+func (a *app) applyRemoteKeymap(id string, list []hotkey, overrides settings.Keybindings) {
+	k := a.keys
+	if k.loadErr != nil {
+		return
+	}
+	if _, ok := k.defaults[id]; !ok {
+		return
+	}
+	k.current[id] = list
+	k.indexBindings()
+	k.overrides = overrides
+	a.refreshEditorKeys()
+	k.version.Set(k.version.Peek() + 1)
 }

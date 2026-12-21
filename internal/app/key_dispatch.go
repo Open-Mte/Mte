@@ -1,7 +1,6 @@
 package app
 
 import (
-	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -28,6 +27,12 @@ func workbenchKeySpecs() []keySpec {
 	add(loc.File(), "workbench.save", loc.Save(), "save", keyOf(ui.Cmd, ui.KeyS))
 	add(loc.File(), "workbench.openFile", loc.OpenFileMenu(), "open file", keyOf(ui.Cmd, ui.KeyO))
 	add(loc.File(), "workbench.openFolder", loc.OpenFolderMenu(), "open folder workspace", keyOf(ui.Cmd|ui.Shift, ui.KeyO))
+	add(loc.File(), "workbench.openFolderNewWindow", loc.OpenFolderNewWindow(), "open folder in new window 新窗口打开文件夹")
+	add(loc.File(), "workbench.openRecent", loc.OpenRecentMenu(), "open recent 打开最近")
+	add(loc.File(), "workbench.openRecentNewWindow", loc.OpenRecentNewWindow(), "open recent in new window 在新窗口中打开最近")
+	add(loc.Window(), "workbench.newWindow", loc.NewWindow(), "new window 新建窗口", keyOf(ui.Cmd|ui.Shift, ui.KeyN))
+	add(loc.Window(), "workbench.switchWindow", loc.SwitchWindow(), "switch window 切换窗口")
+	add(loc.Window(), "workbench.closeWindow", loc.CmdCloseWindow(), "close window 关闭窗口", keyOf(ui.Cmd|ui.Shift, ui.KeyW))
 	add(loc.File(), "workbench.close", loc.CloseTab(), "close tab", keyOf(ui.Cmd, ui.KeyW))
 	add(loc.View(), "workbench.commands", loc.QuickCommands(), "command palette", keyOf(ui.Cmd|ui.Shift, ui.KeyP))
 	add(loc.CmdNavigation(), "workbench.quickOpen", loc.QuickFiles(), "quick open", keyOf(ui.Cmd, ui.KeyP))
@@ -80,6 +85,18 @@ func (a *app) runWorkbench(id string) {
 		a.choosePath(false)
 	case "workbench.openFolder":
 		a.choosePath(true)
+	case "workbench.openFolderNewWindow":
+		a.chooseFolderNewWindow()
+	case "workbench.openRecent":
+		a.openRecentPicker(false)
+	case "workbench.openRecentNewWindow":
+		a.openRecentPicker(true)
+	case "workbench.newWindow":
+		a.openNewWindow()
+	case "workbench.switchWindow":
+		a.switchWindowPicker()
+	case "workbench.closeWindow":
+		a.closeCurrentWindow()
 	case "workbench.save":
 		a.saveCurrent()
 	case "workbench.close":
@@ -200,17 +217,22 @@ func (a *app) shortcuts() {
 		}
 	})
 	ui.OnCleanup(a.endChord)
-	if a.win != nil {
+	if a.win != nil || a.manager != nil {
 		// Menu accelerators may win before the focused view, especially on
 		// Windows and Linux. Let the recorder or pending chord see those keys.
 		type menuState struct {
 			sub                 subscription
 			terminal, recording bool
 			actions             desktopActionState
+			historyVersion      int
 		}
 		ui.Watch(func() menuState {
-			return menuState{subscription{k.version.Get(), k.prefix.Get()}, a.terminalFocused(), k.recording.Get(), a.desktopActions()}
-		}, func(_, _ menuState) { mygo.App.SetMenu(a.menu(runtime.GOOS)) })
+			histVer := 0
+			if a.history != nil && a.history.version != nil {
+				histVer = a.history.version.Get()
+			}
+			return menuState{subscription{k.version.Get(), k.prefix.Get()}, a.terminalFocused(), k.recording.Get(), a.desktopActions(), histVer}
+		}, func(_, _ menuState) { a.refreshMenu() })
 	}
 }
 

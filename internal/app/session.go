@@ -16,10 +16,20 @@ type sessionState struct {
 	busy                      *ui.Signal[bool]
 	pending                   chan struct{}
 	blocked, working, closing bool
-	queued                    string
+	queued                    []string
 }
 
 func (a *app) sessionBusy() bool { return a.session.working }
+
+func (a *app) sessionEnabled() bool {
+	if a.session.busy == nil {
+		return false
+	}
+	if a.root.Peek() == "" && a.manager != nil && !a.manager.ownsEmptySession(a) {
+		return false
+	}
+	return true
+}
 
 func (a *app) sessionView() {
 	s := &a.session
@@ -60,7 +70,7 @@ func (a *app) sessionView() {
 			}
 		}
 		cancel := c.After(1250*time.Millisecond, func() {
-			if s.working || s.blocked {
+			if !a.sessionEnabled() || s.working || s.blocked {
 				return
 			}
 			if snap := a.captureSession(false); snap != nil {
@@ -95,14 +105,19 @@ func (a *app) writeSession(snap *workspaceSession, finish func(error)) {
 
 func (a *app) resumeSession(initial string) {
 	s := &a.session
-	if s.busy == nil {
+	if !a.sessionEnabled() {
 		if initial != "" {
 			a.openFile(initial, 0, 0)
 		}
 		return
 	}
 	c, store, root := ui.Current(), a.history.store, a.root.Peek()
-	s.working, s.blocked, s.queued = true, false, initial
+	s.working, s.blocked = true, false
+	if initial != "" {
+		s.queued = []string{initial}
+	} else {
+		s.queued = nil
+	}
 	s.busy.Set(true)
 	pending := s.pending
 	go func() {
@@ -131,11 +146,13 @@ func (a *app) resumeSession(initial string) {
 					c.Toast(loc.SessionMissing(strconv.Itoa(missing)))
 				}
 			}
-			// A CLI file or a Dock selection takes focus after restoring
-			// other tabs, including the unsaved version of that same file.
-			if path := s.queued; path != "" {
-				s.queued = ""
-				a.openPath(path)
+			// CLI files or Dock selections take focus after restoring
+			// other tabs, including the unsaved version of the same file.
+			if paths := s.queued; len(paths) > 0 {
+				s.queued = nil
+				for _, path := range paths {
+					a.openPath(path)
+				}
 			}
 		})
 	}()
@@ -145,7 +162,7 @@ func (a *app) resumeSession(initial string) {
 // guard accepts, only the layout and disk-backed tabs follow the old folder.
 func (a *app) leaveSession() {
 	s := &a.session
-	if s.busy != nil && !s.blocked {
+	if a.sessionEnabled() && !s.blocked {
 		if snap := a.captureSession(true); snap != nil {
 			a.writeSession(snap, nil)
 		}
@@ -157,7 +174,7 @@ func (a *app) finishSession(closeWindow func()) {
 	if s.working {
 		return
 	}
-	if s.busy == nil || s.blocked {
+	if !a.sessionEnabled() || s.blocked {
 		a.guard(nil, closeWindow)
 		return
 	}

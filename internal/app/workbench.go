@@ -24,6 +24,9 @@ func (a *app) view() {
 	a.watchNavigation()
 	a.shortcuts()
 	ui.Watch(a.root.Get, func(root, _ string) {
+		if a.manager != nil {
+			a.manager.syncTitle(a)
+		}
 		if !pathutil.Same(root, a.history.lastDir) {
 			a.history.remember(root, true)
 		}
@@ -525,6 +528,12 @@ func (a *app) recentList() {
 				dir = "~" + strings.TrimPrefix(dir, home)
 			}
 			ui.ButtonBase().Label(loc.ReopenPath(path)).Tooltip(path).OnClick(func() { a.openPath(path) }).
+				ContextMenu(func(m *ui.Menu) {
+					m.Item(loc.Open()).OnClick(func() { a.openPath(path) })
+					if a.manager != nil {
+						m.Item(loc.OpenInNewWindow()).OnClick(func() { a.openInNewWindow(path) })
+					}
+				}).
 				Style(action, s.Height(44), s.PaddingX(10), s.Gap(10), s.TextColor(link)).Children(func() {
 				if item.Dir {
 					folderMark(path, func() bool { return a.root.Get() == path })
