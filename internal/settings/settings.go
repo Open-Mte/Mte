@@ -104,6 +104,16 @@ func (s Store) Load(root string) (Values, error) {
 			values[key] = string(data)
 			continue
 		}
+		if key == LSPServers {
+			servers, err := ParseLSPServers(string(data))
+			if err != nil {
+				return nil, err
+			}
+			if encoded := FormatLSPServers(servers); encoded != "" {
+				values[key] = encoded
+			}
+			continue
+		}
 		if key == FilesExclude || key == HistoryExclude {
 			rules, err := ParseExclusions(string(data))
 			if err != nil {
@@ -172,6 +182,14 @@ func (s Store) Save(root string, values Values) error {
 			object[k] = rules
 		case Snippets:
 			object[k] = json.RawMessage(v)
+		case LSPServers:
+			servers, err := ParseLSPServers(v)
+			if err != nil {
+				return err
+			}
+			if len(servers) > 0 {
+				object[k] = servers
+			}
 		default:
 			object[k] = v
 		}
