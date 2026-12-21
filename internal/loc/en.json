@@ -950,5 +950,8 @@
   "outputLockScroll": "Toggle Output Scroll Lock",
   "outputClear": "Clear Output",
   "outputEmpty": "No output in \"{channel}\" yet.",
-  "outputNoMatches": "No output lines match the current filter."
+  "outputNoMatches": "No output lines match the current filter.",
+  "exit": "Exit",
+  "moreMenus": "More Menus",
+  "menuBar": "Menu Bar"
 }

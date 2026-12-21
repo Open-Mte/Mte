@@ -11457,3 +11457,39 @@ func OutputNoMatches() string {
 func (msgs Messages) OutputNoMatches() string {
 	return Catalog.Format(msgs.locale, "outputNoMatches", nil)
 }
+
+// Exit says "退出"
+// in the language the app shows.
+func Exit() string {
+	return Catalog.Say("exit", nil)
+}
+
+// Exit says "退出"
+// in the language of msgs.
+func (msgs Messages) Exit() string {
+	return Catalog.Format(msgs.locale, "exit", nil)
+}
+
+// MoreMenus says "更多菜单"
+// in the language the app shows.
+func MoreMenus() string {
+	return Catalog.Say("moreMenus", nil)
+}
+
+// MoreMenus says "更多菜单"
+// in the language of msgs.
+func (msgs Messages) MoreMenus() string {
+	return Catalog.Format(msgs.locale, "moreMenus", nil)
+}
+
+// MenuBar says "菜单栏"
+// in the language the app shows.
+func MenuBar() string {
+	return Catalog.Say("menuBar", nil)
+}
+
+// MenuBar says "菜单栏"
+// in the language of msgs.
+func (msgs Messages) MenuBar() string {
+	return Catalog.Format(msgs.locale, "menuBar", nil)
+}

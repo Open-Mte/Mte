@@ -11,17 +11,10 @@ import (
 	"mte/internal/loc"
 )
 
-func TestStatusbarAppIcon(t *testing.T) {
-	a, tt := testApp(t, t.TempDir())
-	button, ok := tt.Find("显示资源管理器")
-	sidebar, visible := tt.Find("工作区目录")
-	if !ok || !visible || button.X != 0 || button.X+button.W != sidebar.X {
-		t.Fatalf("status button %v does not align with sidebar %v", button, sidebar)
-	}
-	tt.Key(ui.Cmd, ui.KeyB)
-	click(t, tt, "显示资源管理器")
-	if a.hidden.Peek() || a.panel.Peek() != explorer {
-		t.Fatal("app icon did not reopen the explorer")
+func TestStatusbarRemovesAppIcon(t *testing.T) {
+	_, tt := testApp(t, t.TempDir())
+	if _, ok := tt.Find(loc.ShowExplorer()); ok {
+		t.Fatal("statusbar should not show the bottom-left app icon button")
 	}
 }
 

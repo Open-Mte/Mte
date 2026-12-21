@@ -950,5 +950,8 @@
   "outputLockScroll": "切换输出滚动锁定",
   "outputClear": "清除输出",
   "outputEmpty": "“{channel}”暂无输出。",
-  "outputNoMatches": "没有匹配筛选条件的输出。"
+  "outputNoMatches": "没有匹配筛选条件的输出。",
+  "exit": "退出",
+  "moreMenus": "更多菜单",
+  "menuBar": "菜单栏"
 }

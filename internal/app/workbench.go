@@ -108,16 +108,54 @@ func (a *app) view() {
 
 func (a *app) titlebar() {
 	bar := ui.Current().TitleBar()
-	ui.Row().DragWindow().Style(fixedRow, s.Width(s.Fill), s.BorderWidth(0, 0, 1, 0), s.BorderColor(line),
+	showMenu := a.showsTitlebarMenu()
+	row := ui.Row().DragWindow().Style(fixedRow, s.Width(s.Fill), s.BorderWidth(0, 0, 1, 0), s.BorderColor(line),
 		s.Dynamic(func() s.Attr {
 			b := bar.Get()
 			return s.Of(s.Height(max(38, b.Height)), s.Padding(0, b.Right+10, 0, b.Left+10))
-		})).Children(func() {
-		ui.Row().Style(flex, s.Width(0), s.Align(s.Center), s.Gap(2), s.PaddingRight(8)).Children(func() {
-			ui.Box().Style(flex)
+		}))
+	var visibleMenus *ui.Memo[int]
+	var searchWidth *ui.Memo[float32]
+	if showMenu {
+		size := row.Size()
+		menuCount := len(a.titleMenus())
+		avail := func() float32 {
+			w := size.Get().Width
+			if w <= 0 {
+				return 0
+			}
+			b := bar.Get()
+			return max(0, w-b.Left-b.Right-20)
+		}
+		visibleMenus = ui.NewMemo(func() int {
+			n, _ := titleMenuLayout(avail(), menuCount)
+			return n
+		})
+		searchWidth = ui.NewMemo(func() float32 {
+			_, w := titleMenuLayout(avail(), menuCount)
+			return w
+		})
+	}
+	row.Children(func() {
+		leftStyle := s.Of(flex, s.Width(0), s.Align(s.Center), s.Gap(2), s.PaddingRight(8))
+		rightStyle := s.Of(flex, s.Width(0), s.Align(s.Center), s.Justify(s.End), s.Gap(2), s.PaddingLeft(8))
+		searchStyle := s.Width(410)
+		if showMenu {
+			leftStyle = s.Of(s.Grow(1), s.NoShrink(true), s.Align(s.Center), s.Gap(2), s.PaddingRight(8))
+			rightStyle = s.Of(s.Grow(1), s.NoShrink(true), s.Align(s.Center), s.Justify(s.End), s.Gap(2), s.PaddingLeft(8))
+			searchStyle = s.Dynamic(func() s.Attr { return s.Width(s.Length(searchWidth.Get())) })
+		}
+		ui.Row().Style(leftStyle).Children(func() {
+			if showMenu {
+				a.titleBrandIcon()
+				a.titleMenuBar(visibleMenus)
+				ui.Box().Style(flex, s.MinWidth(8))
+			} else {
+				ui.Box().Style(flex)
+			}
 			a.navigationButtons()
 		})
-		ui.ButtonBase().Style(action, s.Width(410), s.Height(25), s.Gap(7), s.Radius(6), s.Background(themed("#ffffff", "#242424")),
+		ui.ButtonBase().Style(action, searchStyle, s.Height(25), s.Gap(7), s.Radius(6), s.Background(themed("#ffffff", "#242424")),
 			s.BorderWidth(1), s.BorderColor(themed("#d4d4d4", "#3c3c3c")), s.Hover(s.BorderColor(themed("#a8a8a8", "#555555")))).
 			Label(loc.QuickOpen()).Tooltip(a.keys.hint(loc.FindByName(), "workbench.quickOpen")).KeepFocus().OnClick(a.quickOpen).Children(func() {
 			icon(searchIcon, 14).Style(s.TextColor(muted))
@@ -128,7 +166,7 @@ func (a *app) titlebar() {
 				return "MTE"
 			}).Style(single, s.FontSize(12))
 		})
-		ui.Row().Style(flex, s.Width(0), s.Align(s.Center), s.Justify(s.End), s.Gap(2), s.PaddingLeft(8)).Children(func() {
+		ui.Row().Style(rightStyle).Children(func() {
 			a.layoutButtons()
 		})
 	})
@@ -564,14 +602,8 @@ func (a *app) recentList() {
 }
 
 func (a *app) statusbar() {
-	ui.Row().Style(fixedRow, s.Height(24), s.PaddingRight(13), s.Gap(14), s.FontSize(12),
+	ui.Row().Style(fixedRow, s.Height(24), s.Padding(0, 13, 0, 10), s.Gap(14), s.FontSize(12),
 		s.BorderWidth(1, 0, 0, 0), s.BorderColor(line)).Children(func() {
-		ui.ButtonBase().Style(fixedRow, s.Width(activityBarWidth), s.Height(s.Fill), s.Justify(s.Center),
-			s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText),
-			s.Hover(s.Background(themed("#0258a8", "#1f8ad2"))), s.Pressed(s.Background(themed("#004c94", "#0066b8")))).
-			Label(loc.ShowExplorer()).Tooltip("MTE · " + loc.ShowExplorer()).OnClick(func() { a.showPanel(explorer) }).Children(func() {
-			icon(appIcon, 16)
-		})
 		ui.Show(func() bool { return a.git.Get() != nil }, func() {
 			ui.ButtonBase().Style(statusAction, s.NoShrink(false), s.MinWidth(0), s.MaxWidth(175)).
 				Label(loc.SwitchGitBranch()).Tooltip(loc.SwitchBranch()).Disabled(a.scm.busy).OnClick(a.chooseBranch).Children(func() {
