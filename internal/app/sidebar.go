@@ -142,8 +142,16 @@ func (a *app) fileTree(root string) {
 				if ctx.Err() != nil {
 					return
 				}
+				prev := files.Peek()
 				published = req
 				files.Set(cache)
+				if draft := actions.creating.Peek(); draft != nil {
+					if _, ok := prev[draft.parent]; !ok {
+						if index := actions.draftRowIndex(cache, draft); index >= 0 {
+							actions.tree.ScrollTo(index, 0)
+						}
+					}
+				}
 				if path := actions.created; path != "" {
 					actions.created = ""
 					if index := actions.rowIndex(cache, path); index >= 0 && selected.Peek() == path {
@@ -208,18 +216,22 @@ func (a *app) fileTree(root string) {
 		}
 		return workspace.Entry{Dir: true}
 	}
-	// The draft is the first child, outside the directory cache. Its empty
+	// New folders appear before sibling folders; new files appear after
+	// sibling folders and before sibling files, matching VS Code. Its empty
 	// path cannot collide with an entry read from disk.
 	rows := func(dir string) []workspace.Entry {
 		items := files.Get()[dir]
 		if draft := actions.creating.Get(); draft != nil && draft.parent == dir {
-			return append([]workspace.Entry{{Dir: draft.folder}}, items...)
+			return insertDraft(items, draft.folder)
 		}
 		return items
 	}
 	children := func(e workspace.Entry) []workspace.Entry {
-		if !e.Dir || e.Path == "" {
+		if !e.Dir {
 			return nil
+		}
+		if e.Path == "" {
+			return []workspace.Entry{}
 		}
 		if kids := rows(e.Path); kids != nil {
 			return kids
@@ -232,8 +244,16 @@ func (a *app) fileTree(root string) {
 	rowMenu := false
 	tree := ui.Tree(func() []workspace.Entry { return rows("") }, func(e workspace.Entry) string { return e.Path }, children,
 		func(e workspace.Entry, r ui.TreeRow) {
+			rowLabel := filepath.Base(e.Path)
+			rowStyle := s.When(r.Selected, s.Hover())
+			if e.Path == "" {
+				rowLabel = createLabel(e.Dir)
+				rowStyle = s.Background(hover)
+			}
+			// Label each row directly instead of using Tree.RowLabel, whose
+			// built-in type-ahead intercepts typing keys from inline inputs.
 			// The input's own text menu must not focus the tree and submit the draft.
-			r.Element().Style(s.When(r.Selected, s.Hover())).OnMenuPress(func(ui.Point) {
+			r.Element().Label(rowLabel).Style(rowStyle).OnMenuPress(func(ui.Point) {
 				rowMenu = true
 				if !chosen.PeekHas(e.Path) {
 					actions.selectOnly(e.Path)
@@ -274,12 +294,7 @@ func (a *app) fileTree(root string) {
 			}
 			actions.name(e, r, status)
 		}).Expanded(a.expanded).Select(selected).SelectMany(chosen).Indent(14).RowHeight(24).
-		RowLabel(func(e workspace.Entry) string {
-			if e.Path == "" {
-				return createLabel(e.Dir)
-			}
-			return filepath.Base(e.Path)
-		}).Label(loc.FilesTree()).Style(fill, s.Padding(0))
+		Label(loc.FilesTree()).Style(fill, s.Padding(0))
 	// Scrollbars(false) would cancel a thumb drag that crosses the divider.
 	setScrollbar := func(inside bool) {
 		bar := ui.ScrollbarStyle{TrackWidth: 6, ThumbWidth: 6, Flush: true}
@@ -293,15 +308,20 @@ func (a *app) fileTree(root string) {
 	tree.RowStyle(s.Of(s.Radius(0), s.Padding(0, 8), s.Gap(5), s.Hover(s.Background(hover))))
 	tree.Hidden(collapsed)
 	actions.tree = tree
+	ui.Watch(func() bool { return a.expanded.Has("") }, func(has, _ bool) {
+		if has {
+			a.expanded.Delete("")
+		}
+	})
 	ui.Watch(actions.creating.Get, func(draft, _ *createDraft) {
 		if draft != nil {
 			collapsed.Set(false)
-			index := 0
 			if draft.parent != "" {
 				a.expanded.Add(draft.parent)
-				index = actions.rowIndex(files.Peek(), draft.parent) + 1
 			}
-			tree.ScrollTo(index, 0)
+			if index := actions.draftRowIndex(files.Peek(), draft); index >= 0 {
+				tree.ScrollTo(index, 0)
+			}
 		}
 	})
 	tree.OnMenuPress(func(ui.Point) {

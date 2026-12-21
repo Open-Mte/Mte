@@ -355,7 +355,7 @@ func (t *treeActions) shortcuts(selected func() workspace.Entry, open func(works
 	})
 }
 
-var treeNameInput = s.Of(flex, s.Height(22), s.PaddingX(3), s.FontSize(13),
+var treeNameInput = s.Of(flex, s.Height(22), s.PaddingX(3), s.Radius(2), s.FontSize(13),
 	s.TextColor(ink), s.Background(canvas), s.BorderWidth(1), s.BorderColor(s.Palette.Focus))
 
 func (t *treeActions) name(e workspace.Entry, row ui.TreeRow, status func() explorerGitStatus) {
@@ -375,6 +375,7 @@ func (t *treeActions) name(e workspace.Entry, row ui.TreeRow, status func() expl
 			}
 		}
 		input := ui.TextInputBase(draft).OnSubmit(func() { finish(true, true) })
+		blockTreeInputKeys(input)
 		input.Label(loc.FilesRename(name)).Style(treeNameInput).
 			FocusRing(false).OnShortcut(0, ui.KeyEscape, func() { finish(false, true) }).
 			OnFocus(func(on bool) {

@@ -25,6 +25,65 @@ func createLabel(folder bool) string {
 	return loc.FilesNewFile()
 }
 
+func insertDraft(items []workspace.Entry, folder bool) []workspace.Entry {
+	at := 0
+	if !folder {
+		for at < len(items) && items[at].Dir {
+			at++
+		}
+	}
+	out := make([]workspace.Entry, 0, len(items)+1)
+	out = append(out, items[:at]...)
+	out = append(out, workspace.Entry{Dir: folder})
+	out = append(out, items[at:]...)
+	return out
+}
+
+func (t *treeActions) draftRowIndex(files map[string][]workspace.Entry, draft *createDraft) int {
+	if draft == nil {
+		return -1
+	}
+	index := 0
+	var visit func(string) bool
+	visit = func(dir string) bool {
+		items := files[dir]
+		if draft.parent == dir {
+			items = insertDraft(items, draft.folder)
+		}
+		for _, e := range items {
+			if e.Path == "" {
+				return true
+			}
+			index++
+			if e.Dir && t.app.expanded.PeekHas(e.Path) && visit(e.Path) {
+				return true
+			}
+		}
+		return false
+	}
+	if visit("") {
+		return index
+	}
+	return -1
+}
+
+// Keep non-typing navigation keys inside an inline tree input so they do
+// not bubble to ui.Tree and change selection, while leaving typing keys
+// unhandled so the platform input method delivers TextInput normally.
+func blockTreeInputKeys(input *ui.TextInputElement) {
+	input.OnKey(func(k ui.KeyEvent) bool {
+		switch k.Key {
+		case ui.KeyUp, ui.KeyDown:
+			return k.Mods&^ui.Shift == 0
+		case ui.KeyPageUp, ui.KeyPageDown, ui.KeyF2:
+			return k.Mods == 0
+		case ui.KeySpace:
+			return k.Mods == ui.Ctrl
+		}
+		return false
+	})
+}
+
 func (t *treeActions) startCreate(parent string, folder bool) {
 	if !t.tree.Valid() || t.app.root.Peek() != t.root || t.app.files.busy {
 		return
@@ -51,6 +110,7 @@ func (t *treeActions) createInput(lookup func(string) workspace.Entry) {
 		})
 		invalid := func() bool { return d.problem.Get() != "" }
 		input := ui.TextInputBase(d.name).ReadOnly(d.saving)
+		blockTreeInputKeys(input)
 		input.Label(createLabel(d.folder)).Error(d.problem).FocusRing(false).
 			Style(treeNameInput, s.When(invalid, s.BorderColor(red)))
 		input.OnShortcut(0, ui.KeyEscape, func() {

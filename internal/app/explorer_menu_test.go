@@ -856,3 +856,119 @@ func TestExplorerMultiSelectActions(t *testing.T) {
 	click(t, tt, loc.FilesMoveToTrash(trashName()))
 	until(t, tt, func() bool { return !a.files.busy && !tt.HasExactText("c.txt") && !tt.HasExactText("keep.txt") })
 }
+
+func TestExplorerCreatePositionAndKeyInput(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, filepath.Join("assets", "logo.svg"), "<svg/>")
+	write(t, root, filepath.Join("src", "alpha", "a.go"), "package alpha")
+	write(t, root, filepath.Join("src", "beta", "b.go"), "package beta")
+	write(t, root, filepath.Join("src", "main.go"), "package main")
+	write(t, root, "a.txt", "a")
+	write(t, root, "z.txt", "z")
+	a, tt := testApp(t, root)
+	until(t, tt, func() bool { return tt.HasExactText("z.txt") })
+
+	findY := func(label string) float32 {
+		t.Helper()
+		r, ok := tt.Find(label)
+		if !ok {
+			t.Fatalf("missing %q in %q", label, tt.Texts())
+		}
+		return r.Y
+	}
+	pressHeader := func(label string) {
+		t.Helper()
+		if err := tt.Hover(loc.FilesWorkspaceFolder()); err != nil {
+			t.Fatal(err)
+		}
+		click(t, tt, label)
+	}
+
+	// Root New File sits after all folders and before all files, matching VS Code.
+	pressHeader(loc.FilesNewFileMenu())
+	until(t, tt, func() bool { return tt.Focused(loc.FilesNewFile()) })
+	if row, ok := tt.AccessByRole(ui.RoleTreeItem, loc.FilesNewFile()); !ok || row.Expandable {
+		t.Fatalf("new file row should not show a folder chevron: ok=%v expandable=%v", ok, row.Expandable)
+	}
+	if yAssets, ySrc, yIn, yA, yZ := findY("assets"), findY("src"), findY(loc.FilesNewFile()), findY("a.txt"), findY("z.txt"); !(yAssets < ySrc && ySrc < yIn && yIn < yA && yA < yZ) {
+		t.Fatalf("root new file Y order wrong: assets=%v src=%v input=%v a.txt=%v z.txt=%v", yAssets, ySrc, yIn, yA, yZ)
+	}
+	// Typing keys and vertical navigation must not trigger tree type-ahead or selection changes.
+	tt.Key(0, ui.KeyA)
+	tt.Key(0, ui.KeyDown)
+	tt.Key(0, ui.KeyUp)
+	if row, ok := tt.AccessByRole(ui.RoleTreeItem, "assets"); ok && row.Selected {
+		t.Fatal("typing in new file input triggered tree type-ahead and selected assets")
+	}
+	if !tt.Focused(loc.FilesNewFile()) {
+		t.Fatal("new file input lost focus after key presses")
+	}
+	tt.Key(0, ui.KeyEscape)
+
+	// Root New Folder sits above all folders with a folder chevron, matching VS Code.
+	pressHeader(loc.FilesNewFolderMenu())
+	until(t, tt, func() bool { return tt.Focused(loc.FilesNewFolder()) })
+	if row, ok := tt.AccessByRole(ui.RoleTreeItem, loc.FilesNewFolder()); !ok || !row.Expandable {
+		t.Fatalf("new folder row should show a folder chevron: ok=%v expandable=%v", ok, row.Expandable)
+	}
+	if yIn, yAssets, yA := findY(loc.FilesNewFolder()), findY("assets"), findY("a.txt"); !(yIn < yAssets && yAssets < yA) {
+		t.Fatalf("root new folder Y order wrong: input=%v assets=%v a.txt=%v", yIn, yAssets, yA)
+	}
+	tt.Key(0, ui.KeyA)
+	if row, ok := tt.AccessByRole(ui.RoleTreeItem, "assets"); ok && row.Selected {
+		t.Fatal("typing in new folder input triggered tree type-ahead and selected assets")
+	}
+	tt.Type("app")
+	tt.Key(0, ui.KeyEnter)
+	until(t, tt, func() bool { return tt.HasExactText("app") })
+
+	// Collapsed subfolder New File expands the folder and places input after its subfolders.
+	explorerMenu(t, tt, "src")
+	chooseExplorerItem(t, tt, loc.FilesNewFileMenu())
+	until(t, tt, func() bool {
+		return tt.Focused(loc.FilesNewFile()) && tt.HasExactText("beta") && tt.HasExactText("main.go")
+	})
+	if ySrc, yAlpha, yBeta, yIn, yMain := findY("src"), findY("alpha"), findY("beta"), findY(loc.FilesNewFile()), findY("main.go"); !(ySrc < yAlpha && yAlpha < yBeta && yBeta < yIn && yIn < yMain) {
+		t.Fatalf("subfolder new file Y order wrong: src=%v alpha=%v beta=%v input=%v main.go=%v", ySrc, yAlpha, yBeta, yIn, yMain)
+	}
+	tt.Type("util.go")
+	tt.Key(0, ui.KeyEnter)
+	until(t, tt, func() bool { return a.current() != nil && a.current().path == filepath.Join(root, "src", "util.go") })
+
+	// Subfolder New Folder sits directly under its parent folder, before sibling subfolders.
+	explorerMenu(t, tt, "src")
+	chooseExplorerItem(t, tt, loc.FilesNewFolderMenu())
+	until(t, tt, func() bool { return tt.Focused(loc.FilesNewFolder()) })
+	if ySrc, yIn, yAlpha := findY("src"), findY(loc.FilesNewFolder()), findY("alpha"); !(ySrc < yIn && yIn < yAlpha) {
+		t.Fatalf("subfolder new folder Y order wrong: src=%v input=%v alpha=%v", ySrc, yIn, yAlpha)
+	}
+	tt.Key(0, ui.KeyEscape)
+
+	// Rename input must also ignore tree type-ahead when letter keys are pressed.
+	explorerMenu(t, tt, "z.txt")
+	chooseExplorerItem(t, tt, loc.RenameMenu())
+	tt.Key(0, ui.KeyA)
+	if row, ok := tt.AccessByRole(ui.RoleTreeItem, "assets"); ok && row.Selected {
+		t.Fatal("typing in rename input triggered tree type-ahead and selected assets")
+	}
+	tt.Key(0, ui.KeyEscape)
+}
+
+func TestExplorerNewFileScrollsPastManyFolders(t *testing.T) {
+	root := t.TempDir()
+	for i := range 35 {
+		write(t, root, filepath.Join("dir-"+string(rune('a'+i/26))+string(rune('a'+i%26)), "keep.txt"), "keep")
+	}
+	write(t, root, "root.txt", "root")
+	a, tt := testApp(t, root)
+	until(t, tt, func() bool { return tt.HasExactText("dir-aa") })
+
+	if err := tt.Hover(loc.FilesWorkspaceFolder()); err != nil {
+		t.Fatal(err)
+	}
+	click(t, tt, loc.FilesNewFileMenu())
+	until(t, tt, func() bool { return tt.Focused(loc.FilesNewFile()) })
+	tt.Type("after-dirs.txt")
+	tt.Key(0, ui.KeyEnter)
+	until(t, tt, func() bool { return a.current() != nil && a.current().path == filepath.Join(root, "after-dirs.txt") })
+}
