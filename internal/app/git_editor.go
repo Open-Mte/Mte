@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"path/filepath"
 	"strconv"
@@ -19,14 +20,15 @@ import (
 // Only visible text views own a comparison. A new status, a different
 // repository, or an unmount invalidates both the base and any pending peek.
 type gitEditor struct {
-	a         *app
-	doc       *document
-	root      string
-	change    gitview.Change
-	base      *ui.Signal[*gitBase]
-	conflicts *ui.Signal[*conflictScan]
-	preview   *ui.Signal[*gitPeek]
-	request   int
+	a           *app
+	doc         *document
+	root        string
+	change      gitview.Change
+	base        *ui.Signal[*gitBase]
+	conflicts   *ui.Signal[*conflictScan]
+	preview     *ui.Signal[*gitPeek]
+	lineMarkers bool
+	request     int
 }
 
 type gitBase struct {
@@ -47,9 +49,10 @@ func (a *app) bindGitEditor(d *document) {
 		return
 	}
 	type target struct {
-		status *gitview.Status
-		root   string
-		change gitview.Change
+		status  *gitview.Status
+		pending bool
+		root    string
+		change  gitview.Change
 	}
 	// Follow the size threshold without reloading the index on each edit.
 	smallFile := ui.NewMemo(func() bool {
@@ -58,13 +61,21 @@ func (a *app) bindGitEditor(d *document) {
 	})
 	ui.DynamicOn(func() target {
 		status := a.git.Get()
-		if status == nil {
+		root := cmp.Or(a.scm.repo.Get(), a.root.Get())
+		if root == "" {
 			return target{}
 		}
-		root := a.gitRoot()
 		path := filepath.ToSlash(a.gitRelative(d.path))
 		if !filepath.IsLocal(path) {
 			return target{}
+		}
+		if status == nil {
+			if a.gitError.Get() != nil || !a.gitHint ||
+				a.prefs.get(gitLineMarkers, workspaceScope) != "true" || !smallFile.Get() ||
+				(d.encoding.Get() != textfile.UTF8 && d.encoding.Get() != textfile.UTF8BOM) {
+				return target{}
+			}
+			return target{pending: true, root: root}
 		}
 		ch := gitview.Change{Path: path}
 		folded := pathutil.Fold(path)
@@ -83,11 +94,12 @@ func (a *app) bindGitEditor(d *document) {
 			(ch.Status != "" && ch.Status != "M" && ch.Status != "?") {
 			return target{}
 		}
-		return target{status, root, ch}
+		return target{status: status, root: root, change: ch}
 	}, func(t target) {
-		if t.status == nil {
+		if t.status == nil && !t.pending {
 			return
 		}
+		prev := d.gitEdit
 		g := &gitEditor{a: a, doc: d, root: t.root, change: t.change,
 			base: ui.NewSignal[*gitBase](nil), preview: ui.NewSignal[*gitPeek](nil)}
 		d.gitEdit = g
@@ -96,6 +108,10 @@ func (a *app) bindGitEditor(d *document) {
 				d.gitEdit = nil
 			}
 		})
+		if t.pending {
+			g.reserveColumn(prev)
+			return
+		}
 		ui.Watch(d.contentVersion, func(_, _ uint64) {
 			g.request++
 			g.preview.Set(nil)
@@ -103,15 +119,45 @@ func (a *app) bindGitEditor(d *document) {
 		if t.change.Status == "U" {
 			g.conflictView()
 		} else {
-			g.watchBase()
+			g.watchBase(prev)
 		}
 		ui.DynamicOn(g.preview.Get, g.peekView)
 	})
 }
 
-func (g *gitEditor) watchBase() {
+func (g *gitEditor) clearLineMarkers() {
 	d, st := g.doc, g.doc.edit
+	// DynamicOn mounts the replacement branch before disposing the old one.
+	// Only clear shared editor state when no replacement owns line markers.
+	if d.gitEdit == nil || d.gitEdit == g || !d.gitEdit.lineMarkers {
+		st.ChangeColumn, st.DiffBase, st.ContextMenu, st.OnInput = false, nil, nil, nil
+		st.Refresh()
+	}
+}
+
+func (g *gitEditor) reserveColumn(prev *gitEditor) {
+	st := g.doc.edit
+	g.lineMarkers = true
 	st.ChangeColumn = true
+	if prev != nil && prev.root != g.root {
+		st.DiffBase = nil
+	}
+	st.ContextMenu, st.OnInput = nil, nil
+	st.Refresh()
+	ui.OnCleanup(g.clearLineMarkers)
+}
+
+func (g *gitEditor) watchBase(prev *gitEditor) {
+	d, st := g.doc, g.doc.edit
+	g.lineMarkers = true
+	st.ChangeColumn = true
+	sameFile := prev != nil && prev.lineMarkers && prev.root == g.root && prev.change.Path == g.change.Path
+	var prevBase *gitBase
+	if sameFile {
+		prevBase = prev.base.Peek()
+	} else {
+		st.DiffBase = nil
+	}
 	st.OnInput = g.gutterPress
 	st.ContextMenu = func(menu *ui.Menu) {
 		if g.base.Peek() == nil {
@@ -126,17 +172,21 @@ func (g *gitEditor) watchBase() {
 			}
 		})
 	}
-	ui.OnCleanup(func() {
-		st.ChangeColumn, st.DiffBase, st.ContextMenu, st.OnInput = false, nil, nil, nil
-		st.Refresh()
-	})
+	st.Refresh()
+	ui.OnCleanup(g.clearLineMarkers)
 	set := func(base *gitBase) {
-		st.DiffBase = base.buf
 		g.base.Set(base)
-		st.Refresh()
+		if st.DiffBase != base.buf {
+			st.DiffBase = base.buf
+			st.Refresh()
+		}
 	}
 	if g.change.Status == "?" {
-		set(&gitBase{buf: editor.NewBuffer("")})
+		if prevBase != nil && prev.change.Status == "?" {
+			set(prevBase)
+		} else {
+			set(&gitBase{buf: editor.NewBuffer("")})
+		}
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -146,14 +196,27 @@ func (g *gitEditor) watchBase() {
 		ctx = gitview.AtRoot(ctx)
 	}
 	go func() {
-		if checkGitTarget(ctx, workspace, g.root) != nil {
+		var raw string
+		err := checkGitTarget(ctx, workspace, g.root)
+		if err == nil {
+			raw, err = gitview.IndexText(ctx, g.root, g.change.Path)
+		}
+		if ctx.Err() != nil {
 			return
 		}
-		raw, err := gitview.IndexText(ctx, g.root, g.change.Path)
-		if err != nil || ctx.Err() != nil {
+		if err != nil {
+			c.Post(func() {
+				if ctx.Err() == nil && d.gitEdit == g && st.DiffBase != nil {
+					st.DiffBase = nil
+					st.Refresh()
+				}
+			})
 			return // Ignored, non-text, over limit, or no stage-zero entry.
 		}
-		base := &gitBase{raw, editor.NewBuffer(strings.TrimPrefix(raw, "\uFEFF"))}
+		base := prevBase
+		if base == nil || base.raw != raw {
+			base = &gitBase{raw, editor.NewBuffer(strings.TrimPrefix(raw, "\uFEFF"))}
+		}
 		c.Post(func() {
 			if ctx.Err() == nil && d.gitEdit == g {
 				set(base)

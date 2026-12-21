@@ -49,6 +49,7 @@ type app struct {
 	editorPreserveCase *ui.Signal[bool]
 	git                *ui.Signal[*gitview.Status]
 	gitError           *ui.Signal[error]
+	gitHint            bool
 	scm                gitControls
 	cancelGit          context.CancelFunc
 	refresh            *ui.Signal[int]
@@ -179,6 +180,7 @@ func (a *app) switchWorkspace(path string) {
 	a.searchOptions.replace.Set("")
 	a.git.Set(nil)
 	a.gitError.Set(nil)
+	a.gitHint = false
 	a.scm.resetRepositories()
 	a.scm.draft.Set("")
 	a.scm.question.Set(nil)

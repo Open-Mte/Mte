@@ -234,3 +234,31 @@ func TestDiscoverIgnoresUnrelatedCheckoutAtStalePath(t *testing.T) {
 		t.Fatalf("mistook an unrelated checkout for a worktree: %+v", repos)
 	}
 }
+
+func TestMaybeRepository(t *testing.T) {
+	if MaybeRepository("") {
+		t.Fatal("empty path reported as repository")
+	}
+	plain := t.TempDir()
+	if MaybeRepository(plain) {
+		t.Fatal("plain directory reported as repository")
+	}
+	root, git, write := repository(t)
+	write("nested/dir/file.txt", "hello")
+	git("add", ".")
+	git("commit", "-m", "base")
+	if !MaybeRepository(root) || !MaybeRepository(filepath.Join(root, "nested", "dir")) {
+		t.Fatal("repository or nested directory not detected")
+	}
+	link := filepath.Join(t.TempDir(), "linked")
+	git("worktree", "add", "-b", "wt", link)
+	if !MaybeRepository(link) {
+		t.Fatal("linked worktree with .git file not detected")
+	}
+	symDir := t.TempDir()
+	if err := os.Symlink(filepath.Join(root, ".git"), filepath.Join(symDir, ".git")); err == nil {
+		if MaybeRepository(symDir) {
+			t.Fatal("followed a .git symlink")
+		}
+	}
+}

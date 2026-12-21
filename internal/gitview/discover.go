@@ -310,6 +310,26 @@ func hasGitFile(dir string) bool {
 	return err == nil && info.Mode().IsRegular()
 }
 
+// MaybeRepository reports whether dir or an ancestor contains a .git directory
+// or gitdir file, without spawning a Git process.
+func MaybeRepository(dir string) bool {
+	if dir == "" {
+		return false
+	}
+	dir = filepath.Clean(dir)
+	for {
+		info, err := os.Lstat(filepath.Join(dir, ".git"))
+		if err == nil && (info.IsDir() || info.Mode().IsRegular()) {
+			return true
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return false
+		}
+		dir = parent
+	}
+}
+
 // IsCheckoutRoot rejects a vanished or invalid nested checkout even if Git
 // can now discover its parent repository by searching upward.
 func IsCheckoutRoot(ctx context.Context, dir string) bool {

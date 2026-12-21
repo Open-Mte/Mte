@@ -319,7 +319,15 @@ func (a *app) readDocument(path string, opt fileOpen, enc textfile.Encoding, old
 	if old != nil {
 		version, ending = old.edit.Buffer.Version(), old.ending.Peek()
 	}
+	var gitRoot string
+	var maybeGit bool
+	if a.git.Peek() == nil && a.gitError.Peek() == nil {
+		gitRoot = a.gitRoot()
+	}
 	a.load(func(ctx context.Context) (*document, error) {
+		if gitRoot != "" {
+			maybeGit = gitview.MaybeRepository(gitRoot)
+		}
 		// Use the same spelling as the tree and search index for unsaved
 		// buffers, moves and saves, even when opened via a command-line alias.
 		path := pathutil.Spelling(path)
@@ -368,6 +376,9 @@ func (a *app) readDocument(path string, opt fileOpen, enc textfile.Encoding, old
 			doc.edit.SoftWrap = old.edit.SoftWrap
 			doc.edit.Buffer.SetLanguage(old.language.Peek())
 			doc.edit.Indent, doc.edit.TabSize = old.edit.Indent, old.edit.TabSize
+		}
+		if gitRoot != "" && gitRoot == a.gitRoot() && a.git.Peek() == nil && a.gitError.Peek() == nil {
+			a.gitHint = maybeGit
 		}
 		a.initTextDocument(doc, old)
 		doc.rendered.Set(opt.render)

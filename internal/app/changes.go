@@ -56,6 +56,7 @@ func (a *app) showGitStatus(status gitview.Status, err error) {
 		a.scm.rescan()
 	}
 	a.gitError.Set(err)
+	a.gitHint = err == nil
 	if err != nil {
 		a.git.Set(nil)
 		return

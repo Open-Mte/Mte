@@ -6,6 +6,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"mte/internal/gitview"
 	"mte/internal/loc"
 )
 
@@ -108,6 +109,7 @@ func (a *app) resumeSession(initial string) {
 		if pending != nil {
 			<-pending
 		}
+		maybeGit := gitview.MaybeRepository(root)
 		snapshot, err := readSession(store, root)
 		var docs []*document
 		var missing int
@@ -117,6 +119,9 @@ func (a *app) resumeSession(initial string) {
 		c.Post(func() {
 			s.working = false
 			s.busy.Set(false)
+			if root == a.gitRoot() && a.git.Peek() == nil && a.gitError.Peek() == nil {
+				a.gitHint = maybeGit
+			}
 			if err != nil {
 				s.blocked = true
 				c.Toast(loc.SessionRestoreError(err.Error()))

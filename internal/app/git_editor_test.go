@@ -12,6 +12,7 @@ import (
 
 	"mte/internal/gitview"
 	"mte/internal/loc"
+	"mte/internal/settings"
 )
 
 func changedLinesApp(t *testing.T) (*app, *ui.Tester, *document, func(...string) string) {
@@ -179,4 +180,174 @@ func TestGitConflictResolutionPreservesEndings(t *testing.T) {
 			t.Fatalf("undo lost text: %q", got)
 		}
 	}
+}
+
+func TestGitEditorWindowReactivateKeepsGutterAndHandlers(t *testing.T) {
+	a, tt, d, git := changedLinesApp(t)
+	st := d.edit
+	gutterW := st.GutterWidth()
+	beforeStatus := a.git.Peek()
+	beforeBase := st.DiffBase
+
+	checkSteady := func(stage string) {
+		t.Helper()
+		if got := st.GutterWidth(); got != gutterW {
+			t.Fatalf("%s: gutter width shifted from %v to %v (ChangeColumn=%v, DiffBase=%v)", stage, gutterW, got, st.ChangeColumn, st.DiffBase != nil)
+		}
+		if !st.ChangeColumn || st.DiffBase == nil || st.OnInput == nil || st.ContextMenu == nil {
+			t.Fatalf("%s: lost line marker state (ChangeColumn=%v, DiffBase=%v, OnInput=%v, ContextMenu=%v)",
+				stage, st.ChangeColumn, st.DiffBase != nil, st.OnInput != nil, st.ContextMenu != nil)
+		}
+	}
+	checkSteady("initial")
+
+	// Hiding and switching back to the window triggers a Git status refresh.
+	// Gutter width, diff base, and interactive handlers must not drop on any frame.
+	tt.SetWindowActive(false)
+	tt.Frame()
+	checkSteady("inactive")
+	tt.SetWindowActive(true)
+	until(t, tt, func() bool {
+		checkSteady("reactivate")
+		return a.git.Peek() != beforeStatus && d.gitEdit != nil && d.gitEdit.base.Peek() != nil
+	})
+	if st.DiffBase != beforeBase {
+		t.Fatal("unchanged index content should reuse the existing DiffBase buffer")
+	}
+
+	// Clicking the change strip in the gutter must still work after reactivation.
+	r, _ := st.Rect(0)
+	box := a.activeEditor().Bounds()
+	point := ui.Point{X: box.X + st.GutterWidth() - r.H*.8 - 6, Y: box.Y + r.Y + r.H/2}
+	tt.ClickAt(point)
+	until(t, tt, func() bool { return tt.HasExactText(loc.GitStageHunk()) })
+	tt.Key(0, ui.KeyEscape)
+
+	// Removing the file from the index and ignoring it must clear stale DiffBase
+	// without shifting the reserved change column.
+	write(t, a.root.Peek(), ".gitignore", "lines.txt\n")
+	git("rm", "-f", "--cached", "lines.txt")
+	ignoredBefore := a.git.Peek()
+	tt.SetWindowActive(false)
+	tt.Frame()
+	tt.SetWindowActive(true)
+	until(t, tt, func() bool {
+		if got := st.GutterWidth(); got != gutterW {
+			t.Fatalf("ignored refresh shifted gutter width from %v to %v", gutterW, got)
+		}
+		return a.git.Peek() != ignoredBefore && st.DiffBase == nil
+	})
+
+	// Disabling line markers must clear all shared editor state cleanly.
+	a.changePreference(workspaceScope, gitLineMarkers, "false")
+	tt.Frame()
+	if st.ChangeColumn || st.DiffBase != nil || st.OnInput != nil || st.ContextMenu != nil {
+		t.Fatalf("disabling line markers left stale state: ChangeColumn=%v DiffBase=%v OnInput=%v ContextMenu=%v",
+			st.ChangeColumn, st.DiffBase != nil, st.OnInput != nil, st.ContextMenu != nil)
+	}
+}
+
+func TestGitEditorInitialOpenReservesGutter(t *testing.T) {
+	t.Run("git repository", func(t *testing.T) {
+		root, git := gitWorkspace(t)
+		write(t, root, "app.go", "package main\nfunc main() {}\n")
+		git("add", "app.go")
+		git("commit", "-m", "add app")
+
+		store := settings.Store{Dir: t.TempDir()}
+		a, tt, c := sessionApp(t, root, store, "")
+		until(t, tt, func() bool { return a.git.Peek() != nil && tt.HasExactText("app.go") })
+		click(t, tt, "app.go")
+		until(t, tt, func() bool { return a.current() != nil && a.current().edit.DiffBase != nil })
+		closeSession(t, a, tt, c)
+
+		// Restore the session on a fresh app while Git status is still pending.
+		b := newConfiguredApp(root, store)
+		b.session.busy = ui.NewSignal(false)
+		var ctx *ui.Context
+		view := ui.NewTester(func() { ctx = ui.Current(); b.view() }, 1050, 680)
+		t.Cleanup(func() {
+			if v := view.Untracked(); len(v) != 0 {
+				t.Errorf("untracked %v", v)
+			}
+			if v := view.StaticEffects(); len(v) != 0 {
+				t.Errorf("static effects %v", v)
+			}
+			view.Close()
+			if done := b.session.pending; done != nil {
+				<-done
+			}
+			b.prefs.wait()
+		})
+		// Hold off initial readGit until after the session tab has mounted so
+		// we deterministically exercise the cold-start pending-Git path.
+		ctx.Post(func() {
+			if b.cancelGit != nil {
+				b.cancelGit()
+			}
+			b.git.Set(nil)
+			b.gitError.Set(nil)
+			b.resumeSession("")
+		})
+		view.Frame()
+		until(t, view, func() bool { return !b.sessionBusy() && b.current() != nil })
+		d := b.current()
+		st := d.edit
+		if b.git.Peek() != nil {
+			t.Fatal("expected Git status to still be pending on initial restore")
+		}
+		if !st.ChangeColumn {
+			t.Fatal("cold start in Git repo did not reserve ChangeColumn before status arrived")
+		}
+		gutterW := st.GutterWidth()
+
+		ctx.Post(func() { b.readGit() })
+		view.Frame()
+		until(t, view, func() bool {
+			if got := st.GutterWidth(); got != gutterW {
+				t.Fatalf("cold-start Git status shifted gutter from %v to %v", gutterW, got)
+			}
+			return b.git.Peek() != nil && st.DiffBase != nil
+		})
+	})
+
+	t.Run("non-git folder", func(t *testing.T) {
+		root := t.TempDir()
+		write(t, root, "note.txt", "plain file\n")
+		a := newApp(root)
+		var ctx *ui.Context
+		tt := ui.NewTester(func() { ctx = ui.Current(); a.view() }, 1050, 680)
+		t.Cleanup(func() {
+			if v := tt.Untracked(); len(v) != 0 {
+				t.Errorf("untracked %v", v)
+			}
+			if v := tt.StaticEffects(); len(v) != 0 {
+				t.Errorf("static effects %v", v)
+			}
+			tt.Close()
+		})
+		ctx.Post(func() {
+			if a.cancelGit != nil {
+				a.cancelGit()
+			}
+			a.git.Set(nil)
+			a.gitError.Set(nil)
+			a.openFile(filepath.Join(root, "note.txt"), 0, 0)
+		})
+		tt.Frame()
+		until(t, tt, func() bool { return a.current() != nil })
+		st := a.current().edit
+		if st.ChangeColumn {
+			t.Fatal("non-git folder reserved ChangeColumn unnecessarily")
+		}
+		gutterW := st.GutterWidth()
+		ctx.Post(func() { a.readGit() })
+		tt.Frame()
+		until(t, tt, func() bool {
+			if got := st.GutterWidth(); got != gutterW {
+				t.Fatalf("non-git status resolution shifted gutter from %v to %v", gutterW, got)
+			}
+			return a.gitError.Peek() != nil
+		})
+	})
 }

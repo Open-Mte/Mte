@@ -119,6 +119,7 @@ func (a *app) selectRepository(root string) {
 	}
 	a.scm.drafts[prev] = a.scm.draft.Peek()
 	a.scm.draft.Set(a.scm.drafts[root])
+	a.gitHint = slices.ContainsFunc(a.scm.repos.Peek(), func(r gitview.Repository) bool { return r.Path == root })
 	a.scm.repo.Set(root)
 	a.git.Set(nil)
 	a.readGit()
