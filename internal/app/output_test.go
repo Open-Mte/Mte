@@ -112,15 +112,13 @@ func TestOutputPanelChannelSwitchingAndToolbar(t *testing.T) {
 
 	// Open channel dropdown and verify built-in + separator + LSP channel.
 	click(t, tt, loc.OutputChannel())
-	menu := tt.Menu()
+	menu := openMenuLabels(tt)
 	if !slices.Equal(menu, []string{"MTE", "Git", "-", "gopls"}) {
 		t.Fatalf("channel menu = %v, want [MTE Git - gopls]", menu)
 	}
 
 	// Switch to Git channel.
-	if err := tt.ChooseMenuItem("Git"); err != nil {
-		t.Fatal(err)
-	}
+	chooseMenuItem(t, tt, "Git")
 	tt.Frame()
 	joined = strings.Join(tt.Texts(), "\n")
 	if !strings.Contains(joined, "> git status -z [10ms]") || !strings.Contains(joined, "> git fetch [420ms]") {

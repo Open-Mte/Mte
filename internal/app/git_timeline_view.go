@@ -109,6 +109,7 @@ func (t *gitTimeline) header() {
 			})
 			iconButton(refreshIcon, loc.GitRefreshHistory(), a.readGit).Style(s.Width(23), s.Height(23))
 			ui.ButtonBase().Style(tool, s.Width(23), s.Height(23)).Label(loc.GitMoreTimelineActions()).Tooltip(loc.GitMore()).Menu(func(m *ui.Menu) {
+				a.stylePopupMenu(m)
 				m.Item(loc.GitCollapseCommits()).OnClick(func() { t.expanded.Clear() })
 				m.Item(loc.GitLoadMore()).Disabled(!t.hasMore()).OnClick(t.loadMore)
 			}).Children(func() { icon(moreGitIcon, 15) })
@@ -259,6 +260,7 @@ func (t *gitTimeline) row(n *timelineNode, r ui.TreeRow) {
 	}
 	ui.Text(ch.Status).Style(s.NoShrink(true), s.TextColor(color), s.FontWeight(s.Semibold))
 	el.ContextMenu(func(m *ui.Menu) {
+		t.app.stylePopupMenu(m)
 		m.Item(loc.GitOpenChanges()).OnClick(func() { t.activate(n) })
 		m.Item(loc.CopyRelativePath()).OnClick(func() { ui.Current().WriteClipboard(filepath.FromSlash(ch.Path)) })
 	})
@@ -277,6 +279,7 @@ func (t *gitTimeline) commitLine(n *timelineNode, el ui.Element) {
 		return text
 	}
 	el.Tooltip(tip).ContextMenu(func(m *ui.Menu) {
+		t.app.stylePopupMenu(m)
 		m.Item(loc.GitCopyCommitId()).OnClick(func() { ui.Current().WriteClipboard(c.Hash) })
 		m.Item(loc.GitCopySubject()).OnClick(func() { ui.Current().WriteClipboard(c.Subject) })
 		if len(c.Parents) > 1 {
@@ -288,7 +291,10 @@ func (t *gitTimeline) commitLine(n *timelineNode, el ui.Element) {
 	ui.Text(c.Author).Style(small, single, flex, s.Width(0))
 	if len(c.Parents) > 1 {
 		ui.ButtonBase().Label(loc.GitChooseParent()).Tooltip(loc.GitCompareParent(shortCommitHash(n.parent))).
-			Style(action, s.Width(18), s.Height(19)).Menu(func(m *ui.Menu) { t.parentOptions(m, n) }).
+			Style(action, s.Width(18), s.Height(19)).Menu(func(m *ui.Menu) {
+				t.app.stylePopupMenu(m)
+				t.parentOptions(m, n)
+			}).
 			Children(func() { icon(diffIcon, 14) })
 	}
 	if len(c.Refs) == 0 && !c.Head {

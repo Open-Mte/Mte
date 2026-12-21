@@ -18,17 +18,16 @@ func explorerMenu(t *testing.T, tt *ui.Tester, target string) []string {
 	if err := tt.RightClick(target); err != nil {
 		t.Fatal(err)
 	}
-	if len(tt.Menu()) == 0 {
+	menu := openMenuLabels(tt)
+	if len(menu) == 0 {
 		t.Fatalf("missing context menu on %q", target)
 	}
-	return tt.Menu()
+	return menu
 }
 
 func chooseExplorerItem(t *testing.T, tt *ui.Tester, label string) {
 	t.Helper()
-	if err := tt.ChooseMenuItem(label); err != nil {
-		t.Fatal(err)
-	}
+	chooseMenuItem(t, tt, label)
 }
 
 func TestExplorerContextMenu(t *testing.T) {
@@ -50,15 +49,20 @@ func TestExplorerContextMenu(t *testing.T) {
 		}
 		if target != "src" {
 			sideKey := ui.KeyShortcut{Mods: ui.Ctrl, Key: ui.KeyEnter}
-			if got := tt.SystemMenu().Items[slices.Index(menu, "在侧边打开")].Accelerator; got != sideKey.Accelerator() {
-				t.Fatalf("open to side shortcut = %q, want %q", got, sideKey.Accelerator())
+			if !menuItemHasShortcut(tt, "在侧边打开", sideKey) {
+				t.Fatalf("open to side shortcut = %q, want %q", menuItemShortcutText(tt, "在侧边打开"), sideKey.String())
 			}
 		}
 		copyKey := ui.KeyShortcut{Mods: ui.Cmd, Key: ui.KeyC}
-		if got := tt.SystemMenu().Items[slices.Index(menu, "复制")].Accelerator; got != copyKey.Accelerator() {
-			t.Fatalf("copy shortcut = %q, want %q", got, copyKey.Accelerator())
+		if !menuItemHasShortcut(tt, "复制", copyKey) {
+			t.Fatalf("copy shortcut = %q, want %q", menuItemShortcutText(tt, "复制"), copyKey.String())
 		}
-		if got := tt.SystemMenu().Items[slices.Index(menu, "复制相对路径")].Accelerator; got != "" {
+		if a.usesPopoverMenus() {
+			wantChord := a.keys.text("explorer.copyRelativePath")
+			if got := menuItemShortcutText(tt, "复制相对路径"); got != wantChord {
+				t.Fatalf("copy relative path chord hint = %q, want %q", got, wantChord)
+			}
+		} else if got := menuItemShortcutText(tt, "复制相对路径"); got != "" {
 			t.Fatalf("copy relative path chord accelerator = %q, want empty", got)
 		}
 		row, ok := tt.AccessByRole(ui.RoleTreeItem, target)
@@ -89,13 +93,11 @@ func TestExplorerContextMenu(t *testing.T) {
 	if !slices.Contains(explorerMenu(t, tt, "src"), "粘贴") {
 		t.Fatal("missing paste after copy")
 	}
-	tt.CloseMenu()
+	closeOpenMenu(tt)
 	tt.SetClipboard("unrelated text")
 	explorerMenu(t, tt, "src")
-	for _, item := range tt.SystemMenu().Items {
-		if item.Label == "粘贴" && item.Enabled {
-			t.Fatal("clipboard text should invalidate the previous file copy")
-		}
+	if found, enabled := menuItemEnabled(tt, "粘贴"); found && enabled {
+		t.Fatal("clipboard text should invalidate the previous file copy")
 	}
 }
 
@@ -409,7 +411,7 @@ func TestExplorerPasteboardReplacement(t *testing.T) {
 	tt.SetClipboardData(data)
 	tt.SetWindowActive(true)
 	explorerMenu(t, tt, "dir")
-	if a.files.clip.Peek().cut || slices.Contains(tt.Menu(), "粘贴") {
+	if a.files.clip.Peek().cut || slices.Contains(openMenuLabels(tt), "粘贴") {
 		t.Fatal("stale cut after clipboard replacement")
 	}
 }
@@ -540,7 +542,7 @@ func TestExplorerNewFileFromEmptyHint(t *testing.T) {
 	if slices.Contains(menu, "新建文件…") || !tt.Focused("新建文件") || a.files.busy {
 		t.Fatalf("unexpected input menu: %q", menu)
 	}
-	tt.CloseMenu()
+	closeOpenMenu(tt)
 	tt.Key(0, ui.KeyEnter)
 	until(t, tt, func() bool { return a.current() != nil })
 	tt.Type("abc")
@@ -581,7 +583,7 @@ func TestExplorerOpenToSideAndFileTerminal(t *testing.T) {
 	a.selectGroup(groups[0])
 	tt.Frame()
 	explorerMenu(t, tt, "a.txt")
-	tt.CloseMenu()
+	closeOpenMenu(tt)
 	tt.Key(ui.Ctrl, ui.KeyEnter)
 	until(t, tt, func() bool {
 		return a.tabs.active.Peek() == groups[1] && a.current().title() == "a.txt"
@@ -602,7 +604,7 @@ func TestExplorerSelectForCompare(t *testing.T) {
 	d.edit.Insert("draft ")
 
 	explorerMenu(t, tt, "left.txt")
-	if slices.Contains(tt.Menu(), loc.FilesCompareWithSelected()) {
+	if slices.Contains(openMenuLabels(tt), loc.FilesCompareWithSelected()) {
 		t.Fatal("compare with selected should be hidden before selection")
 	}
 	chooseExplorerItem(t, tt, loc.FilesSelectForCompare())
@@ -611,7 +613,7 @@ func TestExplorerSelectForCompare(t *testing.T) {
 	if slices.Contains(explorerMenu(t, tt, "left.txt"), loc.FilesCompareWithSelected()) {
 		t.Fatal("file offered to compare with itself")
 	}
-	tt.CloseMenu()
+	closeOpenMenu(tt)
 
 	menu := explorerMenu(t, tt, "right.txt")
 	if !slices.Contains(menu, loc.FilesCompareWithSelected()) {
@@ -665,7 +667,7 @@ func TestExplorerOpenGitChangesAndTimeline(t *testing.T) {
 	if slices.Contains(cleanMenu, loc.GitOpenChanges()) || slices.Contains(cleanMenu, loc.CmdOpenStaged()) {
 		t.Fatalf("clean file should not offer git diff actions: %q", cleanMenu)
 	}
-	tt.CloseMenu()
+	closeOpenMenu(tt)
 
 	bothMenu := explorerMenu(t, tt, "both.txt")
 	if !slices.Contains(bothMenu, loc.GitOpenChanges()) || !slices.Contains(bothMenu, loc.CmdOpenStaged()) {
@@ -751,7 +753,7 @@ func TestExplorerMultiSelectCompare(t *testing.T) {
 	if slices.Contains(menu, loc.FilesCompareSelected()) || !slices.Contains(menu, loc.Delete()) {
 		t.Fatalf("unexpected 3-file menu: %q", menu)
 	}
-	tt.CloseMenu()
+	closeOpenMenu(tt)
 
 	// Escape collapses multi-selection to the single lead item.
 	tt.Key(0, ui.KeyEscape)
@@ -766,7 +768,7 @@ func TestExplorerMultiSelectCompare(t *testing.T) {
 	if !slices.Contains(menu, loc.FilesSelectForCompare()) || slices.Contains(menu, loc.FilesCompareSelected()) {
 		t.Fatalf("right-click on unselected row did not switch to single-item menu: %q", menu)
 	}
-	tt.CloseMenu()
+	closeOpenMenu(tt)
 }
 
 func TestExplorerMultiSelectActions(t *testing.T) {

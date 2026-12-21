@@ -48,6 +48,7 @@ func (a *app) outlineSection(folded *ui.Signal[bool]) {
 				ui.ButtonBase().Style(tool, s.Width(23), s.Height(23)).KeepFocus().
 					Label(loc.OutlineMoreActions()).Tooltip(loc.OutlineMoreActions()).
 					Menu(func(m *ui.Menu) {
+						a.stylePopupMenu(m)
 						follow := a.pref(outlineFollowCursor) == "true"
 						filter := a.pref(outlineFilterOnType) == "true"
 						order := a.pref(outlineSortOrder)

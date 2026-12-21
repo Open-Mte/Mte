@@ -117,6 +117,7 @@ func (a *app) repositoryRow(repo gitview.Repository, row ui.TreeRow, workspace s
 	}
 	tip := kind + " · " + ref + "\n" + repo.Path
 	menu := func(m *ui.Menu) {
+		a.stylePopupMenu(m)
 		if repo.Path == a.gitRoot() && a.git.Peek() != nil {
 			a.gitMenu(m)
 			m.Separator()

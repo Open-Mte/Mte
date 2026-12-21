@@ -17,6 +17,11 @@ import (
 
 func (a *app) view() {
 	c := ui.Current()
+	if a.usesPopoverMenus() {
+		c.SetMenuPresentation(ui.PopoverMenus)
+	} else {
+		c.SetMenuPresentation(ui.SystemMenus)
+	}
 	a.output.bind(c)
 	a.lsp.bind(c)
 	language := c.Locale()
@@ -530,6 +535,7 @@ func (a *app) recentList() {
 			}
 			ui.ButtonBase().Label(loc.ReopenPath(path)).Tooltip(path).OnClick(func() { a.openPath(path) }).
 				ContextMenu(func(m *ui.Menu) {
+					a.stylePopupMenu(m)
 					m.Item(loc.Open()).OnClick(func() { a.openPath(path) })
 					if a.manager != nil {
 						m.Item(loc.OpenInNewWindow()).OnClick(func() { a.openInNewWindow(path) })

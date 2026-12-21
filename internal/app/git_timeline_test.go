@@ -54,16 +54,12 @@ func TestTimelineExpandAndCompare(t *testing.T) {
 	if err := tt.RightClick("add view"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem("复制提交 ID"); err != nil {
-		t.Fatal(err)
-	}
+	chooseMenuItem(t, tt, "复制提交 ID")
 	if got := tt.Clipboard(); got != git("rev-parse", "HEAD^") {
 		t.Fatalf("wrong commit ID %q", got)
 	}
 	click(t, tt, "更多时间线操作")
-	if err := tt.ChooseMenuItem("折叠所有提交"); err != nil {
-		t.Fatal(err)
-	}
+	chooseMenuItem(t, tt, "折叠所有提交")
 	if tt.HasExactText("view.ts") || tt.HasExactText("run.go") {
 		t.Fatal("commit trees did not collapse")
 	}
@@ -92,9 +88,7 @@ func TestTimelineMergeParents(t *testing.T) {
 		t.Fatal("unexpected file compared to first parent")
 	}
 	click(t, tt, "选择父提交")
-	if err := tt.ChooseMenuItem("父提交 2 · " + shortCommitHash(second)); err != nil {
-		t.Fatal(err)
-	}
+	chooseMenuItem(t, tt, "父提交 2 · "+shortCommitHash(second))
 	until(t, tt, func() bool { return tt.HasExactText("main.txt") })
 	if tt.HasExactText("other.txt") {
 		t.Fatal("first parent's files still visible")
@@ -114,9 +108,7 @@ func TestTimelineScopeAndRefresh(t *testing.T) {
 	a, tt := sourceApp(t, root)
 	until(t, tt, func() bool { return tt.HasExactText("only on side") })
 	click(t, tt, "筛选分支")
-	if err := tt.ChooseMenuItem("当前分支"); err != nil {
-		t.Fatal(err)
-	}
+	chooseMenuItem(t, tt, "当前分支")
 	until(t, tt, func() bool { return tt.HasExactText("base") && !tt.HasExactText("only on side") })
 	click(t, tt, "定位当前提交")
 	tt.Key(0, ui.KeyEnter)
@@ -205,10 +197,10 @@ func TestTimelineScrollClipsRowsBelowHeader(t *testing.T) {
 			t.Fatalf("scroll painted a commit over the timeline toolbar (dark=%v)", dark)
 		}
 		click(t, tt, "筛选分支")
-		if len(tt.Menu()) == 0 {
+		if len(openMenuLabels(tt)) == 0 {
 			t.Fatal("timeline rows intercepted the filter button")
 		}
-		tt.CloseMenu()
+		closeOpenMenu(tt)
 	}
 	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
 		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())

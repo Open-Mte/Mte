@@ -31,9 +31,7 @@ func TestGitActionsInLinkedWorktree(t *testing.T) {
 	if err := tt.RightClick("readme.md"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem("打开文件"); err != nil {
-		t.Fatal(err)
-	}
+	chooseMenuItem(t, tt, "打开文件")
 	gitIdle(t, a, tt)
 	doc := a.current()
 	if doc == nil || doc.edit == nil || doc.path != filepath.Join(a.gitRoot(), "readme.md") || doc.edit.Buffer.String() != "linked copy\n" {

@@ -170,7 +170,10 @@ func (a *app) changeTree() {
 				items := func() []gitview.Change { return rows.Peek().groups[group] }
 				ui.Text(func() string { return changeGroupLabel(group) }).Style(single, flex, s.FontWeight(s.Semibold), s.FontSize(12))
 				if group != conflicts {
-					row.ContextMenu(func(m *ui.Menu) { a.changeGroupMenu(m, group, items()) })
+					row.ContextMenu(func(m *ui.Menu) {
+						a.stylePopupMenu(m)
+						a.changeGroupMenu(m, group, items())
+					})
 					if group == indexChanges {
 						a.changeButton(unstageIcon, loc.GitUnstageAll(), func() { a.unstage(items()) })
 					} else {
@@ -206,7 +209,10 @@ func (a *app) changeTree() {
 }
 
 func (a *app) changeFileRow(row ui.Element, ch gitview.Change, hovered *ui.Signal[bool]) {
-	row.ContextMenu(func(m *ui.Menu) { a.changeMenu(m, ch) })
+	row.ContextMenu(func(m *ui.Menu) {
+		a.stylePopupMenu(m)
+		a.changeMenu(m, ch)
+	})
 	tip := filepath.FromSlash(ch.Path)
 	if ch.OldPath != "" {
 		tip = filepath.FromSlash(ch.OldPath) + " → " + tip

@@ -135,9 +135,7 @@ func TestSearchPreviewInEditor(t *testing.T) {
 	choose := func(name string) {
 		t.Helper()
 		click(t, tt, loc.SearchPreviewMore())
-		if err := tt.ChooseMenuItem(loc.SearchPreviewLayout(), name); err != nil {
-			t.Fatal(err)
-		}
+		chooseMenuItem(t, tt, loc.SearchPreviewLayout(), name)
 	}
 	choose(loc.GitSplit())
 	if diff.Layout != editor.DiffSplit || !diff.Wrap {
@@ -251,9 +249,7 @@ func TestSearchPreviewKeepMatchOnLayoutChange(t *testing.T) {
 		t.Fatal("inline preview did not show the match", d.ScrollY(), d.LineTop(editor.DiffOld, 20), d.ViewportHeight())
 	}
 	click(t, tt, loc.SearchPreviewMore())
-	if err := tt.ChooseMenuItem(loc.SearchPreviewLayout(), loc.GitSplit()); err != nil {
-		t.Fatal(err)
-	}
+	chooseMenuItem(t, tt, loc.SearchPreviewLayout(), loc.GitSplit())
 	tt.Frame()
 	if !visible() {
 		t.Fatal("switching to split scrolled the match offscreen", d.ScrollY(), d.LineTop(editor.DiffOld, 20), d.ViewportHeight())

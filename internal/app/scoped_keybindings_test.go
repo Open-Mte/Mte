@@ -27,10 +27,10 @@ func TestExplorerRemappedShortcut(t *testing.T) {
 	remapScopedKey(t, a, tt, "explorer.copyPath", key)
 	menu := explorerMenu(t, tt, "note.txt")
 	pos := slices.Index(menu, loc.CopyPath())
-	if pos < 0 || tt.SystemMenu().Items[pos].Accelerator != key.first.Accelerator() {
+	if pos < 0 || !menuItemHasShortcut(tt, loc.CopyPath(), key.first) {
 		t.Fatal("explorer context menu kept the old shortcut")
 	}
-	tt.CloseMenu()
+	closeOpenMenu(tt)
 	tt.SetClipboard("before")
 	tt.Key(ui.Alt|ui.Shift, ui.KeyC)
 	if tt.Clipboard() != "before" {
@@ -45,10 +45,14 @@ func TestExplorerRemappedShortcut(t *testing.T) {
 	remapScopedKey(t, a, tt, "explorer.copyPath", chord)
 	menu = explorerMenu(t, tt, "note.txt")
 	pos = slices.Index(menu, loc.CopyPath())
-	if pos < 0 || tt.SystemMenu().Items[pos].Accelerator != "" {
+	if a.usesPopoverMenus() {
+		if pos < 0 || menuItemShortcutText(tt, loc.CopyPath()) != chord.String() {
+			t.Fatalf("drawn explorer context menu missing chord hint: got %q, want %q", menuItemShortcutText(tt, loc.CopyPath()), chord.String())
+		}
+	} else if pos < 0 || menuItemShortcutText(tt, loc.CopyPath()) != "" {
 		t.Fatalf("chord shortcut polluted explorer context menu: %q", menu)
 	}
-	tt.CloseMenu()
+	closeOpenMenu(tt)
 	remapScopedKey(t, a, tt, "explorer.copyPath", hotkey{})
 	tt.SetClipboard("after")
 	tt.Key(ui.Cmd, ui.KeyF6)

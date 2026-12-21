@@ -82,8 +82,8 @@ func scopedKeySpecs() []keySpec {
 }
 
 // Native menus support only a single stroke. Omit chords and keys without
-// a native accelerator from the item label, leaving them to the focused
-// view and matching the application menu bar.
+// a native accelerator from native menus, while showing them as trailing
+// hints in Windows/Linux drawn menus.
 func (a *app) scopedMenuItem(m *ui.Menu, label, id string) *ui.MenuItem {
 	keys := a.keys.peek(id)
 	if len(keys) == 0 {
@@ -91,7 +91,13 @@ func (a *app) scopedMenuItem(m *ui.Menu, label, id string) *ui.MenuItem {
 	}
 	k := keys[0]
 	if !k.second.IsZero() || k.first.Accelerator() == "" {
-		return m.Item(label)
+		it := m.Item(label)
+		if a.usesPopoverMenus() {
+			if hint := k.String(); hint != "" {
+				it.Trailing(hint)
+			}
+		}
+		return it
 	}
 	return m.Item(label).Shortcut(k.first.Mods, k.first.Key)
 }

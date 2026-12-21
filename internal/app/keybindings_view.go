@@ -240,6 +240,7 @@ func (a *app) keybindingList(panel ui.Element) {
 	compact := func() bool { return width.Get().Width < 800 }
 	list = ui.List(results, keyIdentity, func(r keyRow, row ui.ListRow) {
 		row.Element().Group().Style(s.When(row.Selected, s.Hover())).ContextMenu(func(m *ui.Menu) {
+			a.stylePopupMenu(m)
 			m.Item(loc.KeyEdit()).OnClick(func() { edit(r) })
 			if r.binding != (hotkey{}) {
 				m.Item(loc.KeyAdd()).OnClick(func() { added := r; added.index = -1; edit(added) })

@@ -15,9 +15,7 @@ import (
 func chooseOutlineAction(t *testing.T, tt *ui.Tester, label string) {
 	t.Helper()
 	click(t, tt, loc.OutlineMoreActions())
-	if err := tt.ChooseMenuItem(label); err != nil {
-		t.Fatal(err)
-	}
+	chooseMenuItem(t, tt, label)
 }
 
 func outlineItemOrder(tt *ui.Tester, names ...string) []string {

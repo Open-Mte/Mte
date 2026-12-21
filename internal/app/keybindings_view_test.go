@@ -106,8 +106,8 @@ func TestKeybindingPanelRecordSearchAndMenu(t *testing.T) {
 		if err := tt.RightClick(loc.WordWrap()); err != nil {
 			t.Fatal(err, tt.Texts())
 		}
-		if err := tt.ChooseMenuItem(label); err != nil {
-			t.Fatal(err, tt.Menu())
+		if err := tryChooseMenuItem(tt, label); err != nil {
+			t.Fatal(err, openMenuLabels(tt))
 		}
 	}
 	menu(loc.KeyRemove())

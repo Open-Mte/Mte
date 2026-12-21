@@ -102,9 +102,7 @@ func TestSidebarSearchFiltersAndModes(t *testing.T) {
 		t.Fatal(tt.Texts())
 	}
 	click(t, tt, "更多搜索操作")
-	if err := tt.ChooseMenuItem("按文件名或路径搜索"); err != nil {
-		t.Fatal(err, tt.Texts())
-	}
+	chooseMenuItem(t, tt, "按文件名或路径搜索")
 	tt.Type("src/a")
 	waitSearch(t, tt, "1 条结果")
 	if !tt.HasExactText("a.go") || a.mode.Peek() != 0 {

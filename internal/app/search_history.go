@@ -187,6 +187,7 @@ func (v *searchView) historyButton() {
 			}
 		})
 		ui.ButtonBase().Style(action, searchToolStyle).Label(loc.SearchHistory()).Tooltip(loc.SearchHistory()).Menu(func(m *ui.Menu) {
+			v.a.stylePopupMenu(m)
 			v.rememberSearch()
 			if len(h.terms) == 0 {
 				m.Item(loc.SearchHistoryEmpty()).Disabled(true)

@@ -79,6 +79,7 @@ func (a *app) outputChannelPicker() {
 			s.BorderWidth(1), s.BorderColor(themed("#cecece", "#3c3c3c")),
 			s.Hover(s.BorderColor(themed("#a8a8a8", "#555555")))).
 		Menu(func(menu *ui.Menu) {
+			a.stylePopupMenu(menu)
 			channels := m.channelsSnapshot()
 			active := m.activeChannelSnapshot(m.selected.Get()).meta.id
 			separated := false

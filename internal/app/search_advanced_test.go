@@ -49,7 +49,7 @@ func TestSearchHistoryNavigationAndClear(t *testing.T) {
 		}
 	}
 	click(t, tt, loc.SearchHistory())
-	if menu := tt.Menu(); !slices.Equal(menu, []string{"alpha", "beta", "-", loc.SearchHistoryClear()}) {
+	if menu := openMenuLabels(tt); !slices.Equal(menu, []string{"alpha", "beta", "-", loc.SearchHistoryClear()}) {
 		t.Fatal("history menu", menu)
 	}
 	chooseExplorerItem(t, tt, "beta")

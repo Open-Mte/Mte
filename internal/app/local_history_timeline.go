@@ -25,7 +25,10 @@ func (a *app) fileTimelineSection(folded *ui.Signal[bool]) {
 		gitSectionTitle(folded, loc.GitTimeline(), loc.GitTimeline)
 		ui.Show(func() bool { return !folded.Get() }, func() {
 			button := func(iconSVG *ui.SVG, title string, menu func(*ui.Menu)) {
-				ui.ButtonBase().Style(tool, s.Width(23), s.Height(23)).Label(title).Tooltip(title).Menu(menu).Children(func() { icon(iconSVG, 15) })
+				ui.ButtonBase().Style(tool, s.Width(23), s.Height(23)).Label(title).Tooltip(title).Menu(func(m *ui.Menu) {
+					a.stylePopupMenu(m)
+					menu(m)
+				}).Children(func() { icon(iconSVG, 15) })
 			}
 			button(filterIcon, loc.HistoryFilter(), func(m *ui.Menu) {
 				m.Item(loc.HistoryGitSource()).Checked(git.Peek()).OnClick(func() { git.Set(!git.Peek()) })
@@ -199,6 +202,7 @@ func (a *app) fileTimelineList(path string, local, git *ui.Signal[bool]) {
 					}
 					when := e.when.Local().Format("2006-01-02 15:04:05")
 					el.Tooltip(e.label() + "\n" + source + " · " + when).ContextMenu(func(m *ui.Menu) {
+						a.stylePopupMenu(m)
 						if e.commit == nil {
 							m.Item(loc.HistoryCompareFile()).OnClick(func() { open(e) })
 							m.Separator()

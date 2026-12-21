@@ -50,14 +50,12 @@ func TestGitDiffViewLayoutAndRange(t *testing.T) {
 		t.Fatalf("switching layout lost the selection: %+v", r)
 	}
 	click(t, tt, loc.SearchPreviewMore())
-	menu := tt.Menu()
+	menu := openMenuLabels(tt)
 	i := slices.Index(menu, loc.GitUnstageLines())
 	if i < 0 || !slices.Contains(menu, loc.GitUnstageChanges()) || slices.Contains(menu, loc.GitStageChanges()) {
 		t.Fatal("unexpected staged actions", menu)
 	}
-	if err := tt.ChooseMenuItem(menu[i]); err != nil {
-		t.Fatal(err)
-	}
+	chooseMenuItem(t, tt, menu[i])
 	until(t, tt, func() bool { return a.current() != nil && a.current() != d && a.current().diff != nil })
 	if got := git("show", ":patch.txt"); got != "ONE\ntwo\nthree\nFOUR" {
 		t.Fatal("layout switch changed the affected range", got)

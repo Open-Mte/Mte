@@ -135,6 +135,7 @@ func (v *searchView) header() {
 			}).Style(searchToolStyle).Disabled(func() bool { return len(v.results.Get().groups) == 0 })
 		})
 		ui.ButtonBase().Style(action, searchToolStyle).Label(loc.SearchMore()).Tooltip(loc.SearchMore()).Menu(func(m *ui.Menu) {
+			a.stylePopupMenu(m)
 			m.Item(loc.FindInFiles()).Checked(a.mode.Peek() == 1).OnClick(func() { a.find(1) })
 			m.Item(loc.SearchPathsMode()).Checked(a.mode.Peek() == 0).OnClick(func() { a.find(0) })
 			m.Separator()

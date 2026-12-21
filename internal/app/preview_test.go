@@ -28,7 +28,7 @@ func TestExplorerMarkdownPreview(t *testing.T) {
 		if slices.Contains(explorerMenu(t, tt, name), "预览") {
 			t.Fatal("preview offered for", name)
 		}
-		tt.CloseMenu()
+		closeOpenMenu(tt)
 	}
 	if !slices.Contains(explorerMenu(t, tt, "guide.MD"), "预览") || a.current() != nil || a.loading.Peek() {
 		t.Fatal("expected the preview menu without opening the file")

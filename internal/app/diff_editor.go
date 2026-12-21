@@ -162,6 +162,7 @@ func (a *app) diffActions(current func() *editor.DiffState, compact func() bool,
 		extra()
 	}
 	ui.ButtonBase().Style(tool).Label(loc.SearchPreviewMore()).Tooltip(loc.SearchPreviewMore()).Menu(func(m *ui.Menu) {
+		a.stylePopupMenu(m)
 		m.Submenu(loc.SearchPreviewLayout(), func(m *ui.Menu) {
 			mode := f.layout.Peek()
 			auto := loc.GitSplit()

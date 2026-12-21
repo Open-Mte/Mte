@@ -180,9 +180,7 @@ func TestHistoryTimelineMixedSourcesAndCompare(t *testing.T) {
 		t.Fatalf("timestamp must share the row with the save label: %v, %v", stamp, local.Bounds)
 	}
 	click(t, tt, loc.HistoryFilter())
-	if err := tt.ChooseMenuItem(loc.HistoryGitSource()); err != nil {
-		t.Fatal(err)
-	}
+	chooseMenuItem(t, tt, loc.HistoryGitSource())
 	until(t, tt, func() bool { return !tt.HasExactText("first tracked commit") && tt.HasExactText(loc.HistoryBefore()) })
 	click(t, tt, loc.HistoryBefore())
 	p := waitHistoryComparison(t, tt, a, nil)
@@ -209,9 +207,7 @@ func TestHistoryTimelineMixedSourcesAndCompare(t *testing.T) {
 		t.Fatal("cancel must return to preview")
 	}
 	click(t, tt, loc.HistoryFilter())
-	if err := tt.ChooseMenuItem(loc.HistoryGitSource()); err != nil {
-		t.Fatal(err)
-	}
+	chooseMenuItem(t, tt, loc.HistoryGitSource())
 	until(t, tt, func() bool { return tt.HasExactText("first tracked commit") })
 	click(t, tt, "first tracked commit")
 	until(t, tt, func() bool { return a.current() != nil && a.current().commit != nil })

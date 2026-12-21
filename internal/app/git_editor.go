@@ -185,7 +185,6 @@ func (g *gitEditor) watchBase(prev *gitEditor) {
 		if g.base.Peek() == nil {
 			return
 		}
-		menu.Separator()
 		g.lineCommands(func(title, _, id string, run func()) {
 			if id == "" {
 				menu.Item(title).OnClick(run)

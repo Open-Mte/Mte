@@ -157,6 +157,7 @@ func (a *app) gitChanges() {
 }
 
 func (a *app) gitMenu(m *ui.Menu) {
+	a.stylePopupMenu(m)
 	g := a.git.Peek()
 	if g == nil {
 		return

@@ -134,6 +134,7 @@ func fileEntries(entries []workspace.Entry) []workspace.Entry {
 
 func (t *treeActions) menu(e workspace.Entry) func(*ui.Menu) {
 	return func(m *ui.Menu) {
+		t.app.stylePopupMenu(m)
 		targets := t.menuTargets(e)
 		if len(targets) > 1 {
 			files := fileEntries(targets)

@@ -26,9 +26,7 @@ func checkGitDiffTab(t *testing.T, tt *ui.Tester, d *document, comparison string
 func chooseGitDiffLayout(t *testing.T, tt *ui.Tester, layout string) {
 	t.Helper()
 	click(t, tt, loc.SearchPreviewMore())
-	if err := tt.ChooseMenuItem(loc.SearchPreviewLayout(), layout); err != nil {
-		t.Fatal(err)
-	}
+	chooseMenuItem(t, tt, loc.SearchPreviewLayout(), layout)
 }
 
 func TestCommitDiffIsIndependentOfLiveChanges(t *testing.T) {

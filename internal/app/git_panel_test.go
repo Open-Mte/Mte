@@ -234,9 +234,7 @@ func TestGitPanelDiscard(t *testing.T) {
 	if err := tt.RightClick("new.txt"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem("放弃更改…"); err != nil {
-		t.Fatal(err)
-	}
+	chooseMenuItem(t, tt, "放弃更改…")
 	if !tt.HasExactText("是否确实要删除以下未跟踪的文件： 'new.txt'？") || !tt.Focused(loc.FilesMoveToTrash(trashName())) {
 		t.Fatalf("missing untracked file prompt: %q", tt.Texts())
 	}
@@ -268,9 +266,7 @@ func TestGitPanelBranchPicker(t *testing.T) {
 	root, git := gitWorkspace(t)
 	a, tt := sourceApp(t, root)
 	click(t, tt, "更多 Git 操作")
-	if err := tt.ChooseMenuItem("创建分支…"); err != nil {
-		t.Fatal(err)
-	}
+	chooseMenuItem(t, tt, "创建分支…")
 	tt.Type("work/test")
 	tt.Key(0, ui.KeyEnter)
 	gitIdle(t, a, tt)
@@ -286,9 +282,7 @@ func TestGitPanelBranchPicker(t *testing.T) {
 		t.Fatalf("branch switch: %q", tt.Texts())
 	}
 	click(t, tt, "更多 Git 操作")
-	if err := tt.ChooseMenuItem("发布分支…"); err != nil {
-		t.Fatal(err)
-	}
+	chooseMenuItem(t, tt, "发布分支…")
 	click(t, tt, "取消")
 	if a.scm.dialogOpen() || a.scm.running.Peek() != "" {
 		t.Fatal("publish cancellation")

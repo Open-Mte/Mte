@@ -59,6 +59,7 @@ func (a *app) togglePin(d *document) {
 
 func (a *app) tabMenu(d *document) func(*ui.Menu) {
 	return func(m *ui.Menu) {
+		a.stylePopupMenu(m)
 		a.scopedMenuItem(m, loc.Close(), "workbench.close").OnClick(func() { a.closeTab(d) })
 		a.scopedMenuItem(m, loc.CloseOthers(), "workbench.closeOthers").Disabled(!a.canCloseOthers(d)).OnClick(func() { a.closeOthers(d) })
 		a.scopedMenuItem(m, loc.CloseRight(), "workbench.closeRight").Disabled(!a.canCloseRight(d)).OnClick(func() { a.closeRight(d) })

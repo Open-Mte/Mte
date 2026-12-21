@@ -37,6 +37,7 @@ type app struct {
 	diffUI             diffControls
 	historyUI          historyState
 	manager            *windowManager
+	goos               string
 	win                *mygo.Window
 	setLocale          func(string)
 	root               *ui.Signal[string]

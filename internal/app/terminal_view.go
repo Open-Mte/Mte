@@ -160,11 +160,12 @@ func (a *app) terminalToolbar(showList func() bool) {
 			a.outputToolbar()
 		})
 		ui.Show(func() bool { return p.tab.Get() == bottomTabTerminal && p.active.Get() != nil }, func() {
-			ui.Show(func() bool { return !showList() }, p.sessionPicker)
+			ui.Show(func() bool { return !showList() }, a.terminalSessionPicker)
 			iconButton(stageIcon, loc.NewTerminal(), a.newTerminal).Tooltip(a.keys.hint(loc.NewTerminal(), "workbench.newTerminal"))
 			iconButton(splitRightIcon, loc.SplitTerminal(), a.splitTerminal).Tooltip(a.keys.hint(loc.SplitTerminal(), terminalSplitKeyID()))
 			iconButton(killTerminalIcon, loc.KillTerminal(), func() { a.removeTerminal(p.active.Peek()) })
 			ui.ButtonBase().Label(loc.TerminalMore()).Tooltip(loc.TerminalMore()).Style(tool).Menu(func(m *ui.Menu) {
+				a.stylePopupMenu(m)
 				if active := p.active.Get(); active != nil {
 					a.scopedMenuItem(m, loc.FindInTerminal(), "terminal.find").OnClick(active.Find)
 					m.Item(loc.ClearTerminal()).OnClick(active.Clear)
@@ -184,7 +185,8 @@ func (pane *terminalPane) label() string {
 	return strconv.Itoa(pane.id) + " · " + pane.Title()
 }
 
-func (p *terminalPanel) sessionPicker() {
+func (a *app) terminalSessionPicker() {
+	p := &a.terminals
 	title := func() string {
 		if active := p.active.Get(); active != nil {
 			return active.label()
@@ -193,6 +195,7 @@ func (p *terminalPanel) sessionPicker() {
 	}
 	ui.ButtonBase().Label(title).Tooltip(title).Style(action, s.Height(25), s.PaddingX(6), s.Gap(5),
 		s.NoShrink(false), s.MinWidth(0), s.MaxWidth(190)).Menu(func(m *ui.Menu) {
+		a.stylePopupMenu(m)
 		for i, g := range p.groups.Get() {
 			if i > 0 {
 				m.Separator()

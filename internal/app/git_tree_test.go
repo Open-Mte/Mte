@@ -34,9 +34,7 @@ func TestGitChangesViewSwitchAndStage(t *testing.T) {
 	if err := tt.RightClick("form.ts"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem("暂存更改"); err != nil {
-		t.Fatal(err)
-	}
+	chooseMenuItem(t, tt, "暂存更改")
 	gitIdle(t, a, tt)
 	if got := git("diff", "--cached", "--name-only"); got != path || !tt.HasExactText("src / ui") {
 		t.Fatalf("staged %q, expected only %q in tree view: %q", got, path, tt.Texts())
