@@ -33,7 +33,7 @@ func TestEditorKeyCatalog(t *testing.T) {
 	for _, b := range editor.DefaultBindings() {
 		h := editorHotkey(b)
 		want := editorKeyID(b.Command)
-		if h == keyOf(ui.Cmd|ui.Shift, ui.KeyG) || h == keyOf(ui.Cmd|ui.Shift, ui.KeyH) {
+		if reservedEditorKey(h) {
 			want = ""
 		}
 		if bindings[h] != want {

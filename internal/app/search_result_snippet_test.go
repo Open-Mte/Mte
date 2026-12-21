@@ -1,6 +1,7 @@
 package app
 
 import (
+	"math"
 	"strings"
 	"testing"
 
@@ -17,6 +18,8 @@ func TestSearchResultSnippetWidths(t *testing.T) {
 	// At a 190px sidebar width, a two-digit line and the action leave
 	// about 100px for text. A long prefix must yield to both words.
 	const prefix = "…very_long_变量名[0].Price < "
+	shortPair := []ui.Span{{Text: "items", Style: resultRemoved}, {Text: "products", Style: resultAdded}}
+	narrow := max(float32(100), float32(math.Ceil(float64(c.ShapeRichText(shortPair, resultFont, 0).Width)))+2)
 	for _, tc := range []struct {
 		old, next       string
 		cutOld, cutNext bool
@@ -27,7 +30,7 @@ func TestSearchResultSnippetWidths(t *testing.T) {
 		{"原始变量名称和其他内容", "替换后的新变量名称", true, true},
 	} {
 		m := workspace.ContentMatch{Text: prefix + tc.old + " [i].Price", Start: len(prefix), End: len(prefix) + len(tc.old)}
-		for _, width := range []float32{100, 162} {
+		for _, width := range []float32{narrow, 162} {
 			spans := resultSpans(c, m, resultChange{tc.next, true}, width)
 			first := 0
 			if strings.HasPrefix(spans[0].Text, "…") {

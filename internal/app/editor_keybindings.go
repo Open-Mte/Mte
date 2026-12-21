@@ -1,6 +1,8 @@
 package app
 
 import (
+	"runtime"
+
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
@@ -18,12 +20,18 @@ func editorHotkey(b editor.Binding) hotkey {
 	}
 }
 
+func reservedEditorKey(h hotkey) bool {
+	// The workbench reserves these for Source Control and Replace in Files,
+	// and Alt+Left/Right on Windows for Go Back and Go Forward.
+	return h == keyOf(ui.Cmd|ui.Shift, ui.KeyG) || h == keyOf(ui.Cmd|ui.Shift, ui.KeyH) ||
+		runtime.GOOS == "windows" && (h == keyOf(ui.Alt, ui.KeyLeft) || h == keyOf(ui.Alt, ui.KeyRight))
+}
+
 func editorKeySpecs() []keySpec {
 	defaults := make(map[editor.Command][]hotkey)
 	for _, b := range nativeEditorKeys {
 		h := editorHotkey(b)
-		// The workbench reserves these for Source Control and Replace in Files.
-		if h == keyOf(ui.Cmd|ui.Shift, ui.KeyG) || h == keyOf(ui.Cmd|ui.Shift, ui.KeyH) {
+		if reservedEditorKey(h) {
 			continue
 		}
 		defaults[b.Command] = append(defaults[b.Command], h)

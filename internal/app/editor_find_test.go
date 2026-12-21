@@ -31,11 +31,8 @@ func TestEditorFindNavigationAndOptions(t *testing.T) {
 	if !tt.HasExactText("1/1") {
 		t.Fatal(tt.Texts())
 	}
-	option := ui.Alt
-	if ui.Cmd == ui.Super {
-		option |= ui.Cmd
-	}
-	tt.Key(option, ui.KeyL)
+	option := searchOptionModifier()
+	tt.Key(ui.Cmd|ui.Alt, ui.KeyL)
 	tt.Key(option, ui.KeyC)
 	tt.Key(option, ui.KeyW)
 	tt.Key(option, ui.KeyR)

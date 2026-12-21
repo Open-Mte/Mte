@@ -80,6 +80,9 @@ func TestSearchReplaceStaleBatch(t *testing.T) {
 	write(t, root, "a.txt", "cat")
 	write(t, root, "b.txt", "cat old")
 	a, tt, c := preferenceApp(t, root, settings.Store{})
+	// Pause the background disk poller so slow file I/O does not advance
+	// the virtual clock past its poll interval and auto-reload a.txt.
+	tt.SetWindowActive(false)
 	d := openPreferenceFile(t, a, tt, "a.txt")
 	hits, _, err := workspace.SearchWithOptions(t.Context(), root, "cat", workspace.SearchOptions{}, resultLimit, nil)
 	if err != nil || len(hits) != 2 {
