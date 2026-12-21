@@ -17,6 +17,7 @@ func scriptScanner() codeScanner {
 	type body struct {
 		name, kind string
 		depth      int
+		members    bool
 	}
 	var scopes []body
 	var pending body
@@ -35,12 +36,15 @@ func scriptScanner() codeScanner {
 				if len(scopes) != 0 {
 					parent = scopes[len(scopes)-1]
 				}
-				members := parent.kind == "class" || parent.kind == "interface" || parent.kind == "type"
-				name, kind, offset := scriptSymbol(part, members && parent.depth == depth)
+				name, kind, offset := scriptSymbol(part, parent.members && parent.depth == depth)
 				pending = body{}
 				if name != "" {
 					add(Symbol{Name: name, Kind: kind, Container: parent.name, Line: line, Column: base + offset})
-					pending = body{name, kind, depth + 1}
+					trimmed := strings.TrimSpace(part)
+					members := kind == "class" || kind == "interface" || kind == "type" ||
+						((kind == "constant" || kind == "variable") && strings.HasSuffix(trimmed, "=") && !strings.HasSuffix(trimmed, "==")) ||
+						(kind == "property" && strings.HasSuffix(trimmed, ":"))
+					pending = body{name, kind, depth + 1, members}
 				}
 			}
 			if end == len(code) {

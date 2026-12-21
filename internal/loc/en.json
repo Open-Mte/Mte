@@ -859,5 +859,19 @@
   "gitDeleteUntrackedMany": "Are you sure you want to DELETE the {count, number} untracked files?",
   "gitPushQuestion": "Do you want to push commits from \"{branch}\" to \"{upstream}\"?",
   "gitPublishQuestion": "The branch \"{branch}\" has no remote branch. Would you like to publish this branch?",
-  "historyRestoreVersion": "The version from {time} will replace the current contents of this file."
+  "historyRestoreVersion": "The version from {time} will replace the current contents of this file.",
+  "outlineCollapseAll": "Collapse All",
+  "outlineMoreActions": "More Actions…",
+  "outlineFollowCursor": "Follow Cursor",
+  "outlineFollowCursorDescription": "Automatically follow the active cursor symbol in Outline.",
+  "outlineFilterOnType": "Filter on Type",
+  "outlineFilterOnTypeDescription": "Filter outline items while typing instead of highlighting matches.",
+  "outlineSortOrder": "Outline Sort Order",
+  "outlineSortOrderDescription": "Controls how symbols are sorted in File Outline.",
+  "outlineSortByPosition": "Sort By: Position",
+  "outlineSortByName": "Sort By: Name",
+  "outlineSortByCategory": "Sort By: Category",
+  "outlineOrderPosition": "Position",
+  "outlineOrderName": "Name",
+  "outlineOrderCategory": "Category"
 }

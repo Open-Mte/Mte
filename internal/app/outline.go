@@ -114,7 +114,11 @@ func scanOutline(ctx context.Context, lang *editor.Language, snap editor.Snapsho
 			index.parent[row] = owner
 		}
 		switch row.Kind {
-		case "field", "variable", "constant", "property", "heading":
+		case "field", "heading":
+		case "variable", "constant", "property":
+			if prev, ok := owners[row.Name]; !ok || prev.Kind == "variable" || prev.Kind == "constant" || prev.Kind == "property" {
+				owners[row.Name] = row
+			}
 		default:
 			owners[row.Name] = row
 		}
@@ -142,6 +146,10 @@ func (o *fileOutline) at(pos editor.Pos) symbols.Symbol {
 }
 
 func (a *app) jumpToSymbol(d *document, sym symbols.Symbol) {
+	a.revealSymbol(d, sym, true)
+}
+
+func (a *app) revealSymbol(d *document, sym symbols.Symbol, focus bool) {
 	if sym.Name == "" || a.current() != d || d.showingPreview() || d.outline.data == nil ||
 		d.outline.published != (outlineRequest{d.buffer.Version(), d.language.Peek()}) {
 		return
@@ -151,5 +159,14 @@ func (a *app) jumpToSymbol(d *document, sym symbols.Symbol) {
 	}
 	a.stopLoad()
 	g := a.tabs.active.Peek()
-	a.activate(g, g.index.Peek(), sym.Line+1, sym.Column+1)
+	if focus {
+		a.activate(g, g.index.Peek(), sym.Line+1, sym.Column+1)
+		return
+	}
+	a.dismissComparison()
+	a.selectGroup(g)
+	if d.edit != nil {
+		d.edit.GoTo(editor.Pos{Line: sym.Line, Col: sym.Column})
+		a.nav.record(locationOf(g, d), true)
+	}
 }

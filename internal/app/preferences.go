@@ -31,6 +31,9 @@ const (
 	snippetTemplates     = settings.Snippets
 	breadcrumbsEnabled   = "breadcrumbs.enabled"
 	outlineEnabled       = "outline.enabled"
+	outlineFollowCursor  = "outline.followCursor"
+	outlineFilterOnType  = "outline.filterOnType"
+	outlineSortOrder     = "outline.sortOrder"
 	sameNameEnabled      = "editor.findSameName"
 	terminalLinksEnabled = "terminal.integrated.enableFileLinks"
 	minimapEnabled       = "editor.minimap.enabled"
@@ -110,6 +113,9 @@ var preferences = []preference{
 	{previewMode, workbenchSettings, loc.Messages.EnablePreview, loc.EnablePreviewDescription, "true", nil},
 	{breadcrumbsEnabled, workbenchSettings, loc.Messages.Breadcrumbs, loc.BreadcrumbsDescription, "true", nil},
 	{outlineEnabled, workbenchSettings, loc.Messages.FileOutline, loc.OutlineDescription, "true", nil},
+	{outlineFollowCursor, workbenchSettings, loc.Messages.OutlineFollowCursor, loc.OutlineFollowCursorDescription, "true", nil},
+	{outlineFilterOnType, workbenchSettings, loc.Messages.OutlineFilterOnType, loc.OutlineFilterOnTypeDescription, "true", nil},
+	{outlineSortOrder, workbenchSettings, loc.Messages.OutlineSortOrder, loc.OutlineSortOrderDescription, outlineSortPosition, []string{outlineSortPosition, outlineSortName, outlineSortCategory}},
 	{terminalLinksEnabled, workbenchSettings, loc.Messages.TerminalLinks, loc.TerminalLinksDescription, "true", nil},
 	{searchHistoryEnabled, workbenchSettings, loc.Messages.SearchHistoryEnabled, loc.SearchHistoryEnabledDescription, "true", nil},
 	{sidebarVisible, windowSettings, loc.Messages.ShowSidebar, loc.ShowSidebarDescription, "true", nil},
@@ -186,6 +192,12 @@ func preferenceName(v string) string {
 		return loc.MinimapRight()
 	case "plain":
 		return loc.PlainText()
+	case outlineSortPosition:
+		return loc.OutlineOrderPosition()
+	case outlineSortName:
+		return loc.OutlineOrderName()
+	case outlineSortCategory:
+		return loc.OutlineOrderCategory()
 	}
 	return v
 }
@@ -355,7 +367,7 @@ func (a *app) applyPreference(key string) {
 	switch key {
 	case localHistorySize, localHistoryCount, localHistoryWindow, localHistoryExclude, localHistoryEnabled:
 		return
-	case minimapEnabled, minimapSide, autoSave, autoSaveDelay, mergeByDefault:
+	case minimapEnabled, minimapSide, autoSave, autoSaveDelay, mergeByDefault, outlineFollowCursor, outlineFilterOnType, outlineSortOrder:
 		return // The editor and file observers bind these directly.
 	case displayLanguage:
 		tag := a.pref(displayLanguage)

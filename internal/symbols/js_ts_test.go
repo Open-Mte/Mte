@@ -74,3 +74,36 @@ func TestScriptIgnoresLiteralsAndCalls(t *testing.T) {
 		t.Fatalf("got %#v, want %#v", got, want)
 	}
 }
+
+func TestScriptObjectHierarchy(t *testing.T) {
+	lines := []string{
+		"const privateOptions = { cache: 'no-store' as const }",
+		"export const h5Api = {",
+		"  async getWechatConfig() {",
+		"    const result = {",
+		"      appid: 'a',",
+		"      agentid: 'b',",
+		"    }",
+		"    return result",
+		"  },",
+		"  exchangeWechatCode() {},",
+		"}",
+	}
+	src := editor.NewBuffer(strings.Join(lines, "\n")).Snapshot()
+	got := Scan(t.Context(), editor.LanguageNamed("TypeScript"), src)
+	var want []Symbol
+	expect := func(line int, name, kind, owner string) {
+		want = append(want, Symbol{Name: name, Kind: kind, Container: owner, Line: line, Column: strings.Index(lines[line], name)})
+	}
+	expect(0, "privateOptions", "constant", "")
+	expect(0, "cache", "property", "privateOptions")
+	expect(1, "h5Api", "constant", "")
+	expect(2, "getWechatConfig", "method", "h5Api")
+	expect(3, "result", "constant", "getWechatConfig")
+	expect(4, "appid", "property", "result")
+	expect(5, "agentid", "property", "result")
+	expect(9, "exchangeWechatCode", "method", "h5Api")
+	if !slices.Equal(got, want) {
+		t.Fatalf("got %#v, want %#v", got, want)
+	}
+}

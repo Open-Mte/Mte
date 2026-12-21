@@ -10365,3 +10365,171 @@ func HistoryRestoreVersion(time_ string) string {
 func (msgs Messages) HistoryRestoreVersion(time_ string) string {
 	return Catalog.Format(msgs.locale, "historyRestoreVersion", map[string]any{"time": time_})
 }
+
+// OutlineCollapseAll says "全部折叠"
+// in the language the app shows.
+func OutlineCollapseAll() string {
+	return Catalog.Say("outlineCollapseAll", nil)
+}
+
+// OutlineCollapseAll says "全部折叠"
+// in the language of msgs.
+func (msgs Messages) OutlineCollapseAll() string {
+	return Catalog.Format(msgs.locale, "outlineCollapseAll", nil)
+}
+
+// OutlineMoreActions says "更多操作…"
+// in the language the app shows.
+func OutlineMoreActions() string {
+	return Catalog.Say("outlineMoreActions", nil)
+}
+
+// OutlineMoreActions says "更多操作…"
+// in the language of msgs.
+func (msgs Messages) OutlineMoreActions() string {
+	return Catalog.Format(msgs.locale, "outlineMoreActions", nil)
+}
+
+// OutlineFollowCursor says "跟随光标"
+// in the language the app shows.
+func OutlineFollowCursor() string {
+	return Catalog.Say("outlineFollowCursor", nil)
+}
+
+// OutlineFollowCursor says "跟随光标"
+// in the language of msgs.
+func (msgs Messages) OutlineFollowCursor() string {
+	return Catalog.Format(msgs.locale, "outlineFollowCursor", nil)
+}
+
+// OutlineFollowCursorDescription says "在大纲视图中自动跟随编辑器光标所在符号。"
+// in the language the app shows.
+func OutlineFollowCursorDescription() string {
+	return Catalog.Say("outlineFollowCursorDescription", nil)
+}
+
+// OutlineFollowCursorDescription says "在大纲视图中自动跟随编辑器光标所在符号。"
+// in the language of msgs.
+func (msgs Messages) OutlineFollowCursorDescription() string {
+	return Catalog.Format(msgs.locale, "outlineFollowCursorDescription", nil)
+}
+
+// OutlineFilterOnType says "在输入时筛选"
+// in the language the app shows.
+func OutlineFilterOnType() string {
+	return Catalog.Say("outlineFilterOnType", nil)
+}
+
+// OutlineFilterOnType says "在输入时筛选"
+// in the language of msgs.
+func (msgs Messages) OutlineFilterOnType() string {
+	return Catalog.Format(msgs.locale, "outlineFilterOnType", nil)
+}
+
+// OutlineFilterOnTypeDescription says "在大纲视图中输入时仅显示匹配的符号，关闭时改为高亮定位。"
+// in the language the app shows.
+func OutlineFilterOnTypeDescription() string {
+	return Catalog.Say("outlineFilterOnTypeDescription", nil)
+}
+
+// OutlineFilterOnTypeDescription says "在大纲视图中输入时仅显示匹配的符号，关闭时改为高亮定位。"
+// in the language of msgs.
+func (msgs Messages) OutlineFilterOnTypeDescription() string {
+	return Catalog.Format(msgs.locale, "outlineFilterOnTypeDescription", nil)
+}
+
+// OutlineSortOrder says "大纲排序方式"
+// in the language the app shows.
+func OutlineSortOrder() string {
+	return Catalog.Say("outlineSortOrder", nil)
+}
+
+// OutlineSortOrder says "大纲排序方式"
+// in the language of msgs.
+func (msgs Messages) OutlineSortOrder() string {
+	return Catalog.Format(msgs.locale, "outlineSortOrder", nil)
+}
+
+// OutlineSortOrderDescription says "控制文件大纲中符号的排序依据。"
+// in the language the app shows.
+func OutlineSortOrderDescription() string {
+	return Catalog.Say("outlineSortOrderDescription", nil)
+}
+
+// OutlineSortOrderDescription says "控制文件大纲中符号的排序依据。"
+// in the language of msgs.
+func (msgs Messages) OutlineSortOrderDescription() string {
+	return Catalog.Format(msgs.locale, "outlineSortOrderDescription", nil)
+}
+
+// OutlineSortByPosition says "排序依据：位置"
+// in the language the app shows.
+func OutlineSortByPosition() string {
+	return Catalog.Say("outlineSortByPosition", nil)
+}
+
+// OutlineSortByPosition says "排序依据：位置"
+// in the language of msgs.
+func (msgs Messages) OutlineSortByPosition() string {
+	return Catalog.Format(msgs.locale, "outlineSortByPosition", nil)
+}
+
+// OutlineSortByName says "排序依据：名称"
+// in the language the app shows.
+func OutlineSortByName() string {
+	return Catalog.Say("outlineSortByName", nil)
+}
+
+// OutlineSortByName says "排序依据：名称"
+// in the language of msgs.
+func (msgs Messages) OutlineSortByName() string {
+	return Catalog.Format(msgs.locale, "outlineSortByName", nil)
+}
+
+// OutlineSortByCategory says "排序方式：类别"
+// in the language the app shows.
+func OutlineSortByCategory() string {
+	return Catalog.Say("outlineSortByCategory", nil)
+}
+
+// OutlineSortByCategory says "排序方式：类别"
+// in the language of msgs.
+func (msgs Messages) OutlineSortByCategory() string {
+	return Catalog.Format(msgs.locale, "outlineSortByCategory", nil)
+}
+
+// OutlineOrderPosition says "位置"
+// in the language the app shows.
+func OutlineOrderPosition() string {
+	return Catalog.Say("outlineOrderPosition", nil)
+}
+
+// OutlineOrderPosition says "位置"
+// in the language of msgs.
+func (msgs Messages) OutlineOrderPosition() string {
+	return Catalog.Format(msgs.locale, "outlineOrderPosition", nil)
+}
+
+// OutlineOrderName says "名称"
+// in the language the app shows.
+func OutlineOrderName() string {
+	return Catalog.Say("outlineOrderName", nil)
+}
+
+// OutlineOrderName says "名称"
+// in the language of msgs.
+func (msgs Messages) OutlineOrderName() string {
+	return Catalog.Format(msgs.locale, "outlineOrderName", nil)
+}
+
+// OutlineOrderCategory says "类别"
+// in the language the app shows.
+func OutlineOrderCategory() string {
+	return Catalog.Say("outlineOrderCategory", nil)
+}
+
+// OutlineOrderCategory says "类别"
+// in the language of msgs.
+func (msgs Messages) OutlineOrderCategory() string {
+	return Catalog.Format(msgs.locale, "outlineOrderCategory", nil)
+}

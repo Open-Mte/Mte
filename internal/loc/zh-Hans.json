@@ -859,5 +859,19 @@
   "gitDeleteUntrackedMany": "是否确实要删除 {count, number} 个未跟踪的文件?",
   "gitPushQuestion": "是否要将“{branch}”中的提交推送到“{upstream}”?",
   "gitPublishQuestion": "分支“{branch}”没有远程分支。是否要发布此分支?",
-  "historyRestoreVersion": "将用 {time} 的版本替换当前文件的内容。"
+  "historyRestoreVersion": "将用 {time} 的版本替换当前文件的内容。",
+  "outlineCollapseAll": "全部折叠",
+  "outlineMoreActions": "更多操作…",
+  "outlineFollowCursor": "跟随光标",
+  "outlineFollowCursorDescription": "在大纲视图中自动跟随编辑器光标所在符号。",
+  "outlineFilterOnType": "在输入时筛选",
+  "outlineFilterOnTypeDescription": "在大纲视图中输入时仅显示匹配的符号，关闭时改为高亮定位。",
+  "outlineSortOrder": "大纲排序方式",
+  "outlineSortOrderDescription": "控制文件大纲中符号的排序依据。",
+  "outlineSortByPosition": "排序依据：位置",
+  "outlineSortByName": "排序依据：名称",
+  "outlineSortByCategory": "排序方式：类别",
+  "outlineOrderPosition": "位置",
+  "outlineOrderName": "名称",
+  "outlineOrderCategory": "类别"
 }

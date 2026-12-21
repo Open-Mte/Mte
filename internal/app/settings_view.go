@@ -192,7 +192,7 @@ func (a *app) preferenceList(scope int, group *ui.Signal[int], query *ui.Signal[
 					switch def.key {
 					case lineNumbers, minimapEnabled, minimapSide, sidebarVisible, previewMode, filesExclude, autoSaveDelay,
 						wordSuggestions, keywordSuggestions, snippetSuggestions, snippetTemplates, sameNameEnabled,
-						breadcrumbsEnabled, outlineEnabled, terminalLinksEnabled,
+						breadcrumbsEnabled, outlineEnabled, outlineFollowCursor, outlineFilterOnType, outlineSortOrder, terminalLinksEnabled,
 						gitLineMarkers, mergeActions, mergeByDefault, localHistoryEnabled, searchHistoryEnabled,
 						localHistorySize, localHistoryCount, localHistoryWindow, localHistoryExclude:
 						return false
