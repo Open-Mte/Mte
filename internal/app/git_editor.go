@@ -226,6 +226,7 @@ func (g *gitEditor) watchBase(prev *gitEditor) {
 			cancelRead()
 		}
 		ctx, cancel := context.WithCancel(context.Background())
+		ctx = g.a.gitContext(ctx)
 		cancelRead = cancel
 		if workspace != g.root {
 			ctx = gitview.AtRoot(ctx)

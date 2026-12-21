@@ -536,6 +536,14 @@ func (a *app) saveCurrent() {
 		d.preview.Set(false)
 		return
 	}
+	if a.pref(formatOnSave) == "true" && !d.isUntitled() {
+		a.formatDocumentWithLSP(d, func() {
+			if a.currentViewOf(d) != nil && d.canSave() {
+				a.save(d, nil)
+			}
+		})
+		return
+	}
 	a.save(d, nil)
 }
 

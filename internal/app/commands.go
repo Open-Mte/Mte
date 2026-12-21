@@ -31,6 +31,7 @@ func (a *app) availableCommands() commandList {
 	cmds.add(loc.CmdPreferences(), loc.CmdSettings(), "settings preferences", a.keys.text("workbench.settings"), a.openSettings)
 	cmds.add(loc.CmdPreferences(), loc.KeyboardShortcuts(), "keyboard shortcuts keybindings", a.keys.text("workbench.keys"), a.openKeybindings)
 	cmds.add(loc.CmdPreferences(), loc.ConfigureSnippets(), "Configure Snippets 自定义代码片段", "", a.configureSnippets)
+	cmds.add(loc.CmdPreferences(), loc.LspConfigureServers(), "Configure Language Servers LSP 语言服务器配置", "", func() { a.openSettingsAt(lspServers) })
 	cmds.add(loc.CmdPreferences(), loc.ColorTheme(), "color theme 切换主题", "", func() { a.openSettingsAt(colorTheme) })
 	cmds.add(loc.File(), loc.OpenFileMenu(), "open file", a.keys.text("workbench.openFile"), func() { a.choosePath(false) })
 	cmds.add(loc.File(), loc.OpenFolderMenu(), "open folder workspace 打开工作区", a.keys.text("workbench.openFolder"), func() { a.choosePath(true) })
@@ -51,6 +52,14 @@ func (a *app) availableCommands() commandList {
 		m.commands(a, &cmds)
 	}
 	a.terminalCommands(&cmds)
+	cmds.add(loc.View(), loc.LspShowProblems(), "Problems 问题面板 诊断 diagnostics", "", a.toggleProblemsPanel)
+	cmds.add(loc.View(), loc.OutputShow(), "Output 输出面板 日志", "", a.toggleOutputPanel)
+	cmds.add(loc.View(), loc.OutputClear(), "Clear Output 清除输出", "", func() {
+		snap := a.output.activeChannelSnapshot(a.output.selected.Peek())
+		a.output.clearChannel(snap.meta.id)
+	})
+	cmds.add(loc.View(), loc.LspShowOutput(), "LSP Output 语言服务器输出 日志", "", func() { a.showLSPOutputPanel("") })
+	cmds.add(loc.CmdEditor(), loc.LspRestartServer(), "Restart Language Server 重启语言服务器 LSP", "", func() { a.lsp.restartForDocument(a, d) })
 	cmds.add(loc.View(), loc.ShowExplorer(), "show explorer", a.keys.text("workbench.explorer"), func() { a.showPanel(explorer) })
 	cmds.add(loc.View(), loc.CmdShowSource(), "source control git", a.keys.text("workbench.git"), func() { a.showPanel(source) })
 	if a.root.Get() != "" {
@@ -82,6 +91,10 @@ func (a *app) documentCommands(cmds *commandList, d *document) {
 	if d.edit.ReadOnly {
 		return
 	}
+
+	cmds.add(loc.CmdEditor(), loc.LspFormatDocument(), "Format Document 格式化文档 LSP", "", func() { a.formatDocumentWithLSP(d, nil) })
+	cmds.add(loc.CmdGo(), loc.LspNextProblem(), "Next Problem 下一个问题 diagnostic", "", func() { a.jumpDiagnostic(d, true) })
+	cmds.add(loc.CmdGo(), loc.LspPreviousProblem(), "Previous Problem 上一个问题 diagnostic", "", func() { a.jumpDiagnostic(d, false) })
 
 	cmds.add(loc.CmdEditor(), loc.StatusIndent(), "indentation 更改缩进", "", func() { a.pickIndent(d) })
 	cmds.add(loc.CmdEditor(), loc.InsertSnippet(), "Insert Snippet 插入代码片段", "", func() { a.pickSnippet(d) })
@@ -178,7 +191,7 @@ func (a *app) commandInput(query *ui.Signal[string], input *ui.TextInputElement)
 		return movePick(k, results.Peek(), key, selected, list)
 	})
 	list = ui.List(func() []paletteCommand { return results.Get() }, key, func(cmd paletteCommand, row ui.ListRow) {
-		r := row.Element().OnClick(func() { a.executeCommand(cmd.id()) })
+		r := row.Element().Style(s.When(row.Selected, s.Hover())).OnClick(func() { a.executeCommand(cmd.id()) })
 		ui.Effect(func() {
 			if row.Selected() {
 				input.ActiveDescendant(r)
@@ -190,10 +203,14 @@ func (a *app) commandInput(query *ui.Signal[string], input *ui.TextInputElement)
 			ui.Text(key).Style(s.FontSize(11), s.Radius(3), s.Padding(1, 5), s.Background(s.Palette.SurfaceHover), s.BorderWidth(1), s.BorderColor(s.Palette.Border))
 		}
 	}).Select(selected).KeepFocus().SelectionColor(pickSelected).SelectionTextColor(pickStrong).
-		RowHeight(22).RowStyle(s.Of(pickRow, s.Gap(2))).RowLabel(func(cmd paletteCommand) string { return loc.CmdGroup(cmd.group) + cmd.title }).Label(loc.CmdAvailable())
+		RowHeight(24).RowStyle(s.Of(pickRow, s.Gap(2))).RowLabel(func(cmd paletteCommand) string { return loc.CmdGroup(cmd.group) + cmd.title }).Label(loc.CmdAvailable())
 	size, bar := c.Size(), c.TitleBar()
-	list.Style(s.Width(s.Fill), s.Height(func() float32 {
-		return min(22*float32(min(16, len(results.Get()))), max(0, size.Get().Height-max(38, bar.Get().Height)-80))
+	list.ScrollbarStyle(pickScrollbar).Style(s.Width(s.Fill), s.PaddingBottom(4), s.Height(func() float32 {
+		n := len(results.Get())
+		if n == 0 {
+			return 0
+		}
+		return min(24*float32(min(16, n))+4, max(0, size.Get().Height-max(38, bar.Get().Height)-80))
 	}))
 	input.Controls(list.Element)
 	ui.OnCleanup(func() { input.ActiveDescendant(ui.Element{}); input.Controls(ui.Element{}) })

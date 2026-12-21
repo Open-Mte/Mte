@@ -172,6 +172,8 @@ func (a *app) preferenceList(scope int, group *ui.Signal[int], query *ui.Signal[
 				terms = append(terms, "忽略目录 排除 文件 文件夹 ignore glob")
 			case gitIntegratedAskPass:
 				terms = append(terms, "git askpass ssh 凭据 密钥 密码 认证")
+			case lspEnabled, lspServers, lspHoverEnabled, formatOnSave:
+				terms = append(terms, "lsp language server 语言服务器 补全 诊断 悬停 hover 格式化 format")
 			}
 			text := strings.ToLower(strings.Join(terms, " "))
 			show := ui.NewMemo(func() bool {
@@ -194,6 +196,7 @@ func (a *app) preferenceList(scope int, group *ui.Signal[int], query *ui.Signal[
 					switch def.key {
 					case lineNumbers, minimapEnabled, minimapSide, sidebarVisible, previewMode, filesExclude, autoSaveDelay,
 						wordSuggestions, keywordSuggestions, snippetSuggestions, snippetTemplates, sameNameEnabled,
+						lspEnabled, lspServers, lspHoverEnabled, formatOnSave,
 						breadcrumbsEnabled, outlineEnabled, outlineFollowCursor, outlineFilterOnType, outlineSortOrder, terminalLinksEnabled,
 						gitLineMarkers, mergeActions, mergeByDefault, gitIntegratedAskPass, localHistoryEnabled, searchHistoryEnabled,
 						localHistorySize, localHistoryCount, localHistoryWindow, localHistoryExclude:
@@ -234,7 +237,7 @@ func (a *app) preferenceRow(scope int, def preference) {
 			ui.Box().Style(flex)
 			if scope == userScope && def.key != displayLanguage {
 				note := loc.WorkspaceOverride()
-				if def.key == filesExclude || def.key == localHistoryExclude {
+				if def.key == filesExclude || def.key == localHistoryExclude || def.key == lspServers {
 					note = loc.ExcludeWorkspaceOverrides()
 				}
 				ui.Text(note).Style(single, s.FontSize(11), s.TextColor(pickMuted)).Hidden(func() bool { return p.layers[workspaceScope].Get()[def.key] == "" })
@@ -268,6 +271,11 @@ func (a *app) preferenceRow(scope int, def preference) {
 			if def.key == filesExclude || def.key == localHistoryExclude {
 				ui.Text(def.description()).Style(s.LineHeight(1.45), s.TextColor(settingsDescription))
 				a.exclusionEditor(scope, def.key)
+				return
+			}
+			if def.key == lspServers {
+				ui.Text(def.description()).Style(s.LineHeight(1.45), s.TextColor(settingsDescription))
+				a.lspServersEditor(scope)
 				return
 			}
 			value := p.value(def.key, scope)

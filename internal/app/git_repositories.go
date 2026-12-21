@@ -58,6 +58,7 @@ func (a *app) watchRepositories() *ui.Signal[bool] {
 	scanning := ui.NewSignal(true)
 	ui.Watch(a.scm.scan.Get, func(_, _ int) {
 		ctx, cancel := context.WithCancel(context.Background())
+		ctx = a.gitContext(ctx)
 		ui.OnCleanup(cancel)
 		scanning.Set(true)
 		go func() {

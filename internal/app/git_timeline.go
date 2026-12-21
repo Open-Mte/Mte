@@ -126,6 +126,7 @@ func (t *gitTimeline) watch() {
 			t.message.Set(loc.GitReadingHistory)
 		}
 		ctx, cancel := context.WithCancel(scope)
+		ctx = t.app.gitContext(ctx)
 		ui.OnCleanup(cancel)
 		go func() {
 			commits, more, err := gitview.History(ctx, t.root, q.all, q.limit)
@@ -162,6 +163,7 @@ func (t *gitTimeline) watch() {
 		return open
 	}, func(open, _ []*timelineNode) {
 		ctx, cancel := context.WithCancel(scope)
+		ctx = t.app.gitContext(ctx)
 		ui.OnCleanup(cancel)
 		var pending []*timelineNode
 		for _, row := range open {

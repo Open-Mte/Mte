@@ -60,6 +60,8 @@ type app struct {
 
 	tabs         editorTabs
 	terminals    terminalPanel
+	output       *outputManager
+	lsp          *lspManager
 	loading      *ui.Signal[bool]
 	cancelLoad   context.CancelFunc
 	picker       *ui.Signal[*statusPicker]
@@ -84,12 +86,17 @@ func newConfiguredApp(root string, store settings.Store) *app {
 }
 
 func newWorkbench(root string, history *openHistory) *app {
+	output := newOutputManager()
 	langs, langErrs := languages.New(history.store.Dir)
 	for _, err := range langErrs {
 		log.Printf("language override: %v", err)
+		output.log(outputChannelApp, outputLevelWarning, "language override: "+err.Error())
 	}
 	prefs := newPreferences(history.store, root, langs)
 	root = pathutil.Spelling(root)
+	if root != "" {
+		output.log(outputChannelApp, outputLevelInfo, "workspace: "+root)
+	}
 	return &app{
 		keys: newKeymap(history.store), langs: langs, prefs: prefs, history: history, quick: newQuickOpenState(),
 		localHistory: ui.NewSignal[*historyComparison](nil),
@@ -102,7 +109,7 @@ func newWorkbench(root string, history *openHistory) *app {
 		query: ui.NewSignal(""), mode: ui.NewSignal(1), searchOptions: newSearchControls(), refresh: ui.NewSignal(0),
 		editorPreserveCase: ui.NewSignal(false),
 		git:                ui.NewSignal[*gitview.Status](nil), gitError: ui.NewSignal[error](nil), scm: newGitControls(),
-		tabs: newEditorTabs(), terminals: newTerminalPanel(),
+		tabs: newEditorTabs(), terminals: newTerminalPanel(), output: output, lsp: newLSPManager(output),
 		loading: ui.NewSignal(false), picker: ui.NewSignal[*statusPicker](nil),
 		confirm: ui.NewSignal(false),
 	}
@@ -199,8 +206,14 @@ func (a *app) openPath(path string) {
 // Only a workspace change resets Quick Open history and Git state.
 // The same workbench can be mounted again when its language changes.
 func (a *app) switchWorkspace(path string) {
+	a.lsp.reset(a)
+	a.output.resetWorkspace()
 	a.terminals.closeAll()
-	a.root.Set(pathutil.Spelling(path))
+	root := pathutil.Spelling(path)
+	a.root.Set(root)
+	if root != "" {
+		a.output.log(outputChannelApp, outputLevelInfo, "workspace: "+root)
+	}
 	a.quick.recent = nil
 	a.searchOptions.include.Set("")
 	a.searchOptions.folder.Set("")

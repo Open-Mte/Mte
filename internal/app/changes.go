@@ -27,6 +27,7 @@ func (a *app) readGit() {
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
+	ctx = a.gitContext(ctx)
 	if root != workspace {
 		ctx = gitview.AtRoot(ctx)
 	}
@@ -93,6 +94,7 @@ func (a *app) loadDiff(doc *document) {
 		previousOld, previousNew = current.diff.Old.Snapshot(), current.diff.New.Snapshot()
 	}
 	a.load(func(ctx context.Context) (*document, error) {
+		ctx = a.gitContext(ctx)
 		if nested {
 			ctx = gitview.AtRoot(ctx)
 		}

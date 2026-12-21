@@ -64,6 +64,7 @@ func (a *app) statusActions(d *document) {
 		button(loc.StatusEnding(), func() { a.pickEnding(d) }).Disabled(d.saving).Children(func() {
 			ui.Text(d.endingLabel).Style(s.NoWrap(true))
 		})
+		a.statusLSP(d)
 		button(loc.StatusLanguage(), func() { a.pickLanguage(d) }).Children(func() {
 			ui.Text("{}").Style(s.Font("monospace"))
 			ui.Text(func() string {

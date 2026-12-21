@@ -28,20 +28,40 @@ func (a *app) bindEditingAssist(d *document) {
 	}
 	type options struct {
 		words, keywords, snippets, symbols bool
+		lspComp, lspDef, lspHover, hover   bool
 		language                           *editor.Language
 		user, workspace                    string
 	}
 	ui.Watch(func() options {
 		p := a.prefs
 		on := func(key string) bool { return p.get(key, workspaceScope) == "true" }
-		return options{on(wordSuggestions), on(keywordSuggestions), on(snippetSuggestions), on(sameNameEnabled),
-			d.language.Get(), p.layers[userScope].Get()[snippetTemplates], p.layers[workspaceScope].Get()[snippetTemplates]}
-	}, func(o, _ options) {
-		st.OnDefinition, st.OnCompletion = nil, nil
-		if o.symbols {
-			st.OnDefinition = func(offset int) { a.findSameName(st, offset) }
+		a.lsp.revision.Get()
+		lspOn, hoverOn := on(lspEnabled), on(lspHoverEnabled)
+		var lspComp, lspDef, lspHover bool
+		if lspOn {
+			if _, srv, _ := a.lsp.readyBinding(d); srv != nil {
+				lspComp = srv.caps.Completion
+				lspDef = srv.caps.Definition
+				lspHover = hoverOn && srv.caps.Hover
+			}
 		}
-		if o.words || o.keywords || o.snippets {
+		return options{
+			words: on(wordSuggestions), keywords: on(keywordSuggestions),
+			snippets: on(snippetSuggestions), symbols: on(sameNameEnabled),
+			lspComp: lspComp, lspDef: lspDef, lspHover: lspHover, hover: hoverOn,
+			language: d.language.Get(),
+			user:     p.layers[userScope].Get()[snippetTemplates], workspace: p.layers[workspaceScope].Get()[snippetTemplates],
+		}
+	}, func(o, _ options) {
+		st.OnDefinition, st.OnCompletion, st.OnHover = nil, nil, nil
+		st.NoPointerHover = !o.hover
+		if o.lspHover {
+			st.OnHover = func(req editor.HoverRequest) { a.requestLSPHover(d, req) }
+		}
+		if o.lspDef || o.symbols {
+			st.OnDefinition = func(offset int) { a.goToLSPDefinition(d, offset, o.symbols) }
+		}
+		if o.lspComp || o.words || o.keywords || o.snippets {
 			var templates []snippetTemplate
 			if o.snippets {
 				templates = a.prefs.snippetsFor(o.language)
@@ -63,11 +83,26 @@ func (a *app) bindEditingAssist(d *document) {
 					typed = req.Offset
 					return
 				}
-				items := completionItems(d, req, o.words, o.keywords, templates)
-				st.ShowCompletions(req.Offset-len(req.Prefix), items)
+				var local []editor.Completion
+				if o.words || o.keywords || o.snippets {
+					local = completionItems(d, req, o.words, o.keywords, templates)
+				}
+				if o.lspComp {
+					a.requestLSPCompletion(d, req, local)
+					return
+				}
+				st.ShowCompletions(req.Offset-len(req.Prefix), local)
 			}
 		}
 		st.ShowCompletions(-1, nil)
+	})
+	lastVersion := d.edit.Buffer.Version()
+	ui.Watch(d.edit.Version, func(v, _ uint64) {
+		if v == lastVersion {
+			return
+		}
+		lastVersion = v
+		a.lsp.notifyBufferChanged(a, d)
 	})
 }
 

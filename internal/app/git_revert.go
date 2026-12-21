@@ -49,6 +49,7 @@ func (a *app) revertLines(source *document, before, after string, hunks []editor
 	fromDiff := source.diff != nil
 	var edits []editor.Edit
 	a.load(func(ctx context.Context) (*document, error) {
+		ctx = a.gitContext(ctx)
 		if root != workspace {
 			ctx = gitview.AtRoot(ctx)
 		}

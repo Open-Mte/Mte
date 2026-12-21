@@ -204,7 +204,10 @@ func visitEditorCommands(d *document, visit func(string, string, editor.Command,
 	add(loc.View(), loc.CmdScrollUp(), editor.ScrollLineUp)
 	add(loc.View(), loc.CmdScrollDown(), editor.ScrollLineDown)
 	if all || st != nil && st.OnDefinition != nil {
-		add(loc.CmdGo(), loc.FindSameName(), editor.GoToDefinition, "Find Symbols with the Same Name 查找同名符号", loc.CmdGoToDefinition())
+		add(loc.CmdGo(), loc.CmdGoToDefinition(), editor.GoToDefinition, "Go to Definition Find Symbols with the Same Name 转到定义 查找同名符号", loc.FindSameName())
+	}
+	if all || st != nil && st.OnHover != nil {
+		add(loc.View(), loc.CmdShowHover(), editor.ShowHover, "Show Hover 显示悬停提示")
 	}
 	if all || editable && st.OnCompletion != nil {
 		add(loc.CmdEdit(), loc.CmdShowCompletions(), editor.ShowCompletions, "Trigger Suggest 补全")
@@ -213,7 +216,6 @@ func visitEditorCommands(d *document, visit func(string, string, editor.Command,
 		// The palette already offers Quick Jump. The other built-ins depend
 		// on a provider or an editable diff and are not always available.
 		add(loc.CmdNavigation(), loc.QuickJump(), editor.GoToLine, "go to line 跳转到行")
-		add(loc.View(), loc.CmdShowHover(), editor.ShowHover)
 		add(loc.CmdEdit(), loc.CmdRevertHunk(), editor.RevertHunk)
 	}
 }

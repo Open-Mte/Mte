@@ -10582,6 +10582,474 @@ func (msgs Messages) GitNo() string {
 	return Catalog.Format(msgs.locale, "gitNo", nil)
 }
 
+// LspEnabled says "启用语言服务器 (LSP)"
+// in the language the app shows.
+func LspEnabled() string {
+	return Catalog.Say("lspEnabled", nil)
+}
+
+// LspEnabled says "启用语言服务器 (LSP)"
+// in the language of msgs.
+func (msgs Messages) LspEnabled() string {
+	return Catalog.Format(msgs.locale, "lspEnabled", nil)
+}
+
+// LspEnabledDescription says "自动探测已安装的外部语言服务器，或使用配置的 LSP …"
+// in the language the app shows.
+func LspEnabledDescription() string {
+	return Catalog.Say("lspEnabledDescription", nil)
+}
+
+// LspEnabledDescription says "自动探测已安装的外部语言服务器，或使用配置的 LSP …"
+// in the language of msgs.
+func (msgs Messages) LspEnabledDescription() string {
+	return Catalog.Format(msgs.locale, "lspEnabledDescription", nil)
+}
+
+// LspServers says "外部语言服务器"
+// in the language the app shows.
+func LspServers() string {
+	return Catalog.Say("lspServers", nil)
+}
+
+// LspServers says "外部语言服务器"
+// in the language of msgs.
+func (msgs Messages) LspServers() string {
+	return Catalog.Format(msgs.locale, "lspServers", nil)
+}
+
+// LspServersDescription says "按语言覆盖或禁用外部 LSP 命令与参数，支持在用户或工作区级别单独配置。"
+// in the language the app shows.
+func LspServersDescription() string {
+	return Catalog.Say("lspServersDescription", nil)
+}
+
+// LspServersDescription says "按语言覆盖或禁用外部 LSP 命令与参数，支持在用户或工作区级别单独配置。"
+// in the language of msgs.
+func (msgs Messages) LspServersDescription() string {
+	return Catalog.Format(msgs.locale, "lspServersDescription", nil)
+}
+
+// LspHoverEnabled says "悬停提示"
+// in the language the app shows.
+func LspHoverEnabled() string {
+	return Catalog.Say("lspHoverEnabled", nil)
+}
+
+// LspHoverEnabled says "悬停提示"
+// in the language of msgs.
+func (msgs Messages) LspHoverEnabled() string {
+	return Catalog.Format(msgs.locale, "lspHoverEnabled", nil)
+}
+
+// LspHoverEnabledDescription says "鼠标停留在符号上时显示语言服务器提供的类型和文档说明。"
+// in the language the app shows.
+func LspHoverEnabledDescription() string {
+	return Catalog.Say("lspHoverEnabledDescription", nil)
+}
+
+// LspHoverEnabledDescription says "鼠标停留在符号上时显示语言服务器提供的类型和文档说明。"
+// in the language of msgs.
+func (msgs Messages) LspHoverEnabledDescription() string {
+	return Catalog.Format(msgs.locale, "lspHoverEnabledDescription", nil)
+}
+
+// FormatOnSave says "保存时格式化"
+// in the language the app shows.
+func FormatOnSave() string {
+	return Catalog.Say("formatOnSave", nil)
+}
+
+// FormatOnSave says "保存时格式化"
+// in the language of msgs.
+func (msgs Messages) FormatOnSave() string {
+	return Catalog.Format(msgs.locale, "formatOnSave", nil)
+}
+
+// FormatOnSaveDescription says "手动保存文件时自动调用当前语言服务器格式化文档。"
+// in the language the app shows.
+func FormatOnSaveDescription() string {
+	return Catalog.Say("formatOnSaveDescription", nil)
+}
+
+// FormatOnSaveDescription says "手动保存文件时自动调用当前语言服务器格式化文档。"
+// in the language of msgs.
+func (msgs Messages) FormatOnSaveDescription() string {
+	return Catalog.Format(msgs.locale, "formatOnSaveDescription", nil)
+}
+
+// LspProblems says "问题"
+// in the language the app shows.
+func LspProblems() string {
+	return Catalog.Say("lspProblems", nil)
+}
+
+// LspProblems says "问题"
+// in the language of msgs.
+func (msgs Messages) LspProblems() string {
+	return Catalog.Format(msgs.locale, "lspProblems", nil)
+}
+
+// LspOutput says "输出"
+// in the language the app shows.
+func LspOutput() string {
+	return Catalog.Say("lspOutput", nil)
+}
+
+// LspOutput says "输出"
+// in the language of msgs.
+func (msgs Messages) LspOutput() string {
+	return Catalog.Format(msgs.locale, "lspOutput", nil)
+}
+
+// LspStatus says "语言服务器状态"
+// in the language the app shows.
+func LspStatus() string {
+	return Catalog.Say("lspStatus", nil)
+}
+
+// LspStatus says "语言服务器状态"
+// in the language of msgs.
+func (msgs Messages) LspStatus() string {
+	return Catalog.Format(msgs.locale, "lspStatus", nil)
+}
+
+// LspFilterAll says "全部"
+// in the language the app shows.
+func LspFilterAll() string {
+	return Catalog.Say("lspFilterAll", nil)
+}
+
+// LspFilterAll says "全部"
+// in the language of msgs.
+func (msgs Messages) LspFilterAll() string {
+	return Catalog.Format(msgs.locale, "lspFilterAll", nil)
+}
+
+// LspFilterErrors says "错误"
+// in the language the app shows.
+func LspFilterErrors() string {
+	return Catalog.Say("lspFilterErrors", nil)
+}
+
+// LspFilterErrors says "错误"
+// in the language of msgs.
+func (msgs Messages) LspFilterErrors() string {
+	return Catalog.Format(msgs.locale, "lspFilterErrors", nil)
+}
+
+// LspFilterWarnings says "警告"
+// in the language the app shows.
+func LspFilterWarnings() string {
+	return Catalog.Say("lspFilterWarnings", nil)
+}
+
+// LspFilterWarnings says "警告"
+// in the language of msgs.
+func (msgs Messages) LspFilterWarnings() string {
+	return Catalog.Format(msgs.locale, "lspFilterWarnings", nil)
+}
+
+// LspNoProblems says "当前没有检测到问题。"
+// in the language the app shows.
+func LspNoProblems() string {
+	return Catalog.Say("lspNoProblems", nil)
+}
+
+// LspNoProblems says "当前没有检测到问题。"
+// in the language of msgs.
+func (msgs Messages) LspNoProblems() string {
+	return Catalog.Format(msgs.locale, "lspNoProblems", nil)
+}
+
+// LspMoreProblems says "还有 {count} 条未显示的问题。"
+// in the language the app shows.
+func LspMoreProblems(count string) string {
+	return Catalog.Say("lspMoreProblems", map[string]any{"count": count})
+}
+
+// LspMoreProblems says "还有 {count} 条未显示的问题。"
+// in the language of msgs.
+func (msgs Messages) LspMoreProblems(count string) string {
+	return Catalog.Format(msgs.locale, "lspMoreProblems", map[string]any{"count": count})
+}
+
+// LspNoServersRunning says "当前没有正在运行的语言服务器。"
+// in the language the app shows.
+func LspNoServersRunning() string {
+	return Catalog.Say("lspNoServersRunning", nil)
+}
+
+// LspNoServersRunning says "当前没有正在运行的语言服务器。"
+// in the language of msgs.
+func (msgs Messages) LspNoServersRunning() string {
+	return Catalog.Format(msgs.locale, "lspNoServersRunning", nil)
+}
+
+// LspNoOutput says "暂无语言服务器输出。"
+// in the language the app shows.
+func LspNoOutput() string {
+	return Catalog.Say("lspNoOutput", nil)
+}
+
+// LspNoOutput says "暂无语言服务器输出。"
+// in the language of msgs.
+func (msgs Messages) LspNoOutput() string {
+	return Catalog.Format(msgs.locale, "lspNoOutput", nil)
+}
+
+// LspMissingCommand says "未找到配置的语言服务器命令：{command}"
+// in the language the app shows.
+func LspMissingCommand(command string) string {
+	return Catalog.Say("lspMissingCommand", map[string]any{"command": command})
+}
+
+// LspMissingCommand says "未找到配置的语言服务器命令：{command}"
+// in the language of msgs.
+func (msgs Messages) LspMissingCommand(command string) string {
+	return Catalog.Format(msgs.locale, "lspMissingCommand", map[string]any{"command": command})
+}
+
+// LspStarting says "正在启动 {name}…"
+// in the language the app shows.
+func LspStarting(name string) string {
+	return Catalog.Say("lspStarting", map[string]any{"name": name})
+}
+
+// LspStarting says "正在启动 {name}…"
+// in the language of msgs.
+func (msgs Messages) LspStarting(name string) string {
+	return Catalog.Format(msgs.locale, "lspStarting", map[string]any{"name": name})
+}
+
+// LspReady says "{name} 已就绪"
+// in the language the app shows.
+func LspReady(name string) string {
+	return Catalog.Say("lspReady", map[string]any{"name": name})
+}
+
+// LspReady says "{name} 已就绪"
+// in the language of msgs.
+func (msgs Messages) LspReady(name string) string {
+	return Catalog.Format(msgs.locale, "lspReady", map[string]any{"name": name})
+}
+
+// LspErrorStatus says "{name} 异常：{detail}"
+// in the language the app shows.
+func LspErrorStatus(name string, detail string) string {
+	return Catalog.Say("lspErrorStatus", map[string]any{"name": name, "detail": detail})
+}
+
+// LspErrorStatus says "{name} 异常：{detail}"
+// in the language of msgs.
+func (msgs Messages) LspErrorStatus(name string, detail string) string {
+	return Catalog.Format(msgs.locale, "lspErrorStatus", map[string]any{"name": name, "detail": detail})
+}
+
+// LspServerCrashed says "语言服务器 {name} 已意外停止"
+// in the language the app shows.
+func LspServerCrashed(name string) string {
+	return Catalog.Say("lspServerCrashed", map[string]any{"name": name})
+}
+
+// LspServerCrashed says "语言服务器 {name} 已意外停止"
+// in the language of msgs.
+func (msgs Messages) LspServerCrashed(name string) string {
+	return Catalog.Format(msgs.locale, "lspServerCrashed", map[string]any{"name": name})
+}
+
+// LspRestartServer says "重启语言服务器"
+// in the language the app shows.
+func LspRestartServer() string {
+	return Catalog.Say("lspRestartServer", nil)
+}
+
+// LspRestartServer says "重启语言服务器"
+// in the language of msgs.
+func (msgs Messages) LspRestartServer() string {
+	return Catalog.Format(msgs.locale, "lspRestartServer", nil)
+}
+
+// LspShowOutput says "查看语言服务器输出"
+// in the language the app shows.
+func LspShowOutput() string {
+	return Catalog.Say("lspShowOutput", nil)
+}
+
+// LspShowOutput says "查看语言服务器输出"
+// in the language of msgs.
+func (msgs Messages) LspShowOutput() string {
+	return Catalog.Format(msgs.locale, "lspShowOutput", nil)
+}
+
+// LspShowProblems says "切换问题面板"
+// in the language the app shows.
+func LspShowProblems() string {
+	return Catalog.Say("lspShowProblems", nil)
+}
+
+// LspShowProblems says "切换问题面板"
+// in the language of msgs.
+func (msgs Messages) LspShowProblems() string {
+	return Catalog.Format(msgs.locale, "lspShowProblems", nil)
+}
+
+// LspConfigureServers says "配置语言服务器…"
+// in the language the app shows.
+func LspConfigureServers() string {
+	return Catalog.Say("lspConfigureServers", nil)
+}
+
+// LspConfigureServers says "配置语言服务器…"
+// in the language of msgs.
+func (msgs Messages) LspConfigureServers() string {
+	return Catalog.Format(msgs.locale, "lspConfigureServers", nil)
+}
+
+// LspAddServer says "添加语言服务器"
+// in the language the app shows.
+func LspAddServer() string {
+	return Catalog.Say("lspAddServer", nil)
+}
+
+// LspAddServer says "添加语言服务器"
+// in the language of msgs.
+func (msgs Messages) LspAddServer() string {
+	return Catalog.Format(msgs.locale, "lspAddServer", nil)
+}
+
+// LspDisabledLabel says "已禁用"
+// in the language the app shows.
+func LspDisabledLabel() string {
+	return Catalog.Say("lspDisabledLabel", nil)
+}
+
+// LspDisabledLabel says "已禁用"
+// in the language of msgs.
+func (msgs Messages) LspDisabledLabel() string {
+	return Catalog.Format(msgs.locale, "lspDisabledLabel", nil)
+}
+
+// LspDisableForLanguage says "对该语言禁用语言服务器"
+// in the language the app shows.
+func LspDisableForLanguage() string {
+	return Catalog.Say("lspDisableForLanguage", nil)
+}
+
+// LspDisableForLanguage says "对该语言禁用语言服务器"
+// in the language of msgs.
+func (msgs Messages) LspDisableForLanguage() string {
+	return Catalog.Format(msgs.locale, "lspDisableForLanguage", nil)
+}
+
+// LspServerCommand says "启动命令与参数"
+// in the language the app shows.
+func LspServerCommand() string {
+	return Catalog.Say("lspServerCommand", nil)
+}
+
+// LspServerCommand says "启动命令与参数"
+// in the language of msgs.
+func (msgs Messages) LspServerCommand() string {
+	return Catalog.Format(msgs.locale, "lspServerCommand", nil)
+}
+
+// LspLanguageRequired says "请输入语言标识，例如 go、typescript 或 python。"
+// in the language the app shows.
+func LspLanguageRequired() string {
+	return Catalog.Say("lspLanguageRequired", nil)
+}
+
+// LspLanguageRequired says "请输入语言标识，例如 go、typescript 或 python。"
+// in the language of msgs.
+func (msgs Messages) LspLanguageRequired() string {
+	return Catalog.Format(msgs.locale, "lspLanguageRequired", nil)
+}
+
+// LspCommandRequired says "请输入外部 LSP 启动命令，或勾选禁用。"
+// in the language the app shows.
+func LspCommandRequired() string {
+	return Catalog.Say("lspCommandRequired", nil)
+}
+
+// LspCommandRequired says "请输入外部 LSP 启动命令，或勾选禁用。"
+// in the language of msgs.
+func (msgs Messages) LspCommandRequired() string {
+	return Catalog.Format(msgs.locale, "lspCommandRequired", nil)
+}
+
+// LspNoDefinition says "未找到定义位置。"
+// in the language the app shows.
+func LspNoDefinition() string {
+	return Catalog.Say("lspNoDefinition", nil)
+}
+
+// LspNoDefinition says "未找到定义位置。"
+// in the language of msgs.
+func (msgs Messages) LspNoDefinition() string {
+	return Catalog.Format(msgs.locale, "lspNoDefinition", nil)
+}
+
+// LspFormatterUnavailable says "当前文件没有可用的语言服务器格式化程序。"
+// in the language the app shows.
+func LspFormatterUnavailable() string {
+	return Catalog.Say("lspFormatterUnavailable", nil)
+}
+
+// LspFormatterUnavailable says "当前文件没有可用的语言服务器格式化程序。"
+// in the language of msgs.
+func (msgs Messages) LspFormatterUnavailable() string {
+	return Catalog.Format(msgs.locale, "lspFormatterUnavailable", nil)
+}
+
+// LspFormatFailed says "格式化失败：{error}"
+// in the language the app shows.
+func LspFormatFailed(error string) string {
+	return Catalog.Say("lspFormatFailed", map[string]any{"error": error})
+}
+
+// LspFormatFailed says "格式化失败：{error}"
+// in the language of msgs.
+func (msgs Messages) LspFormatFailed(error string) string {
+	return Catalog.Format(msgs.locale, "lspFormatFailed", map[string]any{"error": error})
+}
+
+// LspFormatDocument says "格式化文档"
+// in the language the app shows.
+func LspFormatDocument() string {
+	return Catalog.Say("lspFormatDocument", nil)
+}
+
+// LspFormatDocument says "格式化文档"
+// in the language of msgs.
+func (msgs Messages) LspFormatDocument() string {
+	return Catalog.Format(msgs.locale, "lspFormatDocument", nil)
+}
+
+// LspNextProblem says "转到下一个问题"
+// in the language the app shows.
+func LspNextProblem() string {
+	return Catalog.Say("lspNextProblem", nil)
+}
+
+// LspNextProblem says "转到下一个问题"
+// in the language of msgs.
+func (msgs Messages) LspNextProblem() string {
+	return Catalog.Format(msgs.locale, "lspNextProblem", nil)
+}
+
+// LspPreviousProblem says "转到上一个问题"
+// in the language the app shows.
+func LspPreviousProblem() string {
+	return Catalog.Say("lspPreviousProblem", nil)
+}
+
+// LspPreviousProblem says "转到上一个问题"
+// in the language of msgs.
+func (msgs Messages) LspPreviousProblem() string {
+	return Catalog.Format(msgs.locale, "lspPreviousProblem", nil)
+}
+
 // OutlineCollapseAll says "全部折叠"
 // in the language the app shows.
 func OutlineCollapseAll() string {
@@ -10748,4 +11216,112 @@ func OutlineOrderCategory() string {
 // in the language of msgs.
 func (msgs Messages) OutlineOrderCategory() string {
 	return Catalog.Format(msgs.locale, "outlineOrderCategory", nil)
+}
+
+// OutputShow says "切换输出面板"
+// in the language the app shows.
+func OutputShow() string {
+	return Catalog.Say("outputShow", nil)
+}
+
+// OutputShow says "切换输出面板"
+// in the language of msgs.
+func (msgs Messages) OutputShow() string {
+	return Catalog.Format(msgs.locale, "outputShow", nil)
+}
+
+// OutputChannel says "切换输出通道"
+// in the language the app shows.
+func OutputChannel() string {
+	return Catalog.Say("outputChannel", nil)
+}
+
+// OutputChannel says "切换输出通道"
+// in the language of msgs.
+func (msgs Messages) OutputChannel() string {
+	return Catalog.Format(msgs.locale, "outputChannel", nil)
+}
+
+// OutputFilter says "筛选输出"
+// in the language the app shows.
+func OutputFilter() string {
+	return Catalog.Say("outputFilter", nil)
+}
+
+// OutputFilter says "筛选输出"
+// in the language of msgs.
+func (msgs Messages) OutputFilter() string {
+	return Catalog.Format(msgs.locale, "outputFilter", nil)
+}
+
+// OutputFilterPlaceholder says "筛选器 (例如 text、!exclude)"
+// in the language the app shows.
+func OutputFilterPlaceholder() string {
+	return Catalog.Say("outputFilterPlaceholder", nil)
+}
+
+// OutputFilterPlaceholder says "筛选器 (例如 text、!exclude)"
+// in the language of msgs.
+func (msgs Messages) OutputFilterPlaceholder() string {
+	return Catalog.Format(msgs.locale, "outputFilterPlaceholder", nil)
+}
+
+// OutputClearFilter says "清除筛选条件"
+// in the language the app shows.
+func OutputClearFilter() string {
+	return Catalog.Say("outputClearFilter", nil)
+}
+
+// OutputClearFilter says "清除筛选条件"
+// in the language of msgs.
+func (msgs Messages) OutputClearFilter() string {
+	return Catalog.Format(msgs.locale, "outputClearFilter", nil)
+}
+
+// OutputLockScroll says "切换输出滚动锁定"
+// in the language the app shows.
+func OutputLockScroll() string {
+	return Catalog.Say("outputLockScroll", nil)
+}
+
+// OutputLockScroll says "切换输出滚动锁定"
+// in the language of msgs.
+func (msgs Messages) OutputLockScroll() string {
+	return Catalog.Format(msgs.locale, "outputLockScroll", nil)
+}
+
+// OutputClear says "清除输出"
+// in the language the app shows.
+func OutputClear() string {
+	return Catalog.Say("outputClear", nil)
+}
+
+// OutputClear says "清除输出"
+// in the language of msgs.
+func (msgs Messages) OutputClear() string {
+	return Catalog.Format(msgs.locale, "outputClear", nil)
+}
+
+// OutputEmpty says "“{channel}”暂无输出。"
+// in the language the app shows.
+func OutputEmpty(channel string) string {
+	return Catalog.Say("outputEmpty", map[string]any{"channel": channel})
+}
+
+// OutputEmpty says "“{channel}”暂无输出。"
+// in the language of msgs.
+func (msgs Messages) OutputEmpty(channel string) string {
+	return Catalog.Format(msgs.locale, "outputEmpty", map[string]any{"channel": channel})
+}
+
+// OutputNoMatches says "没有匹配筛选条件的输出。"
+// in the language the app shows.
+func OutputNoMatches() string {
+	return Catalog.Say("outputNoMatches", nil)
+}
+
+// OutputNoMatches says "没有匹配筛选条件的输出。"
+// in the language of msgs.
+func (msgs Messages) OutputNoMatches() string {
+	return Catalog.Format(msgs.locale, "outputNoMatches", nil)
 }

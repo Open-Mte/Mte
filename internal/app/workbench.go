@@ -17,6 +17,8 @@ import (
 
 func (a *app) view() {
 	c := ui.Current()
+	a.output.bind(c)
+	a.lsp.bind(c)
 	language := c.Locale()
 	a.applyTheme()
 	a.watchNavigation()
@@ -26,6 +28,26 @@ func (a *app) view() {
 			a.history.remember(root, true)
 		}
 		a.readGit()
+	})
+	ui.Watch(func() string {
+		var b strings.Builder
+		b.WriteString(a.root.Get())
+		for _, g := range a.tabs.layout.Get().groups() {
+			for _, d := range g.tabs.Get() {
+				if d.diff != nil || d.edit == nil || d.isUntitled() {
+					continue
+				}
+				b.WriteByte('\n')
+				b.WriteString(d.path)
+				b.WriteByte('|')
+				if lang := d.language.Get(); lang != nil {
+					b.WriteString(lang.Name)
+				}
+			}
+		}
+		return b.String()
+	}, func(_, _ string) {
+		a.lsp.reconcile(a)
 	})
 	ui.Watch(c.WindowActive().Get, func(active, wasActive bool) {
 		if active && !wasActive && (a.git.Peek() != nil || a.panel.Peek() == source) && !a.scm.dialogOpen() {
@@ -39,6 +61,9 @@ func (a *app) view() {
 			return
 		}
 		a.terminals.closeAll()
+		a.lsp.reset(nil)
+		a.lsp.bind(nil)
+		a.output.bind(nil)
 		a.history.wait()
 		if a.cancelLoad != nil {
 			a.cancelLoad()
@@ -538,6 +563,7 @@ func (a *app) statusbar() {
 				ui.Text(func() string { return branchLabel(a.git.Get()) }).Style(single)
 			})
 		})
+		a.statusDiagnostics()
 		ui.Text(loc.Opening()).Hidden(func() bool { return !a.loading.Get() })
 		type statusView struct {
 			documentView

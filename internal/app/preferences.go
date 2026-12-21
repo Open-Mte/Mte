@@ -29,6 +29,10 @@ const (
 	keywordSuggestions   = "editor.suggest.showKeywords"
 	snippetSuggestions   = "editor.suggest.showSnippets"
 	snippetTemplates     = settings.Snippets
+	lspEnabled           = "lsp.enabled"
+	lspServers           = settings.LSPServers
+	lspHoverEnabled      = "editor.hover.enabled"
+	formatOnSave         = "editor.formatOnSave"
 	breadcrumbsEnabled   = "breadcrumbs.enabled"
 	outlineEnabled       = "outline.enabled"
 	outlineFollowCursor  = "outline.followCursor"
@@ -96,6 +100,10 @@ var preferences = []preference{
 	{snippetSuggestions, editorSettings, loc.Messages.SnippetSuggestions, loc.SnippetSuggestionsDescription, "true", nil},
 	{snippetTemplates, editorSettings, loc.Messages.SnippetTemplates, loc.SnippetTemplatesDescription, "", nil},
 	{sameNameEnabled, editorSettings, loc.Messages.FindSameName, loc.SameNameDescription, "true", nil},
+	{lspEnabled, editorSettings, loc.Messages.LspEnabled, loc.LspEnabledDescription, "true", nil},
+	{lspServers, editorSettings, loc.Messages.LspServers, loc.LspServersDescription, "", nil},
+	{lspHoverEnabled, editorSettings, loc.Messages.LspHoverEnabled, loc.LspHoverEnabledDescription, "true", nil},
+	{formatOnSave, editorSettings, loc.Messages.FormatOnSave, loc.FormatOnSaveDescription, "false", nil},
 	{gitLineMarkers, editorSettings, loc.Messages.GitLineMarkers, loc.GitLineMarkersDescription, "true", nil},
 	{mergeActions, editorSettings, loc.Messages.MergeActions, loc.MergeActionsDescription, "true", nil},
 	{mergeByDefault, editorSettings, loc.Messages.MergeByDefault, loc.MergeByDefaultDescription, "false", nil},
@@ -148,9 +156,6 @@ func encodingOptions() []string {
 
 func languageOptions(reg *languages.Registry) []string {
 	out := []string{"plain"}
-	if reg == nil {
-		reg = languages.Default()
-	}
 	for _, l := range reg.All() {
 		out = append(out, l.Name)
 	}
@@ -239,7 +244,7 @@ func (p *preferenceState) load(scope int, root string) {
 	}
 	// Ignore unknown values without changing the user's configuration file.
 	for _, def := range preferences {
-		if def.key == filesExclude || def.key == snippetTemplates || def.key == localHistoryExclude {
+		if def.key == filesExclude || def.key == snippetTemplates || def.key == localHistoryExclude || def.key == lspServers {
 			continue // Structured settings have their own editors.
 		}
 		if x, ok := v[def.key]; ok {
@@ -323,6 +328,9 @@ func (a *app) changePreference(scope int, key, value string) {
 		// Pattern objects merge by key, so a user edit can still affect a
 		// workspace that has its own exclusions.
 		p.refreshExclusions()
+	} else if key == lspServers || key == lspEnabled {
+		a.lsp.reset(a)
+		a.lsp.reconcile(a)
 	} else if a.pref(key) != before {
 		a.applyPreference(key)
 	}
@@ -367,7 +375,7 @@ func (a *app) switchPreferences(root string) {
 
 func (a *app) applyPreference(key string) {
 	switch key {
-	case localHistorySize, localHistoryCount, localHistoryWindow, localHistoryExclude, localHistoryEnabled, gitIntegratedAskPass:
+	case localHistorySize, localHistoryCount, localHistoryWindow, localHistoryExclude, localHistoryEnabled, gitIntegratedAskPass, lspHoverEnabled, formatOnSave:
 		return
 	case minimapEnabled, minimapSide, autoSave, autoSaveDelay, mergeByDefault, outlineFollowCursor, outlineFilterOnType, outlineSortOrder:
 		return // The editor and file observers bind these directly.

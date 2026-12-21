@@ -224,6 +224,10 @@ func (a *app) writeVersion(d *document, enc textfile.Encoding, target string, do
 			}
 			d.diverged = false
 			d.edit.Buffer.MarkSaved()
+			if target != "" {
+				a.lsp.reconcile(a)
+			}
+			a.lsp.notifySaved(d)
 			if done != nil {
 				done()
 			}

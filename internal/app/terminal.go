@@ -44,6 +44,8 @@ const terminalHeight = 250
 type terminalPanel struct {
 	groups                      *ui.Signal[[]*terminalGroup]
 	active                      *ui.Signal[*terminalPane]
+	tab                         *ui.Signal[bottomPanelTab]
+	problemFilter               *ui.Signal[int]
 	visible, maximized, focused *ui.Signal[bool]
 	height                      *ui.Signal[float32]
 	nextID                      int
@@ -54,9 +56,11 @@ type terminalPanel struct {
 
 func newTerminalPanel() terminalPanel {
 	return terminalPanel{
-		groups:  ui.NewSignalFunc[[]*terminalGroup](nil, nil),
-		active:  ui.NewSignal[*terminalPane](nil),
-		visible: ui.NewSignal(false), maximized: ui.NewSignal(false), focused: ui.NewSignal(false),
+		groups:        ui.NewSignalFunc[[]*terminalGroup](nil, nil),
+		active:        ui.NewSignal[*terminalPane](nil),
+		tab:           ui.NewSignal(bottomTabTerminal),
+		problemFilter: ui.NewSignal(0),
+		visible:       ui.NewSignal(false), maximized: ui.NewSignal(false), focused: ui.NewSignal(false),
 		height: ui.NewSignal[float32](terminalHeight),
 	}
 }
@@ -77,11 +81,13 @@ func (a *app) terminalFocused() bool {
 
 func (a *app) toggleTerminal() {
 	p := &a.terminals
-	if a.terminalFocused() || p.pending != nil {
+	if (a.terminalFocused() && p.tab.Peek() == bottomTabTerminal) || p.pending != nil {
 		a.hideTerminal()
 	} else if active := p.active.Peek(); active != nil {
+		p.tab.Set(bottomTabTerminal)
 		p.selectPane(active)
 	} else {
+		p.tab.Set(bottomTabTerminal)
 		a.newTerminal()
 	}
 }
@@ -179,6 +185,9 @@ func (a *app) openTerminal(dir string, split bool) {
 }
 
 func (a *app) terminalError(err error) {
+	if a.output != nil && err != nil {
+		a.output.log(outputChannelApp, outputLevelError, "terminal: "+err.Error())
+	}
 	if a.terminals.active.Peek() == nil {
 		a.hideTerminal()
 	}

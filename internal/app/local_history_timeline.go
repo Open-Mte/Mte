@@ -91,6 +91,7 @@ func (a *app) compareTimelineCommit(root, rel string, commit *gitview.Commit) {
 	// cancels an older lookup before it can replace the active preview.
 	nested, d := root != a.root.Peek(), a.current()
 	a.load(func(ctx context.Context) (*document, error) {
+		ctx = a.gitContext(ctx)
 		if nested {
 			ctx = gitview.AtRoot(ctx)
 		}

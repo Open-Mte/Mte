@@ -42,17 +42,26 @@ func (a *app) terminalView() {
 	}
 	panel.Children(func() {
 		a.terminalToolbar(showList)
-		ui.Row().Style(fill, s.Height(0), s.Align(s.Stretch)).Children(func() {
-			ui.Box().Style(flex, s.Width(0), s.Overflow(s.Clip)).Children(func() {
-				ui.DynamicOn(p.group, func(g *terminalGroup) {
-					if g == nil {
-						ui.Text(loc.TerminalStarting()).Role(ui.RoleStatus).Style(small, s.Padding(12))
-						return
-					}
-					p.panes(g, 0)
+		ui.DynamicOn(p.tab.Get, func(tab bottomPanelTab) {
+			switch tab {
+			case bottomTabProblems:
+				a.problemsPanelView()
+			case bottomTabOutput:
+				a.outputPanelView()
+			default:
+				ui.Row().Style(fill, s.Height(0), s.Align(s.Stretch)).Children(func() {
+					ui.Box().Style(flex, s.Width(0), s.Overflow(s.Clip)).Children(func() {
+						ui.DynamicOn(p.group, func(g *terminalGroup) {
+							if g == nil {
+								ui.Text(loc.TerminalStarting()).Role(ui.RoleStatus).Style(small, s.Padding(12))
+								return
+							}
+							p.panes(g, 0)
+						})
+					})
+					ui.Show(showList, p.sessionList)
 				})
-			})
-			ui.Show(showList, p.sessionList)
+			}
 		})
 	})
 }
@@ -87,6 +96,7 @@ func (p *terminalPanel) panes(g *terminalGroup, i int) {
 }
 
 func (p *terminalPanel) selectPane(pane *terminalPane) {
+	p.tab.Set(bottomTabTerminal)
 	p.active.Set(pane)
 	p.visible.Set(true)
 	// Another group mounts and focuses its own view. Within the same
@@ -109,12 +119,47 @@ func (a *app) terminalToolbar(showList func() bool) {
 				toggleSize()
 			}
 		}).Children(func() {
-		ui.Box().Style(fixedRow, s.Height(28), s.Justify(s.Center), s.PaddingX(4),
-			s.BorderWidth(0, 0, 1, 0), s.BorderColor(blue)).Children(func() {
-			ui.Text(strings.ToUpper(loc.Terminal())).Style(s.FontSize(12), s.TextColor(bright))
+		bottomTab := func(tab bottomPanelTab, title string, badge func() string) {
+			selected := func() bool { return p.tab.Get() == tab }
+			ui.ButtonBase().KeepFocus().Label(title).OnClick(func() { a.showBottomTab(tab) }).
+				Style(fixedRow, s.Height(28), s.Justify(s.Center), s.PaddingX(8), s.Gap(5),
+					s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Transparent),
+					s.When(selected, s.BorderColor(blue))).Children(func() {
+				ui.Text(strings.ToUpper(title)).Style(s.FontSize(12), s.TextColor(muted), s.When(selected, s.TextColor(bright)))
+				if badge != nil {
+					ui.Show(func() bool { return badge() != "" }, func() {
+						ui.Text(badge).Style(s.FontSize(10), s.Padding(1, 5), s.Radius(8), s.Background(hover), s.TextColor(bright))
+					})
+				}
+			})
+		}
+		bottomTab(bottomTabProblems, loc.LspProblems(), func() string {
+			a.lsp.diagRevision.Get()
+			e, w := a.lsp.diagnosticsCounts()
+			if total := e + w; total > 0 {
+				return strconv.Itoa(total)
+			}
+			return ""
 		})
+		bottomTab(bottomTabOutput, loc.LspOutput(), nil)
+		bottomTab(bottomTabTerminal, loc.Terminal(), nil)
 		ui.Box().Style(flex)
-		ui.Show(func() bool { return p.active.Get() != nil }, func() {
+		ui.Show(func() bool { return p.tab.Get() == bottomTabProblems }, func() {
+			filterBtn := func(mode int, label string) {
+				active := func() bool { return p.problemFilter.Get() == mode }
+				ui.ButtonBase().KeepFocus().Label(label).OnClick(func() { p.problemFilter.Set(mode) }).
+					Style(fixedRow, s.Height(22), s.PaddingX(7), s.Radius(3), s.FontSize(11), s.TextColor(muted),
+						s.Hover(s.Background(hover)), s.When(active, s.Background(chosen), s.TextColor(bright))).
+					Children(func() { ui.Text(label) })
+			}
+			filterBtn(0, loc.LspFilterAll())
+			filterBtn(1, loc.LspFilterErrors())
+			filterBtn(2, loc.LspFilterWarnings())
+		})
+		ui.Show(func() bool { return p.tab.Get() == bottomTabOutput }, func() {
+			a.outputToolbar()
+		})
+		ui.Show(func() bool { return p.tab.Get() == bottomTabTerminal && p.active.Get() != nil }, func() {
 			ui.Show(func() bool { return !showList() }, p.sessionPicker)
 			iconButton(stageIcon, loc.NewTerminal(), a.newTerminal).Tooltip(a.keys.hint(loc.NewTerminal(), "workbench.newTerminal"))
 			iconButton(splitRightIcon, loc.SplitTerminal(), a.splitTerminal).Tooltip(a.keys.hint(loc.SplitTerminal(), terminalSplitKeyID()))

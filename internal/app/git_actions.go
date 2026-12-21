@@ -111,6 +111,7 @@ func (a *app) runGit(label string, writesFiles bool, run gitCommand, success fun
 		a.cancelGit()
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx = a.gitContext(ctx)
 	if root != workspaceRoot {
 		ctx = gitview.AtRoot(ctx)
 	}

@@ -42,6 +42,7 @@ func (a *app) openMerge(ch gitview.Change) {
 	workspace := a.root.Peek()
 	m := &mergeEditor{root: root, change: ch, showBase: ui.NewSignal(false), checking: ui.NewSignal(false)}
 	a.load(func(ctx context.Context) (*document, error) {
+		ctx = a.gitContext(ctx)
 		if root != workspace {
 			ctx = gitview.AtRoot(ctx)
 		}
