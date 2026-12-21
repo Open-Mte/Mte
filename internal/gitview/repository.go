@@ -25,7 +25,7 @@ func Init(ctx context.Context, root string) error {
 		return err
 	}
 	// Also exclude bare repositories, .git itself and nested folders.
-	_, err := command(ctx, root, "rev-parse", "--git-dir").Output()
+	_, err := outputCommand(ctx, root, "rev-parse", "--git-dir")
 	if err == nil {
 		return errors.New(loc.GitAlreadyRepository())
 	}
@@ -33,14 +33,15 @@ func Init(ctx context.Context, root string) error {
 	if !errors.As(err, &exit) || !bytes.Contains(exit.Stderr, []byte("not a git repository")) {
 		return err
 	}
-	return runGit(command(ctx, root, "init", "--quiet"))
+	initArgs := []string{"init", "--quiet"}
+	return runGitObserved(ctx, root, initArgs, command(ctx, root, initArgs...))
 }
 
 func Branches(ctx context.Context, root string) ([]string, error) {
 	if root == "" {
 		return nil, ErrNotRepository
 	}
-	out, err := command(ctx, root, "for-each-ref", "--sort=refname", "--format=%(refname:strip=2)", "refs/heads/").Output()
+	out, err := outputCommand(ctx, root, "for-each-ref", "--sort=refname", "--format=%(refname:strip=2)", "refs/heads/")
 	if err != nil || len(out) == 0 {
 		return nil, err
 	}
@@ -66,7 +67,7 @@ func Switch(ctx context.Context, root, name string, create bool) error {
 		return err
 	}
 	target := "refs/heads/" + name
-	if strings.HasPrefix(name, "-") || command(ctx, root, "check-ref-format", target).Run() != nil {
+	if strings.HasPrefix(name, "-") || runOnly(ctx, root, "check-ref-format", target) != nil {
 		return errors.New(loc.GitInvalidBranch())
 	}
 	mode := "--"
@@ -84,8 +85,8 @@ func updateTree(ctx context.Context, root, target string, args ...string) error 
 	// A new branch reuses the current index. For a different tree, check
 	// incoming attributes too before bypassing configured smudge drivers.
 	if target != "" && len(flags) > 0 {
-		paths, err := command(ctx, root, "diff", "--cached", "--name-only", "-z", "--no-renames",
-			"--no-ext-diff", "--no-textconv", target, "--").Output()
+		paths, err := outputCommand(ctx, root, "diff", "--cached", "--name-only", "-z", "--no-renames",
+			"--no-ext-diff", "--no-textconv", target, "--")
 		if err != nil {
 			return err
 		}
@@ -95,7 +96,8 @@ func updateTree(ctx context.Context, root, target string, args ...string) error 
 			}
 		}
 	}
-	return runGit(command(ctx, root, append(flags, args...)...))
+	fullArgs := append(flags, args...)
+	return runGitObserved(ctx, root, fullArgs, command(ctx, root, fullArgs...))
 }
 
 type remoteBranch struct {
@@ -109,7 +111,7 @@ func destination(ctx context.Context, root string) (remoteBranch, error) {
 	}
 	// Keep fully qualified branch names. Splitting an upstream display
 	// name on "/" would confuse remote names containing slashes.
-	refs, err := command(ctx, root, "for-each-ref", "--format=%(HEAD) %(refname)%00%(upstream:remotename)%00%(upstream:remoteref)", "refs/heads/").Output()
+	refs, err := outputCommand(ctx, root, "for-each-ref", "--format=%(HEAD) %(refname)%00%(upstream:remotename)%00%(upstream:remoteref)", "refs/heads/")
 	if err != nil {
 		return b, err
 	}
@@ -123,10 +125,10 @@ func destination(ctx context.Context, root string) (remoteBranch, error) {
 	if b.remote == "" {
 		// A missing remote or broken refspec can make %(upstream) empty.
 		// Never reinterpret an existing tracking branch as publishable.
-		if b.local != "" && command(ctx, root, "config", "--get", "branch."+strings.TrimPrefix(b.local, "refs/heads/")+".merge").Run() == nil {
+		if b.local != "" && runOnly(ctx, root, "config", "--get", "branch."+strings.TrimPrefix(b.local, "refs/heads/")+".merge") == nil {
 			return b, errors.New(loc.GitResolveUpstreamFailed())
 		}
-		out, err := command(ctx, root, "remote").Output()
+		out, err := outputCommand(ctx, root, "remote")
 		if err != nil {
 			return b, err
 		}
@@ -143,10 +145,10 @@ func destination(ctx context.Context, root string) (remoteBranch, error) {
 		}
 	}
 	if strings.HasPrefix(b.remote, "-") || strings.Contains(b.remote, "=") ||
-		command(ctx, root, "check-ref-format", "refs/remotes/"+b.remote+"/HEAD").Run() != nil {
+		runOnly(ctx, root, "check-ref-format", "refs/remotes/"+b.remote+"/HEAD") != nil {
 		return b, errors.New(loc.GitInvalidRemote())
 	}
-	if b.upstream != "" && (!strings.HasPrefix(b.upstream, "refs/heads/") || command(ctx, root, "check-ref-format", b.upstream).Run() != nil) {
+	if b.upstream != "" && (!strings.HasPrefix(b.upstream, "refs/heads/") || runOnly(ctx, root, "check-ref-format", b.upstream) != nil) {
 		return b, errors.New(loc.GitInvalidUpstream())
 	}
 	return b, nil
@@ -159,7 +161,7 @@ func (b remoteBranch) transfer(ctx context.Context, root string, args ...string)
 	if args[0] == "push" {
 		query = append(query, "--push")
 	}
-	out, err := command(ctx, root, append(query, b.remote)...).Output()
+	out, err := outputCommand(ctx, root, append(query, b.remote)...)
 	if err != nil {
 		return errors.New(loc.GitReadUrlFailed())
 	}
@@ -175,8 +177,8 @@ func (b remoteBranch) transfer(ctx context.Context, root string, args ...string)
 		return errors.New(loc.GitUnsupportedProtocol())
 	}
 	// Keep system and user credential helpers, e.g. macOS Keychain.
-	keys, err := command(ctx, root, "config", "--null", "--show-scope", "--name-only", "--get-regexp",
-		`^(credential(\..*)?\.helper|remote\..*\.(vcs|uploadpack|receivepack)|core\.alternaterefscommand|branch\..*\.mergeoptions)$`).Output()
+	keys, err := outputCommand(ctx, root, "config", "--null", "--show-scope", "--name-only", "--get-regexp",
+		`^(credential(\..*)?\.helper|remote\..*\.(vcs|uploadpack|receivepack)|core\.alternaterefscommand|branch\..*\.mergeoptions)$`)
 	var exit *exec.ExitError
 	if err != nil && !(errors.As(err, &exit) && exit.ExitCode() == 1) {
 		return err
@@ -197,7 +199,7 @@ func Fetch(ctx context.Context, root string) error {
 // Never silently drop a signing policy, or launch a configured signing
 // program from the editor. Git also accepts "if-asked" for push.gpgSign.
 func checkSigningPolicy(ctx context.Context, root, key string) error {
-	out, err := command(ctx, root, "config", "--bool", "--default=false", "--get", key).Output()
+	out, err := outputCommand(ctx, root, "config", "--bool", "--default=false", "--get", key)
 	if err != nil || strings.TrimSpace(string(out)) != "false" {
 		return errors.New(loc.GitSigningPolicy(key))
 	}
@@ -232,7 +234,7 @@ func fetch(ctx context.Context, root string, pull bool) error {
 		"--no-tags", "--refmap=", "--", b.remote, ref+":"+tracking); err != nil || !pull {
 		return err
 	}
-	head, err := command(ctx, root, "symbolic-ref", "--quiet", "HEAD").Output()
+	head, err := outputCommand(ctx, root, "symbolic-ref", "--quiet", "HEAD")
 	if err != nil || gitLines(head) != b.local {
 		return errors.New(loc.GitBranchChanged())
 	}
@@ -271,7 +273,7 @@ func push(ctx context.Context, root string, publish bool) error {
 	}
 	// Even an explicit, non-force push updates a local tracking ref using
 	// remote.<name>.fetch. A mirror mapping can rewrite other local heads.
-	specs, err := command(ctx, root, "config", "--get-all", "remote."+b.remote+".fetch").Output()
+	specs, err := outputCommand(ctx, root, "config", "--get-all", "remote."+b.remote+".fetch")
 	if err != nil {
 		return errors.New(loc.GitReadRefspecFailed())
 	}

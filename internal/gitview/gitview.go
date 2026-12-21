@@ -116,8 +116,8 @@ func truncateMessage(message string) string {
 // Even status can invoke clean filters when checking the work tree. Disable
 // configured filter commands for this invocation only.
 func filterArgs(ctx context.Context, root string) ([]string, error) {
-	keys, err := command(ctx, root, "config", "--null", "--name-only", "--get-regexp",
-		`^filter\..*\.(clean|smudge|process|required)$`).Output()
+	keys, err := outputCommand(ctx, root, "config", "--null", "--name-only", "--get-regexp",
+		`^filter\..*\.(clean|smudge|process|required)$`)
 	var exit *exec.ExitError
 	if err != nil && !(errors.As(err, &exit) && exit.ExitCode() == 1) {
 		return nil, err
@@ -153,7 +153,7 @@ func parseWorktreePrefix(out []byte) (string, bool) {
 }
 
 func worktreePrefix(ctx context.Context, root string) (string, error) {
-	prefix, err := command(ctx, root, "rev-parse", "--show-prefix", "--is-inside-work-tree").Output()
+	prefix, err := outputCommand(ctx, root, "rev-parse", "--show-prefix", "--is-inside-work-tree")
 	if err != nil {
 		var exit *exec.ExitError
 		if errors.As(err, &exit) && bytes.Contains(exit.Stderr, []byte("not a git repository")) {
@@ -179,7 +179,7 @@ func Read(ctx context.Context, root string) (Status, error) {
 	if err != nil {
 		return Status{}, err
 	}
-	out, err := command(ctx, root, args...).Output()
+	out, err := outputCommand(ctx, root, args...)
 	if err != nil {
 		return Status{}, err
 	}
@@ -306,20 +306,26 @@ func Compare(ctx context.Context, root string, c Change) (before, after string, 
 }
 
 func blob(ctx context.Context, root, revision string) (string, error) {
-	cmd := command(ctx, root, "cat-file", "blob", revision)
+	start := time.Now()
+	args := []string{"cat-file", "blob", revision}
+	cmd := command(ctx, root, args...)
 	out, err := cmd.StdoutPipe()
 	if err != nil {
+		observe(ctx, root, args, start, err)
 		return "", err
 	}
 	if err := cmd.Start(); err != nil {
+		observe(ctx, root, args, start, err)
 		return "", err
 	}
 	text, err := readText(out)
 	out.Close()
 	waitErr := cmd.Wait()
 	if err != nil {
+		observe(ctx, root, args, start, err)
 		return "", err
 	}
+	observe(ctx, root, args, start, waitErr)
 	return text, waitErr
 }
 

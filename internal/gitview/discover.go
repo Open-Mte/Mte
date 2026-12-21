@@ -23,7 +23,7 @@ type Repository struct {
 // DetachedHead reports the commit and, when available, an exact tag rather
 // than a description based on an older ancestor.
 func DetachedHead(ctx context.Context, root string) (hash, tag string) {
-	out, err := command(ctx, root, "rev-parse", "--verify", "HEAD").Output()
+	out, err := outputCommand(ctx, root, "rev-parse", "--verify", "HEAD")
 	if err != nil {
 		return "", ""
 	}
@@ -35,7 +35,7 @@ func exactTag(ctx context.Context, root, hash string) string {
 	if !commitID(hash) {
 		return ""
 	}
-	out, err := command(ctx, root, "describe", "--tags", "--exact-match", hash).Output()
+	out, err := outputCommand(ctx, root, "describe", "--tags", "--exact-match", hash)
 	if err != nil {
 		return ""
 	}
@@ -86,7 +86,7 @@ func Discover(ctx context.Context, workspace string) ([]Repository, error) {
 			}
 			continue
 		}
-		out, err := command(ctx, dir, "worktree", "list", "--porcelain", "-z").Output()
+		out, err := outputCommand(ctx, dir, "worktree", "list", "--porcelain", "-z")
 		if err != nil {
 			if dir == workspace {
 				return nil, err
@@ -121,7 +121,7 @@ func Discover(ctx context.Context, workspace string) ([]Repository, error) {
 			}
 		}
 		if dir != workspace || hasGitFile(dir) {
-			super, _ := command(ctx, dir, "rev-parse", "--show-superproject-working-tree").Output()
+			super, _ := outputCommand(ctx, dir, "rev-parse", "--show-superproject-working-tree")
 			repo.Submodule = len(super) != 0
 		}
 		if repo.Detached {
@@ -346,7 +346,7 @@ func IsCheckoutRoot(ctx context.Context, dir string) bool {
 }
 
 func commonGitDir(ctx context.Context, dir string) string {
-	out, err := command(ctx, dir, "rev-parse", "--path-format=absolute", "--git-common-dir").Output()
+	out, err := outputCommand(ctx, dir, "rev-parse", "--path-format=absolute", "--git-common-dir")
 	if err != nil {
 		return ""
 	}

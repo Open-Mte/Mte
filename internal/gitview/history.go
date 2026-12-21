@@ -42,7 +42,7 @@ func history(ctx context.Context, root string, all bool, limit int, path string)
 		return nil, false, errors.New(loc.GitInvalidCount())
 	}
 	// HEAD may be unborn even if the repository has other branches.
-	head, err := command(ctx, root, "rev-parse", "--verify", "--quiet", "HEAD").Output()
+	head, err := outputCommand(ctx, root, "rev-parse", "--verify", "--quiet", "HEAD")
 	var exit *exec.ExitError
 	if err != nil && !(errors.As(err, &exit) && exit.ExitCode() == 1) {
 		if exit != nil && strings.Contains(string(exit.Stderr), "not a git repository") {
@@ -66,7 +66,7 @@ func history(ctx context.Context, root string, all bool, limit int, path string)
 	if path != "" {
 		args = append(args, ":(literal)"+path)
 	}
-	out, err := command(ctx, root, args...).Output()
+	out, err := outputCommand(ctx, root, args...)
 	if err != nil || len(out) == 0 {
 		return nil, false, err
 	}
@@ -130,7 +130,7 @@ func CommitFiles(ctx context.Context, root, hash, parent string) ([]Change, erro
 	} else {
 		args = append(args, parent)
 	}
-	out, err := command(ctx, root, append(args, hash, "--", ".")...).Output()
+	out, err := outputCommand(ctx, root, append(args, hash, "--", ".")...)
 	if err != nil {
 		return nil, err
 	}

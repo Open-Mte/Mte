@@ -141,7 +141,7 @@ func changeFiles(ctx context.Context, root string, changes []Change, action, fla
 			return err
 		}
 	}
-	return runGit(cmd)
+	return runGitObserved(ctx, root, args, cmd)
 }
 
 // Bypassing a clean/smudge driver could stage a raw LFS file or write a
@@ -216,8 +216,8 @@ func checkIndex(ctx context.Context, root string, expected indexPaths) error {
 	if err != nil {
 		return err
 	}
-	out, err := command(ctx, root, "diff", "--cached", "--name-only", "-z", "--no-relative",
-		"--no-renames", "--no-ext-diff", "--no-textconv", "--ignore-submodules=none").Output()
+		out, err := outputCommand(ctx, root, "diff", "--cached", "--name-only", "-z", "--no-relative",
+		"--no-renames", "--no-ext-diff", "--no-textconv", "--ignore-submodules=none")
 	if err != nil {
 		return err
 	}
@@ -246,7 +246,8 @@ func commit(ctx context.Context, root, message string, paths indexPaths) error {
 	if err := checkIndex(ctx, root, paths); err != nil {
 		return err
 	}
-	cmd := command(ctx, root, append(args, "commit", "--quiet", "--no-gpg-sign", "-F", "-")...)
+	commitArgs := append(args, "commit", "--quiet", "--no-gpg-sign", "-F", "-")
+	cmd := command(ctx, root, commitArgs...)
 	cmd.Stdin = strings.NewReader(message)
-	return runGit(cmd)
+	return runGitObserved(ctx, root, commitArgs, cmd)
 }

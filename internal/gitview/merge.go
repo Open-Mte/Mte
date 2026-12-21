@@ -23,7 +23,7 @@ func mergeEntries(ctx context.Context, root, path string) (string, error) {
 	if root == "" || !validPath(path) {
 		return "", errors.New(loc.GitInvalidPath())
 	}
-	out, err := command(ctx, root, "--literal-pathspecs", "ls-files", "-u", "-z", "--", path).Output()
+	out, err := outputCommand(ctx, root, "--literal-pathspecs", "ls-files", "-u", "-z", "--", path)
 	if err != nil {
 		return "", err
 	}

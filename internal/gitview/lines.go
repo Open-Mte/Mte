@@ -39,7 +39,7 @@ func IndexText(ctx context.Context, root, path string) (string, error) {
 	if root == "" || !validPath(path) {
 		return "", errors.New(loc.GitInvalidPath())
 	}
-	out, err := command(ctx, root, "--literal-pathspecs", "ls-files", "-z", "--stage", "--", path).Output()
+	out, err := outputCommand(ctx, root, "--literal-pathspecs", "ls-files", "-z", "--stage", "--", path)
 	if err != nil {
 		return "", err
 	}
@@ -398,7 +398,8 @@ func UnstageHunks(ctx context.Context, root string, ch Change, head, index strin
 func applyIndexPatch(ctx context.Context, root string, args []string, patch string) error {
 	// apply --cached takes the index lock and checks the patch against the
 	// index itself. No writes to the working tree, even if Git rejects it.
-	cmd := command(ctx, root, append(args, "-c", "apply.ignoreWhitespace=no", "apply", "--cached", "--whitespace=nowarn", "-")...)
+	applyArgs := append(args, "-c", "apply.ignoreWhitespace=no", "apply", "--cached", "--whitespace=nowarn", "-")
+	cmd := command(ctx, root, applyArgs...)
 	cmd.Stdin = strings.NewReader(patch)
-	return runGit(cmd)
+	return runGitObserved(ctx, root, applyArgs, cmd)
 }
