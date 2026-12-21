@@ -1,9 +1,25 @@
 {
   "name": "MTE",
+  "slug": "mte",
   "identifier": "com.example.mte",
   "version": "0.1.0",
+  "license": "GPL-3.0-only",
+  "icon": "resources/icon.png",
   "out": "build",
   "i18n": { "dir": "internal/loc", "source": "zh-Hans" },
+  "updates": {
+    "github": "Open-Mte/mte",
+    "publicKey": "ZPCDTkiCYi4l3PmenY5aqpwbndYEifyFmVLl9Oyu95o="
+  },
+  "macos": {
+    "signingIdentity": "-"
+  },
+  "linux": {
+    "comment": "A lightweight, responsive native code editor",
+    "categories": ["Development", "TextEditor"],
+    "webview": false,
+    "formats": ["deb", "rpm"]
+  },
   "ios": { "minimumSystemVersion": "17.0" },
   "android": { "minSdk": 26 }
 }
