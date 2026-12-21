@@ -155,10 +155,11 @@ type closedTab struct {
 	anchor editor.Pos
 	x      float32
 	y      float64
-	repo   string
-	change gitview.Change
-	commit *gitview.Commit
-	parent string
+	repo        string
+	change      gitview.Change
+	commit      *gitview.Commit
+	parent      string
+	comparePath string
 }
 
 func (a *app) rememberClosed(g *editorGroup, index int, d *document) {
@@ -174,7 +175,11 @@ func (a *app) rememberClosed(g *editorGroup, index int, d *document) {
 		t.x, t.y = d.edit.ScrollX(), d.edit.ScrollY()
 	}
 	if d.diff != nil {
-		t.repo, t.change, t.commit, t.parent = a.gitRoot(), d.change, d.commit, d.parent
+		if d.isFileCompare() {
+			t.comparePath = d.comparePath
+		} else {
+			t.repo, t.change, t.commit, t.parent = a.gitRoot(), d.change, d.commit, d.parent
+		}
 	}
 	n := &a.nav
 	const maxClosed = 20
@@ -192,6 +197,10 @@ func (a *app) reopenClosed() {
 		tab := n.closed[i]
 		n.closed = slices.Delete(n.closed, i, i+1)
 		n.update()
+		if tab.comparePath != "" {
+			a.openFileCompare(tab.comparePath, tab.path)
+			return
+		}
 		if tab.repo != "" {
 			if tab.repo != a.gitRoot() {
 				continue

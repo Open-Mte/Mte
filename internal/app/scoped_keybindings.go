@@ -32,6 +32,7 @@ func scopedKeySpecs() []keySpec {
 		paste = append(paste, keyOf(mods, ui.KeyV))
 		relative = append(relative, relativePathKey(mods))
 	}
+	tree("explorer.openToSide", loc.FilesOpenToSide(), "open to the side 在侧边打开", keyOf(ui.Ctrl, ui.KeyEnter))
 	tree("explorer.cut", loc.Cut(), "cut file", cut...)
 	tree("explorer.copy", loc.Copy(), "copy file", copyFile...)
 	tree("explorer.paste", loc.Paste(), "paste file", paste...)
@@ -80,8 +81,9 @@ func scopedKeySpecs() []keySpec {
 	return specs
 }
 
-// Native menus support only a single stroke. Display chords beside the
-// label, leaving both keystrokes to the focused view.
+// Native menus support only a single stroke. Omit chords and keys without
+// a native accelerator from the item label, leaving them to the focused
+// view and matching the application menu bar.
 func (a *app) scopedMenuItem(m *ui.Menu, label, id string) *ui.MenuItem {
 	keys := a.keys.peek(id)
 	if len(keys) == 0 {
@@ -89,7 +91,7 @@ func (a *app) scopedMenuItem(m *ui.Menu, label, id string) *ui.MenuItem {
 	}
 	k := keys[0]
 	if !k.second.IsZero() || k.first.Accelerator() == "" {
-		return m.Item(label + " [" + k.String() + "]")
+		return m.Item(label)
 	}
 	return m.Item(label).Shortcut(k.first.Mods, k.first.Key)
 }

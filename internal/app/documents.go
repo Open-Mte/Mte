@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -41,15 +42,21 @@ type document struct {
 	pinned   *ui.Signal[bool] // Each view can be pinned independently.
 	rendered *ui.Signal[bool] // Show the text buffer as Markdown or SVG.
 	image    *imagePreview    // Raster images have no text buffer.
-	change   gitview.Change
-	status   *gitview.Status
-	commit   *gitview.Commit
-	parent   string
-	diff     *editor.DiffState
+	change      gitview.Change
+	status      *gitview.Status
+	commit      *gitview.Commit
+	parent      string
+	comparePath string
+	diff        *editor.DiffState
 }
+
+func (d *document) isFileCompare() bool { return d.diff != nil && d.comparePath != "" }
 
 func (d *document) title() string {
 	name := filepath.Base(d.path)
+	if d.isFileCompare() {
+		return filepath.Base(d.comparePath) + " ↔ " + name
+	}
 	if d.commit != nil {
 		return loc.FilesCommitTab(name, shortCommitHash(d.commit.Hash))
 	}
@@ -153,10 +160,16 @@ func (a *app) addTab(doc *document, line, col int, preview bool, replace *docume
 			}
 		}
 	case doc.diff != nil:
-		// History and live changes use separate slots. After a merge
-		// there can be several of either kind, so refresh the visible one.
+		// History, live changes and file comparisons use separate slots. After
+		// a merge there can be several of each kind, so refresh the visible one.
 		sameKind := func(d *document) bool {
-			return d.diff != nil && (d.commit == nil) == (doc.commit == nil) &&
+			if d.diff == nil {
+				return false
+			}
+			if doc.isFileCompare() {
+				return d.isFileCompare() && (!d.isPinned() || pathutil.Same(d.comparePath, doc.comparePath) && pathutil.Same(d.path, doc.path))
+			}
+			return !d.isFileCompare() && (d.commit == nil) == (doc.commit == nil) &&
 				(!d.isPinned() || d.path == doc.path && d.commit == doc.commit && d.parent == doc.parent)
 		}
 		if current := g.current(); current != nil && sameKind(current) {
@@ -272,6 +285,124 @@ func (a *app) showFile(path string, opt fileOpen) {
 	}
 	opt.temporary = opt.temporary && a.pref(previewMode) == "true"
 	a.readDocument(path, opt, "", nil)
+}
+
+func (a *app) openFileToSide(path string) {
+	a.openFilesToSide([]string{path})
+}
+
+func (a *app) openFilesToSide(paths []string) {
+	if len(paths) == 0 {
+		return
+	}
+	root, src := a.root.Peek(), a.tabs.active.Peek()
+	var dest *editorGroup
+	ensureDest := func() *editorGroup {
+		if dest != nil && slices.Contains(a.tabs.layout.Peek().groups(), dest) {
+			return dest
+		}
+		groups := a.tabs.layout.Peek().groups()
+		if i := slices.Index(groups, src); i >= 0 && i+1 < len(groups) {
+			dest = groups[i+1]
+		} else if src.current() != nil {
+			dest = a.addEditorGroup(src, dropRight)
+		} else {
+			dest = src
+		}
+		return dest
+	}
+	var step func(int)
+	step = func(i int) {
+		if i >= len(paths) || a.root.Peek() != root {
+			return
+		}
+		path := filepath.Clean(paths[i])
+		place := func(d *document) {
+			if a.root.Peek() != root {
+				return
+			}
+			if d != nil {
+				g := ensureDest()
+				a.selectGroup(g)
+				if existing := g.viewOf(d); existing != nil {
+					existing.preview.Set(false)
+					a.activate(g, slices.Index(g.tabs.Peek(), existing), 0, 0)
+				} else {
+					a.addTab(d, 0, 0, false, nil)
+				}
+			}
+			step(i + 1)
+		}
+		for _, d := range a.tabs.Peek() {
+			if d.diff == nil && !d.isUntitled() && pathutil.Same(d.path, path) {
+				place(a.copyView(d))
+				return
+			}
+		}
+		a.readDocument(path, fileOpen{render: isSVG(path), loaded: place}, "", nil)
+	}
+	a.stopLoad()
+	step(0)
+}
+
+func (a *app) openFileCompare(leftPath, rightPath string) {
+	root := a.root.Peek()
+	leftPath = pathutil.Spelling(filepath.Clean(leftPath))
+	rightPath = pathutil.Spelling(filepath.Clean(rightPath))
+	preferred := a.preferredEncoding()
+	openText := func(path string) (string, bool) {
+		for _, d := range a.tabs.Peek() {
+			if d.diff == nil && d.edit != nil && !d.isUntitled() && pathutil.Same(d.path, path) {
+				return d.edit.Buffer.String(), true
+			}
+		}
+		return "", false
+	}
+	leftCached, hasLeft := openText(leftPath)
+	rightCached, hasRight := openText(rightPath)
+	a.load(func(ctx context.Context) (*document, error) {
+		read := func(path, cached string, ok bool) (string, error) {
+			if ok {
+				return cached, nil
+			}
+			text, _, err := textfile.OpenPreferred(path, "", preferred)
+			if err != nil {
+				return "", fmt.Errorf("%s · %w", loc.FilesCompareFailed(filepath.Base(path)), err)
+			}
+			return text, nil
+		}
+		leftText, err := read(leftPath, leftCached, hasLeft)
+		if err != nil {
+			return nil, err
+		}
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		rightText, err := read(rightPath, rightCached, hasRight)
+		if err != nil {
+			return nil, err
+		}
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		before, after := editor.NewBuffer(leftText), editor.NewBuffer(rightText)
+		before.SetLanguage(a.languageForText(leftPath, leftText))
+		after.SetLanguage(a.languageForText(rightPath, rightText))
+		return &document{
+			path:        rightPath,
+			comparePath: leftPath,
+			diff:        a.newDiff(before, after, editor.DiffSplit),
+		}, nil
+	}, func(loaded *document, err error) {
+		if root != a.root.Peek() {
+			return
+		}
+		if err != nil {
+			ui.Current().Toast(err.Error())
+			return
+		}
+		a.addTab(loaded, 0, 0, false, nil)
+	})
 }
 
 func (a *app) preferredEncoding() textfile.Encoding {

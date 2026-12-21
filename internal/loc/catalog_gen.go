@@ -2410,6 +2410,78 @@ func (msgs Messages) FilesTree() string {
 	return Catalog.Format(msgs.locale, "filesTree", nil)
 }
 
+// FilesOpenToSide says "在侧边打开"
+// in the language the app shows.
+func FilesOpenToSide() string {
+	return Catalog.Say("filesOpenToSide", nil)
+}
+
+// FilesOpenToSide says "在侧边打开"
+// in the language of msgs.
+func (msgs Messages) FilesOpenToSide() string {
+	return Catalog.Format(msgs.locale, "filesOpenToSide", nil)
+}
+
+// FilesSelectForCompare says "选择以进行比较"
+// in the language the app shows.
+func FilesSelectForCompare() string {
+	return Catalog.Say("filesSelectForCompare", nil)
+}
+
+// FilesSelectForCompare says "选择以进行比较"
+// in the language of msgs.
+func (msgs Messages) FilesSelectForCompare() string {
+	return Catalog.Format(msgs.locale, "filesSelectForCompare", nil)
+}
+
+// FilesCompareWithSelected says "与已选项目进行比较"
+// in the language the app shows.
+func FilesCompareWithSelected() string {
+	return Catalog.Say("filesCompareWithSelected", nil)
+}
+
+// FilesCompareWithSelected says "与已选项目进行比较"
+// in the language of msgs.
+func (msgs Messages) FilesCompareWithSelected() string {
+	return Catalog.Format(msgs.locale, "filesCompareWithSelected", nil)
+}
+
+// FilesCompareSelected says "比较已选项目"
+// in the language the app shows.
+func FilesCompareSelected() string {
+	return Catalog.Say("filesCompareSelected", nil)
+}
+
+// FilesCompareSelected says "比较已选项目"
+// in the language of msgs.
+func (msgs Messages) FilesCompareSelected() string {
+	return Catalog.Format(msgs.locale, "filesCompareSelected", nil)
+}
+
+// FilesOpenTimeline says "打开时间线"
+// in the language the app shows.
+func FilesOpenTimeline() string {
+	return Catalog.Say("filesOpenTimeline", nil)
+}
+
+// FilesOpenTimeline says "打开时间线"
+// in the language of msgs.
+func (msgs Messages) FilesOpenTimeline() string {
+	return Catalog.Format(msgs.locale, "filesOpenTimeline", nil)
+}
+
+// FilesCompareFailed says "比较失败 · {name}"
+// in the language the app shows.
+func FilesCompareFailed(name string) string {
+	return Catalog.Say("filesCompareFailed", map[string]any{"name": name})
+}
+
+// FilesCompareFailed says "比较失败 · {name}"
+// in the language of msgs.
+func (msgs Messages) FilesCompareFailed(name string) string {
+	return Catalog.Format(msgs.locale, "filesCompareFailed", map[string]any{"name": name})
+}
+
 // FilesPreview says "预览"
 // in the language the app shows.
 func FilesPreview() string {
@@ -2722,6 +2794,18 @@ func (msgs Messages) FilesConfirmDelete(name string) string {
 	return Catalog.Format(msgs.locale, "filesConfirmDelete", map[string]any{"name": name})
 }
 
+// FilesConfirmDeleteMany says "是否确实要删除以下 {count, number} 个项目?"
+// in the language the app shows.
+func FilesConfirmDeleteMany(count int) string {
+	return Catalog.Say("filesConfirmDeleteMany", map[string]any{"count": count})
+}
+
+// FilesConfirmDeleteMany says "是否确实要删除以下 {count, number} 个项目?"
+// in the language of msgs.
+func (msgs Messages) FilesConfirmDeleteMany(count int) string {
+	return Catalog.Format(msgs.locale, "filesConfirmDeleteMany", map[string]any{"count": count})
+}
+
 // DoNotAskAgain says "不再询问"
 // in the language the app shows.
 func DoNotAskAgain() string {
@@ -2816,6 +2900,18 @@ func FilesDeleteDirtyFolder(name string, count int) string {
 // in the language of msgs.
 func (msgs Messages) FilesDeleteDirtyFolder(name string, count int) string {
 	return Catalog.Format(msgs.locale, "filesDeleteDirtyFolder", map[string]any{"name": name, "count": count})
+}
+
+// FilesDeleteDirtyMany says "你正在删除 {count, number} 个项目，其中 {dirty, number} 个文件有未保存的更改。是否要继续?"
+// in the language the app shows.
+func FilesDeleteDirtyMany(count int, dirty int) string {
+	return Catalog.Say("filesDeleteDirtyMany", map[string]any{"count": count, "dirty": dirty})
+}
+
+// FilesDeleteDirtyMany says "你正在删除 {count, number} 个项目，其中 {dirty, number} 个文件有未保存的更改。是否要继续?"
+// in the language of msgs.
+func (msgs Messages) FilesDeleteDirtyMany(count int, dirty int) string {
+	return Catalog.Format(msgs.locale, "filesDeleteDirtyMany", map[string]any{"count": count, "dirty": dirty})
 }
 
 // FilesMoveToTrash says "移动到{trash}"

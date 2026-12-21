@@ -39,17 +39,27 @@ func TestExplorerContextMenu(t *testing.T) {
 	for _, rel := range []string{"src", filepath.Join("src", "文 件.go")} {
 		target := filepath.Base(rel)
 		menu := explorerMenu(t, tt, target)
-		relativeLabel := "复制相对路径 [" + relativePathKey(ui.Cmd).String() + "]"
-		want := []string{revealLabel(), "-", "剪切", "复制", "-", "复制路径", relativeLabel, "-", "重命名…", "删除"}
+		want := []string{revealLabel(), "-", "剪切", "复制", "-", "复制路径", "复制相对路径", "-", "重命名…", "删除"}
 		if target == "src" {
 			want = append([]string{"新建文件…", "新建文件夹…", "在集成终端中打开", "在文件夹中查找…", "-"}, want...)
+		} else {
+			want = []string{"在侧边打开", "-", revealLabel(), "在集成终端中打开", "-", "选择以进行比较", "打开时间线", "-", "剪切", "复制", "-", "复制路径", "复制相对路径", "-", "重命名…", "删除"}
 		}
 		if !slices.Equal(menu, want) {
 			t.Fatalf("unexpected groups on %q: %q", target, menu)
 		}
+		if target != "src" {
+			sideKey := ui.KeyShortcut{Mods: ui.Ctrl, Key: ui.KeyEnter}
+			if got := tt.SystemMenu().Items[slices.Index(menu, "在侧边打开")].Accelerator; got != sideKey.Accelerator() {
+				t.Fatalf("open to side shortcut = %q, want %q", got, sideKey.Accelerator())
+			}
+		}
 		copyKey := ui.KeyShortcut{Mods: ui.Cmd, Key: ui.KeyC}
 		if got := tt.SystemMenu().Items[slices.Index(menu, "复制")].Accelerator; got != copyKey.Accelerator() {
 			t.Fatalf("copy shortcut = %q, want %q", got, copyKey.Accelerator())
+		}
+		if got := tt.SystemMenu().Items[slices.Index(menu, "复制相对路径")].Accelerator; got != "" {
+			t.Fatalf("copy relative path chord accelerator = %q, want empty", got)
 		}
 		row, ok := tt.AccessByRole(ui.RoleTreeItem, target)
 		if !ok || !row.Selected || row.Expanded || a.current() != nil || a.loading.Peek() {
@@ -60,7 +70,7 @@ func TestExplorerContextMenu(t *testing.T) {
 			t.Fatalf("absolute path for %q: %q", target, got)
 		}
 		explorerMenu(t, tt, target)
-		chooseExplorerItem(t, tt, relativeLabel)
+		chooseExplorerItem(t, tt, "复制相对路径")
 		if got := tt.Clipboard(); got != rel {
 			t.Fatalf("relative path for %q: %q", target, got)
 		}
@@ -537,4 +547,312 @@ func TestExplorerNewFileFromEmptyHint(t *testing.T) {
 	if !a.current().modified() || a.current().path != filepath.Join(root, "note.txt") {
 		t.Fatal("new file was not editable")
 	}
+}
+
+func TestExplorerOpenToSideAndFileTerminal(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "a.txt", "alpha")
+	write(t, root, filepath.Join("sub", "b.txt"), "beta")
+	a, tt := testApp(t, root)
+	openPreferenceFile(t, a, tt, "a.txt")
+	click(t, tt, "sub")
+	until(t, tt, func() bool { return tt.HasExactText("b.txt") })
+
+	// Open in integrated terminal from a file opens its parent folder.
+	sessions := fakeTerminals(a)
+	explorerMenu(t, tt, "b.txt")
+	chooseExplorerItem(t, tt, loc.OpenInTerminal())
+	if len(*sessions) != 1 || (*sessions)[0].dir != filepath.Join(root, "sub") {
+		t.Fatalf("file terminal dir = %+v, want %q", *sessions, filepath.Join(root, "sub"))
+	}
+
+	// Open to the side from context menu creates a right split keeping a.txt on the left.
+	explorerMenu(t, tt, "b.txt")
+	chooseExplorerItem(t, tt, loc.FilesOpenToSide())
+	until(t, tt, func() bool {
+		return len(a.tabs.layout.Peek().groups()) == 2 && a.current() != nil && a.current().title() == "b.txt"
+	})
+	groups := a.tabs.layout.Peek().groups()
+	if groups[0].current().title() != "a.txt" || groups[1].current().title() != "b.txt" {
+		t.Fatalf("unexpected split tabs: left=%v right=%v", groups[0].current().title(), groups[1].current().title())
+	}
+
+	// Ctrl+Enter on a focused file in the tree opens it to the side of the active group.
+	a.selectGroup(groups[0])
+	tt.Frame()
+	explorerMenu(t, tt, "a.txt")
+	tt.CloseMenu()
+	tt.Key(ui.Ctrl, ui.KeyEnter)
+	until(t, tt, func() bool {
+		return a.tabs.active.Peek() == groups[1] && a.current().title() == "a.txt"
+	})
+	if groups[0].current().edit.Buffer != groups[1].current().edit.Buffer {
+		t.Fatal("open to side did not share the live buffer for an already-open file")
+	}
+}
+
+func TestExplorerSelectForCompare(t *testing.T) {
+	root, git := gitWorkspace(t)
+	write(t, root, "left.txt", "one\ntwo\n")
+	write(t, root, "right.txt", "one\nTWO\n")
+	git("add", ".")
+	git("commit", "-m", "init")
+	a, tt := testApp(t, root)
+	d := openPreferenceFile(t, a, tt, "left.txt")
+	d.edit.Insert("draft ")
+
+	explorerMenu(t, tt, "left.txt")
+	if slices.Contains(tt.Menu(), loc.FilesCompareWithSelected()) {
+		t.Fatal("compare with selected should be hidden before selection")
+	}
+	chooseExplorerItem(t, tt, loc.FilesSelectForCompare())
+
+	// Same file should not offer comparing with itself.
+	if slices.Contains(explorerMenu(t, tt, "left.txt"), loc.FilesCompareWithSelected()) {
+		t.Fatal("file offered to compare with itself")
+	}
+	tt.CloseMenu()
+
+	menu := explorerMenu(t, tt, "right.txt")
+	if !slices.Contains(menu, loc.FilesCompareWithSelected()) {
+		t.Fatalf("missing compare with selected: %q", menu)
+	}
+	chooseExplorerItem(t, tt, loc.FilesCompareWithSelected())
+	until(t, tt, func() bool { return a.current() != nil && a.current().isFileCompare() })
+	cmpDoc := a.current()
+	if cmpDoc.title() != "left.txt ↔ right.txt" {
+		t.Fatalf("unexpected compare title: %q", cmpDoc.title())
+	}
+	if cmpDoc.diff.Old.String() != "draft one\ntwo\n" || cmpDoc.diff.New.String() != "one\nTWO\n" {
+		t.Fatalf("unexpected diff sides: old=%q new=%q", cmpDoc.diff.Old.String(), cmpDoc.diff.New.String())
+	}
+
+	// A Git refresh must never close a file-to-file comparison.
+	until(t, tt, func() bool { return a.git.Peek() != nil })
+	next := *a.git.Peek()
+	a.git.Set(&next)
+	tt.Frame()
+	if a.current() != cmpDoc {
+		t.Fatal("Git refresh closed the file comparison tab")
+	}
+
+	// Closing and reopening restores the file comparison.
+	tt.Key(ui.Cmd, ui.KeyW)
+	if a.current() == cmpDoc {
+		t.Fatal("failed to close file comparison tab")
+	}
+	tt.Key(ui.Cmd|ui.Shift, ui.KeyT)
+	until(t, tt, func() bool { return a.current() != nil && a.current().isFileCompare() })
+	if a.current().title() != "left.txt ↔ right.txt" {
+		t.Fatalf("reopened compare title = %q", a.current().title())
+	}
+}
+
+func TestExplorerOpenGitChangesAndTimeline(t *testing.T) {
+	root, git := gitWorkspace(t)
+	write(t, root, "clean.txt", "clean\n")
+	write(t, root, "both.txt", "base\n")
+	git("add", ".")
+	git("commit", "-m", "initial commit")
+	write(t, root, "both.txt", "staged\n")
+	git("add", "both.txt")
+	write(t, root, "both.txt", "working\n")
+
+	a, tt := testApp(t, root)
+	until(t, tt, func() bool { return a.git.Peek() != nil && len(a.git.Peek().Changes) == 2 && tt.HasExactText("both.txt") })
+
+	cleanMenu := explorerMenu(t, tt, "clean.txt")
+	if slices.Contains(cleanMenu, loc.GitOpenChanges()) || slices.Contains(cleanMenu, loc.CmdOpenStaged()) {
+		t.Fatalf("clean file should not offer git diff actions: %q", cleanMenu)
+	}
+	tt.CloseMenu()
+
+	bothMenu := explorerMenu(t, tt, "both.txt")
+	if !slices.Contains(bothMenu, loc.GitOpenChanges()) || !slices.Contains(bothMenu, loc.CmdOpenStaged()) {
+		t.Fatalf("partially staged file missing git diff actions: %q", bothMenu)
+	}
+	chooseExplorerItem(t, tt, loc.GitOpenChanges())
+	until(t, tt, func() bool { return a.current() != nil && a.current().diff != nil && !a.current().change.Staged })
+	if a.current().diff.Old.String() != "staged\n" || a.current().diff.New.String() != "working\n" {
+		t.Fatalf("working diff mismatch: old=%q new=%q", a.current().diff.Old.String(), a.current().diff.New.String())
+	}
+
+	explorerMenu(t, tt, "both.txt")
+	chooseExplorerItem(t, tt, loc.CmdOpenStaged())
+	until(t, tt, func() bool { return a.current() != nil && a.current().diff != nil && a.current().change.Staged })
+	if a.current().diff.Old.String() != "base\n" || a.current().diff.New.String() != "staged\n" {
+		t.Fatalf("staged diff mismatch: old=%q new=%q", a.current().diff.Old.String(), a.current().diff.New.String())
+	}
+
+	// Open Timeline opens the file and expands the timeline section.
+	if !a.timelineFolded.Peek() {
+		t.Fatal("timeline should start collapsed")
+	}
+	explorerMenu(t, tt, "clean.txt")
+	chooseExplorerItem(t, tt, loc.FilesOpenTimeline())
+	until(t, tt, func() bool { return !a.timelineFolded.Peek() && a.current() != nil && a.current().title() == "clean.txt" && tt.HasText("initial commit") })
+}
+
+func clickRowWith(t *testing.T, tt *ui.Tester, target string, mods ui.Modifiers) {
+	t.Helper()
+	tt.HoldModifiers(mods)
+	defer tt.HoldModifiers(0)
+	if err := tt.Click(target); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestExplorerMultiSelectCompare(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "a.txt", "alpha\n")
+	write(t, root, "b.txt", "beta\n")
+	write(t, root, "c.txt", "gamma\n")
+	a, tt := testApp(t, root)
+	until(t, tt, func() bool { return tt.HasExactText("c.txt") })
+
+	// Normal click opens a.txt; Cmd+Click adds c.txt without opening it.
+	click(t, tt, "a.txt")
+	until(t, tt, func() bool { return a.current() != nil && a.current().title() == "a.txt" })
+	clickRowWith(t, tt, "c.txt", ui.Cmd)
+	if a.current().title() != "a.txt" {
+		t.Fatalf("Cmd+Click should not open c.txt, current = %q", a.current().title())
+	}
+	for _, name := range []string{"a.txt", "c.txt"} {
+		if row, ok := tt.AccessByRole(ui.RoleTreeItem, name); !ok || !row.Selected {
+			t.Fatalf("%q should be selected in multi-selection", name)
+		}
+	}
+
+	// Right-clicking an already-selected row keeps the multi-selection and offers Compare Selected.
+	menu := explorerMenu(t, tt, "c.txt")
+	wantTwo := []string{"在侧边打开", "比较已选项目", "-", "剪切", "复制", "-", "复制路径", "复制相对路径", "-", "删除"}
+	if !slices.Equal(menu, wantTwo) {
+		t.Fatalf("unexpected 2-file menu: %q, want %q", menu, wantTwo)
+	}
+	chooseExplorerItem(t, tt, loc.FilesCompareSelected())
+	until(t, tt, func() bool { return a.current() != nil && a.current().isFileCompare() })
+	if a.current().title() != "a.txt ↔ c.txt" {
+		t.Fatalf("compare title = %q, want a.txt ↔ c.txt", a.current().title())
+	}
+	if a.current().diff.Old.String() != "alpha\n" || a.current().diff.New.String() != "gamma\n" {
+		t.Fatalf("unexpected diff contents: old=%q new=%q", a.current().diff.Old.String(), a.current().diff.New.String())
+	}
+
+	// Shift+Click selects a contiguous range of 3 files; Compare Selected is hidden for 3 items.
+	click(t, tt, "a.txt")
+	until(t, tt, func() bool { return a.current() != nil && a.current().title() == "a.txt" })
+	clickRowWith(t, tt, "c.txt", ui.Shift)
+	for _, name := range []string{"a.txt", "b.txt", "c.txt"} {
+		if row, ok := tt.AccessByRole(ui.RoleTreeItem, name); !ok || !row.Selected {
+			t.Fatalf("%q should be selected after Shift+Click", name)
+		}
+	}
+	menu = explorerMenu(t, tt, "b.txt")
+	if slices.Contains(menu, loc.FilesCompareSelected()) || !slices.Contains(menu, loc.Delete()) {
+		t.Fatalf("unexpected 3-file menu: %q", menu)
+	}
+	tt.CloseMenu()
+
+	// Escape collapses multi-selection to the single lead item.
+	tt.Key(0, ui.KeyEscape)
+	if row, ok := tt.AccessByRole(ui.RoleTreeItem, "a.txt"); ok && row.Selected {
+		t.Fatal("Escape did not collapse multi-selection")
+	}
+
+	// Right-clicking an unselected row replaces multi-selection with that single item.
+	click(t, tt, "a.txt")
+	clickRowWith(t, tt, "c.txt", ui.Cmd)
+	menu = explorerMenu(t, tt, "b.txt")
+	if !slices.Contains(menu, loc.FilesSelectForCompare()) || slices.Contains(menu, loc.FilesCompareSelected()) {
+		t.Fatalf("right-click on unselected row did not switch to single-item menu: %q", menu)
+	}
+	tt.CloseMenu()
+}
+
+func TestExplorerMultiSelectActions(t *testing.T) {
+	root, trash := t.TempDir(), t.TempDir()
+	write(t, root, "a.txt", "alpha")
+	write(t, root, "b.txt", "beta")
+	write(t, root, "c.txt", "gamma")
+	write(t, root, filepath.Join("dest", "keep.txt"), "keep")
+	a, tt := testApp(t, root)
+	until(t, tt, func() bool { return tt.HasExactText("dest") && tt.HasExactText("c.txt") })
+	a.files.trash = func(path string) error { return os.Rename(path, filepath.Join(trash, filepath.Base(path))) }
+
+	// Multi-select a.txt and b.txt for Copy Path, Copy Relative Path, Open to Side, and Cut+Paste.
+	click(t, tt, "a.txt")
+	until(t, tt, func() bool { return a.current() != nil && a.current().title() == "a.txt" })
+	clickRowWith(t, tt, "b.txt", ui.Cmd)
+
+	explorerMenu(t, tt, "b.txt")
+	chooseExplorerItem(t, tt, loc.CopyPath())
+	wantAbs := filepath.Join(root, "a.txt") + "\n" + filepath.Join(root, "b.txt")
+	if got := tt.Clipboard(); got != wantAbs {
+		t.Fatalf("multi copy path = %q, want %q", got, wantAbs)
+	}
+
+	explorerMenu(t, tt, "b.txt")
+	chooseExplorerItem(t, tt, loc.CopyRelativePath())
+	if got := tt.Clipboard(); got != "a.txt\nb.txt" {
+		t.Fatalf("multi copy relative path = %q, want %q", got, "a.txt\nb.txt")
+	}
+
+	// Open multiple selected files to the side creates one side group with both files.
+	explorerMenu(t, tt, "b.txt")
+	chooseExplorerItem(t, tt, loc.FilesOpenToSide())
+	until(t, tt, func() bool {
+		groups := a.tabs.layout.Peek().groups()
+		return len(groups) == 2 && len(groups[1].tabs.Peek()) == 2
+	})
+
+	// Multi-cut a.txt and b.txt and paste both into dest.
+	click(t, tt, "a.txt")
+	clickRowWith(t, tt, "b.txt", ui.Cmd)
+	explorerMenu(t, tt, "b.txt")
+	chooseExplorerItem(t, tt, loc.Cut())
+	explorerMenu(t, tt, "dest")
+	chooseExplorerItem(t, tt, loc.Paste())
+	until(t, tt, func() bool {
+		rowA, okA := tt.AccessByRole(ui.RoleTreeItem, "a.txt")
+		rowB, okB := tt.AccessByRole(ui.RoleTreeItem, "b.txt")
+		return okA && okB && rowA.Level == 2 && rowB.Level == 2 && !a.files.busy
+	})
+	for _, name := range []string{"a.txt", "b.txt"} {
+		if _, err := os.Stat(filepath.Join(root, name)); !os.IsNotExist(err) {
+			t.Fatalf("%s still at old location after multi-cut: %v", name, err)
+		}
+	}
+
+	// Multi-delete with one dirty file warns with counts, then moves both to trash.
+	click(t, tt, "a.txt")
+	until(t, tt, func() bool { return a.current() != nil && a.current().path == filepath.Join(root, "dest", "a.txt") && a.current().edit.Focused() })
+	tt.Type("edited ")
+	if !a.current().modified() {
+		t.Fatal("failed to edit moved a.txt")
+	}
+	click(t, tt, "a.txt")
+	clickRowWith(t, tt, "b.txt", ui.Cmd)
+	explorerMenu(t, tt, "b.txt")
+	chooseExplorerItem(t, tt, loc.Delete())
+	if !tt.HasExactText(loc.FilesDeleteDirtyMany(2, 1)) || !tt.HasExactText(loc.FilesUnsavedLoss()) {
+		t.Fatalf("missing multi-delete dirty warning: %q", tt.Texts())
+	}
+	click(t, tt, loc.FilesMoveToTrash(trashName()))
+	until(t, tt, func() bool { return !a.files.busy && !tt.HasExactText("a.txt") && !tt.HasExactText("b.txt") })
+	for _, name := range []string{"a.txt", "b.txt"} {
+		if _, err := os.Stat(filepath.Join(trash, name)); err != nil {
+			t.Fatalf("%s missing from trash: %v", name, err)
+		}
+	}
+
+	// Multi-delete of clean items shows count confirmation.
+	click(t, tt, "c.txt")
+	clickRowWith(t, tt, "keep.txt", ui.Cmd)
+	explorerMenu(t, tt, "keep.txt")
+	chooseExplorerItem(t, tt, loc.Delete())
+	if !tt.HasExactText(loc.FilesConfirmDeleteMany(2)) {
+		t.Fatalf("missing clean multi-delete confirmation: %q", tt.Texts())
+	}
+	click(t, tt, loc.FilesMoveToTrash(trashName()))
+	until(t, tt, func() bool { return !a.files.busy && !tt.HasExactText("c.txt") && !tt.HasExactText("keep.txt") })
 }

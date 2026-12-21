@@ -173,6 +173,10 @@ func (d *document) tabDescription() string {
 	if d.diff == nil {
 		return d.path
 	}
+	added, removed := d.diff.Stats()
+	if d.isFileCompare() {
+		return fmt.Sprintf("%s ↔ %s\n+%d  −%d", d.comparePath, d.path, added, removed)
+	}
 	var base string
 	switch {
 	case d.commit != nil:
@@ -186,12 +190,11 @@ func (d *document) tabDescription() string {
 	default:
 		base = loc.GitIndexToWorktree()
 	}
-	added, removed := d.diff.Stats()
 	return fmt.Sprintf("%s\n%s  +%d  −%d", d.path, base, added, removed)
 }
 
 func (a *app) diffPage(d *document) {
-	if d.commit == nil {
+	if d.commit == nil && !d.isFileCompare() {
 		a.watchLiveDiff(d)
 	}
 	a.diffViewer(d.diff, func(viewer ui.Element) {
@@ -205,7 +208,7 @@ func (a *app) diffPage(d *document) {
 
 func (a *app) gitDiffActions(g *editorGroup, d *document, narrower func(float32) bool) {
 	compact := func() bool { return narrower(420) }
-	live := d.commit == nil
+	live := d.commit == nil && !d.isFileCompare()
 	open := func() { a.openFile(d.path, 0, 0) }
 	resolve := live && d.change.Status == "U" && a.pref(mergeActions) == "true"
 	a.diffActions(func() *editor.DiffState { return d.diff }, compact, func() {
@@ -229,6 +232,9 @@ func (a *app) gitDiffActions(g *editorGroup, d *document, narrower func(float32)
 			m.Item(loc.GitRefreshDiff()).OnClick(a.readGit)
 			a.gitDiffMenu(m, d)
 			m.Separator()
+		} else if d.isFileCompare() {
+			m.Item(loc.GitRefreshDiff()).OnClick(func() { a.openFileCompare(d.comparePath, d.path) })
+			m.Separator()
 		}
 		m.Item(loc.SplitEditorRight()).OnClick(func() { a.splitEditorTo(g, dropRight) })
 		m.Item(loc.CloseTab()).OnClick(func() { a.closeTab(d) })
@@ -238,7 +244,7 @@ func (a *app) gitDiffActions(g *editorGroup, d *document, narrower func(float32)
 // Repository actions belong to the live comparison. A historical path can
 // be identical to a modified path in the workspace and must never stage it.
 func (a *app) gitDiffMenu(m *ui.Menu, d *document) {
-	if d.commit != nil || d.diff.ActiveSide() != editor.DiffNew {
+	if d.commit != nil || d.isFileCompare() || d.diff.ActiveSide() != editor.DiffNew {
 		return
 	}
 	root, change := a.gitRoot(), d.change

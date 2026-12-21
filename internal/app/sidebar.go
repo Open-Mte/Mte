@@ -16,7 +16,6 @@ import (
 
 func (a *app) sidebar() {
 	outlineFolded := ui.NewSignal(true)
-	timelineFolded := ui.NewSignal(true)
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(panelBG)).Children(func() {
 		ui.Row().Hidden(func() bool { return a.panel.Get() == search && a.root.Get() != "" }).Style(fixedRow, s.Height(36), s.Padding(0, 12, 0, 20), s.Gap(4)).Children(func() {
 			ui.Text(func() string {
@@ -40,7 +39,7 @@ func (a *app) sidebar() {
 				case explorer:
 					a.fileTree(root)
 					a.outlineSection(outlineFolded)
-					a.fileTimelineSection(timelineFolded)
+					a.fileTimelineSection(a.timelineFolded)
 				case search:
 					a.searchPane(root)
 				case source:
@@ -80,7 +79,7 @@ func (t *treeActions) rootHeader(collapsed *ui.Signal[bool], menu func(*ui.Menu)
 			iconButton(refreshIcon, loc.Refresh(), t.app.reload).Style(searchToolStyle)
 			iconButton(collapseResultsIcon, loc.SearchCollapse(), func() {
 				t.app.expanded.Clear()
-				t.selected.Set("")
+				t.selectOnly("")
 			}).Style(searchToolStyle)
 		})
 	})
@@ -90,8 +89,9 @@ func (a *app) fileTree(root string) {
 	c := ui.Current()
 	collapsed := ui.NewSignal(false)
 	selected := ui.NewSignal("")
+	chosen := ui.NewSet[string]()
 	actions := &treeActions{
-		app: a, root: root, selected: selected, renaming: ui.NewSignal(""),
+		app: a, root: root, selected: selected, chosen: chosen, renaming: ui.NewSignal(""),
 		creating: ui.NewSignal[*createDraft](nil),
 	}
 	rootMenu := actions.menu(workspace.Entry{Dir: true})
@@ -101,6 +101,7 @@ func (a *app) fileTree(root string) {
 	// their first expansion. Only read directories the user has opened.
 	type contents map[string][]workspace.Entry
 	files := ui.NewSignalFunc(contents{}, nil)
+	actions.files = func() map[string][]workspace.Entry { return files.Peek() }
 	ignored := ui.NewSignalFunc(map[string]bool(nil), maps.Equal)
 	var checked contents
 	var published directoryRequest
@@ -174,18 +175,21 @@ func (a *app) fileTree(root string) {
 	ui.Watch(a.current, func(d, _ *document) {
 		if d != nil && !d.isUntitled() {
 			path := a.relative(d.path)
-			selected.Set(path)
 			if filepath.IsLocal(path) {
 				for dir := filepath.Dir(path); dir != "."; dir = filepath.Dir(dir) {
 					a.expanded.Add(dir)
 				}
 			}
+			if chosen.PeekLen() > 1 && chosen.PeekHas(path) {
+				return
+			}
+			actions.selectOnly(path)
 		} else {
-			selected.Set("")
+			actions.selectOnly("")
 		}
 	})
 	open := func(entry workspace.Entry, preview bool) {
-		selected.Set(entry.Path)
+		actions.selectOnly(entry.Path)
 		if entry.Dir {
 			a.expanded.Toggle(entry.Path)
 		} else {
@@ -231,7 +235,11 @@ func (a *app) fileTree(root string) {
 			// The input's own text menu must not focus the tree and submit the draft.
 			r.Element().Style(s.When(r.Selected, s.Hover())).OnMenuPress(func(ui.Point) {
 				rowMenu = true
-				selected.Set(e.Path)
+				if !chosen.PeekHas(e.Path) {
+					actions.selectOnly(e.Path)
+				} else {
+					selected.Set(e.Path)
+				}
 			})
 			if e.Path == "" {
 				actions.createInput(lookup)
@@ -243,15 +251,21 @@ func (a *app) fileTree(root string) {
 				return g
 			}
 			double := false
+			var pressMods ui.Modifiers
 			r.Element().Tooltip(func() string { return status().tooltip(e) }).ContextMenu(actions.menu(e)).OnPointer(func(ev ui.PointerEvent) {
 				if ev.Kind == ui.PointerPress {
 					double = ev.Clicks == 2
+					pressMods = ev.Mods
 				}
 			}).OnClick(func() {
+				if pressMods&(ui.Cmd|ui.Shift) != 0 {
+					double, pressMods = false, 0
+					return
+				}
 				if !double || !e.Dir {
 					open(e, !double)
 				}
-				double = false
+				double, pressMods = false, 0
 			})
 			if e.Dir {
 				folderMark(e.Path, r.Expanded)
@@ -259,7 +273,7 @@ func (a *app) fileTree(root string) {
 				fileMark(e.Path)
 			}
 			actions.name(e, r, status)
-		}).Expanded(a.expanded).Select(selected).Indent(14).RowHeight(24).
+		}).Expanded(a.expanded).Select(selected).SelectMany(chosen).Indent(14).RowHeight(24).
 		RowLabel(func(e workspace.Entry) string {
 			if e.Path == "" {
 				return createLabel(e.Dir)
@@ -293,7 +307,7 @@ func (a *app) fileTree(root string) {
 	tree.OnMenuPress(func(ui.Point) {
 		// The row's menu press runs before the tree's, including on its arrow.
 		if !rowMenu {
-			selected.Set("")
+			actions.selectOnly("")
 			tree.Focus()
 		}
 		rowMenu = false

@@ -3,6 +3,7 @@ package app
 import (
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/egoist/mygo"
@@ -16,6 +17,7 @@ import (
 type fileOperations struct {
 	clip     *ui.Signal[fileClip]
 	confirm  *ui.Signal[bool]
+	compare  string
 	busy     bool
 	moving   string
 	savingTo string
@@ -25,7 +27,7 @@ type fileOperations struct {
 
 func newFileOperations() fileOperations {
 	return fileOperations{
-		clip: ui.NewSignal(fileClip{}), confirm: ui.NewSignal(false),
+		clip: ui.NewSignalFunc(fileClip{}, fileClip.equal), confirm: ui.NewSignal(false),
 		reveal: mygo.Shell.ShowItemInFolder, trash: mygo.Shell.TrashItem,
 	}
 }
@@ -50,43 +52,56 @@ func (t *treeActions) rename(e workspace.Entry, name string) {
 
 func (t *treeActions) paste(target workspace.Entry) {
 	clip := t.clipboard()
-	if clip.Path == "" {
+	if len(clip.entries) == 0 {
 		return
 	}
 	dir := target.Path
 	if !target.Dir {
 		dir = filepath.Dir(dir)
 	}
-	t.change(clip.Entry, clip.cut, func() (string, error) {
-		return workspace.Paste(t.root, clip.Entry, dir, clip.cut)
+	t.changeBatch(clip.entries, clip.cut, func(e workspace.Entry) (string, error) {
+		return workspace.Paste(t.root, e, dir, clip.cut)
 	})
 }
 
 func (t *treeActions) askDelete(e workspace.Entry) {
-	if t.app.pref(confirmDelete) == "false" && ui.Untrack(func() int { return t.unsavedIn(e) }) == 0 {
-		t.moveToTrash(e)
+	t.askDeleteMany([]workspace.Entry{e})
+}
+
+func (t *treeActions) askDeleteMany(entries []workspace.Entry) {
+	items := topLevelEntries(entries)
+	if len(items) == 0 {
 		return
 	}
-	t.deleting = e
+	if t.app.pref(confirmDelete) == "false" && ui.Untrack(func() int { return t.unsavedInMany(items) }) == 0 {
+		t.moveManyToTrash(items)
+		return
+	}
+	t.deleting = items
 	t.app.files.confirm.Set(true)
 }
 
 // Unsaved changes require their own warning even when the regular
 // Move to Trash confirmation is turned off.
-func (t *treeActions) unsavedIn(e workspace.Entry) int {
-	src := filepath.Join(t.root, e.Path)
-	n := 0
+func (t *treeActions) unsavedInMany(entries []workspace.Entry) int {
+	seen := make(map[*textModel]bool)
 	for _, d := range t.app.tabs.Get() {
-		if pathInside(d.path, src) && d.dirty() {
-			n++
+		if d.edit == nil || !d.dirty() || seen[d.textModel] {
+			continue
+		}
+		for _, e := range entries {
+			if pathInside(d.path, filepath.Join(t.root, e.Path)) {
+				seen[d.textModel] = true
+				break
+			}
 		}
 	}
-	return n
+	return len(seen)
 }
 
-func (t *treeActions) moveToTrash(e workspace.Entry) {
+func (t *treeActions) moveManyToTrash(entries []workspace.Entry) {
 	trash := t.app.files.trash
-	t.change(e, true, func() (string, error) {
+	t.changeBatch(entries, true, func(e workspace.Entry) (string, error) {
 		if err := workspace.CheckEntry(t.root, e); err != nil {
 			return "", err
 		}
@@ -105,34 +120,41 @@ func (t *treeActions) deleteConfirmation() {
 	a := t.app
 	ui.OnCleanup(func() { a.files.confirm.Set(false) })
 	confirmDialog(a.files.confirm, func(bool) confirmation {
-		e := t.deleting
-		name := filepath.Base(e.Path)
+		items := slices.Clone(t.deleting)
 		skip := ui.NewSignal(false)
 		return confirmation{
 			body: func() confirmBody {
-				if n := t.unsavedIn(e); n > 0 {
-					message := loc.FilesDeleteDirty(name)
-					if e.Dir {
-						message = loc.FilesDeleteDirtyFolder(name, n)
+				if len(items) == 1 {
+					e := items[0]
+					name := filepath.Base(e.Path)
+					if n := t.unsavedInMany(items); n > 0 {
+						message := loc.FilesDeleteDirty(name)
+						if e.Dir {
+							message = loc.FilesDeleteDirtyFolder(name, n)
+						}
+						return confirmBody{message: message, detail: loc.FilesUnsavedLoss(), warning: true}
 					}
-					return confirmBody{message: message, detail: loc.FilesUnsavedLoss(), warning: true}
+					message := loc.FilesConfirmDelete(name)
+					if e.Dir {
+						message = loc.FilesDeleteFolder(name)
+					}
+					return confirmBody{message: message, detail: trashRecoveryDetail(1), dontAsk: skip}
 				}
-				message := loc.FilesConfirmDelete(name)
-				if e.Dir {
-					message = loc.FilesDeleteFolder(name)
+				if n := t.unsavedInMany(items); n > 0 {
+					return confirmBody{message: loc.FilesDeleteDirtyMany(len(items), n), detail: loc.FilesUnsavedLoss(), warning: true}
 				}
-				return confirmBody{message: message, detail: trashRecoveryDetail(1), dontAsk: skip}
+				return confirmBody{message: loc.FilesConfirmDeleteMany(len(items)), detail: trashRecoveryDetail(len(items)), dontAsk: skip}
 			},
 			action: loc.FilesMoveToTrash(trashName()),
 			accept: func() {
-				if skip.Peek() && ui.Untrack(func() int { return t.unsavedIn(e) }) == 0 {
+				if skip.Peek() && ui.Untrack(func() int { return t.unsavedInMany(items) }) == 0 {
 					scope := userScope
 					if a.prefs.layers[workspaceScope].Peek()[confirmDelete] != "" {
 						scope = workspaceScope
 					}
 					a.changePreference(scope, confirmDelete, "false")
 				}
-				t.moveToTrash(e)
+				t.moveManyToTrash(items)
 			},
 		}
 	})
@@ -150,8 +172,13 @@ func revision(d *document) fileRevision {
 // Run one filesystem mutation at a time. A move (including trash) and a
 // save must never race to replace the same path.
 func (t *treeActions) change(e workspace.Entry, move bool, run func() (string, error)) {
+	t.changeBatch([]workspace.Entry{e}, move, func(workspace.Entry) (string, error) { return run() })
+}
+
+func (t *treeActions) changeBatch(entries []workspace.Entry, move bool, run func(workspace.Entry) (string, error)) {
 	a, c := t.app, ui.Current()
-	if a.root.Peek() != t.root || e.Path == "" {
+	items := topLevelEntries(entries)
+	if a.root.Peek() != t.root || len(items) == 0 {
 		return
 	}
 	if a.files.busy {
@@ -160,10 +187,15 @@ func (t *treeActions) change(e workspace.Entry, move bool, run func() (string, e
 	}
 	var dirty map[*textModel]fileRevision
 	if move {
-		src := filepath.Join(t.root, e.Path)
 		dirty = make(map[*textModel]fileRevision)
 		for _, d := range a.tabs.Peek() {
-			if !pathInside(d.path, src) || d.edit == nil {
+			if d.edit == nil {
+				continue
+			}
+			affected := slices.ContainsFunc(items, func(e workspace.Entry) bool {
+				return pathInside(d.path, filepath.Join(t.root, e.Path))
+			})
+			if !affected {
 				continue
 			}
 			if d.saving.Peek() {
@@ -174,22 +206,76 @@ func (t *treeActions) change(e workspace.Entry, move bool, run func() (string, e
 				dirty[d.textModel] = revision(d)
 			}
 		}
-		a.files.moving = src
+		if len(items) == 1 {
+			a.files.moving = filepath.Join(t.root, items[0].Path)
+		} else {
+			a.files.moving = t.root
+		}
 	}
-	t.runChange(run, func(dst string, err error) {
-		if err != nil {
-			c.AddToast(ui.Toast{Title: loc.FilesOperationFailed(filepath.Base(e.Path)), Description: err.Error(), Type: "error"})
-			return
+	type result struct {
+		entry workspace.Entry
+		dst   string
+		err   error
+	}
+	a.files.busy = true
+	go func() {
+		results := make([]result, len(items))
+		for i, e := range items {
+			dst, err := run(e)
+			results[i] = result{entry: e, dst: dst, err: err}
 		}
-		if move {
-			if pathInside(a.files.clip.Peek().Path, e.Path) {
-				a.files.clip.Set(fileClip{})
+		c.Post(func() {
+			a.files.busy, a.files.moving = false, ""
+			if a.root.Peek() != t.root {
+				return
 			}
-			if dst != e.Path {
-				t.relocate(e.Path, dst, dirty)
+			var dests []string
+			changed := false
+			for _, r := range results {
+				if r.err != nil {
+					c.AddToast(ui.Toast{Title: loc.FilesOperationFailed(filepath.Base(r.entry.Path)), Description: r.err.Error(), Type: "error"})
+					continue
+				}
+				changed = true
+				if move {
+					if slices.ContainsFunc(a.files.clip.Peek().entries, func(item workspace.Entry) bool {
+						return pathInside(item.Path, r.entry.Path)
+					}) {
+						a.files.clip.Set(fileClip{})
+					}
+					srcFull := filepath.Join(t.root, r.entry.Path)
+					if pathInside(a.files.compare, srcFull) {
+						if r.dst == "" {
+							a.files.compare = ""
+						} else {
+							a.files.compare = filepath.Join(t.root, r.dst) + strings.TrimPrefix(a.files.compare, srcFull)
+						}
+					}
+					if r.dst != r.entry.Path {
+						t.relocate(r.entry.Path, r.dst, dirty)
+					}
+				}
+				if r.dst != "" {
+					for dir := filepath.Dir(r.dst); dir != "."; dir = filepath.Dir(dir) {
+						a.expanded.Add(dir)
+					}
+					dests = append(dests, r.dst)
+				}
 			}
-		}
-	})
+			if !changed {
+				return
+			}
+			if len(dests) > 0 {
+				if t.chosen != nil {
+					t.chosen.Replace(dests...)
+				}
+				t.selected.Set(dests[len(dests)-1])
+			} else {
+				t.selectOnly("")
+			}
+			a.reload()
+		})
+	}()
 }
 
 // All tree operations share the same busy state and invalidate the file
@@ -211,7 +297,7 @@ func (t *treeActions) runChange(run func() (string, error), done func(string, er
 			for dir := filepath.Dir(dst); dir != "."; dir = filepath.Dir(dir) {
 				a.expanded.Add(dir)
 			}
-			t.selected.Set(dst)
+			t.selectOnly(dst)
 			a.reload()
 		})
 	}()
@@ -255,7 +341,8 @@ func (t *treeActions) relocate(from, to string, dirty map[*textModel]fileRevisio
 		index := current
 		tabs := make([]*document, 0, len(old))
 		for i, d := range old {
-			if d.commit != nil || !pathInside(d.path, from) {
+			affected := pathInside(d.path, from) || d.isFileCompare() && pathInside(d.comparePath, from)
+			if d.commit != nil || !affected {
 				tabs = append(tabs, d)
 				continue
 			}
@@ -282,7 +369,7 @@ func (t *treeActions) relocate(from, to string, dirty map[*textModel]fileRevisio
 	if selected != "" && t.tree.Focused() && active != a.current() {
 		ui.Current().Post(func() {
 			if t.tree.Valid() && !a.hidden.Peek() && a.activeEditor().Focused() {
-				t.selected.Set(selected)
+				t.selectOnly(selected)
 				t.tree.Focus()
 			}
 		})

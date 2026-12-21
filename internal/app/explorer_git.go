@@ -5,6 +5,7 @@ import (
 	"context"
 	"maps"
 	"path/filepath"
+	"slices"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -133,7 +134,12 @@ func (t *treeActions) gitName(e workspace.Entry, row ui.TreeRow, status func() e
 	ui.DynamicOn(status, func(g explorerGitStatus) {
 		cut := func() bool {
 			clip := t.app.files.clip.Get()
-			return clip.cut && pathInside(e.Path, clip.Path)
+			if !clip.cut {
+				return false
+			}
+			return slices.ContainsFunc(clip.entries, func(item workspace.Entry) bool {
+				return pathInside(e.Path, item.Path)
+			})
 		}
 		name := ui.Text(filepath.Base(e.Path)).Style(single, flex, s.FontSize(13), s.When(cut, s.Opacity(0.5)))
 		active := func() bool { return row.Selected() && t.tree.FocusWithin() }

@@ -41,6 +41,7 @@ type app struct {
 	root               *ui.Signal[string]
 	panel              *ui.Signal[panel]
 	hidden             *ui.Signal[bool]
+	timelineFolded     *ui.Signal[bool]
 	width              *ui.Signal[float32]
 	expanded           *ui.Set[string]
 	files              fileOperations
@@ -95,6 +96,7 @@ func newWorkbench(root string, history *openHistory) *app {
 		diffUI:       newDiffControls(),
 		historyUI:    historyState{recover: ui.NewSignal[*historyRecovery](nil), restore: ui.NewSignal[*historyComparison](nil)},
 		root:         ui.NewSignal(root), panel: ui.NewSignal(explorer), hidden: ui.NewSignal(prefs.value(sidebarVisible, workspaceScope) == "false"),
+		timelineFolded: ui.NewSignal(true),
 		width: ui.NewSignal[float32](252), expanded: ui.NewSet[string](),
 		files: newFileOperations(),
 		query: ui.NewSignal(""), mode: ui.NewSignal(1), searchOptions: newSearchControls(), refresh: ui.NewSignal(0),

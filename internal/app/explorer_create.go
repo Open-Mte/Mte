@@ -31,7 +31,7 @@ func (t *treeActions) startCreate(parent string, folder bool) {
 	}
 	t.app.stopLoad()
 	t.renaming.Set("")
-	t.selected.Set("")
+	t.selectOnly("")
 	t.creating.Set(&createDraft{
 		parent: parent, folder: folder, name: ui.NewSignal(""), problem: ui.NewSignal(""), saving: ui.NewSignal(false),
 	})
@@ -56,7 +56,7 @@ func (t *treeActions) createInput(lookup func(string) workspace.Entry) {
 		input.OnShortcut(0, ui.KeyEscape, func() {
 			if !d.saving.Peek() {
 				t.creating.Set(nil)
-				t.selected.Set(d.parent)
+				t.selectOnly(d.parent)
 				t.tree.Focus()
 			}
 		})

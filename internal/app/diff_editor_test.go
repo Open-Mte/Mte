@@ -2,7 +2,6 @@ package app
 
 import (
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -52,7 +51,7 @@ func TestGitDiffViewLayoutAndRange(t *testing.T) {
 	}
 	click(t, tt, loc.SearchPreviewMore())
 	menu := tt.Menu()
-	i := slices.IndexFunc(menu, func(s string) bool { return strings.HasPrefix(s, loc.GitUnstageLines()) })
+	i := slices.Index(menu, loc.GitUnstageLines())
 	if i < 0 || !slices.Contains(menu, loc.GitUnstageChanges()) || slices.Contains(menu, loc.GitStageChanges()) {
 		t.Fatal("unexpected staged actions", menu)
 	}

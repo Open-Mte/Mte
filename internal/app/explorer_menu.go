@@ -12,7 +12,9 @@ import (
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 
+	"mte/internal/gitview"
 	"mte/internal/loc"
+	"mte/internal/pathutil"
 	"mte/internal/workspace"
 )
 
@@ -44,28 +46,152 @@ type treeActions struct {
 	root               string
 	tree               *ui.TreeElement[workspace.Entry, string]
 	selected, renaming *ui.Signal[string]
+	chosen             *ui.Set[string]
+	files              func() map[string][]workspace.Entry
 	creating           *ui.Signal[*createDraft]
 	created            string
-	deleting           workspace.Entry
+	deleting           []workspace.Entry
+}
+
+func (t *treeActions) selectOnly(path string) {
+	if t.chosen != nil {
+		t.chosen.Clear()
+		if path != "" {
+			t.chosen.Add(path)
+		}
+	}
+	t.selected.Set(path)
+}
+
+func (t *treeActions) visibleSelected() []workspace.Entry {
+	if t.chosen == nil || t.chosen.PeekLen() == 0 || t.files == nil {
+		return nil
+	}
+	files := t.files()
+	var out []workspace.Entry
+	var visit func(string)
+	visit = func(dir string) {
+		for _, e := range files[dir] {
+			if t.chosen.PeekHas(e.Path) {
+				out = append(out, e)
+			}
+			if e.Dir && t.app.expanded.PeekHas(e.Path) {
+				visit(e.Path)
+			}
+		}
+	}
+	visit("")
+	return out
+}
+
+func (t *treeActions) menuTargets(e workspace.Entry) []workspace.Entry {
+	if e.Path == "" {
+		return nil
+	}
+	if t.chosen != nil && t.chosen.PeekHas(e.Path) {
+		if sel := t.visibleSelected(); len(sel) > 0 {
+			return sel
+		}
+	}
+	return []workspace.Entry{e}
+}
+
+func (t *treeActions) selectedTargets(fallback func() workspace.Entry) []workspace.Entry {
+	if sel := t.visibleSelected(); len(sel) > 0 {
+		return sel
+	}
+	if e := fallback(); e.Path != "" {
+		return []workspace.Entry{e}
+	}
+	return nil
+}
+
+func topLevelEntries(entries []workspace.Entry) []workspace.Entry {
+	var out []workspace.Entry
+	for _, e := range entries {
+		if e.Path == "" {
+			continue
+		}
+		nested := slices.ContainsFunc(entries, func(other workspace.Entry) bool {
+			return other.Dir && other.Path != e.Path && pathInside(e.Path, other.Path)
+		})
+		if !nested {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+func fileEntries(entries []workspace.Entry) []workspace.Entry {
+	var out []workspace.Entry
+	for _, e := range entries {
+		if e.Path != "" && !e.Dir {
+			out = append(out, e)
+		}
+	}
+	return out
 }
 
 func (t *treeActions) menu(e workspace.Entry) func(*ui.Menu) {
 	return func(m *ui.Menu) {
+		targets := t.menuTargets(e)
+		if len(targets) > 1 {
+			files := fileEntries(targets)
+			canCompare := len(targets) == 2 && len(files) == 2
+			if len(files) > 0 {
+				t.app.scopedMenuItem(m, loc.FilesOpenToSide(), "explorer.openToSide").OnClick(func() { t.openManyToSide(files) })
+			}
+			if canCompare {
+				m.Item(loc.FilesCompareSelected()).OnClick(func() { t.compareSelected(targets) })
+			}
+			if len(files) > 0 || canCompare {
+				m.Separator()
+			}
+			t.app.scopedMenuItem(m, loc.Cut(), "explorer.cut").OnClick(func() { t.copyEntries(targets, true) })
+			t.app.scopedMenuItem(m, loc.Copy(), "explorer.copy").OnClick(func() { t.copyEntries(targets, false) })
+			m.Separator()
+			t.app.scopedMenuItem(m, loc.CopyPath(), "explorer.copyPath").OnClick(func() { t.copyPaths(targets, false) })
+			t.app.scopedMenuItem(m, loc.CopyRelativePath(), "explorer.copyRelativePath").OnClick(func() { t.copyPaths(targets, true) })
+			m.Separator()
+			t.app.scopedMenuItem(m, loc.Delete(), "explorer.delete").OnClick(func() { t.askDeleteMany(targets) })
+			return
+		}
 		item := e.Path != ""
-		paste := t.clipboard().Path != ""
+		paste := len(t.clipboard().entries) > 0
+		full := filepath.Join(t.root, e.Path)
 		if e.Dir {
 			m.Item(loc.FilesNewFileMenu()).Disabled(t.app.files.busy).OnClick(func() { t.startCreate(e.Path, false) })
 			m.Item(loc.FilesNewFolderMenu()).Disabled(t.app.files.busy).OnClick(func() { t.startCreate(e.Path, true) })
-			m.Item(loc.OpenInTerminal()).OnClick(func() { t.app.openTerminal(filepath.Join(t.root, e.Path), false) })
+			m.Item(loc.OpenInTerminal()).OnClick(func() { t.app.openTerminal(full, false) })
 			t.app.scopedMenuItem(m, loc.SearchInFolder(), "explorer.findInFolder").OnClick(func() { t.app.findInFolder(e.Path) })
 			m.Separator()
-		} else if isMarkdown(e.Path) {
-			m.Item(loc.FilesPreview()).OnClick(func() {
-				t.app.showFile(filepath.Join(t.root, e.Path), fileOpen{render: true})
-			})
+			t.app.scopedMenuItem(m, revealLabel(), "explorer.reveal").OnClick(func() { t.reveal(e) })
+		} else {
+			t.app.scopedMenuItem(m, loc.FilesOpenToSide(), "explorer.openToSide").OnClick(func() { t.openToSide(e) })
+			if isMarkdown(e.Path) {
+				m.Item(loc.FilesPreview()).OnClick(func() {
+					t.app.showFile(full, fileOpen{render: true})
+				})
+			}
 			m.Separator()
+			t.app.scopedMenuItem(m, revealLabel(), "explorer.reveal").OnClick(func() { t.reveal(e) })
+			m.Item(loc.OpenInTerminal()).OnClick(func() { t.app.openTerminal(filepath.Dir(full), false) })
+			m.Separator()
+			m.Item(loc.FilesSelectForCompare()).OnClick(func() { t.app.files.compare = full })
+			if left := t.app.files.compare; left != "" && !pathutil.Same(left, full) {
+				m.Item(loc.FilesCompareWithSelected()).OnClick(func() { t.app.openFileCompare(left, full) })
+			}
+			work, staged := t.gitChanges(e)
+			if work != nil {
+				ch := *work
+				m.Item(loc.GitOpenChanges()).OnClick(func() { t.app.openDiff(ch) })
+			}
+			if staged != nil {
+				ch := *staged
+				m.Item(loc.CmdOpenStaged()).OnClick(func() { t.app.openDiff(ch) })
+			}
+			m.Item(loc.FilesOpenTimeline()).OnClick(func() { t.openTimeline(e) })
 		}
-		t.app.scopedMenuItem(m, revealLabel(), "explorer.reveal").OnClick(func() { t.reveal(e) })
 		if item || paste {
 			m.Separator()
 		}
@@ -87,30 +213,98 @@ func (t *treeActions) menu(e workspace.Entry) func(*ui.Menu) {
 	}
 }
 
+func (t *treeActions) openToSide(e workspace.Entry) {
+	if e.Path != "" && !e.Dir {
+		t.app.openFileToSide(filepath.Join(t.root, e.Path))
+	}
+}
+
+func (t *treeActions) openManyToSide(entries []workspace.Entry) {
+	var paths []string
+	for _, e := range entries {
+		if e.Path != "" && !e.Dir {
+			paths = append(paths, filepath.Join(t.root, e.Path))
+		}
+	}
+	t.app.openFilesToSide(paths)
+}
+
+func (t *treeActions) compareSelected(entries []workspace.Entry) {
+	if len(entries) == 2 && !entries[0].Dir && !entries[1].Dir {
+		t.app.openFileCompare(filepath.Join(t.root, entries[0].Path), filepath.Join(t.root, entries[1].Path))
+	}
+}
+
+func (t *treeActions) openTimeline(e workspace.Entry) {
+	if e.Path == "" || e.Dir {
+		return
+	}
+	t.app.showPanel(explorer)
+	t.app.timelineFolded.Set(false)
+	t.app.showFile(filepath.Join(t.root, e.Path), fileOpen{})
+}
+
+func (t *treeActions) gitChanges(e workspace.Entry) (work, staged *gitview.Change) {
+	if e.Path == "" || e.Dir {
+		return nil, nil
+	}
+	g := t.app.git.Peek()
+	if g == nil || len(g.Changes) == 0 {
+		return nil, nil
+	}
+	full := filepath.Join(t.root, e.Path)
+	root := t.app.gitRoot()
+	rel := filepath.ToSlash(t.app.gitRelative(full))
+	folded := pathutil.Fold(rel)
+	for i := range g.Changes {
+		ch := &g.Changes[i]
+		if ch.Path != rel && (pathutil.Fold(ch.Path) != folded || !pathutil.Same(full, filepath.Join(root, ch.Path))) {
+			continue
+		}
+		if ch.Staged {
+			staged = ch
+		} else {
+			work = ch
+		}
+	}
+	return work, staged
+}
+
 func (t *treeActions) shortcuts(selected func() workspace.Entry, open func(workspace.Entry)) {
 	c := ui.Current()
 	active := c.WindowActive()
 	ui.Watch(func() bool { return active.Get() && t.tree.Focused() }, func(focused, _ bool) {
-		if focused && t.app.files.clip.Peek().cut && t.clipboard().Path == "" {
+		if focused && t.app.files.clip.Peek().cut && len(t.clipboard().entries) == 0 {
 			t.app.files.clip.Set(fileClip{})
 		}
 	})
-	withItem := func(run func(workspace.Entry)) func() {
+	withTargets := func(run func([]workspace.Entry)) func() {
 		return func() {
-			if e := selected(); e.Path != "" {
-				run(e)
+			if targets := t.selectedTargets(selected); len(targets) > 0 {
+				run(targets)
 			}
 		}
 	}
 	actions := map[string]func(){
+		"explorer.openToSide":       withTargets(func(entries []workspace.Entry) { t.openManyToSide(fileEntries(entries)) }),
 		"explorer.reveal":           func() { t.reveal(selected()) },
-		"explorer.copyPath":         func() { t.copyPath(selected(), false) },
-		"explorer.copyRelativePath": withItem(func(e workspace.Entry) { t.copyPath(e, true) }),
-		"explorer.cut":              func() { t.copy(selected(), true) },
-		"explorer.copy":             func() { t.copy(selected(), false) },
+		"explorer.copyPath": func() {
+			if targets := t.selectedTargets(selected); len(targets) > 0 {
+				t.copyPaths(targets, false)
+			} else {
+				t.copyPath(selected(), false)
+			}
+		},
+		"explorer.copyRelativePath": withTargets(func(entries []workspace.Entry) { t.copyPaths(entries, true) }),
+		"explorer.cut":              withTargets(func(entries []workspace.Entry) { t.copyEntries(entries, true) }),
+		"explorer.copy":             withTargets(func(entries []workspace.Entry) { t.copyEntries(entries, false) }),
 		"explorer.paste":            func() { t.paste(selected()) },
-		"explorer.rename":           withItem(func(e workspace.Entry) { t.renaming.Set(e.Path) }),
-		"explorer.delete":           withItem(t.askDelete),
+		"explorer.rename": func() {
+			if targets := t.selectedTargets(selected); len(targets) == 1 {
+				t.renaming.Set(targets[0].Path)
+			}
+		},
+		"explorer.delete": withTargets(t.askDeleteMany),
 	}
 	folderActions := maps.Clone(actions)
 	folderActions["explorer.findInFolder"] = func() { t.app.findInFolder(selected().Path) }
@@ -132,7 +326,7 @@ func (t *treeActions) shortcuts(selected func() workspace.Entry, open func(works
 			return false
 		}
 		bindings := actions
-		if e := selected(); e.Dir && e.Path == t.selected.Peek() {
+		if e := selected(); e.Dir && e.Path == t.selected.Peek() && t.chosen.PeekLen() <= 1 {
 			bindings = folderActions
 		}
 		if t.app.scopedKey(k, bindings) {
@@ -141,8 +335,16 @@ func (t *treeActions) shortcuts(selected func() workspace.Entry, open func(works
 		switch {
 		case k.Key == ui.KeyEscape && k.Mods == 0 && t.app.files.clip.Peek().cut:
 			t.app.files.clip.Set(fileClip{})
+		case k.Key == ui.KeyEscape && k.Mods == 0 && t.chosen != nil && t.chosen.PeekLen() > 1:
+			t.selectOnly(t.selected.Peek())
 		case k.Key == ui.KeyEnter && k.Mods == 0 && selected().Path != "":
-			open(selected())
+			if targets := t.selectedTargets(selected); len(targets) > 1 {
+				for _, e := range fileEntries(targets) {
+					t.app.showFile(filepath.Join(t.root, e.Path), fileOpen{})
+				}
+			} else {
+				open(selected())
+			}
 		default:
 			return false
 		}
@@ -188,8 +390,12 @@ func (t *treeActions) name(e workspace.Entry, row ui.TreeRow, status func() expl
 }
 
 type fileClip struct {
-	workspace.Entry
-	cut bool
+	entries []workspace.Entry
+	cut     bool
+}
+
+func (c fileClip) equal(other fileClip) bool {
+	return c.cut == other.cut && slices.Equal(c.entries, other.entries)
 }
 
 // Finder may copy the very same URL after an in-app cut. Only a pasteboard
@@ -197,46 +403,74 @@ type fileClip struct {
 const cutMarker transfer.Format = "application/x-mte-cut"
 
 func (t *treeActions) copyPath(e workspace.Entry, relative bool) {
-	path := e.Path
-	if !relative {
-		path = filepath.Join(t.root, path)
+	t.copyPaths([]workspace.Entry{e}, relative)
+}
+
+func (t *treeActions) copyPaths(entries []workspace.Entry, relative bool) {
+	paths := make([]string, 0, len(entries))
+	for _, e := range entries {
+		path := e.Path
+		if !relative {
+			path = filepath.Join(t.root, path)
+		}
+		paths = append(paths, path)
 	}
 	t.app.files.clip.Set(fileClip{})
-	ui.Current().WriteClipboard(path)
+	ui.Current().WriteClipboard(strings.Join(paths, "\n"))
 }
 
 func (t *treeActions) copy(e workspace.Entry, cut bool) {
 	if e.Path == "" {
 		return
 	}
-	data, err := transfer.FileData(filepath.Join(t.root, e.Path))
+	t.copyEntries([]workspace.Entry{e}, cut)
+}
+
+func (t *treeActions) copyEntries(entries []workspace.Entry, cut bool) {
+	items := topLevelEntries(entries)
+	if len(items) == 0 {
+		return
+	}
+	paths := make([]string, len(items))
+	for i, e := range items {
+		paths[i] = filepath.Join(t.root, e.Path)
+	}
+	data, err := transfer.FileData(paths...)
 	if err != nil {
 		ui.Current().Toast(err.Error())
 		return
 	}
 	if cut {
-		url, _ := data.Read(transfer.FileList)
-		data = transfer.New(transfer.NewItem(transfer.Bytes(transfer.FileList, url),
-			transfer.Bytes(transfer.URIList, url), transfer.Bytes(cutMarker, []byte("1"))))
+		dataItems := data.Items()
+		url, _ := dataItems[0].Read(transfer.FileList)
+		dataItems[0] = transfer.NewItem(transfer.Bytes(transfer.FileList, url),
+			transfer.Bytes(transfer.URIList, url), transfer.Bytes(cutMarker, []byte("1")))
+		data = transfer.New(dataItems...)
 	}
 	ui.Current().Clipboard().SetData(data)
-	t.app.files.clip.Set(fileClip{e, cut})
+	t.app.files.clip.Set(fileClip{entries: items, cut: cut})
 }
 
 // Pasting requires both our own workspace selection and the corresponding
-// system file URL. Copying text anywhere else invalidates a pending cut.
+// system file URLs. Copying text anywhere else invalidates a pending cut.
 func (t *treeActions) clipboard() fileClip {
 	clip := t.app.files.clip.Peek()
-	if clip.Path != "" {
-		cb := ui.Current().Clipboard()
-		formats := cb.Formats()
-		if !slices.Contains(formats, transfer.FileList) || clip.cut && !slices.Contains(formats, cutMarker) {
+	if len(clip.entries) == 0 {
+		return fileClip{}
+	}
+	cb := ui.Current().Clipboard()
+	formats := cb.Formats()
+	if !slices.Contains(formats, transfer.FileList) || clip.cut && !slices.Contains(formats, cutMarker) {
+		return fileClip{}
+	}
+	paths, _ := cb.Data(transfer.FileList).Files()
+	if len(paths) != len(clip.entries) {
+		return fileClip{}
+	}
+	for i, e := range clip.entries {
+		if paths[i] != filepath.Join(t.root, e.Path) {
 			return fileClip{}
 		}
-		paths, _ := cb.Data(transfer.FileList).Files()
-		if len(paths) == 1 && paths[0] == filepath.Join(t.root, clip.Path) {
-			return clip
-		}
 	}
-	return fileClip{}
+	return clip
 }

@@ -40,6 +40,15 @@ func TestExplorerRemappedShortcut(t *testing.T) {
 	if tt.Clipboard() != filepath.Join(root, "note.txt") {
 		t.Fatal("new Copy Path shortcut missed the tree selection")
 	}
+	chord := keyOf(ui.Cmd, ui.KeyK)
+	chord.second = ui.KeyShortcut{Key: ui.KeyF6}
+	remapScopedKey(t, a, tt, "explorer.copyPath", chord)
+	menu = explorerMenu(t, tt, "note.txt")
+	pos = slices.Index(menu, loc.CopyPath())
+	if pos < 0 || tt.SystemMenu().Items[pos].Accelerator != "" {
+		t.Fatalf("chord shortcut polluted explorer context menu: %q", menu)
+	}
+	tt.CloseMenu()
 	remapScopedKey(t, a, tt, "explorer.copyPath", hotkey{})
 	tt.SetClipboard("after")
 	tt.Key(ui.Cmd, ui.KeyF6)
