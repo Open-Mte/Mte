@@ -30,6 +30,8 @@ var builtInSnippets = []snippetTemplate{
 	{"JavaScript", "clg", "console.log(${1:value});$0"},
 	{"TypeScript", "fn", "function ${1:name}($2) {\n\t$0\n}"},
 	{"TypeScript", "clg", "console.log(${1:value});$0"},
+	{"TSX", "fn", "function ${1:name}($2) {\n\t$0\n}"},
+	{"TSX", "clg", "console.log(${1:value});$0"},
 	{"Python", "fn", "def ${1:name}($2):\n\t$0"},
 	{"Python", "main", "if __name__ == \"__main__\":\n\t$0"},
 	{"Rust", "fn", "fn ${1:name}($2) {\n\t$0\n}"},

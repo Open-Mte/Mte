@@ -10,6 +10,7 @@ import (
 
 	"github.com/egoist/mygo/ui/editor"
 
+	"mte/internal/languages"
 	"mte/internal/symbols"
 )
 
@@ -74,7 +75,7 @@ func WalkNamedSymbols(ctx context.Context, root string, rules *Exclusions, buffe
 			}
 			// Match the editor's BOM removal and normalization of CR/LF.
 			text := string(bytes.TrimPrefix(buf, []byte("\xef\xbb\xbf")))
-			doc.Language = editor.LanguageForText(name, text)
+			doc.Language = languages.Default().ForText(name, text)
 			if doc.Language == nil {
 				return nil
 			}

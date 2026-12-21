@@ -2,7 +2,6 @@ package app
 
 import (
 	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/editor"
 
 	"mte/internal/textfile"
 )
@@ -133,7 +132,7 @@ func (a *app) restoreTabs(s *workspaceSession, docs []*document) {
 			} else if d.edit != nil {
 				a.initTextDocument(d, nil)
 				if f.Language != "" {
-					lang := editor.LanguageNamed(f.Language)
+					lang := a.languageNamed(f.Language)
 					if lang != nil {
 						d.buffer.SetLanguage(lang)
 						d.language.Set(lang)

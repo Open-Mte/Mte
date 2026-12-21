@@ -111,8 +111,8 @@ func (a *app) loadDiff(doc *document) {
 			return current, nil
 		}
 		before, after := editor.NewBuffer(old), editor.NewBuffer(newText)
-		before.SetLanguage(editor.LanguageForText(cmp.Or(ch.OldPath, ch.Path), old))
-		after.SetLanguage(editor.LanguageForText(ch.Path, newText))
+		before.SetLanguage(a.languageForText(cmp.Or(ch.OldPath, ch.Path), old))
+		after.SetLanguage(a.languageForText(ch.Path, newText))
 		doc.path = filepath.Join(root, ch.Path)
 		doc.diff = a.newDiff(before, after, editor.DiffSplit)
 		return doc, nil

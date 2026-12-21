@@ -284,7 +284,7 @@ func (a *app) preferredEncoding() textfile.Encoding {
 
 func (a *app) textDocument(path, text string, f *textfile.File) *document {
 	buf := editor.NewBuffer(text)
-	buf.SetLanguage(editor.LanguageForText(path, text))
+	buf.SetLanguage(a.languageForText(path, text))
 	return &document{path: path, textModel: &textModel{file: f, buffer: buf}, edit: a.textEditor(path, buf)}
 }
 

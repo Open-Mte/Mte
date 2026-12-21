@@ -7,8 +7,8 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/editor"
 
+	"mte/internal/languages"
 	"mte/internal/loc"
 	"mte/internal/workspace"
 )
@@ -271,7 +271,7 @@ func (t *treeActions) relocate(from, to string, dirty map[*textModel]fileRevisio
 				}
 				continue
 			}
-			tabs = append(tabs, d.moved(to+strings.TrimPrefix(d.path, from)))
+			tabs = append(tabs, d.moved(to+strings.TrimPrefix(d.path, from), a.registry()))
 		}
 		g.tabs.Set(tabs)
 		g.index.Set(max(0, min(index, len(tabs)-1)))
@@ -289,7 +289,7 @@ func (t *treeActions) relocate(from, to string, dirty map[*textModel]fileRevisio
 	}
 }
 
-func (d *document) moved(path string) *document {
+func (d *document) moved(path string, langs *languages.Registry) *document {
 	moved := *d
 	moved.gitEdit = nil
 	moved.merge = ui.NewSignal[*mergeEditor](nil)
@@ -303,8 +303,8 @@ func (d *document) moved(path string) *document {
 	moved.file.Relocate(path)
 	moved.edit.Label = filepath.Base(path)
 	buf := moved.edit.Buffer
-	if moved.language.Peek() == editor.LanguageForText(d.path, buf.Line(0)) {
-		lang := editor.LanguageForText(path, buf.Line(0))
+	if moved.language.Peek() == langs.ForText(d.path, buf.Line(0)) {
+		lang := langs.ForText(path, buf.Line(0))
 		buf.SetLanguage(lang)
 		moved.language.Set(lang)
 	}

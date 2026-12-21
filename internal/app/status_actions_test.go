@@ -117,7 +117,7 @@ func TestPickLanguage(t *testing.T) {
 	click(t, tt, "纯文本")
 	tt.Type("TypeScript")
 	tt.Key(0, ui.KeyEnter)
-	if a.picker.Peek() != nil || d.edit.Buffer.Language() != editor.LanguageNamed("TypeScript") || !tt.HasExactText("TypeScript") || d.modified() {
+	if a.picker.Peek() != nil || d.edit.Buffer.Language() != a.languageNamed("TypeScript") || !tt.HasExactText("TypeScript") || d.modified() {
 		t.Fatalf("language not set: %q", tt.Texts())
 	}
 	click(t, tt, "TypeScript")

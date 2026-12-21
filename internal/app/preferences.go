@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
+	"mte/internal/languages"
 	"mte/internal/loc"
 	"mte/internal/settings"
 	"mte/internal/textfile"
@@ -100,7 +101,7 @@ var preferences = []preference{
 	{autoSaveDelay, fileSettings, loc.Messages.AutoSaveDelay, loc.AutoSaveDelayDescription, "1000", []string{"100", "250", "500", "750", "1000", "1500", "2000", "3000", "5000", "10000"}},
 	{fileEncoding, fileSettings, loc.Messages.Encoding, loc.EncodingDescription, "auto", encodingOptions()},
 	{fileEOL, fileSettings, loc.Messages.EndOfLine, loc.EndOfLineDescription, "auto", []string{"auto", "LF", "CRLF", "CR"}},
-	{defaultLanguage, fileSettings, loc.Messages.DefaultLanguage, loc.DefaultLanguageDescription, "plain", languageOptions()},
+	{defaultLanguage, fileSettings, loc.Messages.DefaultLanguage, loc.DefaultLanguageDescription, "plain", languageOptions(languages.Default())},
 	{localHistoryEnabled, fileSettings, loc.Messages.LocalHistoryEnabled, loc.LocalHistoryEnabledDescription, "true", nil},
 	{localHistorySize, fileSettings, loc.Messages.LocalHistorySize, loc.LocalHistorySizeDescription, "256", nil},
 	{localHistoryCount, fileSettings, loc.Messages.LocalHistoryCount, loc.LocalHistoryCountDescription, "50", nil},
@@ -137,9 +138,12 @@ func encodingOptions() []string {
 	return out
 }
 
-func languageOptions() []string {
+func languageOptions(reg *languages.Registry) []string {
 	out := []string{"plain"}
-	for _, l := range editor.Languages() {
+	if reg == nil {
+		reg = languages.Default()
+	}
+	for _, l := range reg.All() {
 		out = append(out, l.Name)
 	}
 	slices.Sort(out[1:])
@@ -190,6 +194,7 @@ type preferenceState struct {
 	exclusions, searchExclusions *ui.Signal[*workspace.Exclusions]
 	dialog                       settingsDialog
 	store                        settings.Store
+	langs                        *languages.Registry
 	open                         *ui.Signal[bool]
 	layers                       [2]*ui.Signal[settings.Values]
 	loadErr                      [2]error
@@ -197,8 +202,8 @@ type preferenceState struct {
 	saveNote                     *ui.Signal[string]
 }
 
-func newPreferences(store settings.Store, root string) *preferenceState {
-	p := &preferenceState{store: store, open: ui.NewSignal(false), saveNote: ui.NewSignal("")}
+func newPreferences(store settings.Store, root string, langs *languages.Registry) *preferenceState {
+	p := &preferenceState{store: store, langs: langs, open: ui.NewSignal(false), saveNote: ui.NewSignal("")}
 	p.exclusions = ui.NewSignal[*workspace.Exclusions](nil)
 	p.searchExclusions = ui.NewSignal[*workspace.Exclusions](nil)
 	p.load(userScope, "")
@@ -225,7 +230,9 @@ func (p *preferenceState) load(scope int, root string) {
 		}
 		if x, ok := v[def.key]; ok {
 			valid := slices.Contains(def.options, x)
-			if lo, hi, number := historyBounds(def.key); number {
+			if def.key == defaultLanguage {
+				valid = x == "plain" || p.langs.Named(x) != nil
+			} else if lo, hi, number := historyBounds(def.key); number {
 				n, err := strconv.Atoi(x)
 				valid = err == nil && n >= lo && n <= hi
 			} else if def.options == nil {
@@ -429,7 +436,7 @@ func (a *app) configureDocument(d, previous *document) {
 	if previous == nil {
 		st.SoftWrap = a.pref(wordWrap) == "true"
 		if st.Buffer.Language() == nil && a.pref(defaultLanguage) != "plain" {
-			st.Buffer.SetLanguage(editor.LanguageNamed(a.pref(defaultLanguage)))
+			st.Buffer.SetLanguage(a.languageNamed(a.pref(defaultLanguage)))
 		}
 		if st.Buffer.LineCount() == 1 {
 			for _, e := range endings {

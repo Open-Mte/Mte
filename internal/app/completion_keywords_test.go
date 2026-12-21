@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui/editor"
+
+	"mte/internal/languages"
 )
 
 func TestLanguageKeywords(t *testing.T) {
@@ -38,7 +40,7 @@ func TestLanguageKeywords(t *testing.T) {
 
 func TestLanguageKeywordTables(t *testing.T) {
 	for name, words := range completionKeywords {
-		lang := editor.LanguageNamed(name)
+		lang := languages.Default().Named(name)
 		if lang == nil || lang.Name != name {
 			t.Errorf("unknown language name %q", name)
 		}

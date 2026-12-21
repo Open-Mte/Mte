@@ -10,6 +10,8 @@ import (
 
 	"github.com/egoist/mygo/ui/editor"
 	"github.com/egoist/mygo/ui/syntax"
+
+	"mte/internal/languages"
 )
 
 type Source interface {
@@ -68,7 +70,7 @@ func scanDeclarations(ctx context.Context, lang *syntax.Language, src Source, vi
 	raw := scan != nil
 	if !raw {
 		switch lang.Name {
-		case "JavaScript", "TypeScript":
+		case "JavaScript", "TypeScript", "TSX":
 			scan = scriptScanner()
 		case "Python":
 			scan = pythonScanner()
@@ -79,6 +81,10 @@ func scanDeclarations(ctx context.Context, lang *syntax.Language, src Source, vi
 	if scan == nil {
 		return
 	}
+	var lineTok syntax.Tokenizer
+	if !raw {
+		lineTok = languages.Default().LineTokenizer(lang)
+	}
 	var state uint64
 	var tokens []syntax.Token
 	for i, n := 0, src.LineCount(); i < n; i++ {
@@ -86,8 +92,8 @@ func scanDeclarations(ctx context.Context, lang *syntax.Language, src Source, vi
 			return
 		}
 		text := src.Line(i)
-		if !raw && lang.Tokenizer != nil {
-			tokens, state = lang.Tokenizer.Tokenize(text, state, tokens[:0])
+		if !raw && lineTok != nil {
+			tokens, state = lineTok.Tokenize(text, state, tokens[:0])
 			text = maskLiterals(text, tokens)
 		}
 		scan(i, text, add)

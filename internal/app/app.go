@@ -11,8 +11,10 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
 
 	"mte/internal/gitview"
+	"mte/internal/languages"
 	"mte/internal/loc"
 	"mte/internal/pathutil"
 	"mte/internal/settings"
@@ -28,6 +30,7 @@ const (
 
 type app struct {
 	keys               *keymapState
+	langs              *languages.Registry
 	prefs              *preferenceState
 	history            *openHistory
 	localHistory       *ui.Signal[*historyComparison]
@@ -80,10 +83,14 @@ func newConfiguredApp(root string, store settings.Store) *app {
 }
 
 func newWorkbench(root string, history *openHistory) *app {
-	prefs := newPreferences(history.store, root)
+	langs, langErrs := languages.New(history.store.Dir)
+	for _, err := range langErrs {
+		log.Printf("language override: %v", err)
+	}
+	prefs := newPreferences(history.store, root, langs)
 	root = pathutil.Spelling(root)
 	return &app{
-		keys: newKeymap(history.store), prefs: prefs, history: history, quick: newQuickOpenState(),
+		keys: newKeymap(history.store), langs: langs, prefs: prefs, history: history, quick: newQuickOpenState(),
 		localHistory: ui.NewSignal[*historyComparison](nil),
 		diffUI:       newDiffControls(),
 		historyUI:    historyState{recover: ui.NewSignal[*historyRecovery](nil), restore: ui.NewSignal[*historyComparison](nil)},
@@ -97,6 +104,25 @@ func newWorkbench(root string, history *openHistory) *app {
 		loading: ui.NewSignal(false), picker: ui.NewSignal[*statusPicker](nil),
 		confirm: ui.NewSignal(false),
 	}
+}
+
+func (a *app) registry() *languages.Registry {
+	if a != nil && a.langs != nil {
+		return a.langs
+	}
+	return languages.Default()
+}
+
+func (a *app) languageForText(path, text string) *editor.Language {
+	return a.registry().ForText(path, text)
+}
+
+func (a *app) languageNamed(name string) *editor.Language {
+	return a.registry().Named(name)
+}
+
+func (a *app) allLanguages() []*editor.Language {
+	return a.registry().All()
 }
 
 func (a *app) openDialogOptions(folder bool) mygo.OpenDialogOptions {

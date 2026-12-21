@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
+	"mte/internal/languages"
 	"mte/internal/loc"
 	"mte/internal/settings"
 )
@@ -109,7 +110,7 @@ func TestSnippetLayerPrecedence(t *testing.T) {
 		}
 	}
 	for _, tc := range []struct{ root, mode, want string }{{root, "Go", "local"}, {"", "Go", "user"}, {root, "Python", "global"}} {
-		p := newPreferences(store, tc.root)
+		p := newPreferences(store, tc.root, languages.Default())
 		var matches []string
 		for _, s := range p.snippetsFor(editor.LanguageNamed(tc.mode)) {
 			if s.Prefix == "fn" {

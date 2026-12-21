@@ -286,7 +286,11 @@ func (a *app) preferenceRow(scope int, def preference) {
 					}
 					return preferenceName(option)
 				}
-				ui.SelectNamed(selected, def.options, label).Label(name).Style(s.Width(292), s.MaxWidth(s.Fill),
+				options := def.options
+				if def.key == defaultLanguage {
+					options = languageOptions(a.registry())
+				}
+				ui.SelectNamed(selected, options, label).Label(name).Style(s.Width(292), s.MaxWidth(s.Fill),
 					s.Height(27), s.Radius(3), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).
 					OnChange(func() { a.changePreference(scope, def.key, selected.Peek()) })
 			}

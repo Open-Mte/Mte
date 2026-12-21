@@ -83,9 +83,12 @@ func makeCodeTheme() *editor.Theme {
 	token := func(k editor.TokenKind, light, dark string) { t.Tokens[k].Color = themed(light, dark) }
 	token(editor.TokenKeyword, "#0000ff", "#569cd6")
 	token(editor.TokenOperator, "#000000", "#d4d4d4")
+	token(editor.TokenPunctuation, "#3b3b3b", "#cccccc")
 	token(editor.TokenType, "#267f99", "#4ec9b0")
 	token(editor.TokenFunction, "#795e26", "#dcdcaa")
+	token(editor.TokenVariable, "#001080", "#9cdcfe")
 	token(editor.TokenString, "#a31515", "#ce9178")
+	token(editor.TokenRegexp, "#811f3f", "#d16969")
 	token(editor.TokenComment, "#008000", "#6a9955")
 	token(editor.TokenNumber, "#098658", "#b5cea8")
 	token(editor.TokenConstant, "#0070c1", "#4fc1ff")
@@ -94,8 +97,14 @@ func makeCodeTheme() *editor.Theme {
 	token(editor.TokenTag, "#800000", "#569cd6")
 	token(editor.TokenMeta, "#af00db", "#c586c0")
 	token(editor.TokenHeading, "#000080", "#569cd6")
+	t.Tokens[editor.TokenEmphasis] = editor.TokenStyle{Color: themed("#000000", "#d4d4d4"), Italic: true}
+	t.Tokens[editor.TokenStrong] = editor.TokenStyle{Color: themed("#000080", "#569cd6"), Bold: true}
 	token(editor.TokenLink, "#005fb8", "#4daafc")
+	token(editor.TokenCode, "#a31515", "#ce9178")
 	token(editor.TokenEscape, "#ee0000", "#d7ba7d")
+	token(editor.TokenInserted, "#14743c", "#89d185")
+	token(editor.TokenDeleted, "#b42318", "#f48771")
+	token(editor.TokenInvalid, "#cd3131", "#f44747")
 	return t
 }
 

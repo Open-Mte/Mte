@@ -220,7 +220,7 @@ func (a *app) pickLanguage(d *document) {
 		{ID: "auto", Title: loc.AutoDetect(), Keywords: en.AutoDetect()},
 		{ID: "plain", Title: loc.PlainText(), Keywords: en.PlainText() + " txt", IconPath: "plain.txt"},
 	}
-	langs := slices.Clone(editor.Languages())
+	langs := slices.Clone(a.allLanguages())
 	slices.SortFunc(langs, func(x, y *editor.Language) int { return cmp.Compare(x.Name, y.Name) })
 	for _, lang := range langs {
 		keys := strings.Join(lang.Extensions, " ")
@@ -235,10 +235,10 @@ func (a *app) pickLanguage(d *document) {
 		var lang *editor.Language
 		switch id {
 		case "auto":
-			lang = editor.LanguageForText(d.path, buf.Line(0))
+			lang = a.languageForText(d.path, buf.Line(0))
 		case "plain":
 		default:
-			lang = editor.LanguageNamed(id)
+			lang = a.languageNamed(id)
 		}
 		buf.SetLanguage(lang)
 		d.language.Set(lang)

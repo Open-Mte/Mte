@@ -6,6 +6,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"mte/internal/languages"
 	"mte/internal/settings"
 )
 
@@ -66,7 +67,7 @@ func TestExcludeSettingsList(t *testing.T) {
 	if err != nil || !maps.Equal(rules, map[string]bool{"**/tmp": true, "**/node_modules": false}) {
 		t.Fatal(got, err)
 	}
-	p := newPreferences(store, root)
+	p := newPreferences(store, root, languages.Default())
 	if !p.exclusions.Peek().Hidden("dir/tmp", true) || p.searchExclusions.Peek().Hidden("node_modules/lib.js", false) {
 		t.Fatal("restart lost exclusions")
 	}
@@ -102,7 +103,7 @@ func TestExcludeWorkspaceOverrides(t *testing.T) {
 	tt.Type("!node_modules/@types")
 	tt.Key(0, ui.KeyEnter)
 	a.prefs.wait()
-	p := newPreferences(store, root)
+	p := newPreferences(store, root, languages.Default())
 	for _, rules := range []*preferenceState{a.prefs, p} {
 		x := rules.exclusions.Peek()
 		if x.Hidden("tmp", true) || !x.Hidden("log", true) || x.Hidden("node_modules/@types/index.ts", false) || !x.Hidden("node_modules/other", true) {

@@ -53,7 +53,7 @@ func TestPreferencesDocumentDefaults(t *testing.T) {
 	d := openPreferenceFile(t, a, tt, "note.txt")
 	st := d.edit
 	if st.TabSize != 3 || st.Indent != editor.IndentSpaces || !st.SoftWrap || st.Font.Size != 16 ||
-		st.LineNumbers != editor.LineNumbersRelative || st.Buffer.Language() != editor.LanguageNamed("TypeScript") ||
+		st.LineNumbers != editor.LineNumbersRelative || st.Buffer.Language() != a.languageNamed("TypeScript") ||
 		d.encoding.Peek() != textfile.GBK || d.preview.Peek() || d.modified() {
 		t.Fatalf("startup preferences not applied: %q", tt.Texts())
 	}
@@ -69,7 +69,7 @@ func TestPreferencesDocumentDefaults(t *testing.T) {
 
 	goFile := openPreferenceFile(t, a, tt, "sample.go")
 	if len(a.tabs.Peek()) != 2 || goFile.preview.Peek() || goFile.modified() ||
-		goFile.edit.Buffer.Language() != editor.LanguageNamed("Go") || goFile.endingLabel() != "LF" ||
+		goFile.edit.Buffer.Language() != a.languageNamed("Go") || goFile.endingLabel() != "LF" ||
 		goFile.encoding.Peek() != textfile.UTF8BOM {
 		t.Fatalf("defaults overrode detected format or enabled preview: %q", tt.Texts())
 	}

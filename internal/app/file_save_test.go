@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/editor"
 
 	"mte/internal/loc"
 	"mte/internal/settings"
@@ -39,7 +38,7 @@ func TestUntitledFirstSave(t *testing.T) {
 	tt.Key(ui.Cmd, ui.KeyS)
 	until(t, tt, func() bool { return a.current() != nil && a.current().path == dest && !d.saving.Peek() })
 	saved := a.current()
-	if saved.isUntitled() || saved.modified() || saved.edit != d.edit || saved.language.Peek() != editor.LanguageNamed("Go") ||
+	if saved.isUntitled() || saved.modified() || saved.edit != d.edit || saved.language.Peek() != a.languageNamed("Go") ||
 		a.history.recent.Peek()[0].Path != dest || a.quick.recent[0] != dest {
 		t.Fatal("draft was not converted into a regular document", tt.Texts())
 	}

@@ -254,7 +254,7 @@ func (a *app) prepareSearchReplacement(ctx context.Context, root, query, replace
 	}
 	if mode == previewReplacements {
 		before := editor.NewBuffer(original)
-		language := editor.LanguageForText(path, text)
+		language := a.languageForText(path, text)
 		before.SetLanguage(language)
 		trial.SetLanguage(language)
 		p.diff = a.newDiff(before, trial, editor.DiffSplit)

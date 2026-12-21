@@ -34,6 +34,9 @@ var completionKeywords = map[string][]string{
 	"TypeScript": strings.Fields(jsKeywords + ` abstract any bigint boolean declare enum implements infer
 		interface is keyof module namespace never number object override private protected public readonly
 		satisfies string symbol type unknown`),
+	"TSX": strings.Fields(jsKeywords + ` abstract any bigint boolean declare enum implements infer
+		interface is keyof module namespace never number object override private protected public readonly
+		satisfies string symbol type unknown`),
 	"Python": strings.Fields(`False None True and as assert async await break case class continue def del elif
 		else except finally for from global if import in is lambda match nonlocal not or pass raise return
 		try while with yield`),
