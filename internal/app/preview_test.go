@@ -39,6 +39,11 @@ func TestExplorerMarkdownPreview(t *testing.T) {
 	if !tt.HasExactText("项目指南") || !tt.HasText("这是正文。") || a.activeEditor().Valid() || tt.HasExactText("自动换行") {
 		t.Fatalf("not showing rendered Markdown: %q", tt.Texts())
 	}
+	tt.Resize(1600, 720)
+	heading, ok := tt.AccessByRole(ui.RoleHeading, "项目指南")
+	if !ok || heading.Bounds.W <= 900 {
+		t.Fatalf("markdown preview should fill wide panes without a 900px cap, got heading bounds %+v", heading.Bounds)
+	}
 	click(t, tt, "编辑源码")
 	if !d.edit.Focused() || !a.activeEditor().Valid() {
 		t.Fatal("source editor should have focus")
@@ -174,7 +179,7 @@ func TestSVGPreviewAndMarkdownImages(t *testing.T) {
 			t.Fatal("loaded an image through a symlink")
 		}
 	}
-	for _, target := range []string{"https://example.org/pic.png", outside, "file://" + outside, "../../other.svg"} {
+	for _, target := range []string{outside, "file://" + outside, "../../other.svg", "ftp://example.org/pic.png", "javascript:alert(1)"} {
 		if src, err := load(target); src != nil || err == nil {
 			t.Fatal("unexpected image load", target)
 		}

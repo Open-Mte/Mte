@@ -2,16 +2,13 @@ package app
 
 import (
 	"context"
-	"net/url"
-	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
-	"github.com/egoist/mygo/ui/richtext"
+	"github.com/egoist/mygo/ui/markdown/parser"
 
 	"mte/internal/loc"
 )
@@ -71,64 +68,44 @@ func (a *app) previewPage(d *document) {
 		return
 	}
 
+	c := ui.Current()
 	theme := &markdown.Theme{FontSize: 15, Link: link, Strong: bright}
 	ctx, cancel := context.WithCancel(context.Background())
 	ui.OnCleanup(cancel)
-	images := markdownImages(ctx, a.root.Peek(), filepath.Dir(d.path))
-	opts := &markdown.Options{Theme: theme, LoadImage: images}
-	// README headers often use HTML for a title or a sized logo. Convert
-	// these blocks to native content without running HTML or scripts.
-	inner := &markdown.Options{Theme: theme, LoadImage: images, ShareSelection: true}
-	opts.HTML = func(fragment string) {
-		text := richtext.ParseHTML(fragment)
-		if text.Len() == 0 {
-			return
-		}
-		block := markdown.View(text.Markdown(), inner)
-		if text.ParagraphStyleAt(0).Align == richtext.AlignCenter {
-			block.Style(s.AlignSelf(s.Center), s.TextAlign(s.Center))
-		}
-		if img := text.AttributesAt(0).Attachment; text.Len() == 1 && img != nil && img.Width > 0 {
-			block.Style(s.Width(img.Width), s.MaxWidth(s.Percent(100)))
-		}
+	cache := newMarkdownImageCache(ctx, a.root.Peek(), filepath.Dir(d.path))
+	var mdView *markdown.ViewElement
+	onLink := func(dest string) { a.openMarkdownLink(c, d, &mdView, dest) }
+	ext := parser.Default | parser.ExtDollarMath | parser.ExtFrontmatter
+	opts := &markdown.Options{
+		Theme:      theme,
+		Extensions: ext,
+		LoadImage:  cache.load,
+		OnLink:     onLink,
+		OnTask:     func(line int, checked bool) { toggleMarkdownTask(d, line, checked) },
 	}
-	ui.Column().Label(loc.FilesMarkdownPreview()).Style(fill, s.Height(0), s.Overflow(s.Scroll), s.Align(s.Center)).Children(func() {
-		markdown.View(func() string {
+	// README headers and docs often use HTML for badges, sized logos, tables,
+	// and <details>. Render them as native widgets without executing scripts.
+	inner := &markdown.Options{
+		Theme:          theme,
+		Extensions:     ext,
+		LoadImage:      cache.load,
+		OnLink:         onLink,
+		ShareSelection: true,
+	}
+	renderer := &markdownHTMLRenderer{app: a, cache: cache, inner: inner, onLink: onLink}
+	opts.HTML = renderer.renderFragment
+	opts.Block = renderer.renderBlock
+	ui.Column().Label(loc.FilesMarkdownPreview()).Style(fill, s.Height(0), s.Overflow(s.Scroll)).Children(func() {
+		mdView = markdown.View(func() string {
 			d.contentVersion()
 			return d.edit.Buffer.String()
-		}, opts).Style(s.Width(s.Fill), s.MaxWidth(900), s.NoShrink(true), s.Padding(18, 28, 40, 28))
+		}, opts)
+		mdView.Style(s.Width(s.Fill), s.NoShrink(true), s.Padding(18, 28, 40, 28))
 	})
 }
 
-// A document can reference sibling assets, but never fetches remote content
-// or follows a link outside the workspace. Standalone files use their folder.
+// A document can load local workspace images (without symlink traversal) as
+// well as remote HTTP/HTTPS and inline data-URI images.
 func markdownImages(ctx context.Context, root, dir string) func(string) (ui.ImageSource, error) {
-	if rel, err := filepath.Rel(root, dir); err != nil || !filepath.IsLocal(rel) {
-		root = dir
-	}
-	// MyGo requests images concurrently by URL. Decode each local file
-	// only once even when several URLs use different queries or fragments.
-	var mu sync.Mutex
-	loaded := make(map[string]ui.ImageSource)
-	return func(dest string) (ui.ImageSource, error) {
-		u, err := url.Parse(dest)
-		if err != nil || u.Scheme != "" || u.Host != "" || filepath.IsAbs(u.Path) || !isImagePath(u.Path) {
-			return nil, os.ErrNotExist
-		}
-		path := filepath.Join(dir, filepath.FromSlash(u.Path))
-		mu.Lock()
-		defer mu.Unlock()
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		if src := loaded[path]; src != nil {
-			return src, nil
-		}
-		img, err := readWorkspaceImage(root, path)
-		if err != nil {
-			return nil, err
-		}
-		loaded[path] = img.src
-		return img.src, nil
-	}
+	return newMarkdownImageCache(ctx, root, dir).load
 }
