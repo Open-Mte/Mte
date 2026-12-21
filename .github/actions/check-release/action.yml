@@ -29,5 +29,5 @@ runs:
       run: |
         go tool mygo i18n check -generated
         go test ./...
-        go test ./.github/scripts/releasecheck
+        go test ./.github/scripts/releasecheck ./.github/scripts/releasenotes
         go tool mygo vet .

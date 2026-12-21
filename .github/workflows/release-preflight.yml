@@ -23,6 +23,7 @@ jobs:
           ref: ${{ github.sha }}
 
       - name: Validate candidate commit and release configuration
+        id: candidate
         shell: bash
         env:
           CANDIDATE_COMMIT: ${{ github.sha }}
@@ -51,6 +52,19 @@ jobs:
             echo '::error::Add the MYGO_UPDATER_PRIVATE_KEY repository secret before publishing updates.'
             exit 1
           fi
+          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - name: Check release notes in CHANGELOG.md
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ steps.candidate.outputs.version }}
+        run: go run ./.github/scripts/releasenotes -version "$RELEASE_VERSION" > /dev/null
 
   check:
     name: Check (${{ matrix.runner }})

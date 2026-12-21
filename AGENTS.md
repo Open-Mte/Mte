@@ -17,6 +17,13 @@
 - 不擅自添加快捷键清单、操作教程、配置细节或独立指南，不恢复已删除的内容。
 - 仅按要求替换截图。沿用原路径和对应语言的实机图，保留 macOS 红黄绿按钮的激活样式，避免泄露隐私。
 
+## CHANGELOG 维护
+
+- **仅在准备发版（更新 `mygo.json` 的 `version`）或用户明确要求时修改 `CHANGELOG.md`。** 日常开发、重构、测试、文档与 CI 改动不提前写入。
+- 根目录 `CHANGELOG.md` 同时作为 GitHub Release 说明和 MyGo 自动更新日志，版本按从新到旧排列，不擅自修改已发布版本的历史节。
+- 每个版本使用二级标题 `## <version> - YYYY-MM-DD`（与 `mygo.json` 的 `version` 一致），正文不能为空；版本内按需使用三级标题 `### 新增`、`### 变更`、`### 修复`（不要使用 `##`，避免截断 MyGo 解析）。
+- 发版补写时按上次发版标签到当前提交的改动整理用户可感知条目，过滤纯重构、测试和开发调试记录；修改后运行 `go run ./.github/scripts/releasenotes -version <version>` 校验提取结果。
+
 ## 开发约定
 
 - MTE 是 Go 与 MyGo 原生桌面应用。以 `go.mod`、`mygo.json` 和现有代码为准。涉及 MyGo 时，先读 [项目技能](.agents/skills/mygo-skills/SKILL.md)，再用 `go tool mygo skills` 查找对应指南。

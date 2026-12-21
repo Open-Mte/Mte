@@ -79,31 +79,21 @@ jobs:
         with:
           ref: ${{ needs.validate.outputs.commit }}
 
-      - name: Generate release notes via GitHub
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - name: Read release notes from CHANGELOG.md
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ github.ref_name }}
-          RELEASE_COMMIT: ${{ needs.validate.outputs.commit }}
           RELEASE_VERSION: ${{ needs.validate.outputs.version }}
         run: |
-          set -euo pipefail
-          mkdir -p update-notes
-          body=$(gh api --method POST "repos/$GH_REPO/releases/generate-notes" \
-            -f "tag_name=$RELEASE_TAG" \
-            -f "target_commitish=$RELEASE_COMMIT" \
-            --jq '.body // ""')
-          if [[ -z "${body//[[:space:]]/}" ]]; then
-            body="Release $RELEASE_TAG"
-          fi
-          printf '%s\n' "$body" > update-notes/release-notes.md
-          {
-            printf '## %s\n\n' "$RELEASE_VERSION"
-            printf '%s\n' "$body" | sed 's/^## /### /'
-          } > update-notes/update-changelog.md
+          go run ./.github/scripts/releasenotes \
+            -version "$RELEASE_VERSION" -o update-notes/release-notes.md
 
-      - name: Prepare release draft
+      - name: Prepare release draft from CHANGELOG.md
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -120,14 +110,6 @@ jobs:
               --verify-tag --draft --notes-file update-notes/release-notes.md \
               --title "MTE $RELEASE_TAG"
           fi
-
-      - name: Share update notes with builders
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: update-notes
-          path: update-notes/update-changelog.md
-          if-no-files-found: error
-          retention-days: 7
 
   build:
     name: Build (${{ matrix.platform }})
@@ -171,17 +153,11 @@ jobs:
       - name: Check application
         uses: ./.github/actions/check-release
 
-      - name: Download update notes
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          name: update-notes
-          path: .mygo/release
-
       - name: Set application version from tag
         run: |
           set -euo pipefail
           jq --arg version "$RELEASE_VERSION" \
-            '.version = $version | .updates.changelog = ".mygo/release/update-changelog.md"' \
+            '.version = $version | .updates.changelog = "CHANGELOG.md"' \
             mygo.json > mygo.release.json
           mv mygo.release.json mygo.json
 
