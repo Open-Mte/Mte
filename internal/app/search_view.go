@@ -226,13 +226,18 @@ func (v *searchView) form() {
 			})
 		})
 		ui.Show(content, func() {
-			ui.Row().Style(fixedRow, s.Width(s.Fill), s.Height(20), s.Justify(s.End)).Children(func() {
-				ui.Show(func() bool { return f.folder.Get() != "" }, func() {
-					ui.Text(f.folder).Style(small, single, flex, s.PaddingLeft(18)).Tooltip(f.folder)
+			hasFolder := func() bool { return f.folder.Get() != "" }
+			ui.Row().Style(fixedRow, s.Width(s.Fill), s.Height(20), s.MarginTop(3), s.PaddingLeft(18), s.Justify(s.End)).Children(func() {
+				ui.Show(hasFolder, func() {
+					ui.Text(f.folder).Style(small, single, flex, s.PaddingRight(4)).Tooltip(f.folder)
 					iconButton(closeIcon, loc.SearchClearFolder(), func() {
 						f.folder.Set("")
 						a.focusSearch()
 					}).Style(searchToolStyle, s.Height(18))
+				}, func() {
+					ui.Show(f.details, func() {
+						ui.Text(loc.SearchIncludes()).Style(small, single, flex, s.PaddingRight(4))
+					})
 				})
 				iconButton(searchMoreIcon, loc.SearchDetails(), v.toggleDetails).Style(searchToolStyle, s.Height(18),
 					s.When(func() bool {
@@ -241,8 +246,10 @@ func (v *searchView) form() {
 					Tooltip(a.keys.hint(loc.SearchDetails(), "search.details"))
 			})
 			ui.Show(f.details, func() {
-				ui.Column().Style(s.Width(s.Fill), s.Padding(0, 0, 8, 18), s.Gap(4)).Children(func() {
-					ui.Text(loc.SearchIncludes()).Style(small)
+				ui.Column().Style(s.Width(s.Fill), s.Padding(2, 0, 8, 18), s.Gap(4)).Children(func() {
+					ui.Show(hasFolder, func() {
+						ui.Text(loc.SearchIncludes()).Style(small)
+					})
 					ui.Row().Style(searchFieldStyle).Children(func() {
 						v.field(includeInput, loc.SearchIncludes(), func() string { return "*.go, src" })
 						searchToggle(loc.SearchInOpen(), f.openOnly, func() { icon(filesIcon, 15) })

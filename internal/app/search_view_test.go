@@ -38,6 +38,56 @@ func TestSidebarSearchToolbarLayout(t *testing.T) {
 			t.Fatalf("sidebar %v: more actions %v and search details %v are misaligned", width, prev, details)
 		}
 	}
+	click(t, tt, loc.SearchDetails())
+	for _, width := range []float32{190, 252, 520} {
+		a.width.Set(width)
+		tt.Frame()
+		more, ok := tt.Find("更多搜索操作")
+		if !ok {
+			t.Fatalf("sidebar %v: missing more actions button", width)
+		}
+		details, ok := tt.Find(loc.SearchDetails())
+		if !ok || details.Center().X != more.Center().X {
+			t.Fatalf("sidebar %v: more actions %v and search details %v are misaligned with details open", width, more, details)
+		}
+		label, ok := tt.Find(loc.SearchIncludes())
+		if !ok {
+			t.Fatalf("sidebar %v: missing include label", width)
+		}
+		input, ok := tt.AccessByRole(ui.RoleTextField, loc.SearchIncludes())
+		if !ok {
+			t.Fatalf("sidebar %v: missing include input", width)
+		}
+		if label == input.Bounds {
+			t.Fatalf("sidebar %v: expected include label before include input, both %v", width, label)
+		}
+		if label.Center().Y != details.Center().Y || label.X+label.W > details.X {
+			t.Fatalf("sidebar %v: include label %v should share a row with details toggle %v", width, label, details)
+		}
+		if label.Y+label.H > input.Bounds.Y {
+			t.Fatalf("sidebar %v: include label %v overlaps include input %v", width, label, input.Bounds)
+		}
+	}
+	a.searchOptions.folder.Set("src")
+	tt.Frame()
+	details, _ := tt.Find(loc.SearchDetails())
+	folder, ok := tt.Find("src")
+	label, okLabel := tt.Find(loc.SearchIncludes())
+	if !ok || !okLabel || folder.Center().Y != details.Center().Y || label.Y < details.Y+details.H {
+		t.Fatalf("folder filter %v, details %v, and include label %v should stack cleanly", folder, details, label)
+	}
+	click(t, tt, loc.SearchClearFolder())
+	details, _ = tt.Find(loc.SearchDetails())
+	label, okLabel = tt.Find(loc.SearchIncludes())
+	if !okLabel || label.Center().Y != details.Center().Y {
+		t.Fatalf("clearing folder should return include label %v to details row %v", label, details)
+	}
+	if got := tt.Untracked(); len(got) != 0 {
+		t.Fatalf("untracked signal reads: %v", got)
+	}
+	if got := tt.StaticEffects(); len(got) != 0 {
+		t.Fatalf("static effects: %v", got)
+	}
 }
 
 func TestSidebarSearchGroupsAndKeyboard(t *testing.T) {
