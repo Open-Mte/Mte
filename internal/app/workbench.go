@@ -26,6 +26,7 @@ func (a *app) view() {
 	a.lsp.bind(c)
 	language := c.Locale()
 	a.applyTheme()
+	a.toastViewport()
 	a.watchNavigation()
 	a.shortcuts()
 	ui.Watch(a.root.Get, func(root, _ string) {
