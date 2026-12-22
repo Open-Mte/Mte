@@ -528,26 +528,36 @@ func TestExplorerNewFolderWithinFolder(t *testing.T) {
 }
 
 func TestExplorerNewFileFromEmptyHint(t *testing.T) {
-	root := t.TempDir()
-	a, tt := testApp(t, root)
-	until(t, tt, func() bool { return tt.HasExactText("文件夹为空") })
-	explorerMenu(t, tt, "文件夹为空")
-	chooseExplorerItem(t, tt, "新建文件…")
-	tt.Type("note.txt")
-	if tt.HasExactText("文件夹为空") {
-		t.Fatal("empty hint overlaps input")
-	}
-	// A right-click in the field should edit its text, never submit it.
-	menu := explorerMenu(t, tt, "新建文件")
-	if slices.Contains(menu, "新建文件…") || !tt.Focused("新建文件") || a.files.busy {
-		t.Fatalf("unexpected input menu: %q", menu)
-	}
-	closeOpenMenu(tt)
-	tt.Key(0, ui.KeyEnter)
-	until(t, tt, func() bool { return a.current() != nil })
-	tt.Type("abc")
-	if !a.current().modified() || a.current().path != filepath.Join(root, "note.txt") {
-		t.Fatal("new file was not editable")
+	for _, goos := range []string{"darwin", "windows", "linux"} {
+		t.Run(goos, func(t *testing.T) {
+			root := t.TempDir()
+			a, tt := testAppOnPlatform(t, root, goos, 1180, 760)
+			until(t, tt, func() bool { return tt.HasExactText("文件夹为空") })
+			explorerMenu(t, tt, "文件夹为空")
+			chooseExplorerItem(t, tt, "新建文件…")
+			tt.Type("note.txt")
+			if tt.HasExactText("文件夹为空") {
+				t.Fatal("empty hint overlaps input")
+			}
+			// A right-click in the field should edit its text, never submit it.
+			menu := explorerMenu(t, tt, "新建文件")
+			if slices.Contains(menu, "新建文件…") || a.files.busy {
+				t.Fatalf("unexpected input menu: %q", menu)
+			}
+			if !a.usesPopoverMenus() && !tt.Focused("新建文件") {
+				t.Fatalf("input lost focus on system menu: %q", menu)
+			}
+			closeOpenMenu(tt)
+			if !tt.Focused("新建文件") || a.files.busy {
+				t.Fatalf("input lost focus after closing menu: %q", tt.Texts())
+			}
+			tt.Key(0, ui.KeyEnter)
+			until(t, tt, func() bool { return a.current() != nil })
+			tt.Type("abc")
+			if !a.current().modified() || a.current().path != filepath.Join(root, "note.txt") {
+				t.Fatal("new file was not editable")
+			}
+		})
 	}
 }
 

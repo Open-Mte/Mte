@@ -378,12 +378,9 @@ func (t *treeActions) name(e workspace.Entry, row ui.TreeRow, status func() expl
 		input := ui.TextInputBase(draft).OnSubmit(func() { finish(true, true) })
 		blockTreeInputKeys(input)
 		input.Label(loc.FilesRename(name)).Style(treeNameInput).
-			FocusRing(false).OnShortcut(0, ui.KeyEscape, func() { finish(false, true) }).
-			OnFocus(func(on bool) {
-				if !on {
-					finish(true, false)
-				}
-			}).Focus()
+			FocusRing(false).OnShortcut(0, ui.KeyEscape, func() { finish(false, true) })
+		onBlurOutsideMenu(input, func() { finish(true, false) })
+		input.Focus()
 		stem := name
 		if i := strings.LastIndexByte(name, '.'); !e.Dir && i > 0 {
 			stem = name[:i]

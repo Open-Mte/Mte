@@ -84,6 +84,23 @@ func blockTreeInputKeys(input *ui.TextInputElement) {
 	})
 }
 
+// onBlurOutsideMenu runs fn when input loses focus to something other than a
+// drawn context menu (Windows/Linux PopoverMenus). If a drawn menu took focus
+// and later closes without returning focus to input, fn runs then.
+func onBlurOutsideMenu(input *ui.TextInputElement, fn func()) {
+	c := ui.Current()
+	input.OnFocus(func(on bool) {
+		if !on && !c.PopoverMenuOpen() {
+			fn()
+		}
+	})
+	ui.Watch(c.PopoverMenuOpen, func(open, wasOpen bool) {
+		if wasOpen && !open && input.Valid() && !input.Focused() {
+			fn()
+		}
+	})
+}
+
 func (t *treeActions) startCreate(parent string, folder bool) {
 	if !t.tree.Valid() || t.app.root.Peek() != t.root || t.app.files.busy {
 		return
@@ -120,10 +137,8 @@ func (t *treeActions) createInput(lookup func(string) workspace.Entry) {
 				t.tree.Focus()
 			}
 		})
-		input.OnFocus(func(on bool) {
-			if !on {
-				t.finishCreate(d, false)
-			}
+		onBlurOutsideMenu(input, func() {
+			t.finishCreate(d, false)
 		})
 		input.OnChange(func() {
 			// Give immediate feedback from the tree. The exclusive write

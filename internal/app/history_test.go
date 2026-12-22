@@ -136,8 +136,8 @@ func TestRecentHistoryGranularity(t *testing.T) {
 	openPreferenceFile(t, a, tt, "a.txt")
 	openPreferenceFile(t, a, tt, "b.txt")
 	// Switching tabs inside the workspace must not add files to recent history.
-	click(t, tt, "a.txt")
-	click(t, tt, "b.txt")
+	openPreferenceFile(t, a, tt, "a.txt")
+	openPreferenceFile(t, a, tt, "b.txt")
 	if got := a.history.recent.Peek(); !slices.Equal(got, []settings.RecentPath{{Path: root, Dir: true}}) {
 		t.Fatalf("workspace files polluted recent history: %+v", got)
 	}
@@ -154,8 +154,9 @@ func TestRecentHistoryGranularity(t *testing.T) {
 	}
 
 	// Switching between workspace and standalone tabs must not churn recent history.
-	click(t, tt, "a.txt")
+	openPreferenceFile(t, a, tt, "a.txt")
 	click(t, tt, "standalone.txt")
+	until(t, tt, func() bool { return a.current() != nil && a.current().path == standalone })
 	if got := a.history.recent.Peek(); !slices.Equal(got, want) {
 		t.Fatalf("tab switch reordered recent history: %+v", got)
 	}
@@ -163,7 +164,7 @@ func TestRecentHistoryGranularity(t *testing.T) {
 	// Save As inside workspace does not record; Save As outside workspace does.
 	inWorkspaceDest := filepath.Join(root, "copy.txt")
 	a.saveDialog = func(string) (string, error) { return inWorkspaceDest, nil }
-	click(t, tt, "a.txt")
+	openPreferenceFile(t, a, tt, "a.txt")
 	tt.Key(ui.Cmd|ui.Shift, ui.KeyS)
 	until(t, tt, func() bool { return a.current() != nil && a.current().path == inWorkspaceDest && !a.current().saving.Peek() })
 	if got := a.history.recent.Peek(); !slices.Equal(got, want) {
