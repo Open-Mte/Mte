@@ -78,18 +78,90 @@ func isUserOnlyPreference(key string) bool {
 }
 
 const (
-	commonSettings = iota
-	editorSettings
-	fileSettings
-	workbenchSettings
-	windowSettings
+	sectionCommon = "common"
+
+	sectionEditor           = "editor"
+	sectionEditorDisplay    = "editor.display"
+	sectionEditorFormatting = "editor.formatting"
+	sectionEditorMinimap    = "editor.minimap"
+	sectionEditorSuggest    = "editor.suggest"
+	sectionEditorLSP        = "editor.lsp"
+
+	sectionWorkbench           = "workbench"
+	sectionWorkbenchAppearance = "workbench.appearance"
+	sectionWorkbenchEditor     = "workbench.editor"
+	sectionWorkbenchOutline    = "workbench.outline"
+
+	sectionFiles             = "files"
+	sectionFilesSaving       = "files.saving"
+	sectionFilesExplorer     = "files.explorer"
+	sectionFilesLocalHistory = "files.localHistory"
+
+	sectionFeatures         = "features"
+	sectionFeaturesSearch   = "features.search"
+	sectionFeaturesTerminal = "features.terminal"
+	sectionFeaturesGit      = "features.git"
+	sectionFeaturesMerge    = "features.merge"
+
+	sectionApplication       = "application"
+	sectionApplicationUpdate = "application.update"
 )
 
-var settingGroups = [...]func() string{loc.CommonSettings, loc.TextEditor, loc.Files, loc.Workbench, loc.Window}
+type settingSection struct {
+	id       string
+	name     func(loc.Messages) string
+	children []settingSection
+}
+
+var settingSections = []settingSection{
+	{id: sectionCommon, name: loc.Messages.CommonSettings},
+	{
+		id: sectionEditor, name: loc.Messages.TextEditor,
+		children: []settingSection{
+			{id: sectionEditorDisplay, name: loc.Messages.SettingsEditorDisplay},
+			{id: sectionEditorFormatting, name: loc.Messages.SettingsEditorFormatting},
+			{id: sectionEditorMinimap, name: loc.Messages.SettingsEditorMinimap},
+			{id: sectionEditorSuggest, name: loc.Messages.SettingsEditorSuggest},
+			{id: sectionEditorLSP, name: loc.Messages.SettingsEditorLsp},
+		},
+	},
+	{
+		id: sectionWorkbench, name: loc.Messages.Workbench,
+		children: []settingSection{
+			{id: sectionWorkbenchAppearance, name: loc.Messages.SettingsWorkbenchAppearance},
+			{id: sectionWorkbenchEditor, name: loc.Messages.SettingsWorkbenchEditor},
+			{id: sectionWorkbenchOutline, name: loc.Messages.SettingsWorkbenchOutline},
+		},
+	},
+	{
+		id: sectionFiles, name: loc.Messages.Files,
+		children: []settingSection{
+			{id: sectionFilesSaving, name: loc.Messages.SettingsFilesSaving},
+			{id: sectionFilesExplorer, name: loc.Messages.Explorer},
+			{id: sectionFilesLocalHistory, name: loc.Messages.SettingsFilesLocalHistory},
+		},
+	},
+	{
+		id: sectionFeatures, name: loc.Messages.SettingsFeatures,
+		children: []settingSection{
+			{id: sectionFeaturesSearch, name: loc.Messages.Search},
+			{id: sectionFeaturesTerminal, name: loc.Messages.Terminal},
+			{id: sectionFeaturesGit, name: loc.Messages.SettingsFeaturesGit},
+			{id: sectionFeaturesMerge, name: loc.Messages.SettingsFeaturesMerge},
+		},
+	},
+	{
+		id: sectionApplication, name: loc.Messages.SettingsApplication,
+		children: []settingSection{
+			{id: sectionApplicationUpdate, name: loc.Messages.SettingsApplicationUpdate},
+		},
+	},
+}
 
 type preference struct {
 	key         string
-	category    int
+	section     string
+	common      bool
 	name        func(loc.Messages) string
 	description func() string
 	initial     string
@@ -97,56 +169,114 @@ type preference struct {
 }
 
 var preferences = []preference{
-	{displayLanguage, workbenchSettings, loc.Messages.DisplayLanguage, loc.DisplayLanguageDescription, "system", []string{"system", "zh-Hans", "en"}},
-	{colorTheme, workbenchSettings, loc.Messages.ColorTheme, loc.ColorThemeDescription, "system", []string{"light", "dark", "system"}},
-	{fontSize, editorSettings, loc.Messages.FontSize, loc.FontSizeDescription, "14", []string{"10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "22", "24", "26", "28", "32"}},
-	{wordWrap, editorSettings, loc.Messages.WordWrap, loc.WordWrapDescription, "false", nil},
-	{minimapEnabled, editorSettings, loc.Messages.MinimapEnabled, loc.MinimapEnabledDescription, "true", nil},
-	{minimapSide, editorSettings, loc.Messages.MinimapSide, loc.MinimapSideDescription, "right", []string{"right", "left"}},
-	{indentMode, editorSettings, loc.Messages.InsertSpaces, loc.InsertSpacesDescription, "auto", []string{"auto", "spaces", "tabs"}},
-	{tabSize, editorSettings, loc.Messages.TabSize, loc.TabSizeDescription, "auto", []string{"auto", "1", "2", "3", "4", "5", "6", "7", "8"}},
-	{lineNumbers, editorSettings, loc.Messages.LineNumbers, loc.LineNumbersDescription, "on", []string{"on", "relative", "off"}},
-	{wordSuggestions, editorSettings, loc.Messages.WordSuggestions, loc.WordSuggestionsDescription, "true", nil},
-	{keywordSuggestions, editorSettings, loc.Messages.KeywordSuggestions, loc.KeywordSuggestionsDescription, "true", nil},
-	{snippetSuggestions, editorSettings, loc.Messages.SnippetSuggestions, loc.SnippetSuggestionsDescription, "true", nil},
-	{snippetTemplates, editorSettings, loc.Messages.SnippetTemplates, loc.SnippetTemplatesDescription, "", nil},
-	{sameNameEnabled, editorSettings, loc.Messages.FindSameName, loc.SameNameDescription, "true", nil},
-	{lspEnabled, editorSettings, loc.Messages.LspEnabled, loc.LspEnabledDescription, "true", nil},
-	{lspServers, editorSettings, loc.Messages.LspServers, loc.LspServersDescription, "", nil},
-	{lspHoverEnabled, editorSettings, loc.Messages.LspHoverEnabled, loc.LspHoverEnabledDescription, "true", nil},
-	{formatOnSave, editorSettings, loc.Messages.FormatOnSave, loc.FormatOnSaveDescription, "false", nil},
-	{gitLineMarkers, editorSettings, loc.Messages.GitLineMarkers, loc.GitLineMarkersDescription, "true", nil},
-	{gitBlameEnabled, editorSettings, loc.Messages.GitBlame, loc.GitBlameDescription, "true", nil},
-	{mergeActions, editorSettings, loc.Messages.MergeActions, loc.MergeActionsDescription, "true", nil},
-	{mergeByDefault, editorSettings, loc.Messages.MergeByDefault, loc.MergeByDefaultDescription, "false", nil},
-	{confirmDelete, fileSettings, loc.Messages.ConfirmDelete, loc.ConfirmDeleteDescription, "true", nil},
-	{filesExclude, fileSettings, loc.Messages.FilesExclude, loc.FilesExcludeDescription, "", nil},
-	{autoSave, fileSettings, loc.Messages.AutoSave, loc.AutoSaveDescription, "off", []string{"off", "afterDelay", "onFocusChange", "onWindowChange"}},
-	{autoSaveDelay, fileSettings, loc.Messages.AutoSaveDelay, loc.AutoSaveDelayDescription, "1000", []string{"100", "250", "500", "750", "1000", "1500", "2000", "3000", "5000", "10000"}},
-	{fileEncoding, fileSettings, loc.Messages.Encoding, loc.EncodingDescription, "auto", encodingOptions()},
-	{fileEOL, fileSettings, loc.Messages.EndOfLine, loc.EndOfLineDescription, "auto", []string{"auto", "LF", "CRLF", "CR"}},
-	{defaultLanguage, fileSettings, loc.Messages.DefaultLanguage, loc.DefaultLanguageDescription, "plain", languageOptions(languages.Default())},
-	{localHistoryEnabled, fileSettings, loc.Messages.LocalHistoryEnabled, loc.LocalHistoryEnabledDescription, "true", nil},
-	{localHistorySize, fileSettings, loc.Messages.LocalHistorySize, loc.LocalHistorySizeDescription, "256", nil},
-	{localHistoryCount, fileSettings, loc.Messages.LocalHistoryCount, loc.LocalHistoryCountDescription, "50", nil},
-	{localHistoryWindow, fileSettings, loc.Messages.LocalHistoryWindow, loc.LocalHistoryWindowDescription, "10", nil},
-	{localHistoryExclude, fileSettings, loc.Messages.LocalHistoryExclude, loc.LocalHistoryExcludeDescription, "", nil},
-	{previewMode, workbenchSettings, loc.Messages.EnablePreview, loc.EnablePreviewDescription, "true", nil},
-	{breadcrumbsEnabled, workbenchSettings, loc.Messages.Breadcrumbs, loc.BreadcrumbsDescription, "true", nil},
-	{outlineEnabled, workbenchSettings, loc.Messages.FileOutline, loc.OutlineDescription, "true", nil},
-	{outlineFollowCursor, workbenchSettings, loc.Messages.OutlineFollowCursor, loc.OutlineFollowCursorDescription, "true", nil},
-	{outlineFilterOnType, workbenchSettings, loc.Messages.OutlineFilterOnType, loc.OutlineFilterOnTypeDescription, "true", nil},
-	{outlineSortOrder, workbenchSettings, loc.Messages.OutlineSortOrder, loc.OutlineSortOrderDescription, outlineSortPosition, []string{outlineSortPosition, outlineSortName, outlineSortCategory}},
-	{terminalLinksEnabled, workbenchSettings, loc.Messages.TerminalLinks, loc.TerminalLinksDescription, "true", nil},
-	{terminalDefaultProfile, workbenchSettings, loc.Messages.TerminalDefaultProfile, loc.TerminalDefaultProfileDescription, "auto", []string{"auto"}},
-	{searchHistoryEnabled, workbenchSettings, loc.Messages.SearchHistoryEnabled, loc.SearchHistoryEnabledDescription, "true", nil},
-	{gitIntegratedAskPass, workbenchSettings, loc.Messages.GitIntegratedAskPass, loc.GitIntegratedAskPassDescription, "true", nil},
-	{gitAutofetch, workbenchSettings, loc.Messages.GitAutofetch, loc.GitAutofetchDescription, "false", []string{"false", "true", "all"}},
-	{gitAutofetchPeriod, workbenchSettings, loc.Messages.GitAutofetchPeriod, loc.GitAutofetchPeriodDescription, "180", nil},
-	{gitAutorefresh, workbenchSettings, loc.Messages.GitAutorefresh, loc.GitAutorefreshDescription, "true", nil},
-	{updateAutoCheck, workbenchSettings, loc.Messages.UpdateAutoCheck, loc.UpdateAutoCheckDescription, "true", nil},
-	{updateAutoDownload, workbenchSettings, loc.Messages.UpdateAutoDownload, loc.UpdateAutoDownloadDescription, "false", nil},
-	{sidebarVisible, windowSettings, loc.Messages.ShowSidebar, loc.ShowSidebarDescription, "true", nil},
+	{displayLanguage, sectionWorkbenchAppearance, true, loc.Messages.DisplayLanguage, loc.DisplayLanguageDescription, "system", []string{"system", "zh-Hans", "en"}},
+	{colorTheme, sectionWorkbenchAppearance, true, loc.Messages.ColorTheme, loc.ColorThemeDescription, "system", []string{"light", "dark", "system"}},
+	{sidebarVisible, sectionWorkbenchAppearance, false, loc.Messages.ShowSidebar, loc.ShowSidebarDescription, "true", nil},
+	{fontSize, sectionEditorDisplay, true, loc.Messages.FontSize, loc.FontSizeDescription, "14", []string{"10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "22", "24", "26", "28", "32"}},
+	{wordWrap, sectionEditorDisplay, true, loc.Messages.WordWrap, loc.WordWrapDescription, "false", nil},
+	{lineNumbers, sectionEditorDisplay, false, loc.Messages.LineNumbers, loc.LineNumbersDescription, "on", []string{"on", "relative", "off"}},
+	{indentMode, sectionEditorFormatting, true, loc.Messages.InsertSpaces, loc.InsertSpacesDescription, "auto", []string{"auto", "spaces", "tabs"}},
+	{tabSize, sectionEditorFormatting, true, loc.Messages.TabSize, loc.TabSizeDescription, "auto", []string{"auto", "1", "2", "3", "4", "5", "6", "7", "8"}},
+	{formatOnSave, sectionEditorFormatting, false, loc.Messages.FormatOnSave, loc.FormatOnSaveDescription, "false", nil},
+	{minimapEnabled, sectionEditorMinimap, false, loc.Messages.MinimapEnabled, loc.MinimapEnabledDescription, "true", nil},
+	{minimapSide, sectionEditorMinimap, false, loc.Messages.MinimapSide, loc.MinimapSideDescription, "right", []string{"right", "left"}},
+	{wordSuggestions, sectionEditorSuggest, false, loc.Messages.WordSuggestions, loc.WordSuggestionsDescription, "true", nil},
+	{keywordSuggestions, sectionEditorSuggest, false, loc.Messages.KeywordSuggestions, loc.KeywordSuggestionsDescription, "true", nil},
+	{snippetSuggestions, sectionEditorSuggest, false, loc.Messages.SnippetSuggestions, loc.SnippetSuggestionsDescription, "true", nil},
+	{snippetTemplates, sectionEditorSuggest, false, loc.Messages.SnippetTemplates, loc.SnippetTemplatesDescription, "", nil},
+	{lspEnabled, sectionEditorLSP, false, loc.Messages.LspEnabled, loc.LspEnabledDescription, "true", nil},
+	{lspServers, sectionEditorLSP, false, loc.Messages.LspServers, loc.LspServersDescription, "", nil},
+	{lspHoverEnabled, sectionEditorLSP, false, loc.Messages.LspHoverEnabled, loc.LspHoverEnabledDescription, "true", nil},
+	{sameNameEnabled, sectionEditorLSP, false, loc.Messages.FindSameName, loc.SameNameDescription, "true", nil},
+	{autoSave, sectionFilesSaving, true, loc.Messages.AutoSave, loc.AutoSaveDescription, "off", []string{"off", "afterDelay", "onFocusChange", "onWindowChange"}},
+	{autoSaveDelay, sectionFilesSaving, false, loc.Messages.AutoSaveDelay, loc.AutoSaveDelayDescription, "1000", []string{"100", "250", "500", "750", "1000", "1500", "2000", "3000", "5000", "10000"}},
+	{fileEncoding, sectionFilesSaving, true, loc.Messages.Encoding, loc.EncodingDescription, "auto", encodingOptions()},
+	{fileEOL, sectionFilesSaving, true, loc.Messages.EndOfLine, loc.EndOfLineDescription, "auto", []string{"auto", "LF", "CRLF", "CR"}},
+	{defaultLanguage, sectionFilesSaving, true, loc.Messages.DefaultLanguage, loc.DefaultLanguageDescription, "plain", languageOptions(languages.Default())},
+	{confirmDelete, sectionFilesExplorer, true, loc.Messages.ConfirmDelete, loc.ConfirmDeleteDescription, "true", nil},
+	{filesExclude, sectionFilesExplorer, false, loc.Messages.FilesExclude, loc.FilesExcludeDescription, "", nil},
+	{localHistoryEnabled, sectionFilesLocalHistory, false, loc.Messages.LocalHistoryEnabled, loc.LocalHistoryEnabledDescription, "true", nil},
+	{localHistorySize, sectionFilesLocalHistory, false, loc.Messages.LocalHistorySize, loc.LocalHistorySizeDescription, "256", nil},
+	{localHistoryCount, sectionFilesLocalHistory, false, loc.Messages.LocalHistoryCount, loc.LocalHistoryCountDescription, "50", nil},
+	{localHistoryWindow, sectionFilesLocalHistory, false, loc.Messages.LocalHistoryWindow, loc.LocalHistoryWindowDescription, "10", nil},
+	{localHistoryExclude, sectionFilesLocalHistory, false, loc.Messages.LocalHistoryExclude, loc.LocalHistoryExcludeDescription, "", nil},
+	{previewMode, sectionWorkbenchEditor, false, loc.Messages.EnablePreview, loc.EnablePreviewDescription, "true", nil},
+	{breadcrumbsEnabled, sectionWorkbenchEditor, false, loc.Messages.Breadcrumbs, loc.BreadcrumbsDescription, "true", nil},
+	{outlineEnabled, sectionWorkbenchOutline, false, loc.Messages.FileOutline, loc.OutlineDescription, "true", nil},
+	{outlineFollowCursor, sectionWorkbenchOutline, false, loc.Messages.OutlineFollowCursor, loc.OutlineFollowCursorDescription, "true", nil},
+	{outlineFilterOnType, sectionWorkbenchOutline, false, loc.Messages.OutlineFilterOnType, loc.OutlineFilterOnTypeDescription, "true", nil},
+	{outlineSortOrder, sectionWorkbenchOutline, false, loc.Messages.OutlineSortOrder, loc.OutlineSortOrderDescription, outlineSortPosition, []string{outlineSortPosition, outlineSortName, outlineSortCategory}},
+	{searchHistoryEnabled, sectionFeaturesSearch, false, loc.Messages.SearchHistoryEnabled, loc.SearchHistoryEnabledDescription, "true", nil},
+	{terminalDefaultProfile, sectionFeaturesTerminal, false, loc.Messages.TerminalDefaultProfile, loc.TerminalDefaultProfileDescription, "auto", []string{"auto"}},
+	{terminalLinksEnabled, sectionFeaturesTerminal, false, loc.Messages.TerminalLinks, loc.TerminalLinksDescription, "true", nil},
+	{gitLineMarkers, sectionFeaturesGit, false, loc.Messages.GitLineMarkers, loc.GitLineMarkersDescription, "true", nil},
+	{gitBlameEnabled, sectionFeaturesGit, false, loc.Messages.GitBlame, loc.GitBlameDescription, "true", nil},
+	{gitIntegratedAskPass, sectionFeaturesGit, false, loc.Messages.GitIntegratedAskPass, loc.GitIntegratedAskPassDescription, "true", nil},
+	{gitAutofetch, sectionFeaturesGit, false, loc.Messages.GitAutofetch, loc.GitAutofetchDescription, "false", []string{"false", "true", "all"}},
+	{gitAutofetchPeriod, sectionFeaturesGit, false, loc.Messages.GitAutofetchPeriod, loc.GitAutofetchPeriodDescription, "180", nil},
+	{gitAutorefresh, sectionFeaturesGit, false, loc.Messages.GitAutorefresh, loc.GitAutorefreshDescription, "true", nil},
+	{mergeActions, sectionFeaturesMerge, false, loc.Messages.MergeActions, loc.MergeActionsDescription, "true", nil},
+	{mergeByDefault, sectionFeaturesMerge, false, loc.Messages.MergeByDefault, loc.MergeByDefaultDescription, "false", nil},
+	{updateAutoCheck, sectionApplicationUpdate, false, loc.Messages.UpdateAutoCheck, loc.UpdateAutoCheckDescription, "true", nil},
+	{updateAutoDownload, sectionApplicationUpdate, false, loc.Messages.UpdateAutoDownload, loc.UpdateAutoDownloadDescription, "false", nil},
+}
+
+func findSettingSection(id string) (*settingSection, *settingSection) {
+	for i := range settingSections {
+		sec := &settingSections[i]
+		if sec.id == id {
+			return sec, nil
+		}
+		for j := range sec.children {
+			if sec.children[j].id == id {
+				return sec, &sec.children[j]
+			}
+		}
+	}
+	return &settingSections[0], nil
+}
+
+func sectionPreferences(scope int, sectionID string) []preference {
+	var out []preference
+	for _, def := range preferences {
+		if scope == workspaceScope && isUserOnlyPreference(def.key) {
+			continue
+		}
+		if sectionID == sectionCommon {
+			if def.common {
+				out = append(out, def)
+			}
+			continue
+		}
+		if def.section == sectionID {
+			out = append(out, def)
+		}
+	}
+	return out
+}
+
+func sectionHasPreferences(scope int, id string) bool {
+	parent, child := findSettingSection(id)
+	if child != nil {
+		return len(sectionPreferences(scope, child.id)) > 0
+	}
+	if parent.id == sectionCommon || len(parent.children) == 0 {
+		return len(sectionPreferences(scope, parent.id)) > 0
+	}
+	for _, sub := range parent.children {
+		if len(sectionPreferences(scope, sub.id)) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func preferenceBreadcrumb(def preference, m loc.Messages) string {
+	parent, child := findSettingSection(def.section)
+	if child == nil {
+		return parent.name(m) + ":"
+	}
+	return parent.name(m) + " › " + child.name(m) + ":"
 }
 
 // Per-file limits never exceed the archive-wide count or the editor's

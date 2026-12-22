@@ -1,7 +1,6 @@
 package app
 
 import (
-	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -17,18 +16,28 @@ var (
 	expandIcon          = glyph(`<path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/>`)
 	shrinkIcon          = glyph(`<path d="M3 9h6V3m6 0v6h6M3 15h6v6m6 0v-6h6"/>`)
 	filterIcon          = glyph(`<path d="M3 4h18v2l-7 8v6l-4 1v-7L3 6z"/>`)
-	settingsHover       = s.Hover(s.Background(s.Palette.SurfaceHover))
-	settingsRule        = s.Of(s.BorderWidth(0, 0, 1, 0), s.BorderColor(pickBorder))
-	settingsDescription = themed("#555555", "#bfbfbf")
-	settingsRowHover    = s.Hover(s.Background(themed("#f7f7f7", "#282828")))
-	settingsChanged     = themed("#e3b780", "#cca700")
+	settingsHover        = s.Hover(s.Background(s.Palette.SurfaceHover))
+	settingsRule         = s.Of(s.BorderWidth(0, 0, 1, 0), s.BorderColor(pickBorder))
+	settingsStickyBorder = s.LightDark(s.RGBA(0, 0, 0, 0.08), s.RGBA(0, 0, 0, 0.55))
+	settingsStickyShadow = s.BoxShadow{Y: 6, Blur: 6, Spread: -6, Inset: true, Color: s.LightDark(s.RGBA(0, 0, 0, 0.22), s.Hex("#000000"))}
+	settingsDescription  = themed("#555555", "#bfbfbf")
+	settingsNavChild     = themed("#4f4f4f", "#b8b8b8")
+	settingsRowHover     = s.Hover(s.Background(themed("#f7f7f7", "#282828")))
+	settingsChanged      = themed("#e3b780", "#cca700")
+)
+
+const (
+	settingsHeadingHeight    = 40
+	settingsSubheadingHeight = 32
 )
 
 // MyGo may rebuild the view on a locale change. Keep the open dialog's
-// search, selection and size until the next time the user opens it.
+// search, selection, expansion state and size until the next time the user opens it.
 type settingsDialog struct {
 	large, modified *ui.Signal[bool]
-	scope, group    *ui.Signal[int]
+	scope           *ui.Signal[int]
+	section         *ui.Signal[string]
+	expanded        *ui.Set[string]
 	query           *ui.Signal[string]
 }
 
@@ -40,8 +49,9 @@ func (a *app) openSettingsAt(key string) {
 	}
 	a.prefs.dialog = settingsDialog{
 		large: ui.NewSignal(false), modified: ui.NewSignal(false),
-		scope: ui.NewSignal(userScope), group: ui.NewSignal(commonSettings),
-		query: ui.NewSignal(key),
+		scope: ui.NewSignal(userScope), section: ui.NewSignal(sectionCommon),
+		expanded: ui.NewSet[string](),
+		query:    ui.NewSignal(key),
 	}
 	a.prefs.open.Set(true)
 }
@@ -57,7 +67,7 @@ func (a *app) settingsView() {
 	bar := ui.Current().TitleBar()
 	ui.DialogBase(state.open, func(back, panel ui.Element) {
 		d := state.dialog
-		large, scope, query, group, modified := d.large, d.scope, d.query, d.group, d.modified
+		large, scope, query, section, expanded, modified := d.large, d.scope, d.query, d.section, d.expanded, d.modified
 		back.Style(s.Background(s.RGBA(0, 0, 0, 0.48)))
 		// Handle Escape while focus is inside the panel even if a tooltip
 		// is showing. An open select owns focus in its own popup layer.
@@ -94,9 +104,9 @@ func (a *app) settingsView() {
 				})
 				settingsTool(closeIcon, loc.CloseSettings(), func() { state.open.Set(false) })
 			})
-			ui.Column().Style(fill, s.Padding(14, 24, 0, 24)).Children(func() {
+			ui.Column().Style(s.NoShrink(true), s.Width(s.Fill), s.Padding(12, 24, 0, 24), settingsRule).Children(func() {
 				ui.Row().Style(fixedRow, s.Height(30), s.PaddingX(4), s.Gap(2), s.Background(s.Palette.Surface),
-					s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(3), s.FocusWithin(s.BorderColor(s.Palette.Focus))).Children(func() {
+					s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(4), s.FocusWithin(s.BorderColor(s.Palette.Focus))).Children(func() {
 					icon(searchIcon, 15).Style(s.TextColor(muted), s.MarginX(4))
 					in := ui.TextInputBase(query).Placeholder(loc.SearchSettings())
 					in.Label(loc.SearchSettings()).Style(flex, s.Height(s.Fill), s.FontSize(13), s.PlaceholderColor(pickMuted)).FocusRing(false).Focus()
@@ -104,144 +114,339 @@ func (a *app) settingsView() {
 					settingsTool(filterIcon, loc.ShowModifiedSettings(), func() { modified.Set(!modified.Peek()) }).
 						Checked(modified).Style(s.Checked(s.Background(chosen), s.TextColor(link)))
 				})
-				ui.Row().Style(fixedRow, s.Height(43), s.Gap(3), settingsRule, s.Align(s.End)).Children(func() {
+				ui.Row().Style(fixedRow, s.Height(38), s.Gap(4), s.Align(s.End), s.PaddingTop(6)).Children(func() {
 					for i, label := range []string{loc.User(), loc.Workspace()} {
 						btn := ui.ButtonBase().Label(label).Checked(func() bool { return scope.Get() == i }).
-							Style(fixedRow, s.Height(32), s.PaddingX(9), s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Transparent),
-								s.Checked(s.BorderColor(pickStrong), s.TextColor(pickStrong)), settingsHover).
-							OnClick(func() { scope.Set(i) })
+							Style(fixedRow, s.Height(30), s.PaddingX(10), s.BorderWidth(0, 0, 2, 0), s.BorderColor(s.Transparent),
+								s.Checked(s.BorderColor(s.Palette.Focus), s.TextColor(pickStrong), s.FontWeight(s.Semibold)), settingsHover).
+							OnClick(func() {
+								scope.Set(i)
+								if !sectionHasPreferences(i, section.Peek()) {
+									section.Set(sectionCommon)
+								}
+							})
 						if i == workspaceScope {
 							btn.Disabled(func() bool { return a.root.Get() == "" })
 						}
 						btn.Children(func() { ui.Text(label) })
 					}
-					ui.Box().Style(flex)
-					ui.Text(func() string {
-						if scope.Get() == workspaceScope {
-							return loc.WorkspaceScope(filepath.Base(a.root.Get()))
-						}
-						return loc.UserScope()
-					}).Style(single, s.TextColor(pickMuted), s.FontSize(12), s.PaddingBottom(9))
 				})
-				ui.Row().Style(fill, s.Align(s.Stretch), s.PaddingTop(14)).Children(func() {
-					ui.Column().Style(s.Width(172), s.NoShrink(true), s.BorderWidth(0, 1, 0, 0), s.BorderColor(pickBorder)).Children(func() {
-						for id, name := range settingGroups {
-							ui.ButtonBase().Label(name()).Checked(func() bool { return group.Get() == id && query.Get() == "" && !modified.Get() }).
-								Style(fixedRow, s.Justify(s.Start), s.PaddingX(11), s.Height(25), s.BorderWidth(1), s.BorderColor(s.Transparent),
-									settingsHover, s.Checked(s.TextColor(pickStrong), s.FontWeight(s.Semibold), s.BorderColor(s.Palette.Focus))).
-								OnClick(func() { group.Set(id); query.Set(""); modified.Set(false) }).
-								Children(func() { ui.Text(name()) })
-						}
-					})
-					ui.DynamicOn(scope.Get, func(layer int) {
-						if err := state.loadErr[layer]; err != nil {
-							ui.Text(loc.SettingsReadFailure(err.Error())).Style(flex, s.Padding(20), s.TextColor(red))
-							return
-						}
-						a.preferenceList(layer, group, query, modified)
-					})
+			})
+			ui.Row().Style(fill, s.Align(s.Stretch)).Children(func() {
+				a.settingsTOC(scope, section, expanded, query, modified)
+				ui.DynamicOn(scope.Get, func(layer int) {
+					if err := state.loadErr[layer]; err != nil {
+						ui.Text(loc.SettingsReadFailure(err.Error())).Style(flex, s.Padding(20), s.TextColor(red))
+						return
+					}
+					a.preferenceList(layer, section, query, modified)
 				})
 			})
 		})
 	})
 }
 
-func (a *app) preferenceList(scope int, group *ui.Signal[int], query *ui.Signal[string], modified *ui.Signal[bool]) {
-	layer := a.prefs.layers[scope]
-	scroll := ui.ScrollView().Style(flex, s.Padding(4, 14, 18, 25))
-	scroll.Children(func() {
-		ui.Text(func() string {
-			if query.Get() != "" {
-				return loc.SearchResults()
-			}
-			if modified.Get() {
-				return loc.ModifiedSettings()
-			}
-			return settingGroups[group.Get()]()
-		}).Style(s.Padding(0, 12, 12, 12), s.FontSize(24), s.FontWeight(s.Semibold), s.TextColor(pickStrong))
-		var matches []*ui.Memo[bool]
-		for _, def := range preferences {
-			if scope == workspaceScope && isUserOnlyPreference(def.key) {
-				continue
-			}
-			terms := []string{def.key, settingGroups[def.category](), def.name(loc.In("zh-Hans")), def.name(loc.In("en")), def.description()}
-			switch def.key {
-			case displayLanguage:
-				terms = append(terms, "简体中文 English locale")
-			case filesExclude:
-				terms = append(terms, "忽略目录 排除 文件 文件夹 ignore glob")
-			case gitIntegratedAskPass:
-				terms = append(terms, "git askpass ssh 凭据 密钥 密码 认证")
-			case gitAutofetch, gitAutofetchPeriod, gitAutorefresh:
-				terms = append(terms, "git autofetch autorefresh fetch period sync 自动提取 自动刷新 同步 远端 远程 间隔")
-			case gitBlameEnabled:
-				terms = append(terms, "git blame 追溯 提交 作者 行内 inline")
-			case lspEnabled, lspServers, lspHoverEnabled, formatOnSave:
-				terms = append(terms, "lsp language server 语言服务器 补全 诊断 悬停 hover 格式化 format")
-			case terminalDefaultProfile:
-				terms = append(terms, "terminal shell profile bash zsh fish powershell cmd 终端 配置文件 默认")
-			case updateAutoCheck, updateAutoDownload:
-				terms = append(terms, "update auto check download install 更新 自动检查 自动下载 自动安装 升级")
-			}
-			text := strings.ToLower(strings.Join(terms, " "))
-			show := ui.NewMemo(func() bool {
-				q := strings.ToLower(strings.TrimSpace(query.Get()))
-				if modified.Get() && layer.Get()[def.key] == "" {
-					return false
-				}
-				if q != "" {
-					for _, term := range strings.Fields(q) {
-						if !strings.Contains(text, term) {
-							return false
-						}
-					}
-					return true
-				}
-				if modified.Get() {
-					return true
-				}
-				if group.Get() == commonSettings {
-					switch def.key {
-					case lineNumbers, minimapEnabled, minimapSide, sidebarVisible, previewMode, filesExclude, autoSaveDelay,
-						wordSuggestions, keywordSuggestions, snippetSuggestions, snippetTemplates, sameNameEnabled,
-						lspEnabled, lspServers, lspHoverEnabled, formatOnSave,
-						breadcrumbsEnabled, outlineEnabled, outlineFollowCursor, outlineFilterOnType, outlineSortOrder, terminalLinksEnabled, terminalDefaultProfile,
-						gitLineMarkers, gitBlameEnabled, mergeActions, mergeByDefault, gitIntegratedAskPass, gitAutofetch, gitAutofetchPeriod, gitAutorefresh, localHistoryEnabled, searchHistoryEnabled,
-						updateAutoCheck, updateAutoDownload,
-						localHistorySize, localHistoryCount, localHistoryWindow, localHistoryExclude:
-						return false
-					}
-					return true
-				}
-				return group.Get() == def.category
-			})
-			matches = append(matches, show)
-			ui.Show(show, func() { a.preferenceRow(scope, def) })
+func (a *app) settingsTOC(scope *ui.Signal[int], section *ui.Signal[string], expanded *ui.Set[string], query *ui.Signal[string], modified *ui.Signal[bool]) {
+	messages := loc.In(i18n.Locale())
+	selectSection := func(id string, expandParent string) {
+		section.Set(id)
+		query.Set("")
+		modified.Set(false)
+		if expandParent != "" {
+			expanded.Add(expandParent)
 		}
-		ui.Show(func() bool {
-			for _, show := range matches {
-				if show.Get() {
-					return false
-				}
+	}
+	isSelected := func(id string) func() bool {
+		return func() bool {
+			return section.Get() == id && strings.TrimSpace(query.Get()) == "" && !modified.Get()
+		}
+	}
+	ui.ScrollView().Style(s.Width(208), s.NoShrink(true), s.Height(s.Fill),
+		s.BorderWidth(0, 1, 0, 0), s.BorderColor(pickBorder), s.Padding(0, 8, 16, 10)).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.PaddingTop(10), s.Gap(2)).Children(func() {
+			for _, sec := range settingSections {
+				sec := sec
+				name := sec.name(messages)
+				ui.Show(func() bool { return sectionHasPreferences(scope.Get(), sec.id) }, func() {
+					active := isSelected(sec.id)
+					if len(sec.children) == 0 {
+						ui.ButtonBase().Label(name).Checked(active).
+							Style(fixedRow, s.Width(s.Fill), s.Justify(s.Start), s.Height(26), s.Padding(0, 8, 0, 24),
+								s.Radius(4), s.BorderWidth(1), s.BorderColor(s.Transparent), settingsHover,
+								s.Checked(s.Background(chosen), s.BorderColor(s.Palette.Focus), s.TextColor(pickStrong), s.FontWeight(s.Semibold))).
+							OnClick(func() { selectSection(sec.id, "") }).
+							Children(func() { ui.Text(name).Style(single, s.FontWeight(s.Medium)) })
+						return
+					}
+					isOpen := func() bool { return expanded.Has(sec.id) }
+					ui.Column().Style(s.Width(s.Fill)).Children(func() {
+						ui.Row().Style(fixedRow, s.Width(s.Fill), s.Height(26), s.Padding(0, 6, 0, 2),
+							s.Position(s.Sticky), s.Top(0), s.ZIndex(2), s.Background(canvas),
+							s.Radius(4), s.BorderWidth(1), s.BorderColor(s.Transparent), settingsHover,
+							s.When(active, s.Background(chosen), s.BorderColor(s.Palette.Focus))).Children(func() {
+							ui.DynamicOn(isOpen, func(open bool) {
+								svg, label := rightIcon, loc.SettingsExpandGroup(name)
+								if open {
+									svg, label = downIcon, loc.SettingsCollapseGroup(name)
+								}
+								ui.ButtonBase().Label(label).Tooltip(label).
+									Style(fixedRow, s.Width(20), s.Height(22), s.Justify(s.Center), s.Radius(3), s.TextColor(muted)).
+									OnClick(func() { expanded.Toggle(sec.id) }).
+									Children(func() { icon(svg, 12) })
+							})
+							ui.ButtonBase().Label(name).Checked(active).
+								Style(fixedRow, flex, s.Height(s.Fill), s.Justify(s.Start), s.PaddingLeft(2)).
+								OnClick(func() { selectSection(sec.id, sec.id) }).
+								Children(func() {
+									ui.Text(name).Style(single, s.FontWeight(s.Medium),
+										s.When(active, s.TextColor(pickStrong), s.FontWeight(s.Semibold)))
+								})
+						})
+						ui.Show(isOpen, func() {
+							ui.Column().Style(s.Width(s.Fill), s.Gap(1), s.PaddingTop(2), s.PaddingBottom(4)).Children(func() {
+								for _, sub := range sec.children {
+									sub := sub
+									subName := sub.name(messages)
+									ui.Show(func() bool { return sectionHasPreferences(scope.Get(), sub.id) }, func() {
+										subActive := isSelected(sub.id)
+										ui.ButtonBase().Label(subName).Checked(subActive).
+											Style(fixedRow, s.Width(s.Fill), s.Justify(s.Start), s.Height(25), s.Padding(0, 8, 0, 34),
+												s.Radius(4), s.BorderWidth(1), s.BorderColor(s.Transparent), s.TextColor(settingsNavChild), settingsHover,
+												s.Checked(s.Background(chosen), s.BorderColor(s.Palette.Focus), s.TextColor(pickStrong), s.FontWeight(s.Semibold))).
+											OnClick(func() { selectSection(sub.id, "") }).
+											Children(func() { ui.Text(subName).Style(single) })
+									})
+								}
+							})
+						})
+					})
+				})
 			}
-			return true
-		}, func() { ui.Text(loc.NoSettings()).Style(s.Padding(12), s.TextColor(pickMuted)) })
+		})
+	})
+}
+
+type settingsViewMode struct {
+	search   bool
+	modified bool
+	section  string
+}
+
+func preferenceSearchIndex(def preference) string {
+	parent, child := findSettingSection(def.section)
+	zh, en := loc.In("zh-Hans"), loc.In("en")
+	terms := []string{
+		def.key,
+		parent.name(zh), parent.name(en),
+		def.name(zh), def.name(en),
+		def.description(),
+	}
+	if child != nil {
+		terms = append(terms, child.name(zh), child.name(en))
+	}
+	switch def.key {
+	case displayLanguage:
+		terms = append(terms, "简体中文 English locale")
+	case sidebarVisible:
+		terms = append(terms, "window sidebar 窗口 侧边栏")
+	case filesExclude:
+		terms = append(terms, "忽略目录 排除 文件 文件夹 ignore glob")
+	case gitIntegratedAskPass:
+		terms = append(terms, "git askpass ssh 凭据 密钥 密码 认证")
+	case gitAutofetch, gitAutofetchPeriod, gitAutorefresh:
+		terms = append(terms, "git autofetch autorefresh fetch period sync 自动提取 自动刷新 同步 远端 远程 间隔")
+	case gitBlameEnabled:
+		terms = append(terms, "git blame 追溯 提交 作者 行内 inline")
+	case lspEnabled, lspServers, lspHoverEnabled, formatOnSave:
+		terms = append(terms, "lsp language server 语言服务器 补全 诊断 悬停 hover 格式化 format")
+	case terminalDefaultProfile:
+		terms = append(terms, "terminal shell profile bash zsh fish powershell cmd 终端 配置文件 默认")
+	case updateAutoCheck, updateAutoDownload:
+		terms = append(terms, "update auto check download install 更新 自动检查 自动下载 自动安装 升级")
+	}
+	return strings.ToLower(strings.Join(terms, " "))
+}
+
+func settingsStickyHeading(title string) {
+	ui.Row().Style(
+		fixedRow, s.Width(s.Fill), s.Height(settingsHeadingHeight),
+		s.Padding(10, 24, 2, 40),
+		s.Position(s.Sticky), s.Top(0), s.ZIndex(3), s.Background(canvas),
+	).Children(func() {
+		ui.Text(title).Role(ui.RoleHeading).Level(1).Style(single, s.FontSize(22), s.FontWeight(s.Semibold), s.TextColor(pickStrong))
+	})
+}
+
+func settingsStickySubheading(title string) {
+	ui.Row().Style(
+		fixedRow, s.Width(s.Fill), s.Height(settingsSubheadingHeight),
+		s.Padding(2, 24, 6, 40),
+		s.Position(s.Sticky), s.Top(settingsHeadingHeight), s.ZIndex(2), s.Background(canvas),
+	).Children(func() {
+		ui.Text(title).Role(ui.RoleHeading).Level(2).Style(single, s.FontSize(16), s.FontWeight(s.Semibold), s.TextColor(pickStrong))
+	})
+}
+
+func settingsRowsContainer(fn func()) {
+	ui.Column().Style(s.Width(s.Fill), s.Padding(4, 24, 12, 28)).Children(fn)
+}
+
+func (a *app) preferenceList(scope int, section *ui.Signal[string], query *ui.Signal[string], modified *ui.Signal[bool]) {
+	layer := a.prefs.layers[scope]
+	messages := loc.In(i18n.Locale())
+	scrollState := ui.NewScrollState()
+	mode := ui.NewMemo(func() settingsViewMode {
+		if strings.TrimSpace(query.Get()) != "" {
+			return settingsViewMode{search: true}
+		}
+		if modified.Get() {
+			return settingsViewMode{modified: true}
+		}
+		return settingsViewMode{section: section.Get()}
+	})
+	ui.Box().Style(flex, s.Height(s.Fill), s.Overflow(s.Clip)).Children(func() {
+		scroll := ui.ScrollView().TrackScroll(scrollState).Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(0, 0, 28, 0))
+		scroll.Children(func() {
+			ui.Column().Style(s.Width(s.Fill)).Children(func() {
+				ui.DynamicOn(mode.Get, func(vm settingsViewMode) {
+					if vm.search || vm.modified {
+						if vm.search {
+							settingsStickyHeading(loc.SearchResults())
+						} else {
+							settingsStickyHeading(loc.ModifiedSettings())
+						}
+						settingsRowsContainer(func() {
+							var matches []*ui.Memo[bool]
+							for _, def := range preferences {
+								if scope == workspaceScope && isUserOnlyPreference(def.key) {
+									continue
+								}
+								def := def
+								text := ""
+								if vm.search {
+									text = preferenceSearchIndex(def)
+								}
+								show := ui.NewMemo(func() bool {
+									if modified.Get() && layer.Get()[def.key] == "" {
+										return false
+									}
+									if vm.search {
+										q := strings.ToLower(strings.TrimSpace(query.Get()))
+										for _, term := range strings.Fields(q) {
+											if !strings.Contains(text, term) {
+												return false
+											}
+										}
+										return true
+									}
+									return layer.Get()[def.key] != ""
+								})
+								matches = append(matches, show)
+								ui.Show(show, func() { a.preferenceRow(scope, def, true) })
+							}
+							ui.Show(func() bool {
+								for _, show := range matches {
+									if show.Get() {
+										return false
+									}
+								}
+								return true
+							}, func() { ui.Text(loc.NoSettings()).Style(s.Padding(12), s.TextColor(pickMuted)) })
+						})
+						return
+					}
+
+					if vm.section == sectionCommon {
+						settingsStickyHeading(loc.CommonSettings())
+						settingsRowsContainer(func() {
+							for _, def := range sectionPreferences(scope, sectionCommon) {
+								a.preferenceRow(scope, def, true)
+							}
+						})
+						return
+					}
+
+					parent, child := findSettingSection(vm.section)
+					settingsStickyHeading(parent.name(messages))
+					if child != nil {
+						defs := sectionPreferences(scope, child.id)
+						ui.Column().Style(s.Width(s.Fill)).Children(func() {
+							settingsStickySubheading(child.name(messages))
+							settingsRowsContainer(func() {
+								if len(defs) == 0 {
+									ui.Text(loc.NoSettings()).Style(s.Padding(12), s.TextColor(pickMuted))
+									return
+								}
+								for _, def := range defs {
+									a.preferenceRow(scope, def, false)
+								}
+							})
+						})
+						return
+					}
+					rendered := 0
+					for _, sub := range parent.children {
+						defs := sectionPreferences(scope, sub.id)
+						if len(defs) == 0 {
+							continue
+						}
+						subName := sub.name(messages)
+						topPad := float32(0)
+						if rendered > 0 {
+							topPad = 10
+						}
+						ui.Column().Style(s.Width(s.Fill), s.PaddingTop(topPad)).Children(func() {
+							settingsStickySubheading(subName)
+							settingsRowsContainer(func() {
+								for _, def := range defs {
+									a.preferenceRow(scope, def, false)
+								}
+							})
+						})
+						rendered++
+					}
+					if rendered == 0 {
+						settingsRowsContainer(func() {
+							ui.Text(loc.NoSettings()).Style(s.Padding(12), s.TextColor(pickMuted))
+						})
+					}
+				})
+			})
+		})
+		stickyShadowTop := func() float32 {
+			vm := mode.Get()
+			if vm.search || vm.modified || vm.section == sectionCommon {
+				return settingsHeadingHeight
+			}
+			return settingsHeadingHeight + settingsSubheadingHeight
+		}
+		ui.Show(func() bool { return scrollState.Y() > 1 }, func() {
+			ui.Box().PassThrough(true).Style(
+				s.Position(s.Absolute), s.Top(stickyShadowTop), s.Left(0), s.Right(0), s.Height(6), s.ZIndex(4),
+				s.BorderWidth(1, 0, 0, 0), s.BorderColor(settingsStickyBorder), s.Shadow(settingsStickyShadow),
+			)
+		})
 	})
 	type filter struct {
 		query    string
-		group    int
+		section  string
 		modified bool
 	}
-	ui.Watch(func() filter { return filter{query.Get(), group.Get(), modified.Get()} }, func(_, _ filter) { scroll.ScrollTo(0, 0) })
+	ui.Watch(func() filter { return filter{query.Get(), section.Get(), modified.Get()} }, func(_, _ filter) { scrollState.ScrollTo(0, 0) })
 }
 
-func (a *app) preferenceRow(scope int, def preference) {
+func (a *app) preferenceRow(scope int, def preference, showBreadcrumb bool) {
 	p := a.prefs
-	name := def.name(loc.In(i18n.Locale()))
+	messages := loc.In(i18n.Locale())
+	name := def.name(messages)
 	override := func() bool { return p.layers[scope].Get()[def.key] != "" }
-	ui.Column().Style(s.NoShrink(true), s.Padding(11, 12, 17, 10), s.Gap(6), s.BorderWidth(0, 0, 0, 2), s.BorderColor(s.Transparent),
+	ui.Column().Style(s.NoShrink(true), s.Margin(2, 0, 2, 0), s.Padding(10, 12, 12, 10), s.Gap(6),
+		s.BorderWidth(0, 0, 0, 2), s.BorderColor(s.Transparent), s.Radius(0, 4, 4, 0),
 		s.When(override, s.BorderColor(settingsChanged)), settingsRowHover).Children(func() {
-		ui.Row().Style(fixedRow, s.Height(22), s.Gap(9)).Children(func() {
+		ui.Row().Style(fixedRow, s.MinHeight(22), s.Gap(6)).Children(func() {
+			if showBreadcrumb {
+				ui.Text(preferenceBreadcrumb(def, messages)).Style(single, s.FontSize(12), s.TextColor(pickMuted))
+			}
 			ui.Text(name).Style(s.FontWeight(s.Semibold), s.TextColor(pickStrong)).Tooltip(def.key)
 			ui.Box().Style(flex)
 			if scope == userScope && !isUserOnlyPreference(def.key) {
@@ -325,7 +530,7 @@ func (a *app) preferenceRow(scope int, def preference) {
 					options = a.terminalProfileOptions()
 				}
 				ui.SelectNamed(selected, options, label).Label(name).Style(s.Width(292), s.MaxWidth(s.Fill),
-					s.Height(27), s.Radius(3), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).
+					s.Height(28), s.Radius(4), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).
 					OnChange(func() { a.changePreference(scope, def.key, selected.Peek()) })
 			}
 		})

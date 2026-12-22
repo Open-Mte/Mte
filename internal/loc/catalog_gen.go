@@ -2086,30 +2086,6 @@ func (msgs Messages) Workspace() string {
 	return Catalog.Format(msgs.locale, "workspace", nil)
 }
 
-// WorkspaceScope says "{name} · 优先于用户设置"
-// in the language the app shows.
-func WorkspaceScope(name string) string {
-	return Catalog.Say("workspaceScope", map[string]any{"name": name})
-}
-
-// WorkspaceScope says "{name} · 优先于用户设置"
-// in the language of msgs.
-func (msgs Messages) WorkspaceScope(name string) string {
-	return Catalog.Format(msgs.locale, "workspaceScope", map[string]any{"name": name})
-}
-
-// UserScope says "适用于所有工作区"
-// in the language the app shows.
-func UserScope() string {
-	return Catalog.Say("userScope", nil)
-}
-
-// UserScope says "适用于所有工作区"
-// in the language of msgs.
-func (msgs Messages) UserScope() string {
-	return Catalog.Format(msgs.locale, "userScope", nil)
-}
-
 // CommonSettings says "常用设置"
 // in the language the app shows.
 func CommonSettings() string {
@@ -13280,4 +13256,208 @@ func GitAutorefreshDescription() string {
 // in the language of msgs.
 func (msgs Messages) GitAutorefreshDescription() string {
 	return Catalog.Format(msgs.locale, "gitAutorefreshDescription", nil)
+}
+
+// SettingsFeatures says "功能"
+// in the language the app shows.
+func SettingsFeatures() string {
+	return Catalog.Say("settingsFeatures", nil)
+}
+
+// SettingsFeatures says "功能"
+// in the language of msgs.
+func (msgs Messages) SettingsFeatures() string {
+	return Catalog.Format(msgs.locale, "settingsFeatures", nil)
+}
+
+// SettingsApplication says "应用程序"
+// in the language the app shows.
+func SettingsApplication() string {
+	return Catalog.Say("settingsApplication", nil)
+}
+
+// SettingsApplication says "应用程序"
+// in the language of msgs.
+func (msgs Messages) SettingsApplication() string {
+	return Catalog.Format(msgs.locale, "settingsApplication", nil)
+}
+
+// SettingsEditorDisplay says "显示与排版"
+// in the language the app shows.
+func SettingsEditorDisplay() string {
+	return Catalog.Say("settingsEditorDisplay", nil)
+}
+
+// SettingsEditorDisplay says "显示与排版"
+// in the language of msgs.
+func (msgs Messages) SettingsEditorDisplay() string {
+	return Catalog.Format(msgs.locale, "settingsEditorDisplay", nil)
+}
+
+// SettingsEditorFormatting says "缩进与格式"
+// in the language the app shows.
+func SettingsEditorFormatting() string {
+	return Catalog.Say("settingsEditorFormatting", nil)
+}
+
+// SettingsEditorFormatting says "缩进与格式"
+// in the language of msgs.
+func (msgs Messages) SettingsEditorFormatting() string {
+	return Catalog.Format(msgs.locale, "settingsEditorFormatting", nil)
+}
+
+// SettingsEditorMinimap says "代码缩略图"
+// in the language the app shows.
+func SettingsEditorMinimap() string {
+	return Catalog.Say("settingsEditorMinimap", nil)
+}
+
+// SettingsEditorMinimap says "代码缩略图"
+// in the language of msgs.
+func (msgs Messages) SettingsEditorMinimap() string {
+	return Catalog.Format(msgs.locale, "settingsEditorMinimap", nil)
+}
+
+// SettingsEditorSuggest says "建议与片段"
+// in the language the app shows.
+func SettingsEditorSuggest() string {
+	return Catalog.Say("settingsEditorSuggest", nil)
+}
+
+// SettingsEditorSuggest says "建议与片段"
+// in the language of msgs.
+func (msgs Messages) SettingsEditorSuggest() string {
+	return Catalog.Format(msgs.locale, "settingsEditorSuggest", nil)
+}
+
+// SettingsEditorLsp says "语言服务"
+// in the language the app shows.
+func SettingsEditorLsp() string {
+	return Catalog.Say("settingsEditorLsp", nil)
+}
+
+// SettingsEditorLsp says "语言服务"
+// in the language of msgs.
+func (msgs Messages) SettingsEditorLsp() string {
+	return Catalog.Format(msgs.locale, "settingsEditorLsp", nil)
+}
+
+// SettingsWorkbenchAppearance says "外观"
+// in the language the app shows.
+func SettingsWorkbenchAppearance() string {
+	return Catalog.Say("settingsWorkbenchAppearance", nil)
+}
+
+// SettingsWorkbenchAppearance says "外观"
+// in the language of msgs.
+func (msgs Messages) SettingsWorkbenchAppearance() string {
+	return Catalog.Format(msgs.locale, "settingsWorkbenchAppearance", nil)
+}
+
+// SettingsWorkbenchEditor says "编辑器管理"
+// in the language the app shows.
+func SettingsWorkbenchEditor() string {
+	return Catalog.Say("settingsWorkbenchEditor", nil)
+}
+
+// SettingsWorkbenchEditor says "编辑器管理"
+// in the language of msgs.
+func (msgs Messages) SettingsWorkbenchEditor() string {
+	return Catalog.Format(msgs.locale, "settingsWorkbenchEditor", nil)
+}
+
+// SettingsWorkbenchOutline says "大纲"
+// in the language the app shows.
+func SettingsWorkbenchOutline() string {
+	return Catalog.Say("settingsWorkbenchOutline", nil)
+}
+
+// SettingsWorkbenchOutline says "大纲"
+// in the language of msgs.
+func (msgs Messages) SettingsWorkbenchOutline() string {
+	return Catalog.Format(msgs.locale, "settingsWorkbenchOutline", nil)
+}
+
+// SettingsFilesSaving says "保存与格式"
+// in the language the app shows.
+func SettingsFilesSaving() string {
+	return Catalog.Say("settingsFilesSaving", nil)
+}
+
+// SettingsFilesSaving says "保存与格式"
+// in the language of msgs.
+func (msgs Messages) SettingsFilesSaving() string {
+	return Catalog.Format(msgs.locale, "settingsFilesSaving", nil)
+}
+
+// SettingsFilesLocalHistory says "本地历史记录"
+// in the language the app shows.
+func SettingsFilesLocalHistory() string {
+	return Catalog.Say("settingsFilesLocalHistory", nil)
+}
+
+// SettingsFilesLocalHistory says "本地历史记录"
+// in the language of msgs.
+func (msgs Messages) SettingsFilesLocalHistory() string {
+	return Catalog.Format(msgs.locale, "settingsFilesLocalHistory", nil)
+}
+
+// SettingsFeaturesGit says "Git"
+// in the language the app shows.
+func SettingsFeaturesGit() string {
+	return Catalog.Say("settingsFeaturesGit", nil)
+}
+
+// SettingsFeaturesGit says "Git"
+// in the language of msgs.
+func (msgs Messages) SettingsFeaturesGit() string {
+	return Catalog.Format(msgs.locale, "settingsFeaturesGit", nil)
+}
+
+// SettingsFeaturesMerge says "合并冲突"
+// in the language the app shows.
+func SettingsFeaturesMerge() string {
+	return Catalog.Say("settingsFeaturesMerge", nil)
+}
+
+// SettingsFeaturesMerge says "合并冲突"
+// in the language of msgs.
+func (msgs Messages) SettingsFeaturesMerge() string {
+	return Catalog.Format(msgs.locale, "settingsFeaturesMerge", nil)
+}
+
+// SettingsApplicationUpdate says "更新"
+// in the language the app shows.
+func SettingsApplicationUpdate() string {
+	return Catalog.Say("settingsApplicationUpdate", nil)
+}
+
+// SettingsApplicationUpdate says "更新"
+// in the language of msgs.
+func (msgs Messages) SettingsApplicationUpdate() string {
+	return Catalog.Format(msgs.locale, "settingsApplicationUpdate", nil)
+}
+
+// SettingsExpandGroup says "展开 {name}"
+// in the language the app shows.
+func SettingsExpandGroup(name string) string {
+	return Catalog.Say("settingsExpandGroup", map[string]any{"name": name})
+}
+
+// SettingsExpandGroup says "展开 {name}"
+// in the language of msgs.
+func (msgs Messages) SettingsExpandGroup(name string) string {
+	return Catalog.Format(msgs.locale, "settingsExpandGroup", map[string]any{"name": name})
+}
+
+// SettingsCollapseGroup says "折叠 {name}"
+// in the language the app shows.
+func SettingsCollapseGroup(name string) string {
+	return Catalog.Say("settingsCollapseGroup", map[string]any{"name": name})
+}
+
+// SettingsCollapseGroup says "折叠 {name}"
+// in the language of msgs.
+func (msgs Messages) SettingsCollapseGroup(name string) string {
+	return Catalog.Format(msgs.locale, "settingsCollapseGroup", map[string]any{"name": name})
 }
