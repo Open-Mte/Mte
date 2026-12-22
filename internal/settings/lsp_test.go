@@ -36,3 +36,49 @@ func TestLSPServersSaveAndLoad(t *testing.T) {
 		t.Fatal("non-object lsp.servers unexpectedly accepted")
 	}
 }
+
+func TestLSPPolicySaveLoadAndTransitions(t *testing.T) {
+	store := Store{Dir: t.TempDir()}
+	root := t.TempDir()
+	rec := `["` + root + `","/usr/local/bin/gopls"]`
+
+	policy, err := store.LoadLSPPolicy()
+	if err != nil {
+		t.Fatalf("LoadLSPPolicy empty: %v", err)
+	}
+	if policy.IsApproved(root, rec) || policy.Excludes(root) {
+		t.Fatalf("unexpected initial policy: %+v", policy)
+	}
+
+	if !policy.Approve(root, rec) {
+		t.Fatal("Approve returned false")
+	}
+	if !policy.IsApproved(root, rec) {
+		t.Fatal("expected approved")
+	}
+	if !policy.Ignore(root) {
+		t.Fatal("Ignore returned false")
+	}
+	if !policy.Excludes(root) || !policy.IsIgnored(root) || policy.IsDisabled(root) {
+		t.Fatalf("unexpected ignored state: %+v", policy)
+	}
+	if !policy.Disable(root, func(r string) bool { return r == rec }) {
+		t.Fatal("Disable returned false")
+	}
+	if !policy.IsDisabled(root) || policy.IsIgnored(root) || policy.IsApproved(root, rec) {
+		t.Fatalf("unexpected disabled state: %+v", policy)
+	}
+	if err := store.SaveLSPPolicy(policy); err != nil {
+		t.Fatalf("SaveLSPPolicy: %v", err)
+	}
+	reloaded, err := store.LoadLSPPolicy()
+	if err != nil {
+		t.Fatalf("LoadLSPPolicy: %v", err)
+	}
+	if !reloaded.IsDisabled(root) || reloaded.IsApproved(root, rec) {
+		t.Fatalf("reloaded policy = %+v", reloaded)
+	}
+	if !reloaded.Approve(root, rec) || reloaded.IsDisabled(root) || !reloaded.IsApproved(root, rec) {
+		t.Fatalf("re-approve after disable failed: %+v", reloaded)
+	}
+}

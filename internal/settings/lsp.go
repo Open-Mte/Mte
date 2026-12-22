@@ -12,11 +12,12 @@ const LSPServers = "lsp.servers"
 // Setting Enabled to false explicitly disables auto-detected or inherited
 // language servers for that language.
 type LSPServerConfig struct {
-	Enabled     *bool             `json:"enabled,omitempty"`
-	Command     []string          `json:"command,omitempty"`
-	Env         map[string]string `json:"env,omitempty"`
-	InitOptions map[string]any    `json:"initOptions,omitempty"`
-	Settings    map[string]any    `json:"settings,omitempty"`
+	Enabled       *bool             `json:"enabled,omitempty"`
+	Command       []string          `json:"command,omitempty"`
+	ExtraCommands [][]string        `json:"extraCommands,omitempty"`
+	Env           map[string]string `json:"env,omitempty"`
+	InitOptions   map[string]any    `json:"initOptions,omitempty"`
+	Settings      map[string]any    `json:"settings,omitempty"`
 }
 
 func (c LSPServerConfig) IsDisabled() bool {
@@ -46,7 +47,22 @@ func ParseLSPServers(value string) (map[string]LSPServerConfig, error) {
 			cleaned = append(cleaned, arg)
 		}
 		cfg.Command = cleaned
-		if len(cfg.Command) == 0 && cfg.Enabled == nil && len(cfg.Env) == 0 && len(cfg.InitOptions) == 0 && len(cfg.Settings) == 0 {
+		if len(cfg.ExtraCommands) > 0 {
+			var cleanedExtra [][]string
+			for _, extra := range cfg.ExtraCommands {
+				var args []string
+				for _, arg := range extra {
+					if strings.TrimSpace(arg) != "" {
+						args = append(args, arg)
+					}
+				}
+				if len(args) > 0 {
+					cleanedExtra = append(cleanedExtra, args)
+				}
+			}
+			cfg.ExtraCommands = cleanedExtra
+		}
+		if len(cfg.Command) == 0 && len(cfg.ExtraCommands) == 0 && cfg.Enabled == nil && len(cfg.Env) == 0 && len(cfg.InitOptions) == 0 && len(cfg.Settings) == 0 {
 			continue
 		}
 		out[key] = cfg
