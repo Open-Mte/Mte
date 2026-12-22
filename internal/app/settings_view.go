@@ -161,7 +161,7 @@ func (a *app) preferenceList(scope int, group *ui.Signal[int], query *ui.Signal[
 		}).Style(s.Padding(0, 12, 12, 12), s.FontSize(24), s.FontWeight(s.Semibold), s.TextColor(pickStrong))
 		var matches []*ui.Memo[bool]
 		for _, def := range preferences {
-			if scope == workspaceScope && def.key == displayLanguage {
+			if scope == workspaceScope && isUserOnlyPreference(def.key) {
 				continue
 			}
 			terms := []string{def.key, settingGroups[def.category](), def.name(loc.In("zh-Hans")), def.name(loc.In("en")), def.description()}
@@ -178,6 +178,8 @@ func (a *app) preferenceList(scope int, group *ui.Signal[int], query *ui.Signal[
 				terms = append(terms, "lsp language server 语言服务器 补全 诊断 悬停 hover 格式化 format")
 			case terminalDefaultProfile:
 				terms = append(terms, "terminal shell profile bash zsh fish powershell cmd 终端 配置文件 默认")
+			case updateAutoCheck, updateAutoDownload:
+				terms = append(terms, "update auto check download install 更新 自动检查 自动下载 自动安装 升级")
 			}
 			text := strings.ToLower(strings.Join(terms, " "))
 			show := ui.NewMemo(func() bool {
@@ -203,6 +205,7 @@ func (a *app) preferenceList(scope int, group *ui.Signal[int], query *ui.Signal[
 						lspEnabled, lspServers, lspHoverEnabled, formatOnSave,
 						breadcrumbsEnabled, outlineEnabled, outlineFollowCursor, outlineFilterOnType, outlineSortOrder, terminalLinksEnabled, terminalDefaultProfile,
 						gitLineMarkers, gitBlameEnabled, mergeActions, mergeByDefault, gitIntegratedAskPass, localHistoryEnabled, searchHistoryEnabled,
+						updateAutoCheck, updateAutoDownload,
 						localHistorySize, localHistoryCount, localHistoryWindow, localHistoryExclude:
 						return false
 					}
@@ -239,7 +242,7 @@ func (a *app) preferenceRow(scope int, def preference) {
 		ui.Row().Style(fixedRow, s.Height(22), s.Gap(9)).Children(func() {
 			ui.Text(name).Style(s.FontWeight(s.Semibold), s.TextColor(pickStrong)).Tooltip(def.key)
 			ui.Box().Style(flex)
-			if scope == userScope && def.key != displayLanguage {
+			if scope == userScope && !isUserOnlyPreference(def.key) {
 				note := loc.WorkspaceOverride()
 				if def.key == filesExclude || def.key == localHistoryExclude || def.key == lspServers {
 					note = loc.ExcludeWorkspaceOverrides()

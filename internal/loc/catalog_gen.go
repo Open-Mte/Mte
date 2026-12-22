@@ -82,6 +82,78 @@ func (msgs Messages) Manage() string {
 	return Catalog.Format(msgs.locale, "manage", nil)
 }
 
+// CheckForUpdates says "检查更新…"
+// in the language the app shows.
+func CheckForUpdates() string {
+	return Catalog.Say("checkForUpdates", nil)
+}
+
+// CheckForUpdates says "检查更新…"
+// in the language of msgs.
+func (msgs Messages) CheckForUpdates() string {
+	return Catalog.Format(msgs.locale, "checkForUpdates", nil)
+}
+
+// UpdateAvailable says "有可用更新 ({version})"
+// in the language the app shows.
+func UpdateAvailable(version string) string {
+	return Catalog.Say("updateAvailable", map[string]any{"version": version})
+}
+
+// UpdateAvailable says "有可用更新 ({version})"
+// in the language of msgs.
+func (msgs Messages) UpdateAvailable(version string) string {
+	return Catalog.Format(msgs.locale, "updateAvailable", map[string]any{"version": version})
+}
+
+// UpdateAutoCheck says "自动检查更新"
+// in the language the app shows.
+func UpdateAutoCheck() string {
+	return Catalog.Say("updateAutoCheck", nil)
+}
+
+// UpdateAutoCheck says "自动检查更新"
+// in the language of msgs.
+func (msgs Messages) UpdateAutoCheck() string {
+	return Catalog.Format(msgs.locale, "updateAutoCheck", nil)
+}
+
+// UpdateAutoCheckDescription says "后台定期检查 MTE 的新版本更新。"
+// in the language the app shows.
+func UpdateAutoCheckDescription() string {
+	return Catalog.Say("updateAutoCheckDescription", nil)
+}
+
+// UpdateAutoCheckDescription says "后台定期检查 MTE 的新版本更新。"
+// in the language of msgs.
+func (msgs Messages) UpdateAutoCheckDescription() string {
+	return Catalog.Format(msgs.locale, "updateAutoCheckDescription", nil)
+}
+
+// UpdateAutoDownload says "自动下载并安装更新"
+// in the language the app shows.
+func UpdateAutoDownload() string {
+	return Catalog.Say("updateAutoDownload", nil)
+}
+
+// UpdateAutoDownload says "自动下载并安装更新"
+// in the language of msgs.
+func (msgs Messages) UpdateAutoDownload() string {
+	return Catalog.Format(msgs.locale, "updateAutoDownload", nil)
+}
+
+// UpdateAutoDownloadDescription says "检测到新版本时在后台自动下载并安装更新，并在下次启动时生效。"
+// in the language the app shows.
+func UpdateAutoDownloadDescription() string {
+	return Catalog.Say("updateAutoDownloadDescription", nil)
+}
+
+// UpdateAutoDownloadDescription says "检测到新版本时在后台自动下载并安装更新，并在下次启动时生效。"
+// in the language of msgs.
+func (msgs Messages) UpdateAutoDownloadDescription() string {
+	return Catalog.Format(msgs.locale, "updateAutoDownloadDescription", nil)
+}
+
 // KeyFocusGroup says "聚焦到编辑器组 {number}"
 // in the language the app shows.
 func KeyFocusGroup(number string) string {

@@ -33,15 +33,19 @@ type windowManager struct {
 	continuingQuit    bool
 	pendingConfig     chan struct{}
 	goos              string
+	availableUpdate   string
 
-	setLocale      func(string)
-	setAppMenu     func(*mygo.Menu)
-	setDockMenu    func(*mygo.Menu)
-	setJumpList    func([]mygo.JumpListTask) error
-	focusApp       func()
-	setThemeSource func(mygo.ThemeSource)
-	quitApp        func()
-	chooseFolder   func(parent *mygo.Window, defaultPath string, done func(string))
+	setLocale       func(string)
+	setAppMenu      func(*mygo.Menu)
+	setDockMenu     func(*mygo.Menu)
+	setJumpList     func([]mygo.JumpListTask) error
+	focusApp        func()
+	setThemeSource  func(mygo.ThemeSource)
+	quitApp         func()
+	checkUpdates    func()
+	setAutoCheck    func(bool)
+	setAutoDownload func(bool)
+	chooseFolder    func(parent *mygo.Window, defaultPath string, done func(string))
 
 	// Hooks overridden in headless tests.
 	openWindow  func(a *app, opts mygo.WindowOptions, restoreSession bool, files []string)
@@ -350,6 +354,9 @@ func (m *windowManager) open(root string, files []string, restoreSession bool) *
 	a := newWorkbench(root, m.history)
 	a.manager = m
 	a.setLocale = m.setLocale
+	if m.availableUpdate != "" {
+		a.updateAvailable.Set(m.availableUpdate)
+	}
 	if m.store.Dir != "" {
 		a.session.busy = ui.NewSignal(false)
 	}
