@@ -8,7 +8,7 @@
   "out": "build",
   "i18n": { "dir": "internal/loc", "source": "zh-Hans" },
   "updates": {
-    "github": "Open-Mte/mte",
+    "github": "Open-Mte/Mte",
     "publicKey": "ZPCDTkiCYi4l3PmenY5aqpwbndYEifyFmVLl9Oyu95o="
   },
   "macos": {
