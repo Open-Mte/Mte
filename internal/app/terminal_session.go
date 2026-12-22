@@ -83,6 +83,44 @@ func (a *app) startTerminal(dir string, profile terminalProfile, onExit func()) 
 	return sh, nil
 }
 
+// startCommandTerminal runs a one-shot command (such as installing a language
+// server) in an integrated terminal pane, keeping its output visible after
+// exit and reporting the process exit code on the UI thread.
+func (a *app) startCommandTerminal(dir, title string, command, env []string, onExit func(int)) (terminalSession, error) {
+	c := ui.Current()
+	sh := &shellSession{
+		app:         a,
+		dir:         dir,
+		profileName: title,
+		title:       ui.NewSignal(title), finding: ui.NewSignal(false),
+		query: ui.NewSignal(""), matches: ui.NewSignal(terminal.SearchStatus{}),
+	}
+	term, err := terminal.New(terminal.Options{
+		Command: command, Dir: dir, Env: env, ShellIntegration: false, NoExitMessage: false,
+		Font: terminal.Font{Size: codeFont.Size}, Padding: terminal.Padding{X: 10, Y: 6},
+		Theme:     terminalTheme(terminal.LightTheme(), lightUI),
+		DarkTheme: terminalTheme(terminal.DarkTheme(), darkUI),
+		OnExit: func(code int) {
+			c.Post(func() {
+				if sh.closed {
+					return
+				}
+				if onExit != nil {
+					onExit(code)
+				}
+			})
+		},
+		OnKey:    a.terminalKey,
+		OnSearch: sh.matches.Set,
+		OpenLink: func(link string) bool { return a.openTerminalLink(sh.Dir(), link) },
+	})
+	if err != nil {
+		return nil, err
+	}
+	sh.term = term
+	return sh, nil
+}
+
 func terminalFindMods() ui.Modifiers {
 	if ui.Cmd == ui.Super {
 		return ui.Cmd
