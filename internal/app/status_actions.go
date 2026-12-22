@@ -38,7 +38,7 @@ func lineTarget(text string, current, count int) (string, string) {
 	return line + ":" + col, loc.QuickGoLocation(line, col)
 }
 
-var statusAction = s.Of(action, s.Height(s.Fill), s.PaddingX(7), s.Gap(5), s.Radius(0))
+var statusAction = s.Of(action, s.Height(s.Fill), s.Padding(0, 7, 1, 7), s.Gap(5), s.Radius(0))
 
 func (a *app) statusActions(d *document) {
 	ui.Row().Style(fixedRow, s.Height(s.Fill)).Children(func() {

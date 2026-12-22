@@ -3,6 +3,7 @@ package app
 import (
 	"cmp"
 	"context"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -12,6 +13,7 @@ import (
 
 	"mte/internal/gitview"
 	"mte/internal/loc"
+	"mte/internal/pathutil"
 )
 
 type repoSort int
@@ -22,9 +24,19 @@ const (
 	repoSortName
 )
 
+type repoRemoteInfo struct {
+	upstream      string
+	ahead, behind int
+}
+
 type repositoryControls struct {
 	repo             *ui.Signal[string]
 	repos            *ui.Signal[[]gitview.Repository]
+	repoRemotes      *ui.Signal[map[string]repoRemoteInfo]
+	statusRepo       *ui.Signal[string]
+	statusGit        *ui.Signal[*gitview.Status]
+	statusFollowSCM  *ui.Signal[bool]
+	scanning         *ui.Signal[bool]
 	hideRepos        *ui.Signal[bool]
 	hideReposSection *ui.Signal[bool]
 	repoSort         *ui.Signal[repoSort]
@@ -35,13 +47,22 @@ type repositoryControls struct {
 func newRepositoryControls() repositoryControls {
 	return repositoryControls{
 		repo: ui.NewSignal(""), repos: ui.NewSignalFunc([]gitview.Repository(nil), slices.Equal),
-		hideRepos: ui.NewSignal(false), hideReposSection: ui.NewSignal(false), repoSort: ui.NewSignal(repoSortDiscovery), scan: ui.NewSignal(0), drafts: make(map[string]string),
+		repoRemotes: ui.NewSignalFunc(map[string]repoRemoteInfo(nil), maps.Equal),
+		statusRepo:  ui.NewSignal(""), statusGit: ui.NewSignal[*gitview.Status](nil),
+		statusFollowSCM: ui.NewSignal(false),
+		scanning:        ui.NewSignal(false),
+		hideRepos:       ui.NewSignal(false), hideReposSection: ui.NewSignal(false), repoSort: ui.NewSignal(repoSortDiscovery), scan: ui.NewSignal(0), drafts: make(map[string]string),
 	}
 }
 
 func (s *repositoryControls) resetRepositories() {
 	s.repo.Set("")
 	s.repos.Set(nil)
+	s.repoRemotes.Set(nil)
+	s.statusRepo.Set("")
+	s.statusGit.Set(nil)
+	s.statusFollowSCM.Set(false)
+	s.scanning.Set(false)
 	s.hideRepos.Set(false)
 	s.hideReposSection.Set(false)
 	clear(s.drafts)
@@ -66,20 +87,36 @@ func (a *app) refreshGit() {
 	a.readGit()
 }
 
-// Scan only while Source Control is mounted. Ordinary saves refresh status
-// without a workspace walk. Saving .gitignore also refreshes discovery.
-func (a *app) watchRepositories() *ui.Signal[bool] {
-	root, c := a.root.Peek(), ui.Current()
-	scanning := ui.NewSignal(true)
-	ui.Watch(a.scm.scan.Get, func(_, _ int) {
+func (a *app) refreshGitInteractive() {
+	a.scm.refreshing.Set(true)
+	a.refreshGit()
+}
+
+// Scan repositories at the workbench level so multi-repo workspaces discover
+// nested checkouts, populate status bar / activity bar badges, and run autofetch
+// immediately without requiring the user to open Source Control first.
+func (a *app) watchRepositories() {
+	c := ui.Current()
+	scanning := a.scm.scanning
+	type scanKey struct {
+		root string
+		scan int
+	}
+	ui.Watch(func() scanKey {
+		return scanKey{root: a.root.Get(), scan: a.scm.scan.Get()}
+	}, func(k, _ scanKey) {
+		if k.root == "" {
+			scanning.Set(false)
+			return
+		}
 		ctx, cancel := context.WithCancel(context.Background())
 		ctx = a.gitContext(ctx)
 		ui.OnCleanup(cancel)
 		scanning.Set(true)
 		go func() {
-			repos, err := gitview.Discover(ctx, root)
+			repos, err := gitview.Discover(ctx, k.root)
 			c.Post(func() {
-				if ctx.Err() != nil || a.root.Peek() != root {
+				if ctx.Err() != nil || a.root.Peek() != k.root {
 					return
 				}
 				scanning.Set(false)
@@ -99,7 +136,8 @@ func (a *app) watchRepositories() *ui.Signal[bool] {
 	// If the previous checkout vanished, wait for any active Git operation
 	// or confirmation to finish before switching the pane to a different one.
 	ui.Watch(func() string {
-		if scanning.Get() || a.scm.busy() || a.scm.creating.Get() || a.scm.question.Get() != nil || a.scm.askpass.Get() != nil || a.confirm.Get() || a.picker.Get() != nil {
+		root := a.root.Get()
+		if root == "" || scanning.Get() || a.scm.busy() || a.scm.creating.Get() || a.scm.question.Get() != nil || a.scm.askpass.Get() != nil || a.confirm.Get() || a.picker.Get() != nil {
 			return ""
 		}
 		current, repos := cmp.Or(a.scm.repo.Get(), root), a.scm.repos.Get()
@@ -130,8 +168,12 @@ func (a *app) watchRepositories() *ui.Signal[bool] {
 		}
 	})
 	ui.WatchFunc(func() []string {
+		if a.root.Get() == "" {
+			return nil
+		}
 		return repositoryWatchTargets(a.scm.repos.Get())
 	}, func(targets, _ []string) {
+		root := a.root.Peek()
 		keep := make(map[string]bool, len(targets))
 		for _, target := range targets {
 			keep[target] = true
@@ -183,7 +225,6 @@ func (a *app) watchRepositories() *ui.Signal[bool] {
 			}(target)
 		}
 	}, slices.Equal)
-	return scanning
 }
 
 func repositoryWatchTargets(repos []gitview.Repository) []string {
@@ -227,6 +268,11 @@ func (a *app) staleRepositories() bool {
 	return false
 }
 
+func (a *app) selectRepositoryInteractive(root string) {
+	a.scm.statusFollowSCM.Set(true)
+	a.selectRepository(root)
+}
+
 func (a *app) selectRepository(root string) {
 	prev := a.gitRoot()
 	if root == prev || a.scm.running.Peek() != "" || a.scm.dialogOpen() || a.confirm.Peek() || a.picker.Peek() != nil {
@@ -254,7 +300,7 @@ func (a *app) hasRepositoryTarget(root string) bool {
 	if root == "" {
 		return false
 	}
-	if root == a.gitRoot() {
+	if root == a.gitRoot() || (a.scm.statusRepo.Peek() != "" && pathutil.Same(root, a.scm.statusRepo.Peek())) {
 		return true
 	}
 	return slices.ContainsFunc(a.scm.repos.Peek(), func(r gitview.Repository) bool { return r.Path == root })
@@ -265,6 +311,15 @@ func (a *app) updateRepositoryRef(status gitview.Status) {
 }
 
 func (a *app) updateRepositoryRefFor(root string, status gitview.Status) {
+	info := repoRemoteInfo{upstream: status.Upstream, ahead: status.Ahead, behind: status.Behind}
+	if prev := a.scm.repoRemotes.Peek(); prev[root] != info {
+		next := maps.Clone(prev)
+		if next == nil {
+			next = make(map[string]repoRemoteInfo)
+		}
+		next[root] = info
+		a.scm.repoRemotes.Set(next)
+	}
 	repos := a.scm.repos.Peek()
 	for i, r := range repos {
 		if r.Path != root {

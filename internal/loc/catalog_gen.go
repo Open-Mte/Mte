@@ -12861,3 +12861,111 @@ func GitBlameViewCommit() string {
 func (msgs Messages) GitBlameViewCommit() string {
 	return Catalog.Format(msgs.locale, "gitBlameViewCommit", nil)
 }
+
+// GitAutofetch says "Git 自动提取"
+// in the language the app shows.
+func GitAutofetch() string {
+	return Catalog.Say("gitAutofetch", nil)
+}
+
+// GitAutofetch says "Git 自动提取"
+// in the language of msgs.
+func (msgs Messages) GitAutofetch() string {
+	return Catalog.Format(msgs.locale, "gitAutofetch", nil)
+}
+
+// GitAutofetchDescription says "启用后定期从当前或全部远程仓库自动提取提交，以更新远端状态。"
+// in the language the app shows.
+func GitAutofetchDescription() string {
+	return Catalog.Say("gitAutofetchDescription", nil)
+}
+
+// GitAutofetchDescription says "启用后定期从当前或全部远程仓库自动提取提交，以更新远端状态。"
+// in the language of msgs.
+func (msgs Messages) GitAutofetchDescription() string {
+	return Catalog.Format(msgs.locale, "gitAutofetchDescription", nil)
+}
+
+// GitAutofetchOff says "关闭 (false)"
+// in the language the app shows.
+func GitAutofetchOff() string {
+	return Catalog.Say("gitAutofetchOff", nil)
+}
+
+// GitAutofetchOff says "关闭 (false)"
+// in the language of msgs.
+func (msgs Messages) GitAutofetchOff() string {
+	return Catalog.Format(msgs.locale, "gitAutofetchOff", nil)
+}
+
+// GitAutofetchCurrent says "当前远程 (true)"
+// in the language the app shows.
+func GitAutofetchCurrent() string {
+	return Catalog.Say("gitAutofetchCurrent", nil)
+}
+
+// GitAutofetchCurrent says "当前远程 (true)"
+// in the language of msgs.
+func (msgs Messages) GitAutofetchCurrent() string {
+	return Catalog.Format(msgs.locale, "gitAutofetchCurrent", nil)
+}
+
+// GitAutofetchAll says "全部远程 (all)"
+// in the language the app shows.
+func GitAutofetchAll() string {
+	return Catalog.Say("gitAutofetchAll", nil)
+}
+
+// GitAutofetchAll says "全部远程 (all)"
+// in the language of msgs.
+func (msgs Messages) GitAutofetchAll() string {
+	return Catalog.Format(msgs.locale, "gitAutofetchAll", nil)
+}
+
+// GitAutofetchPeriod says "Git 自动提取间隔（秒）"
+// in the language the app shows.
+func GitAutofetchPeriod() string {
+	return Catalog.Say("gitAutofetchPeriod", nil)
+}
+
+// GitAutofetchPeriod says "Git 自动提取间隔（秒）"
+// in the language of msgs.
+func (msgs Messages) GitAutofetchPeriod() string {
+	return Catalog.Format(msgs.locale, "gitAutofetchPeriod", nil)
+}
+
+// GitAutofetchPeriodDescription says "启用“Git 自动提取”时每次自动执行 git fetch 的间隔时间（以秒为单位）。"
+// in the language the app shows.
+func GitAutofetchPeriodDescription() string {
+	return Catalog.Say("gitAutofetchPeriodDescription", nil)
+}
+
+// GitAutofetchPeriodDescription says "启用“Git 自动提取”时每次自动执行 git fetch 的间隔时间（以秒为单位）。"
+// in the language of msgs.
+func (msgs Messages) GitAutofetchPeriodDescription() string {
+	return Catalog.Format(msgs.locale, "gitAutofetchPeriodDescription", nil)
+}
+
+// GitAutorefresh says "Git 自动刷新"
+// in the language the app shows.
+func GitAutorefresh() string {
+	return Catalog.Say("gitAutorefresh", nil)
+}
+
+// GitAutorefresh says "Git 自动刷新"
+// in the language of msgs.
+func (msgs Messages) GitAutorefresh() string {
+	return Catalog.Format(msgs.locale, "gitAutorefresh", nil)
+}
+
+// GitAutorefreshDescription says "文件变更或窗口重新激活时是否自动刷新 Git 状态。"
+// in the language the app shows.
+func GitAutorefreshDescription() string {
+	return Catalog.Say("gitAutorefreshDescription", nil)
+}
+
+// GitAutorefreshDescription says "文件变更或窗口重新激活时是否自动刷新 Git 状态。"
+// in the language of msgs.
+func (msgs Messages) GitAutorefreshDescription() string {
+	return Catalog.Format(msgs.locale, "gitAutorefreshDescription", nil)
+}

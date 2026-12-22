@@ -242,6 +242,37 @@ func Fetch(ctx context.Context, root string) error {
 	return fetch(ctx, root, false)
 }
 
+func FetchAll(ctx context.Context, root string) error {
+	if root == "" {
+		return ErrNotRepository
+	}
+	out, err := outputCommand(ctx, root, "remote")
+	if err != nil {
+		return err
+	}
+	names := strings.Fields(string(out))
+	if len(names) == 0 {
+		return errors.New(loc.GitNoRemotes())
+	}
+	var firstErr error
+	for _, remote := range names {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if strings.HasPrefix(remote, "-") || strings.Contains(remote, "=") ||
+			runOnly(ctx, root, "check-ref-format", "refs/remotes/"+remote+"/HEAD") != nil {
+			continue
+		}
+		b := remoteBranch{remote: remote}
+		tracking := "refs/remotes/" + remote + "/*"
+		if err := b.transfer(ctx, root, "fetch", "--no-recurse-submodules", "--no-auto-maintenance", "--no-prune",
+			"--no-tags", "--refmap=", "--", remote, "refs/heads/*:"+tracking); err != nil && firstErr == nil {
+			firstErr = err
+		}
+	}
+	return firstErr
+}
+
 // Never silently drop a signing policy, or launch a configured signing
 // program from the editor. Git also accepts "if-asked" for push.gpgSign.
 func checkSigningPolicy(ctx context.Context, root, key string) error {

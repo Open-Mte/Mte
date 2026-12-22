@@ -37,10 +37,11 @@ func (a *app) gitSections(shown *ui.Memo[*gitview.Status]) {
 		})
 		ui.Row().Style(fixedRow, s.Gap(1), s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1))).Children(func() {
 			a.changeViewButton()
-			iconButton(refreshIcon, loc.CmdRefreshStatus(), a.refreshGit).Disabled(a.scm.busy).Style(s.Width(23), s.Height(23))
+			iconButton(refreshIcon, loc.CmdRefreshStatus(), a.refreshGitInteractive).Disabled(a.scm.busy).Style(s.Width(23), s.Height(23))
 			ui.ButtonBase().Style(tool, s.Width(23), s.Height(23)).Label(loc.GitMoreChangesActions()).Tooltip(loc.GitMore()).Disabled(a.scm.busy).Menu(a.changesMoreMenu).
 				Children(func() { icon(moreGitIcon, 15) })
 		})
+		gitProgressBar(a.scm.animating)
 	})
 	height := ui.NewSignal[float32](235)
 	ui.Show(a.scm.hideTimeline, func() {

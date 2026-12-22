@@ -58,7 +58,7 @@ func (a *app) view() {
 		a.lsp.reconcile(a)
 	})
 	ui.Watch(c.WindowActive().Get, func(active, wasActive bool) {
-		if active && !wasActive && (a.git.Peek() != nil || a.panel.Peek() == source) && !a.scm.dialogOpen() {
+		if active && !wasActive && a.pref(gitAutorefresh) == "true" && (a.git.Peek() != nil || a.panel.Peek() == source) && !a.scm.dialogOpen() {
 			a.refreshGit()
 		}
 	})
@@ -103,6 +103,9 @@ func (a *app) view() {
 	a.localHistoryDialog()
 	a.watchDiskAndAutoSave()
 	a.watchWorkspace()
+	a.watchRepositories()
+	a.watchGitAutofetch()
+	a.watchStatusGit()
 	a.sessionView()
 }
 
@@ -220,15 +223,25 @@ func (a *app) activityBar() {
 				}).Children(func() {
 				icon(it.svg, 24)
 				if it.p == source {
-					ui.Show(func() bool { g := a.git.Get(); return g != nil && len(g.Changes) > 0 }, func() {
+					ui.Show(func() bool {
+						if a.scm.animating() {
+							return true
+						}
+						g := a.git.Get()
+						return g != nil && len(g.Changes) > 0
+					}, func() {
 						ui.Box().Style(s.Position(s.Absolute), s.Bottom(3), s.Right(3), s.MinWidth(17), s.Height(17), s.PaddingX(4), s.Radius(9),
 							s.Align(s.Center), s.Justify(s.Center), s.Background(blue)).Children(func() {
-							ui.Text(func() string {
-								if g := a.git.Get(); g != nil {
-									return fmt.Sprint(len(g.Changes))
-								}
-								return ""
-							}).Style(s.TextColor(s.Palette.AccentText), s.FontSize(10), s.FontWeight(s.Semibold))
+							ui.Show(a.scm.animating, func() {
+								spinningIcon(syncGitIcon, 11, func() bool { return true }, s.Palette.AccentText)
+							}, func() {
+								ui.Text(func() string {
+									if g := a.git.Get(); g != nil {
+										return fmt.Sprint(len(g.Changes))
+									}
+									return ""
+								}).Style(s.TextColor(s.Palette.AccentText), s.FontSize(10), s.FontWeight(s.Semibold))
+							})
 						})
 					})
 				}
@@ -298,6 +311,7 @@ func (a *app) editorPane(g *editorGroup) {
 	ui.Watch(pane.FocusWithin, func(focused, _ bool) {
 		if focused {
 			a.selectGroup(g)
+			a.scm.statusFollowSCM.Set(false)
 		}
 	})
 	pane.Children(func() {
@@ -310,7 +324,10 @@ func (a *app) editorPane(g *editorGroup) {
 			}
 		})
 		body := ui.Column().TabStop(false).Hidden(func() bool { return preview() != nil }).Style(fill, s.Height(0), s.Overflow(s.Clip)).
-			OnPressInside(func() { a.selectGroup(g) })
+			OnPressInside(func() {
+				a.selectGroup(g)
+				a.scm.statusFollowSCM.Set(false)
+			})
 		g.body = body
 		a.editorDropTarget(body, g)
 		body.Children(func() {
@@ -622,15 +639,9 @@ func (a *app) recentList() {
 }
 
 func (a *app) statusbar() {
-	ui.Row().Style(fixedRow, s.Height(24), s.Padding(0, 13, 0, 10), s.Gap(14), s.FontSize(12),
+	ui.Row().Style(fixedRow, s.Height(25), s.Padding(0, 13, 0, 10), s.Gap(14), s.FontSize(12),
 		s.BorderWidth(1, 0, 0, 0), s.BorderColor(line)).Children(func() {
-		ui.Show(func() bool { return a.git.Get() != nil }, func() {
-			ui.ButtonBase().Style(statusAction, s.NoShrink(false), s.MinWidth(0), s.MaxWidth(175)).
-				Label(loc.SwitchGitBranch()).Tooltip(loc.SwitchBranch()).Disabled(a.scm.busy).OnClick(a.chooseBranch).Children(func() {
-				icon(gitIcon, 14)
-				ui.Text(func() string { return branchLabel(a.git.Get()) }).Style(single)
-			})
-		})
+		a.statusGitView()
 		a.statusDiagnostics()
 		ui.Text(loc.Opening()).Hidden(func() bool { return !a.loading.Get() })
 		type statusView struct {

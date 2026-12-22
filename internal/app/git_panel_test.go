@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
@@ -442,6 +443,81 @@ func TestGitPanelVSCodeAlignment(t *testing.T) {
 	if !tt.HasExactText("存储库") {
 		t.Fatalf("expected Repositories section restored: %q", tt.Texts())
 	}
+	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
+		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
+	}
+}
+
+func TestGitPanelRemoteStatusAndSyncAnimation(t *testing.T) {
+	root, git := gitWorkspace(t)
+	remote := t.TempDir()
+	git("-C", remote, "init", "--bare", "-b", "main")
+	git("remote", "add", "origin", remote)
+
+	a, tt := sourceApp(t, root)
+	tt.Resize(1000, 620)
+	// Clean unpublished branch shows Publish Branch primary button.
+	until(t, tt, func() bool { return tt.HasExactText("发布分支") })
+
+	// Push and set upstream, then create two remote commits behind and verify 2↓ 0↑ and "同步更改 2↓".
+	git("push", "-u", "origin", "main")
+	other := t.TempDir()
+	git("clone", remote, other)
+	git("-C", other, "config", "user.name", "Other")
+	git("-C", other, "config", "user.email", "other@example.invalid")
+	write(t, other, "remote1.txt", "one\n")
+	git("-C", other, "add", ".")
+	git("-C", other, "commit", "-m", "remote 1")
+	write(t, other, "remote2.txt", "two\n")
+	git("-C", other, "add", ".")
+	git("-C", other, "commit", "-m", "remote 2")
+	git("-C", other, "push", "origin", "main")
+	git("fetch", "origin")
+
+	refreshSourceControl(tt)
+	until(t, tt, func() bool {
+		return tt.HasExactText("2↓ 0↑") && tt.HasExactText("同步更改 2↓")
+	})
+
+	// While a Git operation is running, spinning icon + progress bar animate smoothly.
+	a.scm.runningRoot.Set(root)
+	a.scm.running.Set(loc.GitSyncChanges())
+	tt.Advance(50 * time.Millisecond)
+	_ = tt.Image()
+	tt.Advance(150 * time.Millisecond)
+	_ = tt.Image()
+	if !tt.HasExactText("正在同步更改…") {
+		t.Fatalf("expected running sync label: %q", tt.Texts())
+	}
+	a.scm.running.Set("")
+	a.scm.runningRoot.Set("")
+	tt.Advance(20 * time.Millisecond)
+
+	// Local modification switches primary button back to Commit split button.
+	write(t, root, "local.txt", "dirty\n")
+	refreshSourceControl(tt)
+	until(t, tt, func() bool {
+		return tt.HasExactText("提交") && tt.HasExactText("更多提交操作") && tt.HasExactText("2↓ 0↑")
+	})
+
+	// Unified status bar Git item runs Sync when remote updates exist (2↓ 0↑).
+	// Click it via the Explorer panel so there is no sidebar Sync button with the same label.
+	tt.Key(ui.Cmd|ui.Shift, ui.KeyE)
+	until(t, tt, func() bool { return !tt.HasExactText("提交") })
+	click(t, tt, loc.GitSyncChanges())
+	if a.scm.question.Peek() == nil || a.scm.question.Peek().title != loc.GitSyncQuestion("origin/main") {
+		t.Fatalf("expected unified status bar Git item to trigger sync confirmation when remote has updates: %+v", a.scm.question.Peek())
+	}
+	click(t, tt, "取消")
+
+	// After pulling remote commits (no remote updates left), clicking the same unified status bar item opens branch picker.
+	git("merge", "--ff-only", "origin/main")
+	tt.SetWindowActive(false)
+	tt.SetWindowActive(true)
+	until(t, tt, func() bool { return a.git.Peek() != nil && a.git.Peek().Behind == 0 && a.git.Peek().Ahead == 0 })
+	click(t, tt, loc.SwitchGitBranch())
+	until(t, tt, func() bool { return a.picker.Peek() != nil })
+	tt.Key(0, ui.KeyEscape)
 	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
 		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
 	}
