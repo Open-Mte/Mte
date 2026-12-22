@@ -44,6 +44,7 @@ const (
 	minimapSide          = "editor.minimap.side"
 	lineNumbers          = "editor.lineNumbers"
 	gitLineMarkers       = "scm.diffDecorations"
+	gitBlameEnabled      = "git.blame.enabled"
 	mergeActions         = "merge-conflict.codeLens.enabled"
 	mergeByDefault       = "git.mergeEditor"
 	gitIntegratedAskPass = "git.useIntegratedAskPass"
@@ -105,6 +106,7 @@ var preferences = []preference{
 	{lspHoverEnabled, editorSettings, loc.Messages.LspHoverEnabled, loc.LspHoverEnabledDescription, "true", nil},
 	{formatOnSave, editorSettings, loc.Messages.FormatOnSave, loc.FormatOnSaveDescription, "false", nil},
 	{gitLineMarkers, editorSettings, loc.Messages.GitLineMarkers, loc.GitLineMarkersDescription, "true", nil},
+	{gitBlameEnabled, editorSettings, loc.Messages.GitBlame, loc.GitBlameDescription, "true", nil},
 	{mergeActions, editorSettings, loc.Messages.MergeActions, loc.MergeActionsDescription, "true", nil},
 	{mergeByDefault, editorSettings, loc.Messages.MergeByDefault, loc.MergeByDefaultDescription, "false", nil},
 	{confirmDelete, fileSettings, loc.Messages.ConfirmDelete, loc.ConfirmDeleteDescription, "true", nil},

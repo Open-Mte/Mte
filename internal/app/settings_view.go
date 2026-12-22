@@ -172,6 +172,8 @@ func (a *app) preferenceList(scope int, group *ui.Signal[int], query *ui.Signal[
 				terms = append(terms, "忽略目录 排除 文件 文件夹 ignore glob")
 			case gitIntegratedAskPass:
 				terms = append(terms, "git askpass ssh 凭据 密钥 密码 认证")
+			case gitBlameEnabled:
+				terms = append(terms, "git blame 追溯 提交 作者 行内 inline")
 			case lspEnabled, lspServers, lspHoverEnabled, formatOnSave:
 				terms = append(terms, "lsp language server 语言服务器 补全 诊断 悬停 hover 格式化 format")
 			}
@@ -198,7 +200,7 @@ func (a *app) preferenceList(scope int, group *ui.Signal[int], query *ui.Signal[
 						wordSuggestions, keywordSuggestions, snippetSuggestions, snippetTemplates, sameNameEnabled,
 						lspEnabled, lspServers, lspHoverEnabled, formatOnSave,
 						breadcrumbsEnabled, outlineEnabled, outlineFollowCursor, outlineFilterOnType, outlineSortOrder, terminalLinksEnabled,
-						gitLineMarkers, mergeActions, mergeByDefault, gitIntegratedAskPass, localHistoryEnabled, searchHistoryEnabled,
+						gitLineMarkers, gitBlameEnabled, mergeActions, mergeByDefault, gitIntegratedAskPass, localHistoryEnabled, searchHistoryEnabled,
 						localHistorySize, localHistoryCount, localHistoryWindow, localHistoryExclude:
 						return false
 					}

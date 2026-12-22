@@ -34,9 +34,11 @@ type textModel struct {
 type document struct {
 	*textModel
 	path     string
-	edit     *editor.State
-	gitEdit  *gitEditor // Mounted text view only.
-	merge    *ui.Signal[*mergeEditor]
+	edit       *editor.State
+	gitEdit    *gitEditor // Mounted text view only.
+	blame      *ui.Signal[*gitBlameData]
+	blameOwner *gitBlameOwner
+	merge      *ui.Signal[*mergeEditor]
 	indent   *ui.Signal[editor.Indentation]
 	preview  *ui.Signal[bool] // Temporary tab, independent of its content.
 	pinned   *ui.Signal[bool] // Each view can be pinned independently.
@@ -46,6 +48,7 @@ type document struct {
 	status      *gitview.Status
 	commit      *gitview.Commit
 	parent      string
+	repoRoot    string
 	comparePath string
 	diff        *editor.DiffState
 }
@@ -428,6 +431,7 @@ func (a *app) initTextDocument(doc, old *document) {
 	// Take the current bindings on the UI thread, after the file worker returns.
 	doc.edit.Bindings = a.keys.editorKeys.text
 	doc.rendered = ui.NewSignal(false)
+	doc.blame = ui.NewSignal[*gitBlameData](nil)
 	doc.merge = ui.NewSignal[*mergeEditor](nil)
 	doc.version = ui.NewSignal(doc.buffer.Version())
 	doc.saving = ui.NewSignal(false)
@@ -681,6 +685,8 @@ func (a *app) copyView(source *document) *document {
 }
 
 func (a *app) restoreTextView(d, source *document) {
+	d.blame = ui.NewSignal[*gitBlameData](nil)
+	d.blameOwner = nil
 	d.merge = ui.NewSignal[*mergeEditor](nil)
 	d.edit = a.textEditor(d.path, d.buffer)
 	st, prev := d.edit, source.edit

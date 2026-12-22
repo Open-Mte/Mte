@@ -29,6 +29,7 @@ func (a *app) bindEditingAssist(d *document) {
 	type options struct {
 		words, keywords, snippets, symbols bool
 		lspComp, lspDef, lspHover, hover   bool
+		gitBlame                           bool
 		language                           *editor.Language
 		user, workspace                    string
 	}
@@ -49,14 +50,22 @@ func (a *app) bindEditingAssist(d *document) {
 			words: on(wordSuggestions), keywords: on(keywordSuggestions),
 			snippets: on(snippetSuggestions), symbols: on(sameNameEnabled),
 			lspComp: lspComp, lspDef: lspDef, lspHover: lspHover, hover: hoverOn,
+			gitBlame: on(gitBlameEnabled),
 			language: d.language.Get(),
 			user:     p.layers[userScope].Get()[snippetTemplates], workspace: p.layers[workspaceScope].Get()[snippetTemplates],
 		}
 	}, func(o, _ options) {
 		st.OnDefinition, st.OnCompletion, st.OnHover = nil, nil, nil
 		st.NoPointerHover = !o.hover
-		if o.lspHover {
-			st.OnHover = func(req editor.HoverRequest) { a.requestLSPHover(d, req) }
+		if o.lspHover || o.gitBlame {
+			st.OnHover = func(req editor.HoverRequest) {
+				if o.gitBlame && a.showBlameHover(d, req) {
+					return
+				}
+				if o.lspHover {
+					a.requestLSPHover(d, req)
+				}
+			}
 		}
 		if o.lspDef || o.symbols {
 			st.OnDefinition = func(offset int) { a.goToLSPDefinition(d, offset, o.symbols) }

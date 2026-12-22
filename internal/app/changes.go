@@ -81,8 +81,9 @@ func (a *app) openCommitDiff(commit *gitview.Commit, parent string, ch gitview.C
 }
 
 func (a *app) loadDiff(doc *document) {
-	root := a.gitRoot()
-	nested := root != a.root.Peek()
+	workspace := a.root.Peek()
+	root := cmp.Or(doc.repoRoot, a.gitRoot())
+	nested := doc.repoRoot != "" || root != workspace
 	// A repository scan can finish while the first comparison is opening.
 	// Re-read both sides, but keep the mounted editor (and its find bar,
 	// selection and scroll position) when the underlying bytes are unchanged.
@@ -119,7 +120,11 @@ func (a *app) loadDiff(doc *document) {
 		doc.diff = a.newDiff(before, after, editor.DiffSplit)
 		return doc, nil
 	}, func(loaded *document, err error) {
-		if root != a.gitRoot() {
+		if doc.repoRoot != "" {
+			if workspace != a.root.Peek() {
+				return
+			}
+		} else if root != a.gitRoot() {
 			return
 		}
 		if err != nil {

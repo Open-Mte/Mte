@@ -379,6 +379,8 @@ func (t *treeActions) relocate(from, to string, dirty map[*textModel]fileRevisio
 func (d *document) moved(path string, langs *languages.Registry) *document {
 	moved := *d
 	moved.gitEdit = nil
+	moved.blame = ui.NewSignal[*gitBlameData](nil)
+	moved.blameOwner = nil
 	moved.merge = ui.NewSignal[*mergeEditor](nil)
 	moved.path = path
 	if moved.image != nil {

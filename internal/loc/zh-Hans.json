@@ -1039,5 +1039,8 @@
   "outputNoMatches": "没有匹配筛选条件的输出。",
   "exit": "退出",
   "moreMenus": "更多菜单",
-  "menuBar": "菜单栏"
+  "menuBar": "菜单栏",
+  "gitBlame": "Git 行内提交信息",
+  "gitBlameDescription": "在当前光标所在行尾和状态栏中显示最近一次提交的摘要、作者和相对时间。未提交的行不显示。",
+  "gitBlameViewCommit": "查看提交差异"
 }

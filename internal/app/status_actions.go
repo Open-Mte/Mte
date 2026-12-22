@@ -48,6 +48,7 @@ func (a *app) statusActions(d *document) {
 		}
 		st := d.edit
 		buf := st.Buffer
+		a.statusBlame(d)
 		button(loc.GoToLine(), func() { st.Run(editor.GoToLine) }).Children(func() {
 			ui.Text(func() string {
 				p := st.CursorPos()

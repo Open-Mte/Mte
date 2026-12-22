@@ -12525,3 +12525,39 @@ func MenuBar() string {
 func (msgs Messages) MenuBar() string {
 	return Catalog.Format(msgs.locale, "menuBar", nil)
 }
+
+// GitBlame says "Git 行内提交信息"
+// in the language the app shows.
+func GitBlame() string {
+	return Catalog.Say("gitBlame", nil)
+}
+
+// GitBlame says "Git 行内提交信息"
+// in the language of msgs.
+func (msgs Messages) GitBlame() string {
+	return Catalog.Format(msgs.locale, "gitBlame", nil)
+}
+
+// GitBlameDescription says "…"
+// in the language the app shows.
+func GitBlameDescription() string {
+	return Catalog.Say("gitBlameDescription", nil)
+}
+
+// GitBlameDescription says "…"
+// in the language of msgs.
+func (msgs Messages) GitBlameDescription() string {
+	return Catalog.Format(msgs.locale, "gitBlameDescription", nil)
+}
+
+// GitBlameViewCommit says "查看提交差异"
+// in the language the app shows.
+func GitBlameViewCommit() string {
+	return Catalog.Say("gitBlameViewCommit", nil)
+}
+
+// GitBlameViewCommit says "查看提交差异"
+// in the language of msgs.
+func (msgs Messages) GitBlameViewCommit() string {
+	return Catalog.Format(msgs.locale, "gitBlameViewCommit", nil)
+}

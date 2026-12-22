@@ -1039,5 +1039,8 @@
   "outputNoMatches": "No output lines match the current filter.",
   "exit": "Exit",
   "moreMenus": "More Menus",
-  "menuBar": "Menu Bar"
+  "menuBar": "Menu Bar",
+  "gitBlame": "Git Inline Blame",
+  "gitBlameDescription": "Show the latest commit summary, author and relative time at the end of cursor lines and in the status bar. Uncommitted lines are hidden.",
+  "gitBlameViewCommit": "View Commit Diff"
 }
