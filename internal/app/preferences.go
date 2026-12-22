@@ -39,7 +39,8 @@ const (
 	outlineFilterOnType  = "outline.filterOnType"
 	outlineSortOrder     = "outline.sortOrder"
 	sameNameEnabled      = "editor.findSameName"
-	terminalLinksEnabled = "terminal.integrated.enableFileLinks"
+	terminalLinksEnabled   = "terminal.integrated.enableFileLinks"
+	terminalDefaultProfile = "terminal.integrated.defaultProfile"
 	minimapEnabled       = "editor.minimap.enabled"
 	minimapSide          = "editor.minimap.side"
 	lineNumbers          = "editor.lineNumbers"
@@ -128,6 +129,7 @@ var preferences = []preference{
 	{outlineFilterOnType, workbenchSettings, loc.Messages.OutlineFilterOnType, loc.OutlineFilterOnTypeDescription, "true", nil},
 	{outlineSortOrder, workbenchSettings, loc.Messages.OutlineSortOrder, loc.OutlineSortOrderDescription, outlineSortPosition, []string{outlineSortPosition, outlineSortName, outlineSortCategory}},
 	{terminalLinksEnabled, workbenchSettings, loc.Messages.TerminalLinks, loc.TerminalLinksDescription, "true", nil},
+	{terminalDefaultProfile, workbenchSettings, loc.Messages.TerminalDefaultProfile, loc.TerminalDefaultProfileDescription, "auto", []string{"auto"}},
 	{searchHistoryEnabled, workbenchSettings, loc.Messages.SearchHistoryEnabled, loc.SearchHistoryEnabledDescription, "true", nil},
 	{gitIntegratedAskPass, workbenchSettings, loc.Messages.GitIntegratedAskPass, loc.GitIntegratedAskPassDescription, "true", nil},
 	{sidebarVisible, windowSettings, loc.Messages.ShowSidebar, loc.ShowSidebarDescription, "true", nil},
@@ -253,6 +255,8 @@ func (p *preferenceState) load(scope int, root string) {
 			valid := slices.Contains(def.options, x)
 			if def.key == defaultLanguage {
 				valid = x == "plain" || p.langs.Named(x) != nil
+			} else if def.key == terminalDefaultProfile {
+				valid = x == "auto" || isKnownTerminalProfileID(x)
 			} else if lo, hi, number := historyBounds(def.key); number {
 				n, err := strconv.Atoi(x)
 				valid = err == nil && n >= lo && n <= hi

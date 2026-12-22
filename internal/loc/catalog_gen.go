@@ -634,6 +634,30 @@ func (msgs Messages) TerminalLinksDescription() string {
 	return Catalog.Format(msgs.locale, "terminalLinksDescription", nil)
 }
 
+// TerminalDefaultProfile says "默认终端配置文件"
+// in the language the app shows.
+func TerminalDefaultProfile() string {
+	return Catalog.Say("terminalDefaultProfile", nil)
+}
+
+// TerminalDefaultProfile says "默认终端配置文件"
+// in the language of msgs.
+func (msgs Messages) TerminalDefaultProfile() string {
+	return Catalog.Format(msgs.locale, "terminalDefaultProfile", nil)
+}
+
+// TerminalDefaultProfileDescription says "新建和拆分集成终端时默认启动的 Shell，自动检测会跟随系统默认 Shell。"
+// in the language the app shows.
+func TerminalDefaultProfileDescription() string {
+	return Catalog.Say("terminalDefaultProfileDescription", nil)
+}
+
+// TerminalDefaultProfileDescription says "新建和拆分集成终端时默认启动的 Shell，自动检测会跟随系统默认 Shell。"
+// in the language of msgs.
+func (msgs Messages) TerminalDefaultProfileDescription() string {
+	return Catalog.Format(msgs.locale, "terminalDefaultProfileDescription", nil)
+}
+
 // ConfigureSnippets says "配置代码片段"
 // in the language the app shows.
 func ConfigureSnippets() string {
@@ -1208,6 +1232,54 @@ func TerminalMore() string {
 // in the language of msgs.
 func (msgs Messages) TerminalMore() string {
 	return Catalog.Format(msgs.locale, "terminalMore", nil)
+}
+
+// TerminalLaunchProfile says "启动配置文件…"
+// in the language the app shows.
+func TerminalLaunchProfile() string {
+	return Catalog.Say("terminalLaunchProfile", nil)
+}
+
+// TerminalLaunchProfile says "启动配置文件…"
+// in the language of msgs.
+func (msgs Messages) TerminalLaunchProfile() string {
+	return Catalog.Format(msgs.locale, "terminalLaunchProfile", nil)
+}
+
+// TerminalProfileDefault says "{name} (默认)"
+// in the language the app shows.
+func TerminalProfileDefault(name string) string {
+	return Catalog.Say("terminalProfileDefault", map[string]any{"name": name})
+}
+
+// TerminalProfileDefault says "{name} (默认)"
+// in the language of msgs.
+func (msgs Messages) TerminalProfileDefault(name string) string {
+	return Catalog.Format(msgs.locale, "terminalProfileDefault", map[string]any{"name": name})
+}
+
+// TerminalSplitWithProfile says "使用配置文件拆分终端"
+// in the language the app shows.
+func TerminalSplitWithProfile() string {
+	return Catalog.Say("terminalSplitWithProfile", nil)
+}
+
+// TerminalSplitWithProfile says "使用配置文件拆分终端"
+// in the language of msgs.
+func (msgs Messages) TerminalSplitWithProfile() string {
+	return Catalog.Format(msgs.locale, "terminalSplitWithProfile", nil)
+}
+
+// TerminalSelectDefaultProfile says "选择默认配置文件"
+// in the language the app shows.
+func TerminalSelectDefaultProfile() string {
+	return Catalog.Say("terminalSelectDefaultProfile", nil)
+}
+
+// TerminalSelectDefaultProfile says "选择默认配置文件"
+// in the language of msgs.
+func (msgs Messages) TerminalSelectDefaultProfile() string {
+	return Catalog.Format(msgs.locale, "terminalSelectDefaultProfile", nil)
 }
 
 // TerminalStarting says "正在启动终端…"

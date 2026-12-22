@@ -22,7 +22,6 @@ type terminalSession interface {
 
 type terminalPane struct {
 	terminalSession
-	id   int
 	view ui.Element
 }
 
@@ -39,7 +38,10 @@ func newTerminalGroup(panes []*terminalPane) *terminalGroup {
 	return g
 }
 
-const terminalHeight = 250
+const (
+	terminalHeight    = 250
+	terminalListWidth = 158
+)
 
 type terminalPanel struct {
 	groups                      *ui.Signal[[]*terminalGroup]
@@ -47,11 +49,11 @@ type terminalPanel struct {
 	tab                         *ui.Signal[bottomPanelTab]
 	problemFilter               *ui.Signal[int]
 	visible, maximized, focused *ui.Signal[bool]
-	height                      *ui.Signal[float32]
-	nextID                      int
+	height, listWidth           *ui.Signal[float32]
 	focusOnMount                bool
 	pending                     *terminalPane
-	start                       func(dir string, onExit func()) (terminalSession, error)
+	start                       func(dir string, profile terminalProfile, onExit func()) (terminalSession, error)
+	detectProfiles              func() []terminalProfile
 }
 
 func newTerminalPanel() terminalPanel {
@@ -61,7 +63,8 @@ func newTerminalPanel() terminalPanel {
 		tab:           ui.NewSignal(bottomTabTerminal),
 		problemFilter: ui.NewSignal(0),
 		visible:       ui.NewSignal(false), maximized: ui.NewSignal(false), focused: ui.NewSignal(false),
-		height: ui.NewSignal[float32](terminalHeight),
+		height:    ui.NewSignal[float32](terminalHeight),
+		listWidth: ui.NewSignal[float32](terminalListWidth),
 	}
 }
 
@@ -125,34 +128,65 @@ func (a *app) restoreEditorArea(group *editorGroup) {
 	})
 }
 
-func (a *app) newTerminal() { a.openTerminal(a.root.Peek(), false) }
+func (a *app) newTerminal() { a.newTerminalWithProfile(terminalProfile{}) }
+
+func (a *app) newTerminalWithProfile(profile terminalProfile) {
+	a.openTerminalProfile(a.root.Peek(), profile, nil)
+}
 
 func (a *app) splitTerminal() {
+	a.splitTerminalWithProfile(terminalProfile{})
+}
+
+func (a *app) splitTerminalWithProfile(profile terminalProfile) {
 	if active := a.terminals.active.Peek(); active != nil {
-		a.openTerminal(active.Dir(), true)
+		a.splitTerminalPane(active, profile)
 	}
 }
 
+func (a *app) splitTerminalPane(target *terminalPane, profile terminalProfile) {
+	if target == nil {
+		return
+	}
+	a.openTerminalProfile(target.Dir(), profile, target)
+}
+
 func (a *app) openTerminal(dir string, split bool) {
+	var target *terminalPane
+	if split {
+		target = a.terminals.active.Peek()
+	}
+	a.openTerminalProfile(dir, terminalProfile{}, target)
+}
+
+func (a *app) openTerminalProfile(dir string, profile terminalProfile, splitTarget *terminalPane) {
 	p := &a.terminals
 	if p.pending != nil {
 		return
 	}
+	if profile.path == "" && profile.id == "" {
+		profile = a.activeDefaultTerminalProfile(a.terminalProfiles())
+	}
 	pane := &terminalPane{}
 	start := func() {
-		session, err := p.start(dir, func() { a.removeTerminal(pane) })
+		session, err := p.start(dir, profile, func() { a.removeTerminal(pane) })
 		if err != nil {
 			a.terminalError(err)
 			return
 		}
-		p.nextID++
-		pane.id, pane.terminalSession = p.nextID, session
+		pane.terminalSession = session
 		groups := slices.Clone(p.groups.Peek())
-		if split && p.active.Peek() != nil {
-			g := p.group()
-			at := slices.Index(g.panes, p.active.Peek())
-			groups[slices.Index(groups, g)] = newTerminalGroup(slices.Insert(slices.Clone(g.panes), at+1, pane))
-		} else {
+		inserted := false
+		if splitTarget != nil {
+			for i, g := range groups {
+				if at := slices.Index(g.panes, splitTarget); at >= 0 {
+					groups[i] = newTerminalGroup(slices.Insert(slices.Clone(g.panes), at+1, pane))
+					inserted = true
+					break
+				}
+			}
+		}
+		if !inserted {
 			groups = append(groups, newTerminalGroup([]*terminalPane{pane}))
 		}
 		p.groups.Set(groups)
@@ -233,7 +267,6 @@ func (a *app) removeTerminal(pane *terminalPane) {
 func (p *terminalPanel) closeAll() {
 	p.pending = nil
 	p.focusOnMount = false
-	p.nextID = 0
 	p.visible.Set(false)
 	p.maximized.Set(false)
 	p.focused.Set(false)

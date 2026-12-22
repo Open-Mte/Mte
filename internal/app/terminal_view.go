@@ -49,8 +49,8 @@ func (a *app) terminalView() {
 			case bottomTabOutput:
 				a.outputPanelView()
 			default:
-				ui.Row().Style(fill, s.Height(0), s.Align(s.Stretch)).Children(func() {
-					ui.Box().Style(flex, s.Width(0), s.Overflow(s.Clip)).Children(func() {
+				ui.Split(p.listWidth, func() {
+					ui.Box().Style(fill, s.Height(s.Fill), s.Overflow(s.Clip), s.Background(canvas)).Children(func() {
 						ui.DynamicOn(p.group, func(g *terminalGroup) {
 							if g == nil {
 								ui.Text(loc.TerminalStarting()).Role(ui.RoleStatus).Style(small, s.Padding(12))
@@ -59,8 +59,11 @@ func (a *app) terminalView() {
 							p.panes(g, 0)
 						})
 					})
-					ui.Show(showList, p.sessionList)
-				})
+				}, func() {
+					ui.Show(showList, a.terminalSessionList)
+				}).Second().Collapsed(func() bool { return !showList() }).Reset(terminalListWidth).Gap(1).
+					Limits(ui.SplitLimits{FirstMin: 240, SecondMin: 110, SecondMax: 420}).
+					Style(fill, s.Height(0), s.Background(line))
 			}
 		})
 	})
@@ -160,17 +163,20 @@ func (a *app) terminalToolbar(showList func() bool) {
 			a.outputToolbar()
 		})
 		ui.Show(func() bool { return p.tab.Get() == bottomTabTerminal && p.active.Get() != nil }, func() {
-			ui.Show(func() bool { return !showList() }, a.terminalSessionPicker)
-			iconButton(stageIcon, loc.NewTerminal(), a.newTerminal).Tooltip(a.keys.hint(loc.NewTerminal(), "workbench.newTerminal"))
-			iconButton(splitRightIcon, loc.SplitTerminal(), a.splitTerminal).Tooltip(a.keys.hint(loc.SplitTerminal(), terminalSplitKeyID()))
-			iconButton(killTerminalIcon, loc.KillTerminal(), func() { a.removeTerminal(p.active.Peek()) })
-			ui.ButtonBase().Label(loc.TerminalMore()).Tooltip(loc.TerminalMore()).Style(tool).Menu(func(m *ui.Menu) {
+			a.terminalNewSplitButton()
+			ui.Show(func() bool { return !showList() }, func() {
+				a.terminalSessionPicker()
+				iconButton(splitRightIcon, loc.SplitTerminal(), a.splitTerminal).Tooltip(a.keys.hint(loc.SplitTerminal(), terminalSplitKeyID()))
+				iconButton(killTerminalIcon, loc.KillTerminal(), func() { a.removeTerminal(p.active.Peek()) })
+			})
+			ui.ButtonBase().KeepFocus().Label(loc.TerminalMore()).Tooltip(loc.TerminalMore()).Style(tool).Menu(func(m *ui.Menu) {
 				a.stylePopupMenu(m)
 				if active := p.active.Get(); active != nil {
 					a.scopedMenuItem(m, loc.FindInTerminal(), "terminal.find").OnClick(active.Find)
 					m.Item(loc.ClearTerminal()).OnClick(active.Clear)
 				}
 			}).Children(func() { icon(moreGitIcon, 16) })
+			ui.Box().Style(s.Width(1), s.Height(14), s.Margin(0, 4), s.Background(line))
 		})
 		ui.Show(p.maximized, func() {
 			iconButton(shrinkIcon, loc.RestoreTerminal(), toggleSize)
@@ -182,7 +188,14 @@ func (a *app) terminalToolbar(showList func() bool) {
 }
 
 func (pane *terminalPane) label() string {
-	return strconv.Itoa(pane.id) + " · " + pane.Title()
+	return pane.Title()
+}
+
+func (pane *terminalPane) tooltip() string {
+	if dir := pane.Dir(); dir != "" {
+		return pane.label() + " — " + dir
+	}
+	return pane.label()
 }
 
 func (a *app) terminalSessionPicker() {
@@ -193,7 +206,13 @@ func (a *app) terminalSessionPicker() {
 		}
 		return ""
 	}
-	ui.ButtonBase().Label(title).Tooltip(title).Style(action, s.Height(25), s.PaddingX(6), s.Gap(5),
+	tip := func() string {
+		if active := p.active.Get(); active != nil {
+			return active.tooltip()
+		}
+		return ""
+	}
+	ui.ButtonBase().Label(title).Tooltip(tip).Style(action, s.Height(25), s.PaddingX(6), s.Gap(5),
 		s.NoShrink(false), s.MinWidth(0), s.MaxWidth(190)).Menu(func(m *ui.Menu) {
 		a.stylePopupMenu(m)
 		for i, g := range p.groups.Get() {
@@ -211,31 +230,109 @@ func (a *app) terminalSessionPicker() {
 	})
 }
 
-func (p *terminalPanel) sessionList() {
-	ui.Column().Style(s.Width(158), s.NoShrink(true), s.Overflow(s.Scroll),
-		s.BorderWidth(0, 0, 0, 1), s.BorderColor(line)).Children(func() {
+func (a *app) terminalNewSplitButton() {
+	ui.Row().Style(fixedRow, s.Height(25), s.Radius(3)).Children(func() {
+		ui.ButtonBase().KeepFocus().Label(loc.NewTerminal()).
+			Tooltip(a.keys.hint(loc.NewTerminal(), "workbench.newTerminal")).
+			Style(action, s.Width(24), s.Height(25), s.Radius(3, 0, 0, 3)).
+			OnClick(a.newTerminal).Children(func() { icon(stageIcon, 16) })
+		ui.ButtonBase().KeepFocus().Label(loc.TerminalLaunchProfile()).
+			Tooltip(loc.TerminalLaunchProfile()).
+			Style(action, s.Width(16), s.Height(25), s.Radius(0, 3, 3, 0)).
+			Menu(a.terminalProfileMenu).Children(func() { icon(downIcon, 12) })
+	})
+}
+
+func (a *app) terminalProfileMenu(m *ui.Menu) {
+	a.stylePopupMenu(m)
+	p := &a.terminals
+	a.scopedMenuItem(m, loc.NewTerminal(), "workbench.newTerminal").OnClick(a.newTerminal)
+	active := p.active.Get()
+	if active != nil {
+		a.scopedMenuItem(m, loc.SplitTerminal(), terminalSplitKeyID()).OnClick(a.splitTerminal)
+	}
+	profiles := a.terminalProfiles()
+	if len(profiles) == 0 {
+		return
+	}
+	def := a.defaultTerminalProfile(profiles)
+	profileLabel := func(prof terminalProfile) string {
+		if prof.id == def.id {
+			return loc.TerminalProfileDefault(prof.name)
+		}
+		return prof.name
+	}
+	m.Separator()
+	for _, prof := range profiles {
+		m.Item(profileLabel(prof)).OnClick(func() { a.newTerminalWithProfile(prof) })
+	}
+	if active != nil {
+		m.Separator()
+		m.Submenu(loc.TerminalSplitWithProfile(), func(sub *ui.Menu) {
+			a.stylePopupMenu(sub)
+			for _, prof := range profiles {
+				sub.Item(profileLabel(prof)).OnClick(func() { a.splitTerminalWithProfile(prof) })
+			}
+		})
+	}
+	m.Separator()
+	configured := "auto"
+	if a.prefs != nil {
+		configured = a.prefs.get(terminalDefaultProfile, workspaceScope)
+	}
+	m.Submenu(loc.TerminalSelectDefaultProfile(), func(sub *ui.Menu) {
+		a.stylePopupMenu(sub)
+		sub.Item(loc.AutoDetect()).Radio(configured == "auto").OnClick(func() { a.selectDefaultTerminalProfile("auto") })
+		sub.Separator()
+		for _, prof := range profiles {
+			sub.Item(prof.name).Radio(configured == prof.id).OnClick(func() { a.selectDefaultTerminalProfile(prof.id) })
+		}
+	})
+}
+
+func (a *app) terminalSessionList() {
+	p := &a.terminals
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(canvas), s.Overflow(s.Scroll)).Children(func() {
 		ui.For(p.groups, func(g *terminalGroup) *terminalGroup { return g }, func(g *terminalGroup) {
 			for i, pane := range g.panes {
 				selected := func() bool { return p.active.Get() == pane }
-				item := ui.ButtonBase().KeepFocus().Label(pane.label).Tooltip(pane.label).
-					Style(fixedRow, s.Justify(s.Start), s.Width(s.Fill), s.Height(25), s.Gap(6), s.PaddingX(9), s.Hover(s.Background(hover)),
-						s.When(selected, s.Background(chosen), s.TextColor(bright))).
-					OnClick(func() { p.selectPane(pane) }).Children(func() {
-					if len(g.panes) > 1 {
-						branch := "├"
-						if i == 0 {
-							branch = "┌"
-						} else if i == len(g.panes)-1 {
-							branch = "└"
+				hovered := ui.NewSignal(false)
+				row := ui.Row().Style(fixedRow, s.Width(s.Fill), s.Height(26),
+					s.BorderWidth(0, 0, 0, 2), s.BorderColor(s.Transparent),
+					s.Hover(s.Background(hover)),
+					s.When(selected, s.BorderColor(blue), s.Background(chosen), s.TextColor(bright))).
+					OnHover(hovered.Set).Children(func() {
+					ui.ButtonBase().KeepFocus().Label(pane.label).Tooltip(pane.tooltip).
+						Style(fixedRow, flex, s.Width(0), s.Height(s.Fill), s.Justify(s.Start), s.Gap(6), s.Padding(0, 4, 0, 7)).
+						OnClick(func() { p.selectPane(pane) }).Children(func() {
+						if len(g.panes) > 1 {
+							branch := "├"
+							if i == 0 {
+								branch = "┌"
+							} else if i == len(g.panes)-1 {
+								branch = "└"
+							}
+							ui.Text(branch).Style(small)
 						}
-						ui.Text(branch).Style(small)
-					}
-					icon(terminalIcon, 15)
-					ui.Text(pane.label).Style(single, s.FontSize(12))
+						icon(terminalIcon, 15)
+						ui.Text(pane.label).Style(single, s.FontSize(12))
+					})
+					ui.Row().Style(fixedRow, s.Gap(1), s.PaddingRight(4)).Hidden(func() bool { return !hovered.Get() }).Children(func() {
+						ui.ButtonBase().KeepFocus().Label(loc.SplitTerminal()).
+							Tooltip(a.keys.hint(loc.SplitTerminal(), terminalSplitKeyID())).
+							Style(action, searchToolStyle).
+							OnClick(func() { a.splitTerminalPane(pane, terminalProfile{}) }).
+							Children(func() { icon(splitRightIcon, 14) })
+						ui.ButtonBase().KeepFocus().Label(loc.KillTerminal()).
+							Tooltip(loc.KillTerminal()).
+							Style(action, searchToolStyle).
+							OnClick(func() { a.removeTerminal(pane) }).
+							Children(func() { icon(killTerminalIcon, 14) })
+					})
 				})
 				ui.Watch(selected, func(on, _ bool) {
 					if on {
-						item.ScrollIntoView(ui.ScrollIntoViewOptions{NearestContainer: true})
+						row.ScrollIntoView(ui.ScrollIntoViewOptions{NearestContainer: true})
 					}
 				})
 			}

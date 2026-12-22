@@ -14,6 +14,7 @@ import (
 type fakeTerminal struct {
 	a                      *app
 	dir, title             string
+	profile                terminalProfile
 	exit                   func()
 	closed, cleared, found int
 }
@@ -32,8 +33,8 @@ func (f *fakeTerminal) Find()         { f.found++ }
 
 func fakeTerminals(a *app) *[]*fakeTerminal {
 	var sessions []*fakeTerminal
-	a.terminals.start = func(dir string, onExit func()) (terminalSession, error) {
-		f := &fakeTerminal{a: a, dir: dir, exit: onExit, title: "Shell " + strconv.Itoa(len(sessions)+1)}
+	a.terminals.start = func(dir string, profile terminalProfile, onExit func()) (terminalSession, error) {
+		f := &fakeTerminal{a: a, dir: dir, profile: profile, exit: onExit, title: "Shell " + strconv.Itoa(len(sessions)+1)}
 		sessions = append(sessions, f)
 		return f, nil
 	}
@@ -149,6 +150,10 @@ func TestTerminalGroups(t *testing.T) {
 	sessions := fakeTerminals(a)
 	tt.Key(ui.Ctrl, ui.KeyBackquote)
 	click(t, tt, loc.NewTerminal())
+	if tt.HasExactText(loc.SplitTerminal()) || tt.HasExactText(loc.KillTerminal()) {
+		t.Fatal("toolbar split and kill buttons should hide when the session list is visible")
+	}
+	hoverTerminalRow(t, tt, "Shell 2")
 	click(t, tt, loc.SplitTerminal())
 	p := &a.terminals
 	if len(*sessions) != 3 || len(p.groups.Peek()) != 2 || len(p.group().panes) != 2 || !tt.Focused("Shell 3") {
@@ -158,11 +163,11 @@ func TestTerminalGroups(t *testing.T) {
 	if left.view.Bounds().X >= right.view.Bounds().X || left.view.Bounds().W < 100 {
 		t.Fatal("bad split geometry", left.view.Bounds(), right.view.Bounds())
 	}
-	click(t, tt, "2 · Shell 2")
+	clickTerminalRow(t, tt, "Shell 2")
 	if p.active.Peek() != left || !tt.Focused("Shell 2") {
 		t.Fatal("split didn't receive focus")
 	}
-	click(t, tt, "1 · Shell 1")
+	clickTerminalRow(t, tt, "Shell 1")
 	if !tt.Focused("Shell 1") || left.view.Valid() || right.view.Valid() {
 		t.Fatal("group switch must only show the active group")
 	}
@@ -171,7 +176,7 @@ func TestTerminalGroups(t *testing.T) {
 	if !tt.Focused("Shell 1") || (*sessions)[1].closed != 1 {
 		t.Fatal("an inactive shell exit moved focus")
 	}
-	click(t, tt, "3 · Shell 3")
+	clickTerminalRow(t, tt, "Shell 3")
 	tt.Resize(740, 430)
 	tt.Frame() // The size binding collapses the list on the next layout.
 	if !tt.Focused("Shell 3") || p.active.Peek().view.Bounds().W < 350 {
@@ -216,7 +221,7 @@ func TestTerminalCommandsAndCleanup(t *testing.T) {
 	if len(*sessions) != 2 || (*sessions)[0].closed != 1 || (*sessions)[1].closed != 1 || a.terminals.active.Peek() != nil {
 		t.Fatal("workspace switch must clean up all sessions")
 	}
-	a.terminals.start = func(string, func()) (terminalSession, error) { return nil, errors.New("unavailable") }
+	a.terminals.start = func(string, terminalProfile, func()) (terminalSession, error) { return nil, errors.New("unavailable") }
 	tt.Key(ui.Ctrl, ui.KeyBackquote)
 	if a.terminals.visible.Peek() || len(a.terminals.groups.Peek()) != 0 {
 		t.Fatal("failed launch left an empty panel")
@@ -254,7 +259,7 @@ func TestTerminalWindowLifetime(t *testing.T) {
 	tt.Key(ui.Ctrl, ui.KeyBackquote)
 	click(t, tt, loc.NewTerminal())
 	tt.SetLocale("en")
-	if !tt.HasExactText("Kill Terminal") || len(*sessions) != 2 || (*sessions)[0].closed != 0 || (*sessions)[1].closed != 0 {
+	if !tt.HasExactText("Launch Profile…") || len(*sessions) != 2 || (*sessions)[0].closed != 0 || (*sessions)[1].closed != 0 {
 		t.Error("locale change must preserve active and background terminals")
 	}
 	tt.SetLocale("")

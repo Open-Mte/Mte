@@ -176,6 +176,8 @@ func (a *app) preferenceList(scope int, group *ui.Signal[int], query *ui.Signal[
 				terms = append(terms, "git blame 追溯 提交 作者 行内 inline")
 			case lspEnabled, lspServers, lspHoverEnabled, formatOnSave:
 				terms = append(terms, "lsp language server 语言服务器 补全 诊断 悬停 hover 格式化 format")
+			case terminalDefaultProfile:
+				terms = append(terms, "terminal shell profile bash zsh fish powershell cmd 终端 配置文件 默认")
 			}
 			text := strings.ToLower(strings.Join(terms, " "))
 			show := ui.NewMemo(func() bool {
@@ -199,7 +201,7 @@ func (a *app) preferenceList(scope int, group *ui.Signal[int], query *ui.Signal[
 					case lineNumbers, minimapEnabled, minimapSide, sidebarVisible, previewMode, filesExclude, autoSaveDelay,
 						wordSuggestions, keywordSuggestions, snippetSuggestions, snippetTemplates, sameNameEnabled,
 						lspEnabled, lspServers, lspHoverEnabled, formatOnSave,
-						breadcrumbsEnabled, outlineEnabled, outlineFollowCursor, outlineFilterOnType, outlineSortOrder, terminalLinksEnabled,
+						breadcrumbsEnabled, outlineEnabled, outlineFollowCursor, outlineFilterOnType, outlineSortOrder, terminalLinksEnabled, terminalDefaultProfile,
 						gitLineMarkers, gitBlameEnabled, mergeActions, mergeByDefault, gitIntegratedAskPass, localHistoryEnabled, searchHistoryEnabled,
 						localHistorySize, localHistoryCount, localHistoryWindow, localHistoryExclude:
 						return false
@@ -296,11 +298,16 @@ func (a *app) preferenceRow(scope int, def preference) {
 					if def.key == autoSaveDelay {
 						return option + " ms"
 					}
+					if def.key == terminalDefaultProfile && option != "auto" {
+						return terminalProfileDisplayName(option)
+					}
 					return preferenceName(option)
 				}
 				options := def.options
 				if def.key == defaultLanguage {
 					options = languageOptions(a.registry())
+				} else if def.key == terminalDefaultProfile {
+					options = a.terminalProfileOptions()
 				}
 				ui.SelectNamed(selected, options, label).Label(name).Style(s.Width(292), s.MaxWidth(s.Fill),
 					s.Height(27), s.Radius(3), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).

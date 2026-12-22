@@ -16,16 +16,17 @@ import (
 )
 
 type shellSession struct {
-	app       *app
-	term      *terminal.Terminal
-	dir       string
-	title     *ui.Signal[string]
-	closed    bool
-	finding   *ui.Signal[bool]
-	focusFind bool
-	query     *ui.Signal[string]
-	matches   *ui.Signal[terminal.SearchStatus]
-	input     *ui.TextInputElement
+	app         *app
+	term        *terminal.Terminal
+	dir         string
+	profileName string
+	title       *ui.Signal[string]
+	closed      bool
+	finding     *ui.Signal[bool]
+	focusFind   bool
+	query       *ui.Signal[string]
+	matches     *ui.Signal[terminal.SearchStatus]
+	input       *ui.TextInputElement
 }
 
 func terminalTheme(t *terminal.Theme, workbench *ui.Theme) *terminal.Theme {
@@ -34,18 +35,25 @@ func terminalTheme(t *terminal.Theme, workbench *ui.Theme) *terminal.Theme {
 	return t
 }
 
-func (a *app) startTerminal(dir string, onExit func()) (terminalSession, error) {
+func (a *app) startTerminal(dir string, profile terminalProfile, onExit func()) (terminalSession, error) {
 	c := ui.Current()
 	sh := &shellSession{
-		app:   a,
-		dir:   dir,
-		title: ui.NewSignal(""), finding: ui.NewSignal(false),
+		app:         a,
+		dir:         dir,
+		profileName: profile.name,
+		title:       ui.NewSignal(""), finding: ui.NewSignal(false),
 		query: ui.NewSignal(""), matches: ui.NewSignal(terminal.SearchStatus{}),
+	}
+	var cmd []string
+	if profile.path != "" {
+		if runtime.GOOS == "windows" || profile.path != strings.TrimSpace(os.Getenv("SHELL")) {
+			cmd = profile.command()
+		}
 	}
 	// MyGo selects the platform's login shell and uses home for an empty dir.
 	// The callbacks belong to the session, even while it has no mounted view.
 	term, err := terminal.New(terminal.Options{
-		Dir: dir, ShellIntegration: true, NoExitMessage: true,
+		Command: cmd, Dir: dir, ShellIntegration: true, NoExitMessage: true,
 		Font: terminal.Font{Size: codeFont.Size}, Padding: terminal.Padding{X: 10, Y: 6},
 		Theme:     terminalTheme(terminal.LightTheme(), lightUI),
 		DarkTheme: terminalTheme(terminal.DarkTheme(), darkUI),
@@ -83,8 +91,8 @@ func terminalFindMods() ui.Modifiers {
 }
 
 func (sh *shellSession) Title() string {
-	if title := sh.title.Get(); title != "" {
-		return title
+	if sh.profileName != "" {
+		return sh.profileName
 	}
 	if runtime.GOOS == "windows" {
 		return "Shell"

@@ -33,7 +33,7 @@ func TestShellSession(t *testing.T) {
 	tt.Type(`printf '\033]2;MTE-test\007dir=%s\n' "${PWD##*/}"`)
 	tt.Key(0, ui.KeyEnter)
 	until(t, tt, func() bool {
-		return tt.HasText("MTE-test") && strings.Contains(sh.term.Text(), "dir=mte workspace")
+		return sh.title.Peek() == "MTE-test" && tt.HasExactText("sh") && strings.Contains(sh.term.Text(), "dir=mte workspace")
 	})
 	tt.Key(terminalFindMods(), ui.KeyF)
 	if !tt.Focused(loc.FindInTerminal()) {
