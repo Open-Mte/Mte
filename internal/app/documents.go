@@ -51,6 +51,7 @@ type document struct {
 	repoRoot    string
 	comparePath string
 	diff        *editor.DiffState
+	revealFirstHunk bool
 }
 
 func (d *document) isFileCompare() bool { return d.diff != nil && d.comparePath != "" }
@@ -689,6 +690,7 @@ func (a *app) copyView(source *document) *document {
 		view.diff = a.newDiff(old.Old, old.New, old.Layout)
 		view.diff.SplitPercent = old.SplitPercent
 		view.diff.SetScrollY(old.ScrollY())
+		view.revealFirstHunk = false
 	}
 	return &view
 }

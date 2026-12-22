@@ -118,6 +118,7 @@ func (a *app) loadDiff(doc *document) {
 		after.SetLanguage(a.languageForText(ch.Path, newText))
 		doc.path = filepath.Join(root, ch.Path)
 		doc.diff = a.newDiff(before, after, editor.DiffSplit)
+		doc.revealFirstHunk = true
 		return doc, nil
 	}, func(loaded *document, err error) {
 		if doc.repoRoot != "" {
@@ -209,6 +210,31 @@ func (a *app) diffPage(d *document) {
 		// Background refreshes must not steal focus from the commit field.
 		if ui.Untrack(a.current) == d && !ui.Untrack(a.scm.input.Focused) {
 			d.diff.Focus()
+		}
+		if d.revealFirstHunk {
+			a.revealFirstDiffHunk(d, viewer)
+		}
+	})
+}
+
+func (a *app) revealFirstDiffHunk(d *document, viewer ui.Element) {
+	size := viewer.Size()
+	ui.Watch(func() bool {
+		w := size.Get().Width
+		if w <= 0 {
+			return false
+		}
+		if a.diffUI.layout.Get() == automaticDiffLayout && automaticInline(w) != (d.diff.Layout == editor.DiffUnified) {
+			return false
+		}
+		return !d.diff.Comparing()
+	}, func(ready, _ bool) {
+		if !ready || !d.revealFirstHunk {
+			return
+		}
+		d.revealFirstHunk = false
+		if d.diff.ActiveSide() == editor.DiffNew && d.diff.ScrollY() == 0 && d.diff.Cursor() == 0 && len(d.diff.Hunks()) > 0 {
+			d.diff.GoToHunk(0)
 		}
 	})
 }
