@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 
 	"mte/internal/loc"
+	"mte/internal/lsp"
 )
 
 // The editor owns filtering, keyboard navigation, and insertion at each
@@ -16,6 +17,7 @@ import (
 // language or settings must invalidate the menu already open in each split.
 func (a *app) bindEditingAssist(d *document) {
 	st := d.edit
+	st.HoverDelay = editorHoverDefaultDelay
 	st.RenderHover = func(panel ui.Element, h *editor.HoverCard) {
 		a.renderEditorHover(d, panel, h)
 	}
@@ -32,6 +34,7 @@ func (a *app) bindEditingAssist(d *document) {
 	type options struct {
 		words, keywords, snippets, symbols bool
 		lspComp, lspDef, lspHover, hover   bool
+		lspMenu                            bool
 		gitBlame                           bool
 		language                           *editor.Language
 		user, workspace                    string
@@ -41,18 +44,29 @@ func (a *app) bindEditingAssist(d *document) {
 		on := func(key string) bool { return p.get(key, workspaceScope) == "true" }
 		a.lsp.revision.Get()
 		lspOn, hoverOn := on(lspEnabled), on(lspHoverEnabled)
-		var lspComp, lspDef, lspHover bool
+		var lspComp, lspDef, lspHover, lspMenu bool
 		if lspOn {
-			if _, srv, _ := a.lsp.readyBinding(d); srv != nil {
-				lspComp = srv.caps.Completion
-				lspDef = srv.caps.Definition
-				lspHover = hoverOn && srv.caps.Hover
+			for _, t := range a.lsp.readyServersFor(d) {
+				if t.server.caps.Completion {
+					lspComp = true
+				}
+				if t.server.caps.Definition {
+					lspDef = true
+				}
+				if hoverOn && t.server.caps.Hover {
+					lspHover = true
+				}
+				if t.server.caps.Definition || t.server.caps.TypeDefinition || t.server.caps.References ||
+					t.server.caps.Rename || t.server.caps.CodeAction || t.server.caps.Formatting {
+					lspMenu = true
+				}
 			}
 		}
 		return options{
 			words: on(wordSuggestions), keywords: on(keywordSuggestions),
 			snippets: on(snippetSuggestions), symbols: on(sameNameEnabled),
 			lspComp: lspComp, lspDef: lspDef, lspHover: lspHover, hover: hoverOn,
+			lspMenu:  lspMenu,
 			gitBlame: on(gitBlameEnabled),
 			language: d.language.Get(),
 			user:     p.layers[userScope].Get()[snippetTemplates], workspace: p.layers[workspaceScope].Get()[snippetTemplates],
@@ -60,8 +74,22 @@ func (a *app) bindEditingAssist(d *document) {
 	}, func(o, _ options) {
 		st.OnDefinition, st.OnCompletion, st.OnHover = nil, nil, nil
 		st.NoPointerHover = !o.hover
+		if d.gitEdit == nil || !d.gitEdit.lineMarkers {
+			if o.lspMenu {
+				st.ContextMenu = func(menu *ui.Menu) {
+					a.appendLSPEditorMenu(menu, d)
+				}
+			} else {
+				st.ContextMenu = nil
+			}
+		}
 		if o.lspHover || o.gitBlame {
 			st.OnHover = func(req editor.HoverRequest) {
+				hc := d.ensureHoverController()
+				hc.cancelRearm()
+				if hc.mounted {
+					hc.rev.Set(hc.rev.Peek() + 1)
+				}
 				if o.gitBlame && a.showBlameHover(d, req) {
 					return
 				}
@@ -115,6 +143,107 @@ func (a *app) bindEditingAssist(d *document) {
 		}
 		lastVersion = v
 		a.lsp.notifyBufferChanged(a, d)
+		a.maybeAutoTriggerSignatureHelp(d)
+	})
+
+	// VS Code-aligned LSP editor decorations: Document Highlights on caret rest,
+	// Inlay Hints on visible viewport / edits, and Semantic Tokens on edits.
+	c := ui.Current()
+	var stopHighlight, stopInlay, stopSemantic func()
+	ui.OnCleanup(func() {
+		if stopHighlight != nil {
+			stopHighlight()
+		}
+		if stopInlay != nil {
+			stopInlay()
+		}
+		if stopSemantic != nil {
+			stopSemantic()
+		}
+	})
+
+	type highlightKey struct {
+		rev    int
+		ver    uint64
+		cursor editor.Pos
+	}
+	ui.Watch(func() highlightKey {
+		return highlightKey{
+			rev:    a.lsp.revision.Get(),
+			ver:    d.edit.Version(),
+			cursor: d.edit.CursorPos(),
+		}
+	}, func(_, _ highlightKey) {
+		if stopHighlight != nil {
+			stopHighlight()
+			stopHighlight = nil
+		}
+		if _, srv, _ := a.lsp.readyServerWithCap(d, func(cap lsp.ServerCapabilities) bool { return cap.DocumentHighlight }); srv == nil {
+			a.clearLSPDocumentHighlights(d)
+			return
+		}
+		stopHighlight = c.After(lspHighlightDebounce, func() {
+			stopHighlight = nil
+			a.requestLSPDocumentHighlights(d)
+		})
+	})
+
+	type inlayKey struct {
+		rev     int
+		ver     uint64
+		enabled string
+		first   int
+		last    int
+	}
+	ui.Watch(func() inlayKey {
+		first, last := d.edit.VisibleLines()
+		return inlayKey{
+			rev:     a.lsp.revision.Get(),
+			ver:     d.edit.Version(),
+			enabled: a.prefs.get(lspInlayHintsEnabled, workspaceScope),
+			first:   first / 20,
+			last:    last / 20,
+		}
+	}, func(k, _ inlayKey) {
+		if stopInlay != nil {
+			stopInlay()
+			stopInlay = nil
+		}
+		if k.enabled == "false" {
+			d.setLSPInlays(nil)
+			return
+		}
+		if _, srv, _ := a.lsp.readyServerWithCap(d, func(cap lsp.ServerCapabilities) bool { return cap.InlayHint }); srv == nil {
+			d.setLSPInlays(nil)
+			return
+		}
+		stopInlay = c.After(lspInlayDebounce, func() {
+			stopInlay = nil
+			a.requestLSPInlayHints(d)
+		})
+	})
+
+	type semanticKey struct {
+		rev int
+		ver uint64
+	}
+	ui.Watch(func() semanticKey {
+		return semanticKey{
+			rev: a.lsp.revision.Get(),
+			ver: d.edit.Version(),
+		}
+	}, func(_, _ semanticKey) {
+		if stopSemantic != nil {
+			stopSemantic()
+			stopSemantic = nil
+		}
+		if _, srv, _ := a.lsp.readyServerWithCap(d, func(cap lsp.ServerCapabilities) bool { return cap.SemanticTokensFull }); srv == nil {
+			return
+		}
+		stopSemantic = c.After(lspSemanticDebounce, func() {
+			stopSemantic = nil
+			a.requestLSPSemanticTokens(d)
+		})
 	})
 }
 

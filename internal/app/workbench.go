@@ -96,6 +96,7 @@ func (a *app) view() {
 		a.statusbar()
 	})
 	a.pickerView()
+	a.renameDialogView()
 	a.quickOpenView()
 	a.settingsView()
 	a.keybindingsView()
@@ -359,7 +360,12 @@ func (a *app) editorPane(g *editorGroup) {
 				showMinimap := func() bool { return a.prefs.get(minimapEnabled, workspaceScope) == "true" }
 				ui.Row().Style(fill, s.Reverse(onLeft)).Children(func() {
 					a.bindEditingAssist(d)
-					g.editor = editor.View(d.edit).OnKey(a.editorChord).Style(flex, s.Height(s.Fill))
+					c := ui.Current()
+					hc := d.ensureHoverController()
+					ui.OnCleanup(func() { hc.reset() })
+					g.editor = editor.View(d.edit).OnKey(a.editorChord).OnPointerMove(func(x, y float32) {
+						d.onEditorPointerMove(c, x, y)
+					}).Style(flex, s.Height(s.Fill))
 					a.watchEditorBlur(g.editor, d)
 					if a.tabs.active.Peek() == g {
 						g.editor.Focus()

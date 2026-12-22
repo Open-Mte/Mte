@@ -15,6 +15,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
+	"mte/internal/loc"
 	"mte/internal/lsp"
 	"mte/internal/settings"
 	"mte/internal/textfile"
@@ -93,12 +94,14 @@ func TestLSPManagerEndToEndFlow(t *testing.T) {
 	a := newApp(ws)
 	events := make(chan func(), 64)
 	a.lsp.postFunc = func(fn func()) { events <- fn }
+	var toasts []ui.Toast
+	a.lsp.toastFunc = func(toast ui.Toast) { toasts = append(toasts, toast) }
 	a.lsp.envFunc = func() []string {
 		return append(os.Environ(), "MTE_APP_LSP_HELPER=1", "MTE_APP_LSP_DEF_URI="+lsp.FileURI(defPath))
 	}
 	a.lsp.idleTimeout = time.Hour
 
-	// Configure our test binary as the external Go language server.
+	// Configure our test binary as the external Go language server at workspace scope.
 	a.prefs.layers[workspaceScope].Set(settings.Values{
 		settings.LSPServers: settings.FormatLSPServers(map[string]settings.LSPServerConfig{
 			"go": {
@@ -144,6 +147,16 @@ func TestLSPManagerEndToEndFlow(t *testing.T) {
 	}
 
 	a.lsp.reconcile(a)
+
+	// Workspace-scoped overrides must pause for approval before spawning.
+	pump(func() bool {
+		st := a.lsp.statusFor(a, doc1)
+		return st.needsApproval && st.pendingSpec != nil && len(toasts) > 0
+	})
+	if toasts[0].OnAction == nil {
+		t.Fatalf("expected approval toast with OnAction, got %+v", toasts[0])
+	}
+	toasts[0].OnAction()
 
 	// Wait until server is ready and diagnostics have arrived on both split views.
 	pump(func() bool {
@@ -237,7 +250,7 @@ func TestLSPManagerEndToEndFlow(t *testing.T) {
 
 func TestLSPHoverMarkdownRendering(t *testing.T) {
 	a := newApp(t.TempDir())
-	md := "```go\nfunc Find(s string) bool\n```\n\n---\n\nFind returns whether `s` exists.\n\n---\n\n[`Find` on pkg.go.dev](https://pkg.go.dev/example)"
+	md := "```go\n\nfunc Find(s string) bool\n\n```\n\n---\n\nFind returns whether `s` exists.\n\n---\n\n[`Find` on pkg.go.dev](https://pkg.go.dev/example)"
 	tt := ui.NewTester(func() {
 		a.renderLSPHoverMarkdown(md)
 	}, 640, 420)
@@ -251,6 +264,56 @@ func TestLSPHoverMarkdownRendering(t *testing.T) {
 	}
 	if strings.Contains(joined, "```go") || strings.Contains(joined, "---") {
 		t.Fatalf("raw markdown syntax leaked into hover card: %q", joined)
+	}
+	if strings.Contains(joined, "\ngo\n") || strings.HasPrefix(joined, "go\n") {
+		t.Fatalf("hover code block should omit language header: %q", joined)
+	}
+
+	// Icon-only copy button exists on fenced code blocks (compact square, no text label)
+	// and copies trimmed code to the clipboard.
+	copyRect, ok := tt.Find(loc.Copy())
+	if !ok {
+		t.Fatalf("expected icon-only copy button (%q) on hover code block", loc.Copy())
+	}
+	if copyRect.W > 28 || copyRect.H > 28 {
+		t.Fatalf("hover copy button should be a compact icon-only button, got rect %+v", copyRect)
+	}
+	if err := tt.Click(loc.Copy()); err != nil {
+		t.Fatalf("failed to click hover copy button (%q): %v", loc.Copy(), err)
+	}
+	if got := tt.Clipboard(); got != "func Find(s string) bool" {
+		t.Fatalf("hover copy button clipboard = %q, want %q", got, "func Find(s string) bool")
+	}
+
+	// Signature help (allowCodeCopy=false) and prose-only hover do not show a copy button.
+	sigTT := ui.NewTester(func() {
+		a.renderLSPHoverMarkdownOptions("```ts\nfunction foo(a: string): void\n```", false)
+	}, 640, 420)
+	sigTT.Frame()
+	if _, ok := sigTT.Find(loc.Copy()); ok {
+		t.Fatalf("signature help should not render a code copy button")
+	}
+
+	proseTT := ui.NewTester(func() {
+		a.renderLSPHoverMarkdown("Represents the completion of an asynchronous operation")
+	}, 640, 420)
+	proseTT.Frame()
+	if _, ok := proseTT.Find(loc.Copy()); ok {
+		t.Fatalf("prose-only hover should not render a code copy button")
+	}
+
+	// Normalization across LSP dialects (TSX, CRLF, padded fences, stray rules).
+	norm := normalizeHoverMarkdown("\r\n---\r\n```typescriptreact\r\n\r\ninterface Promise<T>\r\n\r\n```\r\nRepresents the completion\r\n---\r\n")
+	wantNorm := "```tsx\ninterface Promise<T>\n```\nRepresents the completion"
+	if norm != wantNorm {
+		t.Fatalf("normalizeHoverMarkdown = %q, want %q", norm, wantNorm)
+	}
+
+	// Hover syntax colors match editor codeTheme (VS Code palette, not GitHub default).
+	cc := hoverMarkdownCodeColors()
+	if cc.Tokens[editor.TokenKeyword].Color != codeTheme.Tokens[editor.TokenKeyword].Color ||
+		cc.Tokens[editor.TokenType].Color != codeTheme.Tokens[editor.TokenType].Color {
+		t.Fatalf("hover code colors should match editor codeTheme")
 	}
 
 	if line, col := parseFileLinkFragment("L42,7"); line != 42 || col != 7 {

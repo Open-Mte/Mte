@@ -2,12 +2,11 @@ package app
 
 import (
 	"encoding/json"
-	"fmt"
 	"net/url"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	s "github.com/egoist/mygo/style"
@@ -17,14 +16,15 @@ import (
 
 	"mte/internal/loc"
 	"mte/internal/lsp"
+	"mte/internal/pathutil"
 )
 
 // requestLSPCompletion queries the document's active language server and merges
 // LSP results ahead of local completions. Falls back to localItems when no LSP
 // server is ready or the request fails/times out.
 func (a *app) requestLSPCompletion(d *document, req editor.CompletionRequest, localItems []editor.Completion) {
-	b, srv, od := a.lsp.readyBinding(d)
-	if srv == nil || !srv.caps.Completion {
+	b, srv, od := a.lsp.readyServerWithCap(d, func(c lsp.ServerCapabilities) bool { return c.Completion })
+	if srv == nil {
 		d.edit.ShowCompletions(req.Offset-len(req.Prefix), localItems)
 		return
 	}
@@ -140,8 +140,8 @@ func (a *app) requestLSPHover(d *document, req editor.HoverRequest) {
 	if a.prefs.get(lspHoverEnabled, workspaceScope) == "false" {
 		return
 	}
-	b, srv, od := a.lsp.readyBinding(d)
-	if srv == nil || !srv.caps.Hover {
+	b, srv, od := a.lsp.readyServerWithCap(d, func(c lsp.ServerCapabilities) bool { return c.Hover })
+	if srv == nil {
 		return
 	}
 	snap := d.edit.Buffer.Snapshot()
@@ -160,6 +160,8 @@ func (a *app) requestLSPHover(d *document, req editor.HoverRequest) {
 	uri := b.uri
 	epoch := a.lsp.epoch
 	wake := srv.wake
+	hc := d.ensureHoverController()
+	byPointer := hc.isPointerHover(d, req.Offset)
 
 	go func() {
 		defer cancel()
@@ -175,9 +177,6 @@ func (a *app) requestLSPHover(d *document, req editor.HoverRequest) {
 			return
 		}
 		content, isMarkdown := lsp.HoverMarkdown(hover.Contents)
-		if content == "" {
-			return
-		}
 		a.lsp.post(func() {
 			if !a.lsp.laneActive(lspLaneHover, gen) || a.lsp.epoch != epoch || srv.wake != wake {
 				return
@@ -185,9 +184,16 @@ func (a *app) requestLSPHover(d *document, req editor.HoverRequest) {
 			if a.currentViewOf(d) == nil || d.edit.Buffer.Version() != req.Version {
 				return
 			}
+			if content == "" {
+				if byPointer && hc.mounted && hc.byPointer && !editorHasDiagnosticsAt(d.edit, req.Offset) {
+					d.hideManagedHover()
+				}
+				return
+			}
+			bufText := d.edit.Buffer.String()
 			start, end := req.Offset, req.Offset
 			if hover.Range != nil {
-				if idx, err := lsp.NewLineIndex(d.edit.Buffer.String()); err == nil {
+				if idx, err := lsp.NewLineIndex(bufText); err == nil {
 					if s, err := idx.PositionToOffset(hover.Range.Start, enc); err == nil {
 						if e, err := idx.PositionToOffset(hover.Range.End, enc); err == nil && e >= s {
 							start, end = s, e
@@ -195,43 +201,302 @@ func (a *app) requestLSPHover(d *document, req editor.HoverRequest) {
 					}
 				}
 			}
-			if isMarkdown {
-				d.edit.ShowHover(start, end, "", func() {
-					a.renderLSPHoverMarkdown(content)
-				})
+			if end <= start {
+				start, end = identifierSpanAtOffset(bufText, req.Offset)
+			}
+			if byPointer && hc.pointerIn && !hc.overCard && !editorPointInRange(d.edit, hc.lastX, hc.lastY, start, end, false) {
 				return
 			}
-			d.edit.ShowHover(start, end, content, nil)
+			if isMarkdown {
+				d.showManagedHover(start, end, "", func() {
+					a.renderLSPHoverMarkdown(content)
+				}, byPointer, false)
+				return
+			}
+			d.showManagedHover(start, end, "", func() {
+				a.renderLSPHoverPlaintext(content)
+			}, byPointer, false)
 		})
 	}()
 }
 
+var (
+	hoverCopyIcon  = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 3.6V3.2A1.7 1.7 0 0 0 8.8 1.5H4.2A1.7 1.7 0 0 0 2.5 3.2v4.6a1.7 1.7 0 0 0 1.7 1.7h.4"/></svg>`))
+	hoverCheckIcon = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7"/></svg>`))
+)
+
+// hoverMarkdownCodeColors derives markdown syntax colors directly from MTE's
+// editor codeTheme so hover code blocks match the editor's VS Code Dark+/Light+
+// palette across all languages.
+func hoverMarkdownCodeColors() *markdown.CodeColors {
+	cc := &markdown.CodeColors{Text: codeTheme.Text}
+	for i := range cc.Tokens {
+		ts := codeTheme.Tokens[i]
+		cc.Tokens[i] = markdown.TokenStyle{
+			Color:  ts.Color,
+			Bold:   ts.Bold,
+			Italic: ts.Italic,
+		}
+	}
+	return cc
+}
+
+func hoverCodeCopyButton(b *markdown.CodeBlockView) ui.Element {
+	copied := ui.NewSignal(false)
+	var cancel func()
+	ui.OnCleanup(func() {
+		if cancel != nil {
+			cancel()
+		}
+	})
+	return ui.ButtonBase().KeepFocus().Label(loc.Copy()).Tooltip(loc.Copy()).Style(
+		s.Width(24), s.Height(24), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center),
+		s.Radius(5), s.Cursor(s.CursorPointer),
+		s.Background(hoverCopyBG), s.BorderWidth(1), s.BorderColor(hoverCopyBorder),
+		s.TextColor(muted),
+		s.Hover(s.Background(hoverCopyHoverBG), s.TextColor(bright)),
+		s.Pressed(s.Background(hoverCopyPressedBG), s.TextColor(bright)),
+	).OnClick(func() {
+		code := strings.TrimRight(b.Code(), "\r\n")
+		if code == "" {
+			return
+		}
+		c := ui.Current()
+		c.WriteClipboard(code)
+		copied.Set(true)
+		if cancel != nil {
+			cancel()
+		}
+		cancel = c.After(1500*time.Millisecond, func() {
+			copied.Set(false)
+		})
+	}).Children(func() {
+		ui.Show(copied, func() {
+			icon(hoverCheckIcon, 13).Style(s.TextColor(green))
+		}, func() {
+			icon(hoverCopyIcon, 13)
+		})
+	})
+}
+
+func normalizeHoverFenceLang(info string) string {
+	lang := strings.TrimSpace(info)
+	if lang == "" {
+		return ""
+	}
+	// Preserve any extra info words if present, normalizing only the language token.
+	first, rest, hasRest := strings.Cut(lang, " ")
+	switch strings.ToLower(first) {
+	case "typescriptreact":
+		first = "tsx"
+	case "javascriptreact":
+		first = "jsx"
+	case "ts-vue":
+		first = "typescript"
+	case "plaintext", "text", "txt":
+		first = ""
+	}
+	if hasRest && first != "" {
+		return first + " " + rest
+	}
+	return first
+}
+
+func isHoverThematicBreakLine(line string) bool {
+	trimmed := strings.TrimSpace(line)
+	if len(trimmed) < 3 {
+		return false
+	}
+	ch := trimmed[0]
+	if ch != '-' && ch != '_' && ch != '*' {
+		return false
+	}
+	count := 0
+	for i := 0; i < len(trimmed); i++ {
+		if trimmed[i] == ch {
+			count++
+		} else if trimmed[i] != ' ' && trimmed[i] != '\t' {
+			return false
+		}
+	}
+	return count >= 3
+}
+
+// normalizeHoverMarkdown cleans up cross-LSP Markdown formatting quirks:
+// normalizes CRLF, maps LSP-only fence aliases (e.g. typescriptreact -> tsx),
+// trims blank lines inside fenced code blocks, and strips stray outer rules.
+func normalizeHoverMarkdown(content string) string {
+	content = strings.ReplaceAll(content, "\r\n", "\n")
+	content = strings.ReplaceAll(content, "\r", "\n")
+	lines := strings.Split(content, "\n")
+
+	out := make([]string, 0, len(lines))
+	inFence := false
+	var fenceChar byte
+	fenceLen := 0
+	var fenceOpen string
+	var fenceBody []string
+
+	flushFence := func(closeLine string) {
+		start := 0
+		for start < len(fenceBody) && strings.TrimSpace(fenceBody[start]) == "" {
+			start++
+		}
+		end := len(fenceBody)
+		for end > start && strings.TrimSpace(fenceBody[end-1]) == "" {
+			end--
+		}
+		out = append(out, fenceOpen)
+		out = append(out, fenceBody[start:end]...)
+		if closeLine != "" {
+			out = append(out, closeLine)
+		}
+		inFence = false
+		fenceChar = 0
+		fenceLen = 0
+		fenceOpen = ""
+		fenceBody = nil
+	}
+
+	for _, raw := range lines {
+		trimmed := strings.TrimLeft(raw, " \t")
+		if !inFence {
+			if len(trimmed) >= 3 && (trimmed[0] == '`' || trimmed[0] == '~') {
+				ch := trimmed[0]
+				n := 0
+				for n < len(trimmed) && trimmed[n] == ch {
+					n++
+				}
+				info := trimmed[n:]
+				if n >= 3 && (ch == '~' || !strings.ContainsRune(info, '`')) {
+					inFence = true
+					fenceChar = ch
+					fenceLen = n
+					lang := normalizeHoverFenceLang(info)
+					fenceOpen = strings.Repeat(string(ch), n) + lang
+					fenceBody = nil
+					continue
+				}
+			}
+			out = append(out, raw)
+			continue
+		}
+
+		// Inside a fenced code block: check for closing fence.
+		if len(trimmed) >= fenceLen && trimmed[0] == fenceChar {
+			n := 0
+			for n < len(trimmed) && trimmed[n] == fenceChar {
+				n++
+			}
+			if n >= fenceLen && strings.TrimSpace(trimmed[n:]) == "" {
+				flushFence(strings.Repeat(string(fenceChar), n))
+				continue
+			}
+		}
+		fenceBody = append(fenceBody, raw)
+	}
+	if inFence {
+		flushFence("")
+	}
+
+	for len(out) > 0 && (strings.TrimSpace(out[0]) == "" || isHoverThematicBreakLine(out[0])) {
+		out = out[1:]
+	}
+	for len(out) > 0 && (strings.TrimSpace(out[len(out)-1]) == "" || isHoverThematicBreakLine(out[len(out)-1])) {
+		out = out[:len(out)-1]
+	}
+	return strings.Join(out, "\n")
+}
+
+// renderLSPHoverMarkdown renders LSP hover Markdown aligned with VS Code:
+// editor-matched syntax colors, flush-left code blocks without language headers
+// or nested borders, and a compact top-right icon-only copy button on code blocks.
 func (a *app) renderLSPHoverMarkdown(content string) {
+	a.renderLSPHoverMarkdownOptions(content, true)
+}
+
+func (a *app) renderLSPHoverMarkdownOptions(content string, allowCodeCopy bool) {
+	content = normalizeHoverMarkdown(content)
+	if content == "" {
+		return
+	}
+	var headings [6]markdown.HeadingStyle
+	sizes := [6]float32{1.15, 1.1, 1.05, 1.0, 0.95, 0.9}
+	for i := range headings {
+		headings[i] = markdown.HeadingStyle{
+			Size:   sizes[i],
+			Weight: s.Semibold,
+			Color:  bright,
+			Top:    0.45,
+			Bottom: 0.25,
+		}
+	}
 	theme := &markdown.Theme{
-		FontSize:            12.5,
+		FontSize:            13,
 		CodeFont:            codeFont.Family,
 		LineHeight:          1.45,
-		CodeLineHeight:      1.35,
+		CodeLineHeight:      1.45,
+		CodeSize:            1.0,
+		InlineCodeSize:      0.94,
 		Text:                ink,
 		Muted:               muted,
 		Link:                link,
 		Strong:              bright,
+		Code:                bright,
+		CodeBackground:      themed("#e6e6e6", "#313134"),
 		Rule:                line,
-		BlockSpacing:        0.55,
-		CodeBlockBackground: panelBG,
-		CodeBlockBorder:     line,
-		CodeBlockPadding:    0.5,
-		CodeBlockRadius:     4,
+		BlockSpacing:        0.65,
+		Headings:            headings,
+		CodeBlockBackground: hoverCardBG,
+		CodeBlockBorder:     s.RGBA(0, 0, 0, 0),
+		CodeBlockPadding:    0.001, // non-zero so markdown.Theme resolve does not fall back to 0.85em
+		CodeBlockRadius:     0,
+		CodeColors:          hoverMarkdownCodeColors(),
 	}
 	opts := &markdown.Options{
-		Theme: theme,
+		Theme:    theme,
+		WrapCode: true,
+		CodeBlock: func(b *markdown.CodeBlockView) {
+			if !allowCodeCopy {
+				b.Body().Style(s.Width(s.Fill))
+				return
+			}
+			ui.Row().Style(s.Width(s.Fill), s.Align(s.Start), s.Gap(10)).Children(func() {
+				b.Body().Style(flex, s.MinWidth(0))
+				hoverCodeCopyButton(b)
+			})
+		},
 		OnLink: func(dest string) {
 			a.openHoverLink(dest)
 		},
 	}
-	ui.Box().Style(s.Width(s.Fill), s.MaxWidth(560), s.MaxHeight(360), s.Overflow(s.Scroll)).Children(func() {
+	a.renderLSPHoverContainer(func() {
 		markdown.View(content, opts).Style(s.Width(s.Fill))
 	})
+}
+
+// renderLSPHoverPlaintext renders plaintext LSP hover payloads with the exact
+// same typography, wrapping, and bounds as Markdown hover cards so all language
+// servers share a uniform VS Code hover appearance.
+func (a *app) renderLSPHoverPlaintext(content string) {
+	content = strings.TrimSpace(strings.ReplaceAll(strings.ReplaceAll(content, "\r\n", "\n"), "\r", "\n"))
+	if content == "" {
+		return
+	}
+	a.renderLSPHoverContainer(func() {
+		ui.Text(content).Selectable().Style(
+			s.Width(s.Fill), s.Font(codeFont.Family), s.FontSize(13), s.LineHeight(1.45), s.TextColor(ink),
+		)
+	})
+}
+
+func (a *app) renderLSPHoverContainer(body func()) {
+	if a.lsp.hoverInDiagCard {
+		ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(line))
+		ui.Box().Style(s.Width(s.Fill), s.Padding(8, 12), s.MaxWidth(596), s.MaxHeight(360), s.Overflow(s.Scroll)).Children(body)
+		return
+	}
+	ui.Box().Style(s.Width(s.Fill), s.MaxWidth(576), s.MaxHeight(360), s.Overflow(s.Scroll)).Children(body)
 }
 
 func (a *app) openHoverLink(dest string) {
@@ -271,8 +536,88 @@ func parseFileLinkFragment(fragment string) (line, col int) {
 	return line, col
 }
 
+// isDefinitionAtOrigin reports whether every resolved target points back to the
+// same file and symbol location where Go to Definition was invoked, matching
+// VS Code's alternativeDefinitionCommand trigger (falling back to Go to References
+// when Cmd+Click / F12 is invoked on a symbol's own definition).
+func isDefinitionAtOrigin(docPath string, snap editor.Snapshot, offset int, targets []lspPeekLocation) bool {
+	if docPath == "" || len(targets) == 0 || offset < 0 || offset > snap.Len() {
+		return false
+	}
+	originLine := snap.LineOf(offset)
+	lineStart := snap.LineStart(originLine)
+	rawLine := snap.Line(originLine)
+	wordStart, wordEnd := identifierSpanAt(rawLine, offset-lineStart)
+	absWordStart := lineStart + wordStart
+	absWordEnd := lineStart + wordEnd
+
+	for _, t := range targets {
+		if !pathutil.Same(t.path, docPath) {
+			return false
+		}
+		if t.hasOffsets {
+			if offset >= t.startOff && offset <= t.endOff {
+				continue
+			}
+			if absWordEnd > absWordStart && t.startOff <= absWordEnd && t.endOff >= absWordStart {
+				continue
+			}
+		}
+		if t.line-1 == originLine && absWordEnd > absWordStart {
+			if t.col >= 1 {
+				// Convert 1-based rune column on the same line to byte offset.
+				colOff := 0
+				runes := 0
+				for i := range rawLine {
+					if runes == t.col-1 {
+						colOff = i
+						break
+					}
+					runes++
+					colOff = len(rawLine)
+				}
+				if colOff >= wordStart && colOff <= wordEnd {
+					continue
+				}
+			}
+		}
+		return false
+	}
+	return true
+}
+
+func identifierSpanAt(line string, byteOff int) (start, end int) {
+	if byteOff < 0 {
+		byteOff = 0
+	}
+	if byteOff > len(line) {
+		byteOff = len(line)
+	}
+	isWord := func(r rune) bool {
+		return r == '_' || r == '$' || isIdentifierRune(r, nil)
+	}
+	start, end = byteOff, byteOff
+	for start > 0 {
+		r, sz := utf8.DecodeLastRuneInString(line[:start])
+		if !isWord(r) {
+			break
+		}
+		start -= sz
+	}
+	for end < len(line) {
+		r, sz := utf8.DecodeRuneInString(line[end:])
+		if !isWord(r) {
+			break
+		}
+		end += sz
+	}
+	return start, end
+}
+
 // goToLSPDefinition handles Cmd+Click / F12 via textDocument/definition,
-// falling back to findSameName when no LSP server is available or returns empty.
+// falling back to textDocument/references when already on the definition itself
+// (matching VS Code's alternativeDefinitionCommand) or to findSameName when no
+// LSP server is available or returns empty.
 func (a *app) goToLSPDefinition(d *document, offset int, fallbackSameName bool) {
 	fallback := func() {
 		if fallbackSameName {
@@ -281,8 +626,8 @@ func (a *app) goToLSPDefinition(d *document, offset int, fallbackSameName bool) 
 			ui.Current().Toast(loc.LspNoDefinition())
 		}
 	}
-	b, srv, od := a.lsp.readyBinding(d)
-	if srv == nil || !srv.caps.Definition {
+	b, srv, od := a.lsp.readyServerWithCap(d, func(c lsp.ServerCapabilities) bool { return c.Definition })
+	if srv == nil {
 		fallback()
 		return
 	}
@@ -293,6 +638,10 @@ func (a *app) goToLSPDefinition(d *document, offset int, fallbackSameName bool) 
 	}
 	text := snap.String()
 	ver := snap.Version()
+	originLine := snap.LineOf(offset)
+	openSnaps := a.openFileSnapshots()
+	reg := a.registry()
+	peekCache := a.lsp.peekCache
 	pos, err := lsp.OffsetToPosition(text, offset, srv.caps.PositionEncoding)
 	if err != nil {
 		fallback()
@@ -301,6 +650,7 @@ func (a *app) goToLSPDefinition(d *document, offset int, fallbackSameName bool) 
 
 	ctx, cancel, gen := a.lsp.startLane(lspLaneDefinition, lspRequestTimeout)
 	sess := srv.session
+	enc := srv.caps.PositionEncoding
 	uri := b.uri
 	epoch := a.lsp.epoch
 	wake := srv.wake
@@ -325,63 +675,111 @@ func (a *app) goToLSPDefinition(d *document, offset int, fallbackSameName bool) 
 		if err == nil {
 			locs, err = lsp.DecodeLocations(raw)
 		}
+		var targets []lspPeekLocation
+		var preloaded map[string]*editor.Buffer
+		if err == nil && len(locs) > 0 {
+			targets, preloaded = buildLSPPeekLocations(locs, enc, openSnaps, reg, peekCache)
+		}
 		a.lsp.post(func() {
 			if !a.lsp.laneActive(lspLaneDefinition, gen) || a.lsp.epoch != epoch || srv.wake != wake {
 				return
 			}
-			if err != nil || len(locs) == 0 {
+			if err != nil || len(targets) == 0 {
 				fallback()
 				return
 			}
-			a.openLSPLocations(locs)
+			if isDefinitionAtOrigin(d.path, snap, offset, targets) && srv.caps.References {
+				a.findLSPReferencesAt(d, offset)
+				return
+			}
+			a.presentLSPLocations(d, originLine, lspPeekDefinitions, gotoMultipleDefinitions, targets, preloaded)
+		})
+	}()
+}
+
+// goToLSPTypeDefinition queries textDocument/typeDefinition at the current
+// caret and navigates or opens an inline peek view according to preferences.
+func (a *app) goToLSPTypeDefinition(d *document) {
+	if d == nil || d.edit == nil {
+		return
+	}
+	b, srv, od := a.lsp.readyServerWithCap(d, func(c lsp.ServerCapabilities) bool { return c.TypeDefinition })
+	if srv == nil {
+		a.lspToast(loc.LspNoTypeDefinition())
+		return
+	}
+	snap := d.edit.Buffer.Snapshot()
+	offset := d.edit.Cursor()
+	if offset < 0 || offset > snap.Len() {
+		a.lspToast(loc.LspNoTypeDefinition())
+		return
+	}
+	text := snap.String()
+	ver := snap.Version()
+	originLine := snap.LineOf(offset)
+	openSnaps := a.openFileSnapshots()
+	reg := a.registry()
+	peekCache := a.lsp.peekCache
+	pos, err := lsp.OffsetToPosition(text, offset, srv.caps.PositionEncoding)
+	if err != nil {
+		a.lspToast(loc.LspNoTypeDefinition())
+		return
+	}
+
+	ctx, cancel, gen := a.lsp.startLane(lspLaneTypeDefinition, lspRequestTimeout)
+	sess := srv.session
+	enc := srv.caps.PositionEncoding
+	uri := b.uri
+	epoch := a.lsp.epoch
+	wake := srv.wake
+
+	go func() {
+		defer cancel()
+		if err := a.lsp.syncOpenDocLocked(srv, sess, od, text, ver); err != nil {
+			a.lsp.post(func() {
+				if a.lsp.laneActive(lspLaneTypeDefinition, gen) && a.lsp.epoch == epoch {
+					a.lspToast(loc.LspNoTypeDefinition())
+				}
+			})
+			return
+		}
+		var raw json.RawMessage
+		params := lsp.TextDocumentPositionParams{
+			TextDocument: lsp.TextDocumentIdentifier{URI: uri},
+			Position:     pos,
+		}
+		err := sess.Request(ctx, "textDocument/typeDefinition", params, &raw)
+		var locs []lsp.Location
+		if err == nil {
+			locs, err = lsp.DecodeLocations(raw)
+		}
+		var targets []lspPeekLocation
+		var preloaded map[string]*editor.Buffer
+		if err == nil && len(locs) > 0 {
+			targets, preloaded = buildLSPPeekLocations(locs, enc, openSnaps, reg, peekCache)
+		}
+		a.lsp.post(func() {
+			if !a.lsp.laneActive(lspLaneTypeDefinition, gen) || a.lsp.epoch != epoch || srv.wake != wake {
+				return
+			}
+			if err != nil || len(targets) == 0 {
+				a.lspToast(loc.LspNoTypeDefinition())
+				return
+			}
+			a.presentLSPLocations(d, originLine, lspPeekTypeDefinitions, gotoMultipleTypeDefinitions, targets, preloaded)
 		})
 	}()
 }
 
 func (a *app) openLSPLocations(locs []lsp.Location) {
-	type resolvedTarget struct {
-		path string
-		line int
-		col  int
+	openSnaps := a.openFileSnapshots()
+	targets, preloaded := buildLSPPeekLocations(locs, lsp.PositionEncodingUTF16, openSnaps, a.registry(), a.lsp.peekCache)
+	d := a.current()
+	originLine := 0
+	if d != nil && d.edit != nil {
+		originLine = d.edit.Buffer.Snapshot().LineOf(d.edit.Cursor())
 	}
-	var targets []resolvedTarget
-	for _, l := range locs {
-		path, ok := lsp.URIPath(l.URI)
-		if !ok {
-			continue
-		}
-		targets = append(targets, resolvedTarget{
-			path: path,
-			line: l.Range.Start.Line + 1,
-			col:  l.Range.Start.Character + 1,
-		})
-	}
-	if len(targets) == 0 {
-		ui.Current().Toast(loc.LspNoDefinition())
-		return
-	}
-	if len(targets) == 1 {
-		t := targets[0]
-		a.openFileAt(t.path, t.line, t.col)
-		return
-	}
-	items := make([]pickItem, len(targets))
-	for i, t := range targets {
-		rel := a.relative(t.path)
-		items[i] = pickItem{
-			ID:     fmt.Sprintf("%d", i),
-			Title:  fmt.Sprintf("%s:%d:%d", filepath.Base(t.path), t.line, t.col),
-			Detail: rel,
-		}
-	}
-	a.pick(loc.CmdGoToDefinition(), items, func(id string) {
-		for i, t := range targets {
-			if fmt.Sprintf("%d", i) == id {
-				a.openFileAt(t.path, t.line, t.col)
-				return
-			}
-		}
-	})
+	a.presentLSPLocations(d, originLine, lspPeekDefinitions, gotoMultipleDefinitions, targets, preloaded)
 }
 
 // formatDocumentWithLSP runs textDocument/formatting and applies the returned
@@ -397,8 +795,8 @@ func (a *app) formatDocumentWithLSP(d *document, done func()) {
 		finish()
 		return
 	}
-	b, srv, od := a.lsp.readyBinding(d)
-	if srv == nil || !srv.caps.Formatting {
+	b, srv, od := a.lsp.readyServerWithCap(d, func(c lsp.ServerCapabilities) bool { return c.Formatting })
+	if srv == nil {
 		if done == nil {
 			ui.Current().Toast(loc.LspFormatterUnavailable())
 		}

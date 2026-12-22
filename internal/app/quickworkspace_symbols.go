@@ -209,6 +209,61 @@ func (a *app) workspaceSymbolInput(query *ui.Signal[string], input *ui.TextInput
 	}
 	refresh := func(index *ui.Signal[*workspaceSymbolIndex], term string) {
 		pending, queued, navigated = true, false, false
+		var localRows []*workspace.SymbolMatch
+		var lspRows []*workspace.SymbolMatch
+		localDone := false
+		lspDone := !a.lsp.hasWorkspaceSymbolServers()
+		if !lspDone {
+			sessions := a.lsp.snapshotWorkspaceSymbolServers()
+			ctx, cancel := context.WithCancel(context.Background())
+			ui.OnCleanup(cancel)
+			cancelTimer := ui.Current().After(120*time.Millisecond, func() {
+				go func() {
+					hits := queryLSPWorkspaceSymbols(ctx, sessions, root, term)
+					if ctx.Err() != nil {
+						return
+					}
+					a.lsp.post(func() {
+						if ctx.Err() != nil {
+							return
+						}
+						lspRows = hits
+						lspDone = true
+						rows := mergeLSPWorkspaceSymbols(lspRows, localRows)
+						allDone := localDone && lspDone
+						if len(rows) == 0 {
+							pending = !allDone
+							if pending {
+								clear(loc.QuickLoadingSymbols())
+							} else {
+								clear(loc.QuickNoSymbols())
+								queued = false
+							}
+							return
+						}
+						pending = false
+						results.Set(rows)
+						if allDone {
+							message.Set(loc.QuickResultCount(len(rows)))
+						} else {
+							message.Set(loc.QuickLoadingSymbols())
+						}
+						if navigated {
+							if i := slices.Index(rows, selected.Peek()); i >= 0 {
+								list.ScrollTo(i, 0)
+								return
+							}
+						}
+						selected.Set(rows[0])
+						list.ScrollTo(0, s.Start)
+						if queued && allDone {
+							accept(rows[0])
+						}
+					})
+				}()
+			})
+			ui.OnCleanup(cancelTimer)
+		}
 		ui.Watch(index.Get, func(snapshot, _ *workspaceSymbolIndex) {
 			if snapshot == nil {
 				pending, navigated = true, false
@@ -224,8 +279,12 @@ func (a *app) workspaceSymbolInput(query *ui.Signal[string], input *ui.TextInput
 				clear(loc.QuickSearching())
 			}
 			snapshot.search(term, func(rows []*workspace.SymbolMatch) {
-				if len(rows) == 0 {
-					pending = !snapshot.done
+				localRows = rows
+				localDone = snapshot.done
+				merged := mergeLSPWorkspaceSymbols(lspRows, localRows)
+				allDone := localDone && lspDone
+				if len(merged) == 0 {
+					pending = !allDone
 					if pending {
 						clear(loc.QuickLoadingSymbols())
 					} else {
@@ -235,22 +294,22 @@ func (a *app) workspaceSymbolInput(query *ui.Signal[string], input *ui.TextInput
 					return
 				}
 				pending = false
-				results.Set(rows)
-				if snapshot.done {
-					message.Set(loc.QuickResultCount(len(rows)))
+				results.Set(merged)
+				if allDone {
+					message.Set(loc.QuickResultCount(len(merged)))
 				} else {
 					message.Set(loc.QuickLoadingSymbols())
 				}
 				if navigated {
-					if i := slices.Index(rows, selected.Peek()); i >= 0 {
+					if i := slices.Index(merged, selected.Peek()); i >= 0 {
 						list.ScrollTo(i, 0)
 						return
 					}
 				}
-				selected.Set(rows[0])
+				selected.Set(merged[0])
 				list.ScrollTo(0, s.Start)
-				if queued && snapshot.done {
-					accept(rows[0])
+				if queued && allDone {
+					accept(merged[0])
 				}
 			})
 		})

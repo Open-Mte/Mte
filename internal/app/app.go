@@ -117,7 +117,7 @@ func newWorkbench(root string, history *openHistory) *app {
 		query: ui.NewSignal(""), mode: ui.NewSignal(1), searchOptions: newSearchControls(), refresh: ui.NewSignal(0), treeRefresh: ui.NewSignal(0),
 		editorPreserveCase: ui.NewSignal(false),
 		git:                ui.NewSignal[*gitview.Status](nil), gitError: ui.NewSignal[error](nil), scm: newGitControls(),
-		tabs: newEditorTabs(), terminals: newTerminalPanel(), output: output, lsp: newLSPManager(output),
+		tabs: newEditorTabs(), terminals: newTerminalPanel(), output: output, lsp: newLSPManager(output, history.store),
 		loading: ui.NewSignal(false), picker: ui.NewSignal[*statusPicker](nil),
 		confirm: ui.NewSignal(false), updateAvailable: ui.NewSignal(""),
 	}

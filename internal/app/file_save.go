@@ -227,7 +227,7 @@ func (a *app) writeVersion(d *document, enc textfile.Encoding, target string, do
 			if target != "" {
 				a.lsp.reconcile(a)
 			}
-			a.lsp.notifySaved(d)
+			a.lsp.notifySaved(a, d)
 			if done != nil {
 				done()
 			}

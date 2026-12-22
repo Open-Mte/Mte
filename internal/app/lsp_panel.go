@@ -97,7 +97,7 @@ func (a *app) statusLSP(d *document) {
 	ui.Show(func() bool {
 		a.lsp.revision.Get()
 		st := a.lsp.statusFor(a, d)
-		return st.enabled && (st.server != nil || st.missingCmd != "")
+		return st.enabled && (st.server != nil || st.missingCmd != "" || st.needsApproval || st.projectDisabled || st.install != nil || st.unsupportedReason != "")
 	}, func() {
 		ui.ButtonBase().Style(statusAction, s.Gap(4)).
 			Label(loc.LspStatus()).
@@ -112,9 +112,9 @@ func (a *app) statusLSP(d *document) {
 					a.lsp.revision.Get()
 					st := a.lsp.statusFor(a, d)
 					switch {
-					case st.missingCmd != "" || st.state == lspStateError:
+					case st.missingCmd != "" || st.state == lspStateError || st.needsApproval || st.install != nil || st.unsupportedReason != "":
 						return amber
-					case st.state == lspStateReady:
+					case st.server != nil && st.state == lspStateReady:
 						return link
 					default:
 						return muted
@@ -123,20 +123,39 @@ func (a *app) statusLSP(d *document) {
 				ui.Text(func() string {
 					a.lsp.revision.Get()
 					st := a.lsp.statusFor(a, d)
+					if st.server != nil {
+						suffix := ""
+						if n := len(st.auxServers); n > 0 {
+							suffix = " +" + strconv.Itoa(n)
+						}
+						switch st.state {
+						case lspStateStarting:
+							return st.name + "…" + suffix
+						case lspStateError:
+							return st.name + " !" + suffix
+						default:
+							return st.name + suffix
+						}
+					}
+					if st.needsApproval && st.name != "" {
+						return st.name + " ?"
+					}
+					if st.projectDisabled && st.name != "" {
+						return st.name + " (" + loc.LspDisabledLabel() + ")"
+					}
 					if st.missingCmd != "" {
 						return filepath.Base(st.missingCmd) + " !"
+					}
+					if st.install != nil && st.install.serverName != "" {
+						return st.install.serverName + " !"
+					}
+					if st.unsupportedReason != "" {
+						return "LSP !"
 					}
 					if st.name == "" {
 						return "LSP"
 					}
-					switch st.state {
-					case lspStateStarting:
-						return st.name + "…"
-					case lspStateError:
-						return st.name + " !"
-					default:
-						return st.name
-					}
+					return st.name
 				}).Style(s.NoWrap(true))
 			})
 	})
@@ -144,36 +163,142 @@ func (a *app) statusLSP(d *document) {
 
 func (a *app) lspStatusTooltip(d *document) string {
 	st := a.lsp.statusFor(a, d)
+	if st.server != nil {
+		var main string
+		switch st.state {
+		case lspStateStarting:
+			main = loc.LspStarting(st.name)
+		case lspStateReady:
+			main = loc.LspReady(st.name)
+		case lspStateError:
+			main = loc.LspErrorStatus(st.name, firstLineSummary(st.errText))
+		default:
+			main = st.name
+		}
+		if len(st.auxServers) > 0 {
+			names := make([]string, 0, len(st.auxServers))
+			for _, aux := range st.auxServers {
+				if aux != nil && aux.spec != nil {
+					names = append(names, aux.spec.name)
+				}
+			}
+			if len(names) > 0 {
+				return main + "  + " + strings.Join(names, ", ")
+			}
+		}
+		return main
+	}
+	if st.needsApproval && st.pendingSpec != nil {
+		return loc.LspOfferTitle(filepath.Base(st.pendingSpec.root), st.pendingSpec.name)
+	}
+	if st.projectDisabled && st.pendingSpec != nil {
+		return loc.LspProjectDisabled(st.pendingSpec.name)
+	}
+	if st.unsupportedReason != "" {
+		return st.unsupportedReason
+	}
 	if st.missingCmd != "" {
 		return loc.LspMissingCommand(st.missingCmd)
+	}
+	if st.install != nil {
+		return loc.LspMissingServer(st.install.serverName) + " — " + st.install.instructions()
 	}
 	if st.name == "" {
 		return loc.LspStatus()
 	}
-	switch st.state {
-	case lspStateStarting:
-		return loc.LspStarting(st.name)
-	case lspStateReady:
-		return loc.LspReady(st.name)
-	case lspStateError:
-		return loc.LspErrorStatus(st.name, firstLineSummary(st.errText))
-	default:
-		return st.name
-	}
+	return st.name
 }
 
 func (a *app) pickLSPAction(d *document) {
 	st := a.lsp.statusFor(a, d)
-	items := []pickItem{
-		{ID: "restart", Title: loc.LspRestartServer(), Detail: st.name},
-		{ID: "output", Title: loc.LspShowOutput()},
-		{ID: "problems", Title: loc.LspShowProblems()},
-		{ID: "settings", Title: loc.LspConfigureServers()},
+	var items []pickItem
+	if (st.needsApproval || st.projectDisabled) && st.pendingSpec != nil {
+		items = append(items, pickItem{
+			ID:     "approve",
+			Title:  loc.LspEnableForProject(st.pendingSpec.name),
+			Detail: filepath.Base(st.pendingSpec.root),
+		})
+		if !st.projectDisabled {
+			items = append(items,
+				pickItem{ID: "ignore", Title: loc.LspIgnoreProject()},
+				pickItem{ID: "disable", Title: loc.LspDisableProject()},
+			)
+		}
 	}
+	if st.server != nil {
+		items = append(items,
+			pickItem{ID: "restart", Title: loc.LspRestartServer(), Detail: st.name},
+		)
+		for i, aux := range st.auxServers {
+			if aux == nil || aux.spec == nil {
+				continue
+			}
+			items = append(items, pickItem{
+				ID:     fmt.Sprintf("restart-aux:%d", i),
+				Title:  loc.LspRestartServer(),
+				Detail: aux.spec.name,
+			})
+		}
+		items = append(items,
+			pickItem{ID: "disable", Title: loc.LspDisableProject(), Detail: filepath.Base(st.server.spec.root)},
+		)
+	}
+	if st.install != nil {
+		if st.install.available() {
+			items = append(items, pickItem{
+				ID:     "install",
+				Title:  loc.LspInstallServer(st.install.serverName),
+				Detail: st.install.commandLine(),
+			})
+		} else {
+			items = append(items, pickItem{
+				ID:     "install-guide",
+				Title:  loc.LspMissingServer(st.install.serverName),
+				Detail: st.install.instructions(),
+			})
+		}
+	} else if st.server == nil && st.pendingSpec == nil {
+		items = append(items, pickItem{ID: "restart", Title: loc.LspRestartServer(), Detail: st.name})
+	}
+	items = append(items,
+		pickItem{ID: "output", Title: loc.LspShowOutput()},
+		pickItem{ID: "problems", Title: loc.LspShowProblems()},
+		pickItem{ID: "settings", Title: loc.LspConfigureServers()},
+	)
 	a.pick(loc.LspStatus(), items, func(id string) {
 		switch id {
+		case "approve":
+			if st.pendingSpec != nil {
+				a.lsp.approveAndStart(a, st.pendingSpec)
+			}
+		case "ignore":
+			if st.pendingSpec != nil {
+				a.lsp.ignoreProject(a, st.pendingSpec.root)
+			}
+		case "disable":
+			root := ""
+			if st.server != nil {
+				root = st.server.spec.root
+			} else if st.pendingSpec != nil {
+				root = st.pendingSpec.root
+			}
+			a.lsp.disableProject(a, root)
+		case "install":
+			if st.install != nil {
+				a.installLSP(st.install)
+			}
+		case "install-guide":
+			if st.install != nil {
+				a.installLSP(st.install)
+			}
 		case "restart":
 			a.lsp.restartForDocument(a, d)
+		default:
+			if rest, ok := strings.CutPrefix(id, "restart-aux:"); ok {
+				if idx, err := strconv.Atoi(rest); err == nil && idx >= 0 && idx < len(st.auxServers) && st.auxServers[idx] != nil {
+					a.lsp.restartServer(a, st.auxServers[idx])
+				}
+			}
 		case "output":
 			a.showLSPOutputPanel(st.name)
 		case "problems":
@@ -676,6 +801,8 @@ func (a *app) problemsPanelView() {
 // allowing users to configure, override, or disable external LSP commands per
 // language at user or workspace scope.
 func (a *app) lspServersEditor(scope int) {
+	a.lspHealthStatusPanel(scope)
+
 	layer := a.prefs.lspServerLayer(scope)
 	keys := make([]string, 0, len(layer))
 	for k := range layer {
