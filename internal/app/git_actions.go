@@ -17,26 +17,29 @@ import (
 
 type gitControls struct {
 	repositoryControls
-	draft, running *ui.Signal[string]
-	input          ui.Element
-	creating       *ui.Signal[bool]
-	prompt         *ui.Signal[*gitPrompt]
-	question       *ui.Signal[*gitQuestion]
-	askpass        *ui.Signal[*gitAskpassPrompt]
-	hideChanges    *ui.Signal[bool]
-	treeView       *ui.Signal[bool]
-	changeSort     *ui.Signal[changeSort]
-	hideTimeline   *ui.Signal[bool]
-	allBranches    *ui.Signal[bool]
-	cancelRead     context.CancelFunc
-	readGen        int
+	draft, running, runningRoot *ui.Signal[string]
+	refreshing                  *ui.Signal[bool]
+	input                       ui.Element
+	creating                    *ui.Signal[bool]
+	prompt                      *ui.Signal[*gitPrompt]
+	question                    *ui.Signal[*gitQuestion]
+	askpass                     *ui.Signal[*gitAskpassPrompt]
+	hideChanges                 *ui.Signal[bool]
+	treeView                    *ui.Signal[bool]
+	changeSort                  *ui.Signal[changeSort]
+	hideTimeline                *ui.Signal[bool]
+	allBranches                 *ui.Signal[bool]
+	cancelRead                  context.CancelFunc
+	readGen                     int
+	autoFetchRun                func(context.Context, string, string) error
 }
 
 func newGitControls() gitControls {
 	return gitControls{
 		repositoryControls: newRepositoryControls(),
-		draft:              ui.NewSignal(""), running: ui.NewSignal(""),
-		creating: ui.NewSignal(false), prompt: ui.NewSignal[*gitPrompt](nil),
+		draft:              ui.NewSignal(""), running: ui.NewSignal(""), runningRoot: ui.NewSignal(""),
+		refreshing: ui.NewSignal(false),
+		creating:   ui.NewSignal(false), prompt: ui.NewSignal[*gitPrompt](nil),
 		question: ui.NewSignal[*gitQuestion](nil),
 		askpass:  ui.NewSignal[*gitAskpassPrompt](nil),
 		treeView: ui.NewSignal(false), changeSort: ui.NewSignal(changeSortPath),
@@ -45,6 +48,16 @@ func newGitControls() gitControls {
 }
 
 func (s gitControls) busy() bool { return s.running.Get() != "" }
+
+func (s gitControls) animating() bool { return s.busy() || s.refreshing.Get() }
+
+func (s gitControls) busyFor(root, activeRoot string) bool {
+	if s.running.Get() != "" {
+		r := s.runningRoot.Get()
+		return r == "" || r == root
+	}
+	return s.refreshing.Get() && root == activeRoot
+}
 
 func (s gitControls) dialogOpen() bool {
 	return s.creating.Peek() || s.prompt.Peek() != nil || s.question.Peek() != nil || s.askpass.Peek() != nil
@@ -145,6 +158,7 @@ func (a *app) runGitAt(root, label string, writesFiles bool, run gitCommand, suc
 	if root == a.gitRoot() {
 		a.cancelGit = cancel
 	}
+	a.scm.runningRoot.Set(root)
 	a.scm.running.Set(label)
 	go func() {
 		defer cancel()
@@ -172,6 +186,7 @@ func (a *app) runGitAt(root, label string, writesFiles bool, run gitCommand, suc
 					a.refresh.Update(func(n int) int { return n + 1 })
 				}
 				a.scm.running.Set("")
+				a.scm.runningRoot.Set("")
 				if current() {
 					if ctx.Err() == context.DeadlineExceeded {
 						a.readGit()
@@ -181,6 +196,10 @@ func (a *app) runGitAt(root, label string, writesFiles bool, run gitCommand, suc
 				} else if sameWorkspace() {
 					if readErr == nil {
 						a.updateRepositoryRefFor(root, status)
+						if sr := a.scm.statusRepo.Peek(); sr != "" && pathutil.Same(root, sr) {
+							st := status
+							a.scm.statusGit.Set(&st)
+						}
 					} else {
 						a.scm.rescan()
 					}

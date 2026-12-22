@@ -5,7 +5,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -18,12 +20,75 @@ var (
 	commitIcon  = glyph(`<path d="m4 12 5 5L20 6"/>`)
 	moreGitIcon = glyph(`<circle cx="4" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="20" cy="12" r="1"/>`)
 	syncGitIcon = glyph(`<path d="M21 4v6h-6M3 20v-6h6M20 10a8 8 0 0 0-15-2m-1 6a8 8 0 0 0 15 2"/>`)
+	publishIcon = glyph(`<path d="M8 18H7a4 4 0 0 1-.8-7.9A7 7 0 0 1 19.6 9a4.5 4.5 0 0 1-1.6 9h-2M12 20v-9m-3 3 3-3 3 3"/>`)
 )
 
+func spinningIcon(svg *ui.SVG, size float32, spinning func() bool, color s.Color) ui.Element {
+	return ui.Box().Style(s.Width(size), s.Height(size), s.NoShrink(true)).Children(func() {
+		ui.Show(spinning, func() {
+			ui.Box().Style(s.Width(size), s.Height(size)).Draw(func(p *ui.Painter, b ui.Rect) {
+				var angle float64
+				if !p.ReduceMotion() {
+					const period = int64(time.Second)
+					angle = 2 * math.Pi * float64(p.Now().UnixNano()%period) / float64(period)
+					p.AnimationFrame()
+				}
+				cx, cy := b.X+b.W/2, b.Y+b.H/2
+				cos, sin := float32(math.Cos(angle)), float32(math.Sin(angle))
+				m := ui.Matrix{
+					A: cos, B: sin, C: -sin, D: cos,
+					X: cx - cos*cx + sin*cy,
+					Y: cy - sin*cx - cos*cy,
+				}
+				p.Transform(m, func() { p.Icon(svg, b, color) })
+			})
+		}, func() {
+			icon(svg, size)
+		})
+	})
+}
+
+func gitProgressBar(active func() bool) {
+	ui.Show(active, func() {
+		ui.Box().Style(s.Position(s.Absolute), s.Bottom(0), s.Left(0), s.Right(0), s.Height(2)).
+			Draw(func(p *ui.Painter, b ui.Rect) {
+				if b.W <= 0 {
+					return
+				}
+				p.Clip(b, 0, func() {
+					if p.ReduceMotion() {
+						p.Fill(b, blue, 0)
+						return
+					}
+					const period = int64(1400 * time.Millisecond)
+					t := float64(p.Now().UnixNano()%period) / float64(period)
+					// Smooth ease-in-out sweep with slightly wider bar through the middle.
+					eased := 0.5 - 0.5*math.Cos(math.Pi*t)
+					segW := max(float32(28), b.W*float32(0.14+0.12*math.Sin(math.Pi*t)))
+					x := b.X - segW + (b.W+segW)*float32(eased)
+					p.Fill(ui.Rect{X: x, Y: b.Y, W: segW, H: b.H}, blue, 1)
+					p.AnimationFrame()
+				})
+			})
+	})
+}
+
+func syncCountText(behind, ahead int) string {
+	switch {
+	case behind > 0 && ahead > 0:
+		return fmt.Sprintf("%d↓ %d↑", behind, ahead)
+	case behind > 0:
+		return fmt.Sprintf("%d↓", behind)
+	case ahead > 0:
+		return fmt.Sprintf("%d↑", ahead)
+	default:
+		return ""
+	}
+}
+
 func (a *app) changesPane() {
-	scanning := a.watchRepositories()
 	a.repositorySection()
-	a.repositoryPane(scanning)
+	a.repositoryPane(a.scm.scanning)
 }
 
 func (a *app) repositoryPane(scanning *ui.Signal[bool]) {
@@ -87,24 +152,74 @@ func branchLabel(g *gitview.Status) string {
 	return g.Branch
 }
 
-func (a *app) gitSyncButton(minWidth float32, status func() *gitview.Status) ui.Element {
-	return ui.ButtonBase().Label(loc.GitSyncChanges()).Disabled(a.scm.busy).Tooltip(func() string {
+func gitDirtySuffix(g *gitview.Status) string {
+	if g == nil || len(g.Changes) == 0 {
+		return ""
+	}
+	var staged, unstaged bool
+	for _, ch := range g.Changes {
+		if ch.Staged {
+			staged = true
+		} else {
+			unstaged = true
+		}
+	}
+	switch {
+	case unstaged && staged:
+		return "*+"
+	case staged:
+		return "+"
+	default:
+		return "*"
+	}
+}
+
+func (a *app) gitSyncButton(minWidth float32, status func() *gitview.Status, spinning func() bool, onClick func()) ui.Element {
+	return ui.ButtonBase().Label(loc.GitSyncChanges()).Tooltip(func() string {
 		if g := status(); g != nil {
 			return loc.GitSyncTooltip(g.Upstream, g.Behind, g.Ahead)
 		}
 		return ""
-	}).Style(action, s.Height(25), s.PaddingX(3), s.Gap(4)).OnClick(a.syncGit).Children(func() {
-		icon(syncGitIcon, 15)
+	}).Style(action, s.Height(25), s.PaddingX(3), s.Gap(4)).OnClick(func() {
+		if a.scm.running.Peek() == "" {
+			onClick()
+		}
+	}).Children(func() {
+		spinningIcon(syncGitIcon, 15, spinning, ink)
 		ui.Text(func() string {
 			if g := status(); g != nil {
 				return fmt.Sprintf("%d↓ %d↑", g.Behind, g.Ahead)
 			}
 			return ""
-		}).Style(small, single, s.MaxWidth(74)).Hidden(func() bool {
+		}).Style(single, s.FontSize(12), s.MaxWidth(74)).Hidden(func() bool {
 			g := status()
 			return g == nil || g.Ahead+g.Behind == 0 || a.width.Get() < minWidth
 		})
 	})
+}
+
+type gitPrimaryMode int
+
+const (
+	gitPrimaryCommit gitPrimaryMode = iota
+	gitPrimarySync
+	gitPrimaryPublish
+)
+
+func primaryGitMode(g *gitview.Status) gitPrimaryMode {
+	if g == nil || len(g.Changes) > 0 {
+		return gitPrimaryCommit
+	}
+	if g.Upstream != "" {
+		if g.Behind+g.Ahead > 0 {
+			return gitPrimarySync
+		}
+		return gitPrimaryCommit
+	}
+	if !g.Detached && !g.Unborn {
+		return gitPrimaryPublish
+	}
+	return gitPrimaryCommit
 }
 
 func (a *app) gitChanges(shown *ui.Memo[*gitview.Status]) {
@@ -126,26 +241,73 @@ func (a *app) gitChanges(shown *ui.Memo[*gitview.Status]) {
 		disabled := func() bool { return a.scm.busy() || shown.Get() == nil }
 		splitHover := s.Hover(s.Background(themed("#0258a8", "#026ec1")))
 		splitPress := s.Pressed(s.Background(themed("#004c93", "#0062ad")))
-		ui.Row().Style(fixedRow, s.Width(s.Fill), s.Height(28), s.Radius(4), s.Overflow(s.Clip),
-			s.Background(blue), s.When(disabled, s.Opacity(0.58))).Children(func() {
-			ui.ButtonBase().Label(loc.GitCommit()).Tooltip(func() string {
-				return strings.TrimSpace(loc.GitCommitTooltip(a.keys.text("git.commit")))
-			}).OnClick(a.commit).Disabled(disabled).
-				Style(fixedRow, flex, s.Height(s.Fill), s.Justify(s.Center), s.Gap(5), s.TextColor(s.Palette.AccentText), splitHover, splitPress).
-				Children(func() {
-					icon(commitIcon, 15).Hidden(a.scm.busy)
-					ui.Text(func() string {
-						if action := a.scm.running.Get(); action != "" {
-							return loc.GitActionRunning(action)
-						}
-						return loc.GitCommit()
-					}).Style(single, s.FontSize(13))
+		mode := ui.NewMemo(func() gitPrimaryMode { return primaryGitMode(shown.Get()) })
+		ui.DynamicOn(mode.Get, func(m gitPrimaryMode) {
+			switch m {
+			case gitPrimarySync:
+				ui.ButtonBase().Label(loc.GitSyncChanges()).Tooltip(func() string {
+					if g := shown.Get(); g != nil {
+						return loc.GitSyncTooltip(g.Upstream, g.Behind, g.Ahead)
+					}
+					return loc.GitSyncChanges()
+				}).OnClick(a.syncGit).Disabled(disabled).
+					Style(fixedRow, s.Width(s.Fill), s.Height(28), s.Radius(4), s.Justify(s.Center), s.Gap(5),
+						s.TextColor(s.Palette.AccentText), s.Background(blue), splitHover, splitPress, s.When(disabled, s.Opacity(0.58))).
+					Children(func() {
+						spinningIcon(syncGitIcon, 15, a.scm.animating, s.Palette.AccentText)
+						ui.Text(func() string {
+							if action := a.scm.running.Get(); action != "" {
+								return loc.GitActionRunning(action)
+							}
+							if g := shown.Get(); g != nil {
+								if counts := syncCountText(g.Behind, g.Ahead); counts != "" {
+									return loc.GitSyncChanges() + " " + counts
+								}
+							}
+							return loc.GitSyncChanges()
+						}).Style(single, s.FontSize(13))
+					})
+			case gitPrimaryPublish:
+				ui.ButtonBase().Label(loc.GitPublishBranch()).Tooltip(loc.GitPublishBranch()).
+					OnClick(a.pushGit).Disabled(disabled).
+					Style(fixedRow, s.Width(s.Fill), s.Height(28), s.Radius(4), s.Justify(s.Center), s.Gap(5),
+						s.TextColor(s.Palette.AccentText), s.Background(blue), splitHover, splitPress, s.When(disabled, s.Opacity(0.58))).
+					Children(func() {
+						ui.Show(a.scm.busy, func() {
+							spinningIcon(syncGitIcon, 15, func() bool { return true }, s.Palette.AccentText)
+						}, func() {
+							icon(publishIcon, 15)
+						})
+						ui.Text(func() string {
+							if action := a.scm.running.Get(); action != "" {
+								return loc.GitActionRunning(action)
+							}
+							return loc.GitPublishBranch()
+						}).Style(single, s.FontSize(13))
+					})
+			default:
+				ui.Row().Style(fixedRow, s.Width(s.Fill), s.Height(28), s.Radius(4), s.Overflow(s.Clip),
+					s.Background(blue), s.When(disabled, s.Opacity(0.58))).Children(func() {
+					ui.ButtonBase().Label(loc.GitCommit()).Tooltip(func() string {
+						return strings.TrimSpace(loc.GitCommitTooltip(a.keys.text("git.commit")))
+					}).OnClick(a.commit).Disabled(disabled).
+						Style(fixedRow, flex, s.Height(s.Fill), s.Justify(s.Center), s.Gap(5), s.TextColor(s.Palette.AccentText), splitHover, splitPress).
+						Children(func() {
+							icon(commitIcon, 15).Hidden(a.scm.busy)
+							ui.Text(func() string {
+								if action := a.scm.running.Get(); action != "" {
+									return loc.GitActionRunning(action)
+								}
+								return loc.GitCommit()
+							}).Style(single, s.FontSize(13))
+						})
+					ui.Box().Style(s.Width(1), s.Height(16), s.Background(s.RGBA(255, 255, 255, 0.35)), s.NoShrink(true))
+					ui.ButtonBase().Label(loc.GitMoreCommitActions()).Tooltip(loc.GitMoreCommitActions()).
+						Disabled(disabled).Menu(a.commitSplitMenu).
+						Style(fixedRow, s.Width(26), s.Height(s.Fill), s.Justify(s.Center), s.TextColor(s.Palette.AccentText), splitHover, splitPress).
+						Children(func() { icon(downIcon, 13) })
 				})
-			ui.Box().Style(s.Width(1), s.Height(16), s.Background(s.RGBA(255, 255, 255, 0.35)), s.NoShrink(true))
-			ui.ButtonBase().Label(loc.GitMoreCommitActions()).Tooltip(loc.GitMoreCommitActions()).
-				Disabled(disabled).Menu(a.commitSplitMenu).
-				Style(fixedRow, s.Width(26), s.Height(s.Fill), s.Justify(s.Center), s.TextColor(s.Palette.AccentText), splitHover, splitPress).
-				Children(func() { icon(downIcon, 13) })
+			}
 		})
 	})
 	a.changeTree(shown)

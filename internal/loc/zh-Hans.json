@@ -1067,5 +1067,14 @@
   "menuBar": "菜单栏",
   "gitBlame": "Git 行内提交信息",
   "gitBlameDescription": "在当前光标所在行尾和状态栏中显示最近一次提交的摘要、作者和相对时间。未提交的行不显示。",
-  "gitBlameViewCommit": "查看提交差异"
+  "gitBlameViewCommit": "查看提交差异",
+  "gitAutofetch": "Git 自动提取",
+  "gitAutofetchDescription": "启用后定期从当前或全部远程仓库自动提取提交，以更新远端状态。",
+  "gitAutofetchOff": "关闭 (false)",
+  "gitAutofetchCurrent": "当前远程 (true)",
+  "gitAutofetchAll": "全部远程 (all)",
+  "gitAutofetchPeriod": "Git 自动提取间隔（秒）",
+  "gitAutofetchPeriodDescription": "启用“Git 自动提取”时每次自动执行 git fetch 的间隔时间（以秒为单位）。",
+  "gitAutorefresh": "Git 自动刷新",
+  "gitAutorefreshDescription": "文件变更或窗口重新激活时是否自动刷新 Git 状态。"
 }

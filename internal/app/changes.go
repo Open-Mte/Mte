@@ -24,6 +24,7 @@ func (a *app) readGit() {
 	}
 	workspace, root := a.root.Peek(), a.gitRoot()
 	if root == "" {
+		a.scm.refreshing.Set(false)
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -50,6 +51,7 @@ func (a *app) readGit() {
 }
 
 func (a *app) showGitStatus(status gitview.Status, err error) {
+	a.scm.refreshing.Set(false)
 	if a.gitRoot() != a.root.Peek() && (err != nil || status.Subfolder) {
 		if err == nil || errors.Is(err, gitview.ErrNotRepository) {
 			err = loc.Error(loc.GitRepositoryMissing)

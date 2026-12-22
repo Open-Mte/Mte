@@ -49,6 +49,9 @@ const (
 	mergeActions           = "merge-conflict.codeLens.enabled"
 	mergeByDefault         = "git.mergeEditor"
 	gitIntegratedAskPass   = "git.useIntegratedAskPass"
+	gitAutofetch           = "git.autofetch"
+	gitAutofetchPeriod     = "git.autofetchPeriod"
+	gitAutorefresh         = "git.autorefresh"
 	localHistorySize       = "workbench.localHistory.maxFileSize"
 	localHistoryCount      = "workbench.localHistory.maxFileEntries"
 	localHistoryWindow     = "workbench.localHistory.mergeWindow"
@@ -138,6 +141,9 @@ var preferences = []preference{
 	{terminalDefaultProfile, workbenchSettings, loc.Messages.TerminalDefaultProfile, loc.TerminalDefaultProfileDescription, "auto", []string{"auto"}},
 	{searchHistoryEnabled, workbenchSettings, loc.Messages.SearchHistoryEnabled, loc.SearchHistoryEnabledDescription, "true", nil},
 	{gitIntegratedAskPass, workbenchSettings, loc.Messages.GitIntegratedAskPass, loc.GitIntegratedAskPassDescription, "true", nil},
+	{gitAutofetch, workbenchSettings, loc.Messages.GitAutofetch, loc.GitAutofetchDescription, "false", []string{"false", "true", "all"}},
+	{gitAutofetchPeriod, workbenchSettings, loc.Messages.GitAutofetchPeriod, loc.GitAutofetchPeriodDescription, "180", nil},
+	{gitAutorefresh, workbenchSettings, loc.Messages.GitAutorefresh, loc.GitAutorefreshDescription, "true", nil},
 	{updateAutoCheck, workbenchSettings, loc.Messages.UpdateAutoCheck, loc.UpdateAutoCheckDescription, "true", nil},
 	{updateAutoDownload, workbenchSettings, loc.Messages.UpdateAutoDownload, loc.UpdateAutoDownloadDescription, "false", nil},
 	{sidebarVisible, windowSettings, loc.Messages.ShowSidebar, loc.ShowSidebarDescription, "true", nil},
@@ -153,6 +159,8 @@ func historyBounds(key string) (int, int, bool) {
 		return 1, 512, true
 	case localHistoryWindow:
 		return 0, 86400, true
+	case gitAutofetchPeriod:
+		return 10, 86400, true
 	default:
 		return 0, 0, false
 	}
@@ -433,7 +441,7 @@ func (a *app) switchPreferences(root string) {
 
 func (a *app) applyPreference(key string) {
 	switch key {
-	case localHistorySize, localHistoryCount, localHistoryWindow, localHistoryExclude, localHistoryEnabled, gitIntegratedAskPass, lspHoverEnabled, formatOnSave:
+	case localHistorySize, localHistoryCount, localHistoryWindow, localHistoryExclude, localHistoryEnabled, gitIntegratedAskPass, gitAutofetch, gitAutofetchPeriod, gitAutorefresh, lspHoverEnabled, formatOnSave:
 		return
 	case minimapEnabled, minimapSide, autoSave, autoSaveDelay, mergeByDefault, outlineFollowCursor, outlineFilterOnType, outlineSortOrder:
 		return // The editor and file observers bind these directly.

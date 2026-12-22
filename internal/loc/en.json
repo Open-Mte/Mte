@@ -1067,5 +1067,14 @@
   "menuBar": "Menu Bar",
   "gitBlame": "Git Inline Blame",
   "gitBlameDescription": "Show the latest commit summary, author and relative time at the end of cursor lines and in the status bar. Uncommitted lines are hidden.",
-  "gitBlameViewCommit": "View Commit Diff"
+  "gitBlameViewCommit": "View Commit Diff",
+  "gitAutofetch": "Git: Autofetch",
+  "gitAutofetchDescription": "When set to true, commits will automatically be fetched from the default remote. When set to all, commits will be fetched from all remotes.",
+  "gitAutofetchOff": "Off (false)",
+  "gitAutofetchCurrent": "Default Remote (true)",
+  "gitAutofetchAll": "All Remotes (all)",
+  "gitAutofetchPeriod": "Git: Autofetch Period",
+  "gitAutofetchPeriodDescription": "Duration in seconds between each automatic git fetch when Git: Autofetch is enabled.",
+  "gitAutorefresh": "Git: Autorefresh",
+  "gitAutorefreshDescription": "Whether automatic Git status refreshing is enabled on file changes and window focus."
 }

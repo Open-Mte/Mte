@@ -172,6 +172,8 @@ func (a *app) preferenceList(scope int, group *ui.Signal[int], query *ui.Signal[
 				terms = append(terms, "忽略目录 排除 文件 文件夹 ignore glob")
 			case gitIntegratedAskPass:
 				terms = append(terms, "git askpass ssh 凭据 密钥 密码 认证")
+			case gitAutofetch, gitAutofetchPeriod, gitAutorefresh:
+				terms = append(terms, "git autofetch autorefresh fetch period sync 自动提取 自动刷新 同步 远端 远程 间隔")
 			case gitBlameEnabled:
 				terms = append(terms, "git blame 追溯 提交 作者 行内 inline")
 			case lspEnabled, lspServers, lspHoverEnabled, formatOnSave:
@@ -204,7 +206,7 @@ func (a *app) preferenceList(scope int, group *ui.Signal[int], query *ui.Signal[
 						wordSuggestions, keywordSuggestions, snippetSuggestions, snippetTemplates, sameNameEnabled,
 						lspEnabled, lspServers, lspHoverEnabled, formatOnSave,
 						breadcrumbsEnabled, outlineEnabled, outlineFollowCursor, outlineFilterOnType, outlineSortOrder, terminalLinksEnabled, terminalDefaultProfile,
-						gitLineMarkers, gitBlameEnabled, mergeActions, mergeByDefault, gitIntegratedAskPass, localHistoryEnabled, searchHistoryEnabled,
+						gitLineMarkers, gitBlameEnabled, mergeActions, mergeByDefault, gitIntegratedAskPass, gitAutofetch, gitAutofetchPeriod, gitAutorefresh, localHistoryEnabled, searchHistoryEnabled,
 						updateAutoCheck, updateAutoDownload,
 						localHistorySize, localHistoryCount, localHistoryWindow, localHistoryExclude:
 						return false
@@ -297,6 +299,16 @@ func (a *app) preferenceRow(scope int, def preference) {
 				label := func(option string) string {
 					if def.key == autoSave && option == "off" {
 						return loc.AutoSaveOff()
+					}
+					if def.key == gitAutofetch {
+						switch option {
+						case "true":
+							return loc.GitAutofetchCurrent()
+						case "all":
+							return loc.GitAutofetchAll()
+						default:
+							return loc.GitAutofetchOff()
+						}
 					}
 					if def.key == autoSaveDelay {
 						return option + " ms"
