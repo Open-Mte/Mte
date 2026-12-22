@@ -53,6 +53,7 @@ type terminalPanel struct {
 	focusOnMount                bool
 	pending                     *terminalPane
 	start                       func(dir string, profile terminalProfile, onExit func()) (terminalSession, error)
+	runCommand                  func(dir, title string, command, env []string, onExit func(int)) (terminalSession, error)
 	detectProfiles              func() []terminalProfile
 }
 
@@ -199,6 +200,54 @@ func (a *app) openTerminalProfile(dir string, profile terminalProfile, splitTarg
 	// With go run the first lookup may download libghostty-vt. Do this
 	// outside the UI thread and discard requests from a previous workspace.
 	p.pending = pane
+	p.visible.Set(true)
+	c := ui.Current()
+	go func() {
+		_, err := terminal.LibraryPath()
+		c.Post(func() {
+			if p.pending != pane {
+				return
+			}
+			p.pending = nil
+			if err != nil {
+				a.terminalError(err)
+				return
+			}
+			p.start = a.startTerminal
+			start()
+		})
+	}()
+}
+
+func (a *app) runTerminalCommand(dir, title string, command, env []string, onExit func(int)) {
+	if len(command) == 0 {
+		return
+	}
+	p := &a.terminals
+	pane := &terminalPane{}
+	start := func() {
+		runner := p.runCommand
+		if runner == nil {
+			runner = a.startCommandTerminal
+		}
+		session, err := runner(dir, title, command, env, onExit)
+		if err != nil {
+			a.terminalError(err)
+			return
+		}
+		pane.terminalSession = session
+		groups := slices.Clone(p.groups.Peek())
+		groups = append(groups, newTerminalGroup([]*terminalPane{pane}))
+		p.groups.Set(groups)
+		p.tab.Set(bottomTabTerminal)
+		p.selectPane(pane)
+	}
+	if p.runCommand != nil || p.start != nil {
+		start()
+		return
+	}
+	p.pending = pane
+	p.tab.Set(bottomTabTerminal)
 	p.visible.Set(true)
 	c := ui.Current()
 	go func() {
