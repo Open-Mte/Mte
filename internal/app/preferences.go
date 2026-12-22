@@ -21,52 +21,58 @@ const (
 )
 
 const (
-	indentMode           = "editor.insertSpaces"
-	tabSize              = "editor.tabSize"
-	fontSize             = "editor.fontSize"
-	wordWrap             = "editor.wordWrap"
-	wordSuggestions      = "editor.wordBasedSuggestions"
-	keywordSuggestions   = "editor.suggest.showKeywords"
-	snippetSuggestions   = "editor.suggest.showSnippets"
-	snippetTemplates     = settings.Snippets
-	lspEnabled           = "lsp.enabled"
-	lspServers           = settings.LSPServers
-	lspHoverEnabled      = "editor.hover.enabled"
-	formatOnSave         = "editor.formatOnSave"
-	breadcrumbsEnabled   = "breadcrumbs.enabled"
-	outlineEnabled       = "outline.enabled"
-	outlineFollowCursor  = "outline.followCursor"
-	outlineFilterOnType  = "outline.filterOnType"
-	outlineSortOrder     = "outline.sortOrder"
-	sameNameEnabled      = "editor.findSameName"
+	indentMode             = "editor.insertSpaces"
+	tabSize                = "editor.tabSize"
+	fontSize               = "editor.fontSize"
+	wordWrap               = "editor.wordWrap"
+	wordSuggestions        = "editor.wordBasedSuggestions"
+	keywordSuggestions     = "editor.suggest.showKeywords"
+	snippetSuggestions     = "editor.suggest.showSnippets"
+	snippetTemplates       = settings.Snippets
+	lspEnabled             = "lsp.enabled"
+	lspServers             = settings.LSPServers
+	lspHoverEnabled        = "editor.hover.enabled"
+	formatOnSave           = "editor.formatOnSave"
+	breadcrumbsEnabled     = "breadcrumbs.enabled"
+	outlineEnabled         = "outline.enabled"
+	outlineFollowCursor    = "outline.followCursor"
+	outlineFilterOnType    = "outline.filterOnType"
+	outlineSortOrder       = "outline.sortOrder"
+	sameNameEnabled        = "editor.findSameName"
 	terminalLinksEnabled   = "terminal.integrated.enableFileLinks"
 	terminalDefaultProfile = "terminal.integrated.defaultProfile"
-	minimapEnabled       = "editor.minimap.enabled"
-	minimapSide          = "editor.minimap.side"
-	lineNumbers          = "editor.lineNumbers"
-	gitLineMarkers       = "scm.diffDecorations"
-	gitBlameEnabled      = "git.blame.enabled"
-	mergeActions         = "merge-conflict.codeLens.enabled"
-	mergeByDefault       = "git.mergeEditor"
-	gitIntegratedAskPass = "git.useIntegratedAskPass"
-	localHistorySize     = "workbench.localHistory.maxFileSize"
-	localHistoryCount    = "workbench.localHistory.maxFileEntries"
-	localHistoryWindow   = "workbench.localHistory.mergeWindow"
-	localHistoryExclude  = settings.HistoryExclude
-	localHistoryEnabled  = "workbench.localHistory.enabled"
-	searchHistoryEnabled = "search.history.enabled"
-	autoSave             = "files.autoSave"
-	autoSaveDelay        = "files.autoSaveDelay"
-	fileEncoding         = "files.encoding"
-	fileEOL              = "files.eol"
-	filesExclude         = settings.FilesExclude
-	confirmDelete        = "explorer.confirmDelete"
-	defaultLanguage      = "files.defaultLanguage"
-	displayLanguage      = "workbench.displayLanguage"
-	colorTheme           = "workbench.colorTheme"
-	previewMode          = "workbench.editor.enablePreview"
-	sidebarVisible       = "window.showSidebar"
+	minimapEnabled         = "editor.minimap.enabled"
+	minimapSide            = "editor.minimap.side"
+	lineNumbers            = "editor.lineNumbers"
+	gitLineMarkers         = "scm.diffDecorations"
+	gitBlameEnabled        = "git.blame.enabled"
+	mergeActions           = "merge-conflict.codeLens.enabled"
+	mergeByDefault         = "git.mergeEditor"
+	gitIntegratedAskPass   = "git.useIntegratedAskPass"
+	localHistorySize       = "workbench.localHistory.maxFileSize"
+	localHistoryCount      = "workbench.localHistory.maxFileEntries"
+	localHistoryWindow     = "workbench.localHistory.mergeWindow"
+	localHistoryExclude    = settings.HistoryExclude
+	localHistoryEnabled    = "workbench.localHistory.enabled"
+	searchHistoryEnabled   = "search.history.enabled"
+	autoSave               = "files.autoSave"
+	autoSaveDelay          = "files.autoSaveDelay"
+	fileEncoding           = "files.encoding"
+	fileEOL                = "files.eol"
+	filesExclude           = settings.FilesExclude
+	confirmDelete          = "explorer.confirmDelete"
+	defaultLanguage        = "files.defaultLanguage"
+	displayLanguage        = "workbench.displayLanguage"
+	colorTheme             = "workbench.colorTheme"
+	updateAutoCheck        = "update.automaticChecks"
+	updateAutoDownload     = "update.automaticDownloads"
+	previewMode            = "workbench.editor.enablePreview"
+	sidebarVisible         = "window.showSidebar"
 )
+
+func isUserOnlyPreference(key string) bool {
+	return key == displayLanguage || key == updateAutoCheck || key == updateAutoDownload
+}
 
 const (
 	commonSettings = iota
@@ -132,6 +138,8 @@ var preferences = []preference{
 	{terminalDefaultProfile, workbenchSettings, loc.Messages.TerminalDefaultProfile, loc.TerminalDefaultProfileDescription, "auto", []string{"auto"}},
 	{searchHistoryEnabled, workbenchSettings, loc.Messages.SearchHistoryEnabled, loc.SearchHistoryEnabledDescription, "true", nil},
 	{gitIntegratedAskPass, workbenchSettings, loc.Messages.GitIntegratedAskPass, loc.GitIntegratedAskPassDescription, "true", nil},
+	{updateAutoCheck, workbenchSettings, loc.Messages.UpdateAutoCheck, loc.UpdateAutoCheckDescription, "true", nil},
+	{updateAutoDownload, workbenchSettings, loc.Messages.UpdateAutoDownload, loc.UpdateAutoDownloadDescription, "false", nil},
 	{sidebarVisible, windowSettings, loc.Messages.ShowSidebar, loc.ShowSidebarDescription, "true", nil},
 }
 
@@ -280,7 +288,7 @@ func (p *preferenceState) value(key string, scope int) string {
 
 // Bindings follow the effective setting, including changes to workspace overrides.
 func (p *preferenceState) get(key string, scope int) string {
-	if key == displayLanguage {
+	if isUserOnlyPreference(key) {
 		scope = userScope
 	}
 	for i := scope; i >= userScope; i-- {
@@ -311,7 +319,7 @@ func (a *app) changePreference(scope int, key, value string) {
 	p := a.prefs
 	root := ""
 	if scope == workspaceScope {
-		if key == displayLanguage {
+		if isUserOnlyPreference(key) {
 			return
 		}
 		root = a.root.Peek()
@@ -408,7 +416,7 @@ func (a *app) applyRemoteUserPreference(key string, next settings.Values) {
 	} else if key == lspServers || key == lspEnabled {
 		a.lsp.reset(a)
 		a.lsp.reconcile(a)
-	} else if key != displayLanguage && a.pref(key) != before {
+	} else if !isUserOnlyPreference(key) && a.pref(key) != before {
 		a.applyPreference(key)
 	}
 }
@@ -437,6 +445,12 @@ func (a *app) applyPreference(key string) {
 		if a.setLocale != nil {
 			a.setLocale(tag)
 		}
+		return
+	case updateAutoCheck:
+		a.applyAutoCheckUpdates(a.pref(updateAutoCheck) == "true")
+		return
+	case updateAutoDownload:
+		a.applyAutoDownloadUpdates(a.pref(updateAutoDownload) == "true")
 		return
 	case colorTheme:
 		a.applyTheme()

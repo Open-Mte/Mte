@@ -62,23 +62,27 @@ type app struct {
 	treeRefresh        *ui.Signal[int]
 	watchFiles         watchFilesFunc
 
-	tabs         editorTabs
-	terminals    terminalPanel
-	output       *outputManager
-	lsp          *lspManager
-	loading      *ui.Signal[bool]
-	cancelLoad   context.CancelFunc
-	picker       *ui.Signal[*statusPicker]
-	quick        quickOpenState
-	confirm      *ui.Signal[bool]
-	pending      []*document
-	pendingGuard []*document
-	saveDialog   func(string) (string, error)
-	session      sessionState
-	nav          navigationHistory
-	disk         diskMonitor
-	proceed      func()
-	allowClose   bool
+	tabs            editorTabs
+	terminals       terminalPanel
+	output          *outputManager
+	lsp             *lspManager
+	loading         *ui.Signal[bool]
+	cancelLoad      context.CancelFunc
+	picker          *ui.Signal[*statusPicker]
+	quick           quickOpenState
+	confirm         *ui.Signal[bool]
+	pending         []*document
+	pendingGuard    []*document
+	saveDialog      func(string) (string, error)
+	session         sessionState
+	nav             navigationHistory
+	disk            diskMonitor
+	proceed         func()
+	allowClose      bool
+	updateAvailable *ui.Signal[string]
+	checkUpdates    func()
+	setAutoCheck    func(bool)
+	setAutoDownload func(bool)
 }
 
 func newApp(root string) *app {
@@ -108,14 +112,14 @@ func newWorkbench(root string, history *openHistory) *app {
 		historyUI:    historyState{recover: ui.NewSignal[*historyRecovery](nil), restore: ui.NewSignal[*historyComparison](nil)},
 		root:         ui.NewSignal(root), panel: ui.NewSignal(explorer), hidden: ui.NewSignal(prefs.value(sidebarVisible, workspaceScope) == "false"),
 		timelineFolded: ui.NewSignal(true),
-		width: ui.NewSignal[float32](252), expanded: ui.NewSet[string](),
+		width:          ui.NewSignal[float32](252), expanded: ui.NewSet[string](),
 		files: newFileOperations(),
 		query: ui.NewSignal(""), mode: ui.NewSignal(1), searchOptions: newSearchControls(), refresh: ui.NewSignal(0), treeRefresh: ui.NewSignal(0),
 		editorPreserveCase: ui.NewSignal(false),
 		git:                ui.NewSignal[*gitview.Status](nil), gitError: ui.NewSignal[error](nil), scm: newGitControls(),
 		tabs: newEditorTabs(), terminals: newTerminalPanel(), output: output, lsp: newLSPManager(output),
 		loading: ui.NewSignal(false), picker: ui.NewSignal[*statusPicker](nil),
-		confirm: ui.NewSignal(false),
+		confirm: ui.NewSignal(false), updateAvailable: ui.NewSignal(""),
 	}
 }
 
@@ -481,6 +485,7 @@ func Run() {
 		}
 		mygo.App.SetLocale(lang)
 	}
+	mgr.installUpdater(bootPrefs)
 	mygo.App.OnSecondInstance(mgr.handleSecondInstance)
 	mygo.App.OnBeforeQuit(mgr.onBeforeQuit)
 	mygo.App.OnQuitCanceled(mgr.onQuitCanceled)

@@ -235,16 +235,35 @@ func (a *app) activityBar() {
 			})
 		}
 		ui.Box().Style(flex)
-		ui.ButtonBase().Label(loc.Manage()).Tooltip(loc.Manage()).KeepFocus().
+		ui.ButtonBase().Label(loc.Manage()).Tooltip(func() string {
+			if ver := formatUpdateVersion(a.updateAvailable.Get()); ver != "" {
+				return loc.UpdateAvailable(ver)
+			}
+			return loc.Manage()
+		}).KeepFocus().
 			Style(fixedRow, s.Width(s.Fill), s.Height(48), s.Justify(s.Center), s.TextColor(muted), s.Hover(s.TextColor(bright))).
 			PopoverMenuButton(func(m *ui.Menu) {
 				m.Item(loc.AppSettings()).Trailing(a.keys.text("workbench.settings")).OnClick(a.openSettings)
 				m.Item(loc.KeyboardShortcuts()).Trailing(a.keys.text("workbench.keys")).OnClick(a.openKeybindings)
+				m.Separator()
+				check := m.Item(loc.CheckForUpdates()).OnClick(a.checkForUpdates)
+				if ver := formatUpdateVersion(a.updateAvailable.Get()); ver != "" {
+					check.Trailing(ver)
+				}
 			}, ui.PopoverMenuButtonOptions{
 				Placement: ui.Placement{Side: ui.SideRight, Align: s.End},
 				Panel:     s.Of(s.MinWidth(236), s.Padding(4), s.Radius(6)),
 				Item:      s.Of(s.Height(28), s.Radius(3), s.FontSize(13)),
-			}).Children(func() { icon(manageIcon, 24) })
+				Separator: popupMenuSepStyle,
+			}).Children(func() {
+			icon(manageIcon, 24)
+			ui.Show(func() bool { return a.updateAvailable.Get() != "" }, func() {
+				ui.Box().Style(s.Position(s.Absolute), s.Bottom(3), s.Right(3), s.MinWidth(17), s.Height(17), s.PaddingX(4), s.Radius(9),
+					s.Align(s.Center), s.Justify(s.Center), s.Background(blue)).Children(func() {
+					ui.Text("1").Style(s.TextColor(s.Palette.AccentText), s.FontSize(10), s.FontWeight(s.Semibold))
+				})
+			})
+		})
 	})
 }
 
