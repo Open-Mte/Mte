@@ -12154,6 +12154,78 @@ func (msgs Messages) LspPreviousProblem() string {
 	return Catalog.Format(msgs.locale, "lspPreviousProblem", nil)
 }
 
+// LspCopyMessage says "复制消息"
+// in the language the app shows.
+func LspCopyMessage() string {
+	return Catalog.Say("lspCopyMessage", nil)
+}
+
+// LspCopyMessage says "复制消息"
+// in the language of msgs.
+func (msgs Messages) LspCopyMessage() string {
+	return Catalog.Format(msgs.locale, "lspCopyMessage", nil)
+}
+
+// LspViewProblem says "查看问题"
+// in the language the app shows.
+func LspViewProblem() string {
+	return Catalog.Say("lspViewProblem", nil)
+}
+
+// LspViewProblem says "查看问题"
+// in the language of msgs.
+func (msgs Messages) LspViewProblem() string {
+	return Catalog.Format(msgs.locale, "lspViewProblem", nil)
+}
+
+// LspProblemPosition says "[行 {line}, 列 {column}]"
+// in the language the app shows.
+func LspProblemPosition(line string, column string) string {
+	return Catalog.Say("lspProblemPosition", map[string]any{"line": line, "column": column})
+}
+
+// LspProblemPosition says "[行 {line}, 列 {column}]"
+// in the language of msgs.
+func (msgs Messages) LspProblemPosition(line string, column string) string {
+	return Catalog.Format(msgs.locale, "lspProblemPosition", map[string]any{"line": line, "column": column})
+}
+
+// LspOpenDocumentation says "打开文档"
+// in the language the app shows.
+func LspOpenDocumentation() string {
+	return Catalog.Say("lspOpenDocumentation", nil)
+}
+
+// LspOpenDocumentation says "打开文档"
+// in the language of msgs.
+func (msgs Messages) LspOpenDocumentation() string {
+	return Catalog.Format(msgs.locale, "lspOpenDocumentation", nil)
+}
+
+// LspExpandMessage says "展开详细信息"
+// in the language the app shows.
+func LspExpandMessage() string {
+	return Catalog.Say("lspExpandMessage", nil)
+}
+
+// LspExpandMessage says "展开详细信息"
+// in the language of msgs.
+func (msgs Messages) LspExpandMessage() string {
+	return Catalog.Format(msgs.locale, "lspExpandMessage", nil)
+}
+
+// LspCollapseMessage says "折叠详细信息"
+// in the language the app shows.
+func LspCollapseMessage() string {
+	return Catalog.Say("lspCollapseMessage", nil)
+}
+
+// LspCollapseMessage says "折叠详细信息"
+// in the language of msgs.
+func (msgs Messages) LspCollapseMessage() string {
+	return Catalog.Format(msgs.locale, "lspCollapseMessage", nil)
+}
+
 // OutlineCollapseAll says "全部折叠"
 // in the language the app shows.
 func OutlineCollapseAll() string {

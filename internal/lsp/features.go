@@ -3,6 +3,7 @@ package lsp
 import (
 	"bytes"
 	"encoding/json"
+	"slices"
 	"strings"
 )
 
@@ -182,11 +183,65 @@ type PublishDiagnosticsParams struct {
 	Diagnostics []Diagnostic `json:"diagnostics"`
 }
 
+// DiagnosticCode represents an LSP diagnostic code, which may be a string or an integer.
+type DiagnosticCode string
+
+func (c *DiagnosticCode) UnmarshalJSON(data []byte) error {
+	trimmed := bytes.TrimSpace(data)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		*c = ""
+		return nil
+	}
+	var s string
+	if err := json.Unmarshal(trimmed, &s); err == nil {
+		*c = DiagnosticCode(s)
+		return nil
+	}
+	var num json.Number
+	dec := json.NewDecoder(bytes.NewReader(trimmed))
+	dec.UseNumber()
+	if err := dec.Decode(&num); err == nil {
+		*c = DiagnosticCode(num.String())
+		return nil
+	}
+	*c = DiagnosticCode(string(trimmed))
+	return nil
+}
+
+type DiagnosticCodeDescription struct {
+	Href string `json:"href"`
+}
+
+type DiagnosticRelatedInformation struct {
+	Location Location `json:"location"`
+	Message  string   `json:"message"`
+}
+
 type Diagnostic struct {
-	Range    Range  `json:"range"`
-	Severity int    `json:"severity,omitempty"`
-	Source   string `json:"source,omitempty"`
-	Message  string `json:"message"`
+	Range              Range                          `json:"range"`
+	Severity           int                            `json:"severity,omitempty"`
+	Code               DiagnosticCode                 `json:"code,omitempty"`
+	CodeDescription    *DiagnosticCodeDescription     `json:"codeDescription,omitempty"`
+	Source             string                         `json:"source,omitempty"`
+	Message            string                         `json:"message"`
+	RelatedInformation []DiagnosticRelatedInformation `json:"relatedInformation,omitempty"`
+}
+
+func (d Diagnostic) Equal(other Diagnostic) bool {
+	if d.Range != other.Range || d.Severity != other.Severity || d.Code != other.Code || d.Source != other.Source || d.Message != other.Message {
+		return false
+	}
+	if (d.CodeDescription == nil) != (other.CodeDescription == nil) {
+		return false
+	}
+	if d.CodeDescription != nil && d.CodeDescription.Href != other.CodeDescription.Href {
+		return false
+	}
+	return slices.Equal(d.RelatedInformation, other.RelatedInformation)
+}
+
+func DiagnosticsEqual(a, b []Diagnostic) bool {
+	return slices.EqualFunc(a, b, Diagnostic.Equal)
 }
 
 type Range struct {

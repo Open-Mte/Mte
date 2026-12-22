@@ -16,6 +16,9 @@ import (
 // language or settings must invalidate the menu already open in each split.
 func (a *app) bindEditingAssist(d *document) {
 	st := d.edit
+	st.RenderHover = func(panel ui.Element, h *editor.HoverCard) {
+		a.renderEditorHover(d, panel, h)
+	}
 	st.RenderCompletions = func(panel ui.Element, menu *editor.CompletionMenu) {
 		// The native list keeps filtering while typing without requesting a
 		// new list. A fully typed word must leave Enter free for a newline.

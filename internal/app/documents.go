@@ -200,6 +200,10 @@ func (a *app) addTab(doc *document, line, col int, preview bool, replace *docume
 }
 
 func (a *app) activate(g *editorGroup, index, line, col int) {
+	a.activateWithFocus(g, index, line, col, true)
+}
+
+func (a *app) activateWithFocus(g *editorGroup, index, line, col int, focus bool) {
 	a.dismissComparison()
 	a.selectGroup(g)
 	d := g.tabs.Peek()[index]
@@ -209,7 +213,7 @@ func (a *app) activate(g *editorGroup, index, line, col int) {
 		d.edit.GoTo(editor.Pos{Line: line - 1, Col: max(0, col-1)})
 		a.nav.record(locationOf(g, d), true)
 	}
-	if same && d.edit != nil && !d.rendered.Peek() {
+	if focus && same && d.edit != nil && !d.rendered.Peek() {
 		g.editor.Focus()
 	}
 }
@@ -245,10 +249,15 @@ func (a *app) openFileAt(path string, line, column int) {
 	a.showFile(path, fileOpen{pos: filePosition{line: line, characterColumn: column}})
 }
 
+func (a *app) revealFileAt(path string, line, column int) {
+	a.showFile(path, fileOpen{pos: filePosition{line: line, characterColumn: column}, keepFocus: true})
+}
+
 type fileOpen struct {
 	pos       filePosition
 	temporary bool
 	render    bool
+	keepFocus bool
 	merge     *mergeEditor
 	// History may restore the file to a different group or tab position.
 	loaded func(*document)
@@ -279,7 +288,7 @@ func (a *app) showFile(path string, opt fileOpen) {
 				col = opt.pos.column(d.edit.Buffer)
 			}
 			g, i := a.tabs.locate(d)
-			a.activate(g, i, opt.pos.line, col)
+			a.activateWithFocus(g, i, opt.pos.line, col, !opt.keepFocus)
 			return
 		}
 	}

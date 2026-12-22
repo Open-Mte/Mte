@@ -100,20 +100,55 @@ type lspDocStatus struct {
 	server     *lspManagedServer
 }
 
+type lspProblemRelated struct {
+	Path      string
+	URI       string
+	Line      int // 1-based
+	Column    int // 1-based
+	EndLine   int // 1-based
+	EndColumn int // 1-based
+	Message   string
+}
+
 type lspProblem struct {
-	Path     string
-	URI      string
-	Line     int // 1-based
-	Column   int // 1-based byte column
-	Severity editor.Severity
-	Message  string
-	Source   string
+	Path      string
+	URI       string
+	Owner     string
+	Line      int // 1-based
+	Column    int // 1-based
+	EndLine   int // 1-based
+	EndColumn int // 1-based
+	Severity  editor.Severity
+	Message   string
+	Source    string
+	Code      string
+	CodeHref  string
+	Related   []lspProblemRelated
+}
+
+func (p lspProblem) Equal(other lspProblem) bool {
+	return p.Path == other.Path &&
+		p.URI == other.URI &&
+		p.Owner == other.Owner &&
+		p.Line == other.Line &&
+		p.Column == other.Column &&
+		p.EndLine == other.EndLine &&
+		p.EndColumn == other.EndColumn &&
+		p.Severity == other.Severity &&
+		p.Message == other.Message &&
+		p.Source == other.Source &&
+		p.Code == other.Code &&
+		p.CodeHref == other.CodeHref &&
+		slices.Equal(p.Related, other.Related)
 }
 
 type lspManager struct {
-	revision     *ui.Signal[int]
-	diagRevision *ui.Signal[int]
-	output       *outputManager
+	revision          *ui.Signal[int]
+	diagRevision      *ui.Signal[int]
+	selectedProblem   *ui.Signal[string]
+	collapsedFiles    *ui.Set[string]
+	collapsedProblems *ui.Set[string]
+	output            *outputManager
 	epoch      uint64
 	nextWake   uint64
 	nextTicket uint64
@@ -133,14 +168,17 @@ type lspManager struct {
 
 func newLSPManager(output *outputManager) *lspManager {
 	return &lspManager{
-		revision:     ui.NewSignal(0),
-		diagRevision: ui.NewSignal(0),
-		output:       output,
-		servers:     make(map[lspServerKey]*lspManagedServer),
-		models:      make(map[*textModel]*lspModelBinding),
-		lanes:       make(map[lspLane]context.CancelFunc),
-		laneGen:     make(map[lspLane]uint64),
-		idleTimeout: lspIdleShutdownAfter,
+		revision:          ui.NewSignal(0),
+		diagRevision:      ui.NewSignal(0),
+		selectedProblem:   ui.NewSignal(""),
+		collapsedFiles:    ui.NewSet[string](),
+		collapsedProblems: ui.NewSet[string](),
+		output:            output,
+		servers:           make(map[lspServerKey]*lspManagedServer),
+		models:            make(map[*textModel]*lspModelBinding),
+		lanes:             make(map[lspLane]context.CancelFunc),
+		laneGen:           make(map[lspLane]uint64),
+		idleTimeout:       lspIdleShutdownAfter,
 	}
 }
 
@@ -604,7 +642,7 @@ func (m *lspManager) consumeServerEvents(a *app, srv *lspManagedServer, sess *ls
 				if m.epoch != epoch || m.servers[srv.spec.key] != srv || srv.wake != wake {
 					return
 				}
-				same := slices.Equal(srv.diagnostics[params.URI], params.Diagnostics)
+				same := lsp.DiagnosticsEqual(srv.diagnostics[params.URI], params.Diagnostics)
 				if !same {
 					if len(params.Diagnostics) == 0 {
 						delete(srv.diagnostics, params.URI)
@@ -990,10 +1028,98 @@ func (m *lspManager) diagnosticsCounts() (errs, warns int) {
 	return errs, warns
 }
 
+func normalizeDiagnosticMessage(msg string) string {
+	msg = strings.ReplaceAll(msg, "\r\n", "\n")
+	msg = strings.ReplaceAll(msg, "\r", "\n")
+	return strings.TrimSpace(msg)
+}
+
+func lspProblemFromDiagnostic(path, uri, owner string, diag lsp.Diagnostic) lspProblem {
+	endLine := diag.Range.End.Line + 1
+	endCol := diag.Range.End.Character + 1
+	startLine := diag.Range.Start.Line + 1
+	startCol := diag.Range.Start.Character + 1
+	if endLine < startLine || (endLine == startLine && endCol < startCol) {
+		endLine, endCol = startLine, startCol
+	}
+	codeHref := ""
+	if diag.CodeDescription != nil {
+		codeHref = strings.TrimSpace(diag.CodeDescription.Href)
+	}
+	var related []lspProblemRelated
+	if len(diag.RelatedInformation) > 0 {
+		related = make([]lspProblemRelated, 0, len(diag.RelatedInformation))
+		for _, info := range diag.RelatedInformation {
+			relPath, _ := lsp.URIPath(info.Location.URI)
+			rStartLine := info.Location.Range.Start.Line + 1
+			rStartCol := info.Location.Range.Start.Character + 1
+			rEndLine := info.Location.Range.End.Line + 1
+			rEndCol := info.Location.Range.End.Character + 1
+			if rEndLine < rStartLine || (rEndLine == rStartLine && rEndCol < rStartCol) {
+				rEndLine, rEndCol = rStartLine, rStartCol
+			}
+			related = append(related, lspProblemRelated{
+				Path:      relPath,
+				URI:       info.Location.URI,
+				Line:      rStartLine,
+				Column:    rStartCol,
+				EndLine:   rEndLine,
+				EndColumn: rEndCol,
+				Message:   normalizeDiagnosticMessage(info.Message),
+			})
+		}
+	}
+	if owner == "" {
+		owner = diag.Source
+	}
+	return lspProblem{
+		Path:      path,
+		URI:       uri,
+		Owner:     owner,
+		Line:      startLine,
+		Column:    startCol,
+		EndLine:   endLine,
+		EndColumn: endCol,
+		Severity:  lspDiagnosticSeverity(diag.Severity),
+		Message:   normalizeDiagnosticMessage(diag.Message),
+		Source:    diag.Source,
+		Code:      strings.TrimSpace(string(diag.Code)),
+		CodeHref:  codeHref,
+		Related:   related,
+	}
+}
+
+func (m *lspManager) diagnosticsForPath(path string) []lspProblem {
+	if path == "" {
+		return nil
+	}
+	var out []lspProblem
+	for _, srv := range m.servers {
+		owner := ""
+		if srv.spec != nil {
+			owner = srv.spec.name
+		}
+		for uri, diags := range srv.diagnostics {
+			diagPath, ok := lsp.URIPath(uri)
+			if !ok || !pathutil.Same(diagPath, path) {
+				continue
+			}
+			for _, diag := range diags {
+				out = append(out, lspProblemFromDiagnostic(diagPath, uri, owner, diag))
+			}
+		}
+	}
+	return out
+}
+
 func (m *lspManager) collectProblems() ([]lspProblem, int) {
 	var out []lspProblem
 	total := 0
 	for _, srv := range m.servers {
+		owner := ""
+		if srv.spec != nil {
+			owner = srv.spec.name
+		}
 		for uri, diags := range srv.diagnostics {
 			path, ok := lsp.URIPath(uri)
 			if !ok {
@@ -1001,15 +1127,7 @@ func (m *lspManager) collectProblems() ([]lspProblem, int) {
 			}
 			for _, diag := range diags {
 				total++
-				out = append(out, lspProblem{
-					Path:     path,
-					URI:      uri,
-					Line:     diag.Range.Start.Line + 1,
-					Column:   diag.Range.Start.Character + 1,
-					Severity: lspDiagnosticSeverity(diag.Severity),
-					Message:  strings.TrimSpace(diag.Message),
-					Source:   diag.Source,
-				})
+				out = append(out, lspProblemFromDiagnostic(path, uri, owner, diag))
 			}
 		}
 	}

@@ -27,6 +27,7 @@ var (
 	diagErrorIcon   = glyph(`<circle cx="12" cy="12" r="9"/><path d="m15 9-6 6m0-6 6 6"/>`)
 	diagWarningIcon = glyph(`<path d="M10.3 3.9 1.8 18.4A2 2 0 0 0 3.5 21h17a2 2 0 0 0 1.7-2.6L13.7 3.9a2 2 0 0 0-3.4 0ZM12 9v4m0 4h.01"/>`)
 	diagInfoIcon    = glyph(`<circle cx="12" cy="12" r="9"/><path d="M12 16v-4m0-4h.01"/>`)
+	diagUpIcon      = glyph(`<path d="M5 15l7-7 7 7"/>`)
 	lspStatusIcon   = glyph(`<path d="M13 2 3 14h7l-1 8 10-12h-7l1-8Z"/>`)
 )
 
@@ -183,26 +184,63 @@ func (a *app) pickLSPAction(d *document) {
 	})
 }
 
+type problemRowKind uint8
+
+const (
+	problemRowFile problemRowKind = iota
+	problemRowDiag
+	problemRowRelated
+	problemRowHidden
+)
+
 type problemRow struct {
-	key    string
-	isFile bool
-	hidden int
-	path   string
-	item   lspProblem
+	key       string
+	kind      problemRowKind
+	hidden    int
+	path      string
+	count     int
+	fileItems []lspProblem
+	item      lspProblem
+	related   lspProblemRelated
+}
+
+func (r problemRow) Equal(other problemRow) bool {
+	return r.key == other.key &&
+		r.kind == other.kind &&
+		r.hidden == other.hidden &&
+		r.path == other.path &&
+		r.count == other.count &&
+		r.item.Equal(other.item) &&
+		r.related == other.related &&
+		slices.EqualFunc(r.fileItems, other.fileItems, lspProblem.Equal)
+}
+
+func (a *app) problemFileDir(path string) string {
+	rel := a.relative(path)
+	dir := filepath.Dir(rel)
+	if dir == "." || dir == "" {
+		if root := a.root.Peek(); root != "" {
+			return filepath.Base(root)
+		}
+		return ""
+	}
+	return dir
 }
 
 // problemsPanelView renders the VS Code-style Problems tab inside the bottom panel.
-// It tracks only diagRevision + filter and uses keyed ui.For rows so switching
-// files or receiving unrelated LSP status/log updates never flickers the list.
+// It tracks only diagRevision + filter + collapse sets and uses keyed ui.For rows
+// so switching files or receiving unrelated LSP status/log updates never flickers.
 func (a *app) problemsPanelView() {
 	p := &a.terminals
 	rows := ui.NewMemoFunc(func() []problemRow {
 		a.lsp.diagRevision.Get()
 		filter := p.problemFilter.Get()
 		all, hidden := a.lsp.collectProblems()
-		var out []problemRow
-		lastPath := ""
-		seen := make(map[string]int)
+		type fileGroup struct {
+			path  string
+			items []lspProblem
+		}
+		var groups []fileGroup
 		for _, item := range all {
 			if filter == 1 && item.Severity != editor.SeverityError {
 				continue
@@ -210,69 +248,425 @@ func (a *app) problemsPanelView() {
 			if filter == 2 && item.Severity != editor.SeverityWarning {
 				continue
 			}
-			if item.Path != lastPath {
-				lastPath = item.Path
-				out = append(out, problemRow{
-					key:    "file:" + item.Path,
-					isFile: true,
-					path:   item.Path,
-				})
+			if len(groups) == 0 || groups[len(groups)-1].path != item.Path {
+				groups = append(groups, fileGroup{path: item.Path})
 			}
-			baseKey := fmt.Sprintf("diag:%s:%d:%d:%d:%s:%s", item.Path, item.Line, item.Column, item.Severity, item.Source, item.Message)
-			n := seen[baseKey]
-			seen[baseKey] = n + 1
+			groups[len(groups)-1].items = append(groups[len(groups)-1].items, item)
+		}
+
+		var out []problemRow
+		seen := make(map[string]int)
+		for _, g := range groups {
 			out = append(out, problemRow{
-				key:  fmt.Sprintf("%s#%d", baseKey, n),
-				item: item,
+				key:       "file:" + g.path,
+				kind:      problemRowFile,
+				path:      g.path,
+				count:     len(g.items),
+				fileItems: g.items,
 			})
+			if a.lsp.collapsedFiles.Has(g.path) {
+				continue
+			}
+			for _, item := range g.items {
+				baseKey := problemBaseKey(item)
+				n := seen[baseKey]
+				seen[baseKey] = n + 1
+				diagKey := fmt.Sprintf("%s#%d", baseKey, n)
+				out = append(out, problemRow{
+					key:  diagKey,
+					kind: problemRowDiag,
+					item: item,
+				})
+				if len(item.Related) > 0 && !a.lsp.collapsedProblems.Has("rel:"+diagKey) {
+					for i, rel := range item.Related {
+						out = append(out, problemRow{
+							key:     fmt.Sprintf("%s:rel:%d", diagKey, i),
+							kind:    problemRowRelated,
+							item:    item,
+							related: rel,
+						})
+					}
+				}
+			}
 		}
 		if hidden > 0 {
 			out = append(out, problemRow{
 				key:    fmt.Sprintf("hidden:%d", hidden),
+				kind:   problemRowHidden,
 				hidden: hidden,
 			})
 		}
 		return out
-	}, slices.Equal)
+	}, func(a, b []problemRow) bool {
+		return slices.EqualFunc(a, b, problemRow.Equal)
+	})
 
-	ui.Column().Style(fill, s.Height(0), s.Background(canvas), s.Overflow(s.Clip)).Children(func() {
+	selectableRows := func() []problemRow {
+		all := rows.Peek()
+		out := make([]problemRow, 0, len(all))
+		for _, r := range all {
+			if r.kind != problemRowHidden {
+				out = append(out, r)
+			}
+		}
+		return out
+	}
+
+	selectedRow := func() (problemRow, int, []problemRow) {
+		list := selectableRows()
+		cur := a.lsp.selectedProblem.Peek()
+		for i, r := range list {
+			if r.key == cur {
+				return r, i, list
+			}
+		}
+		return problemRow{}, -1, list
+	}
+
+	copySelected := func() bool {
+		r, idx, _ := selectedRow()
+		if idx < 0 {
+			return false
+		}
+		switch r.kind {
+		case problemRowFile:
+			a.copyProblems(r.fileItems)
+			return true
+		case problemRowDiag:
+			a.copyProblems([]lspProblem{r.item})
+			return true
+		case problemRowRelated:
+			if text := formatRelatedCopyJSON(r.related); text != "" {
+				ui.Current().WriteClipboard(text)
+			}
+			return true
+		}
+		return false
+	}
+
+	var listEl ui.Element
+	container := ui.Column().Ref(&listEl).Focusable().FocusRing(false).
+		Style(fill, s.Height(0), s.Background(canvas), s.Overflow(s.Clip)).
+		OnKey(func(k ui.KeyEvent) bool {
+			if k.Key == ui.KeyC && (k.Mods == ui.Cmd || k.Mods == ui.Ctrl) {
+				return copySelected()
+			}
+			switch k.Key {
+			case ui.KeyDown, ui.KeyUp:
+				if k.Mods != 0 {
+					return false
+				}
+				_, idx, list := selectedRow()
+				if len(list) == 0 {
+					return false
+				}
+				next := 0
+				if idx < 0 {
+					if k.Key == ui.KeyUp {
+						next = len(list) - 1
+					}
+				} else if k.Key == ui.KeyDown {
+					next = min(idx+1, len(list)-1)
+				} else {
+					next = max(idx-1, 0)
+				}
+				r := list[next]
+				a.lsp.selectedProblem.Set(r.key)
+				switch r.kind {
+				case problemRowDiag:
+					a.revealFileAt(r.item.Path, r.item.Line, r.item.Column)
+				case problemRowRelated:
+					if r.related.Path != "" {
+						a.revealFileAt(r.related.Path, r.related.Line, r.related.Column)
+					}
+				}
+				return true
+			case ui.KeyEnter:
+				if k.Mods != 0 {
+					return false
+				}
+				r, idx, _ := selectedRow()
+				if idx < 0 {
+					return false
+				}
+				switch r.kind {
+				case problemRowFile:
+					a.lsp.collapsedFiles.Toggle(r.path)
+				case problemRowDiag:
+					a.openFileAt(r.item.Path, r.item.Line, r.item.Column)
+				case problemRowRelated:
+					if r.related.Path != "" {
+						a.openFileAt(r.related.Path, r.related.Line, r.related.Column)
+					}
+				}
+				return true
+			case ui.KeyLeft:
+				if k.Mods != 0 {
+					return false
+				}
+				r, idx, _ := selectedRow()
+				if idx < 0 {
+					return false
+				}
+				switch r.kind {
+				case problemRowFile:
+					a.lsp.collapsedFiles.Add(r.path)
+					return true
+				case problemRowDiag:
+					if strings.Contains(r.item.Message, "\n") {
+						a.lsp.collapsedProblems.Add("msg:" + r.key)
+					}
+					if len(r.item.Related) > 0 {
+						a.lsp.collapsedProblems.Add("rel:" + r.key)
+					}
+					if strings.Contains(r.item.Message, "\n") || len(r.item.Related) > 0 {
+						return true
+					}
+				}
+			case ui.KeyRight:
+				if k.Mods != 0 {
+					return false
+				}
+				r, idx, _ := selectedRow()
+				if idx < 0 {
+					return false
+				}
+				switch r.kind {
+				case problemRowFile:
+					a.lsp.collapsedFiles.Delete(r.path)
+					return true
+				case problemRowDiag:
+					a.lsp.collapsedProblems.Delete("msg:" + r.key)
+					a.lsp.collapsedProblems.Delete("rel:" + r.key)
+					return true
+				}
+			}
+			return false
+		})
+
+	container.Children(func() {
 		ui.ScrollView().Style(fill, s.Height(0)).Children(func() {
 			ui.Show(func() bool { return len(rows.Get()) == 0 }, func() {
 				ui.Text(loc.LspNoProblems()).Style(small, s.Padding(12))
 			})
 			ui.For(rows.Get, func(r problemRow) string { return r.key }, func(r problemRow) {
-				if r.hidden > 0 {
+				selected := func() bool { return a.lsp.selectedProblem.Get() == r.key }
+				switch r.kind {
+				case problemRowHidden:
 					ui.Text(loc.LspMoreProblems(strconv.Itoa(r.hidden))).Style(small, s.Padding(8, 12))
-					return
-				}
-				if r.isFile {
-					rel := a.relative(r.path)
-					ui.Row().Style(fixedRow, s.Width(s.Fill), s.Height(24), s.PaddingX(12), s.Gap(6), s.Background(panelBG)).Children(func() {
-						fileMark(r.path)
-						ui.Text(filepath.Base(r.path)).Style(single, s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(bright))
-						ui.Text(rel).Style(single, small)
-					})
-					return
-				}
-				item := r.item
-				ui.ButtonBase().KeepFocus().Label(item.Message).
-					Style(action, s.Width(s.Fill), s.Height(24), s.PaddingLeft(28), s.PaddingRight(12), s.Gap(7)).
-					OnClick(func() { a.openFileAt(item.Path, item.Line, item.Column) }).
-					Children(func() {
-						switch item.Severity {
-						case editor.SeverityError:
-							icon(diagErrorIcon, 13).Style(s.TextColor(red))
-						case editor.SeverityWarning:
-							icon(diagWarningIcon, 13).Style(s.TextColor(amber))
-						default:
-							icon(diagInfoIcon, 13).Style(s.TextColor(link))
+				case problemRowFile:
+					dir := a.problemFileDir(r.path)
+					collapsed := func() bool { return a.lsp.collapsedFiles.Has(r.path) }
+					rowEl := ui.ButtonBase().KeepFocus().Label(filepath.Base(r.path)).
+						Style(fixedRow, s.Width(s.Fill), s.Height(24), s.Justify(s.Start), s.Padding(0, 12, 0, 8), s.Gap(6),
+							s.Hover(s.Background(hover)),
+							s.When(selected, s.Background(chosen))).
+						OnPointer(func(ev ui.PointerEvent) {
+							if ev.Kind == ui.PointerPress && ev.Button == 1 {
+								a.lsp.selectedProblem.Set(r.key)
+							}
+						}).
+						OnClick(func() {
+							a.lsp.selectedProblem.Set(r.key)
+							a.lsp.collapsedFiles.Toggle(r.path)
+							listEl.Focus()
+						}).
+						ContextMenu(func(m *ui.Menu) {
+							a.problemContextMenu(m, r.fileItems, "")
+						}).
+						Children(func() {
+							ui.Show(collapsed, func() {
+								icon(rightIcon, 12).Style(s.TextColor(muted))
+							}, func() {
+								icon(downIcon, 12).Style(s.TextColor(muted))
+							})
+							fileMark(r.path)
+							ui.Text(filepath.Base(r.path)).Style(single, s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(bright))
+							if dir != "" {
+								ui.Text(dir).Style(single, small)
+							}
+							ui.Text(strconv.Itoa(r.count)).Style(s.FontSize(10), s.Padding(1, 5), s.Radius(8),
+								s.Background(hover), s.TextColor(bright), s.NoShrink(true))
+						})
+					ui.Watch(selected, func(on, _ bool) {
+						if on {
+							rowEl.ScrollIntoView(ui.ScrollIntoViewOptions{NearestContainer: true})
 						}
-						ui.Text(item.Message).Style(single, flex, s.FontSize(12), s.TextColor(ink))
-						if item.Source != "" {
-							ui.Text(item.Source).Style(s.NoWrap(true), small)
-						}
-						ui.Text(fmt.Sprintf("[%d, %d]", item.Line, item.Column)).Style(s.NoWrap(true), small)
 					})
+				case problemRowDiag:
+					item := r.item
+					firstLine, restLines, hasMultiLine := strings.Cut(item.Message, "\n")
+					sourceCode := formatDiagnosticSourceCode(item.Source, item.Code)
+					posLabel := formatProblemPosition(item.Line, item.Column)
+					hasRelated := len(item.Related) > 0
+					msgCompact := func() bool { return a.lsp.collapsedProblems.Has("msg:" + r.key) }
+					relCompact := func() bool { return a.lsp.collapsedProblems.Has("rel:" + r.key) }
+					double := false
+
+					leftPad := float32(28)
+					if hasRelated {
+						leftPad = 14
+					}
+					rowEl := ui.Row().
+						Style(s.Width(s.Fill), s.MinHeight(24), s.Align(s.Start), s.Padding(3, 10, 3, leftPad), s.Gap(6),
+							s.Hover(s.Background(hover)),
+							s.When(selected, s.Background(chosen))).
+						OnPointer(func(ev ui.PointerEvent) {
+							if ev.Kind == ui.PointerPress {
+								if ev.Button == 1 {
+									a.lsp.selectedProblem.Set(r.key)
+								} else if ev.Button == 0 {
+									double = ev.Clicks >= 2
+								}
+							}
+						}).
+						ContextMenu(func(m *ui.Menu) {
+							a.problemContextMenu(m, []lspProblem{item}, item.CodeHref)
+						}).
+						Children(func() {
+							if hasRelated {
+								ui.ButtonBase().KeepFocus().
+									Label(func() string {
+										if relCompact() {
+											return loc.LspExpandMessage()
+										}
+										return loc.LspCollapseMessage()
+									}).
+									Style(action, s.Width(16), s.Height(18), s.MarginTop(1), s.Radius(3)).
+									OnClick(func() { a.lsp.collapsedProblems.Toggle("rel:" + r.key) }).
+									Children(func() {
+										ui.Show(relCompact, func() {
+											icon(rightIcon, 11).Style(s.TextColor(muted))
+										}, func() {
+											icon(downIcon, 11).Style(s.TextColor(muted))
+										})
+									})
+							}
+							ui.ButtonBase().KeepFocus().Label(item.Message).
+								Style(flex, s.MinWidth(0), s.Direction(s.Horizontal), s.Align(s.Start), s.Justify(s.Start), s.Gap(6)).
+								OnClick(func() {
+									a.lsp.selectedProblem.Set(r.key)
+									if double {
+										double = false
+										a.openFileAt(item.Path, item.Line, item.Column)
+										return
+									}
+									a.revealFileAt(item.Path, item.Line, item.Column)
+									listEl.Focus()
+								}).
+								Children(func() {
+									diagnosticSeverityIcon(item.Severity, 14).Style(s.MarginTop(2))
+									ui.Column().Style(flex, s.MinWidth(0), s.Gap(2)).Children(func() {
+										ui.Spans(func() []ui.Span {
+											textColor := ink
+											if selected() {
+												textColor = bright
+											}
+											spans := []ui.Span{{Text: firstLine, Style: s.TextColor(textColor)}}
+											if hasMultiLine && msgCompact() {
+												spans = append(spans, ui.Span{Text: " …", Style: s.TextColor(muted)})
+											}
+											if sourceCode != "" {
+												spans = append(spans, ui.Span{Text: "  " + sourceCode, Style: s.TextColor(muted)})
+											}
+											spans = append(spans, ui.Span{Text: "  " + posLabel, Style: s.TextColor(muted)})
+											return spans
+										}).Style(s.Width(s.Fill), s.FontSize(12), s.LineHeight(1.45))
+										if hasMultiLine {
+											ui.Show(func() bool { return !msgCompact() }, func() {
+												ui.Text(restLines).Style(s.Width(s.Fill), s.FontSize(12), s.LineHeight(1.45),
+													s.TextColor(ink), s.When(selected, s.TextColor(bright)))
+											})
+										}
+									})
+								})
+							if hasMultiLine {
+								ui.ButtonBase().KeepFocus().
+									Label(func() string {
+										if msgCompact() {
+											return loc.LspExpandMessage()
+										}
+										return loc.LspCollapseMessage()
+									}).
+									Tooltip(func() string {
+										if msgCompact() {
+											return loc.LspExpandMessage()
+										}
+										return loc.LspCollapseMessage()
+									}).
+									Style(action, s.Width(18), s.Height(18), s.MarginTop(1), s.Radius(3)).
+									OnClick(func() { a.lsp.collapsedProblems.Toggle("msg:" + r.key) }).
+									Children(func() {
+										ui.Show(msgCompact, func() {
+											icon(downIcon, 11).Style(s.TextColor(muted))
+										}, func() {
+											icon(diagUpIcon, 11).Style(s.TextColor(muted))
+										})
+									})
+							}
+						})
+					ui.Watch(selected, func(on, _ bool) {
+						if on {
+							rowEl.ScrollIntoView(ui.ScrollIntoViewOptions{NearestContainer: true})
+						}
+					})
+				case problemRowRelated:
+					rel := r.related
+					relName := filepath.Base(rel.Path)
+					if relName == "" || relName == "." {
+						relName = rel.URI
+					}
+					relLoc := relName + formatProblemPosition(rel.Line, rel.Column)
+					double := false
+					rowEl := ui.ButtonBase().KeepFocus().Label(relLoc + ": " + rel.Message).
+						Style(s.Width(s.Fill), s.MinHeight(22), s.Direction(s.Horizontal), s.Align(s.Start), s.Justify(s.Start),
+							s.Padding(2, 12, 2, 46),
+							s.Hover(s.Background(hover)),
+							s.When(selected, s.Background(chosen))).
+						OnPointer(func(ev ui.PointerEvent) {
+							if ev.Kind == ui.PointerPress {
+								if ev.Button == 1 {
+									a.lsp.selectedProblem.Set(r.key)
+								} else if ev.Button == 0 {
+									double = ev.Clicks >= 2
+								}
+							}
+						}).
+						OnClick(func() {
+							a.lsp.selectedProblem.Set(r.key)
+							if rel.Path != "" {
+								if double {
+									double = false
+									a.openFileAt(rel.Path, rel.Line, rel.Column)
+									return
+								}
+								a.revealFileAt(rel.Path, rel.Line, rel.Column)
+							}
+							listEl.Focus()
+						}).
+						ContextMenu(func(m *ui.Menu) {
+							a.relatedProblemContextMenu(m, rel)
+						}).
+						Children(func() {
+							ui.Box().Style(flex, s.MinWidth(0), s.PaddingLeft(10), s.BorderWidth(0, 0, 0, 1), s.BorderColor(line)).Children(func() {
+								ui.Spans(func() []ui.Span {
+									textColor := ink
+									if selected() {
+										textColor = bright
+									}
+									return []ui.Span{
+										{Text: relLoc + ": ", Style: s.TextColor(muted)},
+										{Text: rel.Message, Style: s.TextColor(textColor)},
+									}
+								}).Style(s.Width(s.Fill), s.FontSize(12), s.LineHeight(1.4))
+							})
+						})
+					ui.Watch(selected, func(on, _ bool) {
+						if on {
+							rowEl.ScrollIntoView(ui.ScrollIntoViewOptions{NearestContainer: true})
+						}
+					})
+				}
 			})
 		})
 	})

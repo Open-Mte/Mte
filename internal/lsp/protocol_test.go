@@ -84,4 +84,49 @@ func TestDecodeFeaturePayloads(t *testing.T) {
 	if err != nil || len(locs) != 1 || locs[0].URI != "file:///b.go" || locs[0].Range.Start.Line != 4 {
 		t.Fatalf("location link = %+v, %v", locs, err)
 	}
+
+	var diagParams PublishDiagnosticsParams
+	if err := json.Unmarshal([]byte(`{
+		"uri": "file:///tsconfig.json",
+		"diagnostics": [
+			{
+				"range": {"start": {"line": 0, "character": 0}, "end": {"line": 0, "character": 5}},
+				"severity": 2,
+				"code": 65541,
+				"codeDescription": {"href": "https://aka.ms/ts6"},
+				"source": "json",
+				"message": "Line 1\n  Line 2",
+				"relatedInformation": [
+					{
+						"location": {"uri": "file:///tsconfig.json", "range": {"start": {"line": 0, "character": 0}, "end": {"line": 0, "character": 1}}},
+						"message": "related detail"
+					}
+				]
+			},
+			{
+				"range": {"start": {"line": 7, "character": 4}, "end": {"line": 7, "character": 13}},
+				"severity": 1,
+				"code": "TS5101",
+				"source": "ts",
+				"message": "deprecated"
+			}
+		]
+	}`), &diagParams); err != nil {
+		t.Fatalf("unmarshal diagnostics: %v", err)
+	}
+	if len(diagParams.Diagnostics) != 2 {
+		t.Fatalf("len(diagnostics) = %d", len(diagParams.Diagnostics))
+	}
+	if diagParams.Diagnostics[0].Code != "65541" || diagParams.Diagnostics[0].CodeDescription == nil || diagParams.Diagnostics[0].CodeDescription.Href != "https://aka.ms/ts6" {
+		t.Fatalf("diag[0] = %+v", diagParams.Diagnostics[0])
+	}
+	if len(diagParams.Diagnostics[0].RelatedInformation) != 1 || diagParams.Diagnostics[0].RelatedInformation[0].Message != "related detail" {
+		t.Fatalf("diag[0].RelatedInformation = %+v", diagParams.Diagnostics[0].RelatedInformation)
+	}
+	if diagParams.Diagnostics[1].Code != "TS5101" {
+		t.Fatalf("diag[1].Code = %q, want TS5101", diagParams.Diagnostics[1].Code)
+	}
+	if !DiagnosticsEqual(diagParams.Diagnostics, diagParams.Diagnostics) {
+		t.Fatal("DiagnosticsEqual returned false for identical slices")
+	}
 }
