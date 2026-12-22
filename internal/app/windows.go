@@ -385,14 +385,18 @@ func (m *windowManager) openInNewWindow(path string) *app {
 		return nil
 	}
 	if info.IsDir() {
-		return m.open(path, nil, true)
+		w := m.open(path, nil, true)
+		m.history.remember(w.root.Peek(), true)
+		return w
 	}
 	if owner := m.findContaining(path); owner != nil {
 		m.focus(owner)
 		m.runOnWindow(owner, func() { owner.openPath(path) })
 		return owner
 	}
-	return m.open(filepath.Dir(path), []string{path}, true)
+	w := m.open(filepath.Dir(path), []string{path}, true)
+	m.history.remember(w.root.Peek(), true)
+	return w
 }
 
 func (m *windowManager) openExternalPath(path string) {
@@ -405,6 +409,7 @@ func (m *windowManager) openExternalPath(path string) {
 	}
 	if info.IsDir() {
 		if existing := m.findByRoot(path); existing != nil {
+			m.history.remember(existing.root.Peek(), true)
 			m.focus(existing)
 			return
 		}
@@ -418,7 +423,8 @@ func (m *windowManager) openExternalPath(path string) {
 			})
 			return
 		}
-		m.open(path, nil, true)
+		w := m.open(path, nil, true)
+		m.history.remember(w.root.Peek(), true)
 		return
 	}
 	if owner := m.findContaining(path); owner != nil {
@@ -440,7 +446,8 @@ func (m *windowManager) openExternalPath(path string) {
 		})
 		return
 	}
-	m.open(filepath.Dir(path), []string{path}, true)
+	w := m.open(filepath.Dir(path), []string{path}, true)
+	m.history.remember(w.root.Peek(), true)
 }
 
 func (m *windowManager) handleSecondInstance(args []string, workingDir string) {
@@ -615,7 +622,10 @@ func (m *windowManager) emptyMenu(goos string) *mygo.Menu {
 			m.runOnWindow(w, func() { w.choosePath(false) })
 		}},
 		{Label: loc.OpenFolderMenu(), Accelerator: "CmdOrCtrl+Shift+O", Click: func(_ *mygo.MenuItem, _ *mygo.Window) {
-			m.chooseFolder(nil, m.history.lastDir, func(path string) { m.open(path, nil, true) })
+			m.chooseFolder(nil, m.history.lastDir, func(path string) {
+				w := m.open(path, nil, true)
+				m.history.remember(w.root.Peek(), true)
+			})
 		}},
 		m.recentMenuItem(nil),
 	}

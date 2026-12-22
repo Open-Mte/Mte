@@ -163,6 +163,17 @@ func (a *app) choosePath(folder bool) {
 	}()
 }
 
+func (a *app) isStandaloneFile(path string) bool {
+	root := a.root.Peek()
+	if root != "" && pathInside(path, root) {
+		return false
+	}
+	if a.manager != nil && a.manager.findContaining(path) != nil {
+		return false
+	}
+	return true
+}
+
 func (a *app) openPath(path string) {
 	if a.sessionBusy() {
 		if !a.session.closing {
@@ -183,6 +194,7 @@ func (a *app) openPath(path string) {
 			dir := filepath.Dir(path)
 			if a.manager != nil {
 				if existing := a.manager.findByRoot(dir); existing != nil && existing != a {
+					a.history.remember(existing.root.Peek(), true)
 					a.manager.focus(existing)
 					a.manager.runOnWindow(existing, func() { existing.openFile(path, 0, 0) })
 					return
@@ -190,8 +202,12 @@ func (a *app) openPath(path string) {
 			}
 			a.leaveSession()
 			a.switchWorkspace(dir)
+			a.history.remember(a.root.Peek(), true)
 			a.resumeSession(path)
 			return
+		}
+		if a.isStandaloneFile(path) {
+			a.history.remember(pathutil.Spelling(filepath.Clean(path)), false)
 		}
 		a.openFile(path, 0, 0)
 		return
@@ -204,6 +220,7 @@ func (a *app) openPath(path string) {
 	}
 	if a.manager != nil {
 		if existing := a.manager.findByRoot(path); existing != nil && existing != a {
+			a.history.remember(existing.root.Peek(), true)
 			a.manager.focus(existing)
 			return
 		}
@@ -215,6 +232,7 @@ func (a *app) openPath(path string) {
 		a.files.clip.Set(fileClip{})
 		a.files.compare = ""
 		a.switchWorkspace(path)
+		a.history.remember(a.root.Peek(), true)
 		a.expanded.Clear()
 		a.query.Set("")
 		a.showPanel(explorer)
@@ -479,15 +497,17 @@ func Run() {
 		})
 	}
 	mygo.App.WhenReady(func() {
-		if runtime.GOOS == "darwin" {
-			history.dock = &dockHistory{docs: mygo.App, post: mygo.App.WhenReady}
-			if recent := history.recent.Peek(); len(recent) > 0 {
-				history.dock.sync(recent, false)
-			}
-		}
 		launches := history.startWindows(os.Args[1:], "")
 		for _, launch := range launches {
 			mgr.open(launch.root, launch.files, launch.restoreSession)
+		}
+		if runtime.GOOS == "darwin" {
+			history.dock = &dockHistory{
+				docs:       mygo.App,
+				post:       mygo.App.WhenReady,
+				clearDelay: dockClearDelay,
+			}
+			history.dock.sync(history.recent.Peek(), false)
 		}
 		mgr.syncMenu()
 		mgr.syncTaskbarMenu()

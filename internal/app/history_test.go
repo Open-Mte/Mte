@@ -56,12 +56,19 @@ func TestStartPath(t *testing.T) {
 }
 
 func TestWelcomeHistoryAcrossRestarts(t *testing.T) {
-	first, second := t.TempDir(), t.TempDir()
+	first, second, externalDir := t.TempDir(), t.TempDir(), t.TempDir()
 	store := settings.Store{Dir: t.TempDir()}
 	write(t, first, "note.txt", "one")
-	path := filepath.Join(first, "note.txt")
+	write(t, externalDir, "scratch.txt", "outside")
+	outside := filepath.Join(externalDir, "scratch.txt")
 	a, tt, _ := preferenceApp(t, first, store)
 	openPreferenceFile(t, a, tt, "note.txt")
+	// Opening a file inside the current workspace must not pollute app-level history.
+	if got := a.history.recent.Peek(); len(got) != 1 || got[0].Path != first {
+		t.Fatalf("workspace file recorded in recent history: %v", got)
+	}
+	tt.DropFiles(ui.Point{X: 500, Y: 300}, outside)
+	until(t, tt, func() bool { return a.current() != nil && a.current().path == outside })
 	tt.Type("edit")
 	tt.DropFiles(ui.Point{X: 500, Y: 300}, second)
 	click(t, tt, "取消")
@@ -74,15 +81,15 @@ func TestWelcomeHistoryAcrossRestarts(t *testing.T) {
 		t.Fatalf("missing history after switching: %q", tt.Texts())
 	}
 	click(t, tt, "重新打开 "+first)
-	click(t, tt, "重新打开 "+path)
+	click(t, tt, "重新打开 "+outside)
 	until(t, tt, func() bool { return a.current() != nil })
-	if a.current().path != path || a.current().preview.Peek() {
+	if a.current().path != outside || a.current().preview.Peek() {
 		t.Fatal("history did not reopen the selected file")
 	}
 	a.history.wait()
 	h := newHistory(store)
 	root, initial := h.startPath(nil)
-	want := []settings.RecentPath{{Path: path}, {Path: first, Dir: true}, {Path: second, Dir: true}}
+	want := []settings.RecentPath{{Path: outside}, {Path: first, Dir: true}, {Path: second, Dir: true}}
 	if root != first || initial != "" || !slices.Equal(h.recent.Peek(), want) {
 		t.Fatalf("restart got %q, %q, %v", root, initial, h.recent.Peek())
 	}
@@ -97,7 +104,7 @@ func TestWelcomeHistoryAcrossRestarts(t *testing.T) {
 		view.Resize(size.Width, size.Height)
 		view.Frame()
 		actions, left := view.Find("打开文件…")
-		row, right := view.Find("重新打开 " + path)
+		row, right := view.Find("重新打开 " + outside)
 		if !left || !right || row.X < actions.X+actions.W || row.X+row.W > size.Width || row.Y+row.H > size.Height {
 			t.Fatalf("history outside welcome area: %v, %v at %v", actions, row, size)
 		}
@@ -106,15 +113,70 @@ func TestWelcomeHistoryAcrossRestarts(t *testing.T) {
 	if restarted.root.Peek() != second || h.recent.Peek()[0].Path != second {
 		t.Fatal("recent folder did not become the current workspace")
 	}
-	if err := os.Remove(path); err != nil {
+	if err := os.Remove(outside); err != nil {
 		t.Fatal(err)
 	}
-	click(t, view, "重新打开 "+path)
-	if view.HasExactText("重新打开 "+path) || restarted.root.Peek() != second || restarted.current() != nil {
+	click(t, view, "重新打开 "+outside)
+	if view.HasExactText("重新打开 "+outside) || restarted.root.Peek() != second || restarted.current() != nil {
 		t.Fatal("stale history entry was retained or changed the workspace")
 	}
 	if len(view.Untracked()) != 0 || len(view.StaticEffects()) != 0 {
 		t.Fatalf("invalid bindings: %v, %v", view.Untracked(), view.StaticEffects())
+	}
+}
+
+func TestRecentHistoryGranularity(t *testing.T) {
+	root, otherDir := t.TempDir(), t.TempDir()
+	write(t, root, "a.txt", "alpha")
+	write(t, root, "b.txt", "beta")
+	write(t, otherDir, "standalone.txt", "outside")
+	standalone := filepath.Join(otherDir, "standalone.txt")
+
+	a, tt, c := preferenceApp(t, root, settings.Store{})
+	openPreferenceFile(t, a, tt, "a.txt")
+	openPreferenceFile(t, a, tt, "b.txt")
+	// Switching tabs inside the workspace must not add files to recent history.
+	click(t, tt, "a.txt")
+	click(t, tt, "b.txt")
+	if got := a.history.recent.Peek(); !slices.Equal(got, []settings.RecentPath{{Path: root, Dir: true}}) {
+		t.Fatalf("workspace files polluted recent history: %+v", got)
+	}
+	if len(a.quick.recent) != 2 {
+		t.Fatalf("workspace files missing from quick open recent: %v", a.quick.recent)
+	}
+
+	// Explicitly opening a file outside the workspace records it as a standalone entry.
+	c.Post(func() { a.openPath(standalone) })
+	until(t, tt, func() bool { return a.current() != nil && a.current().path == standalone })
+	want := []settings.RecentPath{{Path: standalone}, {Path: root, Dir: true}}
+	if got := a.history.recent.Peek(); !slices.Equal(got, want) {
+		t.Fatalf("standalone file history: got %+v, want %+v", got, want)
+	}
+
+	// Switching between workspace and standalone tabs must not churn recent history.
+	click(t, tt, "a.txt")
+	click(t, tt, "standalone.txt")
+	if got := a.history.recent.Peek(); !slices.Equal(got, want) {
+		t.Fatalf("tab switch reordered recent history: %+v", got)
+	}
+
+	// Save As inside workspace does not record; Save As outside workspace does.
+	inWorkspaceDest := filepath.Join(root, "copy.txt")
+	a.saveDialog = func(string) (string, error) { return inWorkspaceDest, nil }
+	click(t, tt, "a.txt")
+	tt.Key(ui.Cmd|ui.Shift, ui.KeyS)
+	until(t, tt, func() bool { return a.current() != nil && a.current().path == inWorkspaceDest && !a.current().saving.Peek() })
+	if got := a.history.recent.Peek(); !slices.Equal(got, want) {
+		t.Fatalf("in-workspace Save As polluted recent history: %+v", got)
+	}
+
+	outsideDest := filepath.Join(otherDir, "exported.txt")
+	a.saveDialog = func(string) (string, error) { return outsideDest, nil }
+	tt.Key(ui.Cmd|ui.Shift, ui.KeyS)
+	until(t, tt, func() bool { return a.current() != nil && a.current().path == outsideDest && !a.current().saving.Peek() })
+	want = []settings.RecentPath{{Path: outsideDest}, {Path: standalone}, {Path: root, Dir: true}}
+	if got := a.history.recent.Peek(); !slices.Equal(got, want) {
+		t.Fatalf("outside Save As missing from recent history: got %+v, want %+v", got, want)
 	}
 }
 

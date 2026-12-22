@@ -250,7 +250,9 @@ func (a *app) adoptSavePath(d *document, target string, file *textfile.File) {
 	if target != d.path {
 		a.relocateNavigation(d.path, target)
 	}
-	a.history.remember(target, false)
+	if a.isStandaloneFile(target) {
+		a.history.remember(target, false)
+	}
 }
 
 // The editor instance stays attached to the same view across Save As.

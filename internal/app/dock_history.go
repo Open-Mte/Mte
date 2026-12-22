@@ -4,32 +4,40 @@ import (
 	"log"
 	"os"
 	"slices"
+	"time"
 
 	"github.com/egoist/mygo"
 
 	"mte/internal/settings"
 )
 
+// macOS NSDocumentController communicates with sharedfilelistd asynchronously
+// over XPC; adding entries immediately after clearRecentDocuments can race and
+// drop items on cold start.
+const dockClearDelay = 250 * time.Millisecond
+
 type recentDocuments interface {
-	RecentDocuments() []string
 	AddRecentDocument(string) error
 	ClearRecentDocuments() error
 }
 
 type dockHistory struct {
-	docs     recentDocuments
-	post     func(func())
-	pending  bool
-	revision int
+	docs       recentDocuments
+	post       func(func())
+	clearDelay time.Duration
+	pending    bool
+	revision   int
 }
 
 // MyGo keeps ten items. Opening a document just promotes it, but startup,
 // renames and deletions can require rebuilding the native list.
 func (d *dockHistory) sync(recent []settings.RecentPath, opened bool) {
 	d.revision++
+	revision := d.revision
 	if len(recent) == 0 {
-		d.pending = false
 		d.clear()
+		d.pending = true
+		d.afterClear(revision, func() { d.pending = false })
 		return
 	}
 	if opened && !d.pending {
@@ -39,7 +47,6 @@ func (d *dockHistory) sync(recent []settings.RecentPath, opened bool) {
 	// Checking old paths may touch disconnected volumes. Never let a late
 	// result restore entries the user has cleared or replaced meanwhile.
 	d.pending = true
-	revision := d.revision
 	go func() {
 		var paths []string
 		for _, item := range recent {
@@ -50,23 +57,33 @@ func (d *dockHistory) sync(recent []settings.RecentPath, opened bool) {
 				}
 			}
 		}
-		// RecentDocuments omits missing files, so comparing against it after
-		// a deletion could leave the old path registered with the system.
-		unchanged := revision == 1 && slices.Equal(paths, d.docs.RecentDocuments())
 		d.post(func() {
 			if revision != d.revision {
 				return
 			}
-			d.pending = false
-			if unchanged {
-				return
-			}
 			d.clear()
-			for _, path := range slices.Backward(paths) {
-				d.add(path)
-			}
+			d.afterClear(revision, func() {
+				d.pending = false
+				for _, path := range slices.Backward(paths) {
+					d.add(path)
+				}
+			})
 		})
 	}()
+}
+
+func (d *dockHistory) afterClear(revision int, fn func()) {
+	if d.clearDelay <= 0 {
+		fn()
+		return
+	}
+	time.AfterFunc(d.clearDelay, func() {
+		d.post(func() {
+			if revision == d.revision {
+				fn()
+			}
+		})
+	})
 }
 
 func (d *dockHistory) add(path string) {

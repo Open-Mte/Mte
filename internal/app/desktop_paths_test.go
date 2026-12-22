@@ -51,6 +51,7 @@ func TestEditorPathIdentity(t *testing.T) {
 	if len(a.tabs.Peek()) != 1 || a.current() != dirty || dirty.path != path || a.unsavedGitFile(change) != dirty {
 		t.Fatalf("duplicate or unprotected buffer: tabs=%d path=%q", len(a.tabs.Peek()), dirty.path)
 	}
+	a.history.remember(path, false)
 	a.history.remember(alias, false)
 	if len(a.history.recent.Peek()) != 2 { // the workspace and one document
 		t.Fatalf("duplicate history: %+v", a.history.recent.Peek())

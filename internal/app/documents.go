@@ -200,9 +200,6 @@ func (a *app) activate(g *editorGroup, index, line, col int) {
 	a.dismissComparison()
 	a.selectGroup(g)
 	d := g.tabs.Peek()[index]
-	if d.diff == nil && !d.isUntitled() {
-		a.history.remember(d.path, false)
-	}
 	same := g.index.Peek() == index
 	g.index.Set(index)
 	if d.edit != nil && line > 0 {

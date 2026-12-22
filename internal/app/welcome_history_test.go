@@ -20,11 +20,13 @@ func TestWelcomeClearHistory(t *testing.T) {
 }
 
 func testWelcomeClearHistory(t *testing.T, size ui.Size) {
-	root := t.TempDir()
+	root, outsideDir := t.TempDir(), t.TempDir()
 	store := settings.Store{Dir: t.TempDir()}
 	write(t, root, "note.txt", "keep this")
+	write(t, outsideDir, "scratch.txt", "outside")
 	path := filepath.Join(root, "note.txt")
-	a, tt, _ := preferenceApp(t, root, store)
+	outside := filepath.Join(outsideDir, "scratch.txt")
+	a, tt, c := preferenceApp(t, root, store)
 	tt.Resize(size.Width, size.Height)
 	layout := func() [2]ui.Rect {
 		t.Helper()
@@ -36,11 +38,14 @@ func testWelcomeClearHistory(t *testing.T, size ui.Size) {
 		return [2]ui.Rect{button, title}
 	}
 	openPreferenceFile(t, a, tt, "note.txt")
+	c.Post(func() { a.openPath(outside) })
+	until(t, tt, func() bool { return a.current() != nil && a.current().path == outside })
+	tt.Key(ui.Cmd, ui.KeyW)
 	tt.Key(ui.Cmd, ui.KeyW)
 	tt.Frame() // Apply the remounted page's measured width before taking the baseline.
 	before := layout()
-	if !tt.HasExactText("重新打开 "+path) || !tt.HasExactText("重新打开 "+root) || tt.HasExactText("暂无历史记录") {
-		t.Fatalf("missing recent file or folder: %q", tt.Texts())
+	if tt.HasExactText("重新打开 "+path) || !tt.HasExactText("重新打开 "+outside) || !tt.HasExactText("重新打开 "+root) || tt.HasExactText("暂无历史记录") {
+		t.Fatalf("expected workspace folder and standalone file only: %q", tt.Texts())
 	}
 
 	click(t, tt, "清除历史记录")
@@ -72,9 +77,16 @@ func testWelcomeClearHistory(t *testing.T, size ui.Size) {
 	openPreferenceFile(t, a, tt, "note.txt")
 	tt.Key(ui.Cmd, ui.KeyW)
 	tt.Frame()
+	if !tt.HasExactText("暂无历史记录") || tt.HasExactText("重新打开 "+path) {
+		t.Fatalf("workspace file repopulated recent history: %q", tt.Texts())
+	}
+	c.Post(func() { a.openPath(outside) })
+	until(t, tt, func() bool { return a.current() != nil && a.current().path == outside })
+	tt.Key(ui.Cmd, ui.KeyW)
+	tt.Frame()
 	if layout() != before || tt.HasExactText("暂无历史记录") || !tt.HasExactText("清除历史记录") ||
-		!tt.HasExactText("重新打开 "+path) || tt.HasExactText("重新打开 "+root) {
-		t.Fatalf("expected only the reopened file: %q", tt.Texts())
+		!tt.HasExactText("重新打开 "+outside) || tt.HasExactText("重新打开 "+root) {
+		t.Fatalf("expected only the reopened standalone file: %q", tt.Texts())
 	}
 	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
 		t.Fatal(tt.Untracked(), tt.StaticEffects())
