@@ -12154,6 +12154,30 @@ func (msgs Messages) LspEnabledDescription() string {
 	return Catalog.Format(msgs.locale, "lspEnabledDescription", nil)
 }
 
+// LspAutoStart says "自动启动全局语言服务器"
+// in the language the app shows.
+func LspAutoStart() string {
+	return Catalog.Say("lspAutoStart", nil)
+}
+
+// LspAutoStart says "自动启动全局语言服务器"
+// in the language of msgs.
+func (msgs Messages) LspAutoStart() string {
+	return Catalog.Format(msgs.locale, "lspAutoStart", nil)
+}
+
+// LspAutoStartDescription says "自动启动 PATH 中全局安装的语言服务器。项目目录内的可执行文件（如 node_modules/.bin…"
+// in the language the app shows.
+func LspAutoStartDescription() string {
+	return Catalog.Say("lspAutoStartDescription", nil)
+}
+
+// LspAutoStartDescription says "自动启动 PATH 中全局安装的语言服务器。项目目录内的可执行文件（如 node_modules/.bin…"
+// in the language of msgs.
+func (msgs Messages) LspAutoStartDescription() string {
+	return Catalog.Format(msgs.locale, "lspAutoStartDescription", nil)
+}
+
 // LspServers says "外部语言服务器"
 // in the language the app shows.
 func LspServers() string {
@@ -12200,6 +12224,30 @@ func LspHoverEnabledDescription() string {
 // in the language of msgs.
 func (msgs Messages) LspHoverEnabledDescription() string {
 	return Catalog.Format(msgs.locale, "lspHoverEnabledDescription", nil)
+}
+
+// LspInlayHintsEnabled says "行内提示 (Inlay Hints)"
+// in the language the app shows.
+func LspInlayHintsEnabled() string {
+	return Catalog.Say("lspInlayHintsEnabled", nil)
+}
+
+// LspInlayHintsEnabled says "行内提示 (Inlay Hints)"
+// in the language of msgs.
+func (msgs Messages) LspInlayHintsEnabled() string {
+	return Catalog.Format(msgs.locale, "lspInlayHintsEnabled", nil)
+}
+
+// LspInlayHintsEnabledDescription says "在代码中显示语言服务器提供的行内类型标注与函数参数名提示。"
+// in the language the app shows.
+func LspInlayHintsEnabledDescription() string {
+	return Catalog.Say("lspInlayHintsEnabledDescription", nil)
+}
+
+// LspInlayHintsEnabledDescription says "在代码中显示语言服务器提供的行内类型标注与函数参数名提示。"
+// in the language of msgs.
+func (msgs Messages) LspInlayHintsEnabledDescription() string {
+	return Catalog.Format(msgs.locale, "lspInlayHintsEnabledDescription", nil)
 }
 
 // FormatOnSave says "保存时格式化"
@@ -12668,6 +12716,678 @@ func LspCollapseMessage() string {
 // in the language of msgs.
 func (msgs Messages) LspCollapseMessage() string {
 	return Catalog.Format(msgs.locale, "lspCollapseMessage", nil)
+}
+
+// LspTypescriptNoTsserver says "TypeScript 7 不再提供 typescript-language-server 所需的 tsserver.js。请在项目或全局安装 TypeScript 7…"
+// in the language the app shows.
+func LspTypescriptNoTsserver() string {
+	return Catalog.Say("lspTypescriptNoTsserver", nil)
+}
+
+// LspTypescriptNoTsserver says "TypeScript 7 不再提供 typescript-language-server 所需的 tsserver.js。请在项目或全局安装 TypeScript 7…"
+// in the language of msgs.
+func (msgs Messages) LspTypescriptNoTsserver() string {
+	return Catalog.Format(msgs.locale, "lspTypescriptNoTsserver", nil)
+}
+
+// LspInstallTypescriptGuide says "TypeScript 7 请使用“tsc --lsp --stdio”。如需使用 typescript-language-server，请在项目中使用 TypeS…"
+// in the language the app shows.
+func LspInstallTypescriptGuide(command string) string {
+	return Catalog.Say("lspInstallTypescriptGuide", map[string]any{"command": command})
+}
+
+// LspInstallTypescriptGuide says "TypeScript 7 请使用“tsc --lsp --stdio”。如需使用 typescript-language-server，请在项目中使用 TypeS…"
+// in the language of msgs.
+func (msgs Messages) LspInstallTypescriptGuide(command string) string {
+	return Catalog.Format(msgs.locale, "lspInstallTypescriptGuide", map[string]any{"command": command})
+}
+
+// LspInstallRequires says "请先安装 {tool}，再运行“{command}”。"
+// in the language the app shows.
+func LspInstallRequires(tool string, command string) string {
+	return Catalog.Say("lspInstallRequires", map[string]any{"tool": tool, "command": command})
+}
+
+// LspInstallRequires says "请先安装 {tool}，再运行“{command}”。"
+// in the language of msgs.
+func (msgs Messages) LspInstallRequires(tool string, command string) string {
+	return Catalog.Format(msgs.locale, "lspInstallRequires", map[string]any{"tool": tool, "command": command})
+}
+
+// LspMissingServer says "未找到语言服务器：{server}"
+// in the language the app shows.
+func LspMissingServer(server string) string {
+	return Catalog.Say("lspMissingServer", map[string]any{"server": server})
+}
+
+// LspMissingServer says "未找到语言服务器：{server}"
+// in the language of msgs.
+func (msgs Messages) LspMissingServer(server string) string {
+	return Catalog.Format(msgs.locale, "lspMissingServer", map[string]any{"server": server})
+}
+
+// LspInstallServer says "安装 {server}"
+// in the language the app shows.
+func LspInstallServer(server string) string {
+	return Catalog.Say("lspInstallServer", map[string]any{"server": server})
+}
+
+// LspInstallServer says "安装 {server}"
+// in the language of msgs.
+func (msgs Messages) LspInstallServer(server string) string {
+	return Catalog.Format(msgs.locale, "lspInstallServer", map[string]any{"server": server})
+}
+
+// LspInstallFailed says "安装 {server} 失败"
+// in the language the app shows.
+func LspInstallFailed(server string) string {
+	return Catalog.Say("lspInstallFailed", map[string]any{"server": server})
+}
+
+// LspInstallFailed says "安装 {server} 失败"
+// in the language of msgs.
+func (msgs Messages) LspInstallFailed(server string) string {
+	return Catalog.Format(msgs.locale, "lspInstallFailed", map[string]any{"server": server})
+}
+
+// LspInstallCompleted says "已安装 {server}，正在重新探测语言服务器…"
+// in the language the app shows.
+func LspInstallCompleted(server string) string {
+	return Catalog.Say("lspInstallCompleted", map[string]any{"server": server})
+}
+
+// LspInstallCompleted says "已安装 {server}，正在重新探测语言服务器…"
+// in the language of msgs.
+func (msgs Messages) LspInstallCompleted(server string) string {
+	return Catalog.Format(msgs.locale, "lspInstallCompleted", map[string]any{"server": server})
+}
+
+// LspOfferTitle says "要为“{project}”启用 {server} 吗？"
+// in the language the app shows.
+func LspOfferTitle(project string, server string) string {
+	return Catalog.Say("lspOfferTitle", map[string]any{"project": project, "server": server})
+}
+
+// LspOfferTitle says "要为“{project}”启用 {server} 吗？"
+// in the language of msgs.
+func (msgs Messages) LspOfferTitle(project string, server string) string {
+	return Catalog.Format(msgs.locale, "lspOfferTitle", map[string]any{"project": project, "server": server})
+}
+
+// LspOfferTrust says "语言服务器可能运行此项目中的代码。"
+// in the language the app shows.
+func LspOfferTrust() string {
+	return Catalog.Say("lspOfferTrust", nil)
+}
+
+// LspOfferTrust says "语言服务器可能运行此项目中的代码。"
+// in the language of msgs.
+func (msgs Messages) LspOfferTrust() string {
+	return Catalog.Format(msgs.locale, "lspOfferTrust", nil)
+}
+
+// LspOfferProjectBinary says "此服务器来自项目目录或工作区配置，可能运行项目中的代码。"
+// in the language the app shows.
+func LspOfferProjectBinary() string {
+	return Catalog.Say("lspOfferProjectBinary", nil)
+}
+
+// LspOfferProjectBinary says "此服务器来自项目目录或工作区配置，可能运行项目中的代码。"
+// in the language of msgs.
+func (msgs Messages) LspOfferProjectBinary() string {
+	return Catalog.Format(msgs.locale, "lspOfferProjectBinary", nil)
+}
+
+// LspEnable says "启用"
+// in the language the app shows.
+func LspEnable() string {
+	return Catalog.Say("lspEnable", nil)
+}
+
+// LspEnable says "启用"
+// in the language of msgs.
+func (msgs Messages) LspEnable() string {
+	return Catalog.Format(msgs.locale, "lspEnable", nil)
+}
+
+// LspEnableForProject says "为此项目启用 {server}"
+// in the language the app shows.
+func LspEnableForProject(server string) string {
+	return Catalog.Say("lspEnableForProject", map[string]any{"server": server})
+}
+
+// LspEnableForProject says "为此项目启用 {server}"
+// in the language of msgs.
+func (msgs Messages) LspEnableForProject(server string) string {
+	return Catalog.Format(msgs.locale, "lspEnableForProject", map[string]any{"server": server})
+}
+
+// LspIgnoreProject says "不再询问此项目"
+// in the language the app shows.
+func LspIgnoreProject() string {
+	return Catalog.Say("lspIgnoreProject", nil)
+}
+
+// LspIgnoreProject says "不再询问此项目"
+// in the language of msgs.
+func (msgs Messages) LspIgnoreProject() string {
+	return Catalog.Format(msgs.locale, "lspIgnoreProject", nil)
+}
+
+// LspDisableProject says "在此项目停用 LSP"
+// in the language the app shows.
+func LspDisableProject() string {
+	return Catalog.Say("lspDisableProject", nil)
+}
+
+// LspDisableProject says "在此项目停用 LSP"
+// in the language of msgs.
+func (msgs Messages) LspDisableProject() string {
+	return Catalog.Format(msgs.locale, "lspDisableProject", nil)
+}
+
+// LspProjectDisabled says "已在此项目停用 {server}"
+// in the language the app shows.
+func LspProjectDisabled(server string) string {
+	return Catalog.Say("lspProjectDisabled", map[string]any{"server": server})
+}
+
+// LspProjectDisabled says "已在此项目停用 {server}"
+// in the language of msgs.
+func (msgs Messages) LspProjectDisabled(server string) string {
+	return Catalog.Format(msgs.locale, "lspProjectDisabled", map[string]any{"server": server})
+}
+
+// LspQuickFix says "快速修复…"
+// in the language the app shows.
+func LspQuickFix() string {
+	return Catalog.Say("lspQuickFix", nil)
+}
+
+// LspQuickFix says "快速修复…"
+// in the language of msgs.
+func (msgs Messages) LspQuickFix() string {
+	return Catalog.Format(msgs.locale, "lspQuickFix", nil)
+}
+
+// LspCodeActions says "代码操作…"
+// in the language the app shows.
+func LspCodeActions() string {
+	return Catalog.Say("lspCodeActions", nil)
+}
+
+// LspCodeActions says "代码操作…"
+// in the language of msgs.
+func (msgs Messages) LspCodeActions() string {
+	return Catalog.Format(msgs.locale, "lspCodeActions", nil)
+}
+
+// LspNoCodeActions says "当前位置没有可用的代码操作。"
+// in the language the app shows.
+func LspNoCodeActions() string {
+	return Catalog.Say("lspNoCodeActions", nil)
+}
+
+// LspNoCodeActions says "当前位置没有可用的代码操作。"
+// in the language of msgs.
+func (msgs Messages) LspNoCodeActions() string {
+	return Catalog.Format(msgs.locale, "lspNoCodeActions", nil)
+}
+
+// LspCodeActionFailed says "执行代码操作失败：{error}"
+// in the language the app shows.
+func LspCodeActionFailed(error string) string {
+	return Catalog.Say("lspCodeActionFailed", map[string]any{"error": error})
+}
+
+// LspCodeActionFailed says "执行代码操作失败：{error}"
+// in the language of msgs.
+func (msgs Messages) LspCodeActionFailed(error string) string {
+	return Catalog.Format(msgs.locale, "lspCodeActionFailed", map[string]any{"error": error})
+}
+
+// LspRenameSymbol says "重命名符号"
+// in the language the app shows.
+func LspRenameSymbol() string {
+	return Catalog.Say("lspRenameSymbol", nil)
+}
+
+// LspRenameSymbol says "重命名符号"
+// in the language of msgs.
+func (msgs Messages) LspRenameSymbol() string {
+	return Catalog.Format(msgs.locale, "lspRenameSymbol", nil)
+}
+
+// LspRenamePrompt says "输入新名称并按 Enter 以更新项目中的所有引用。"
+// in the language the app shows.
+func LspRenamePrompt() string {
+	return Catalog.Say("lspRenamePrompt", nil)
+}
+
+// LspRenamePrompt says "输入新名称并按 Enter 以更新项目中的所有引用。"
+// in the language of msgs.
+func (msgs Messages) LspRenamePrompt() string {
+	return Catalog.Format(msgs.locale, "lspRenamePrompt", nil)
+}
+
+// LspRenameInlineHint says "按 Enter 重命名，按 Esc 取消"
+// in the language the app shows.
+func LspRenameInlineHint() string {
+	return Catalog.Say("lspRenameInlineHint", nil)
+}
+
+// LspRenameInlineHint says "按 Enter 重命名，按 Esc 取消"
+// in the language of msgs.
+func (msgs Messages) LspRenameInlineHint() string {
+	return Catalog.Format(msgs.locale, "lspRenameInlineHint", nil)
+}
+
+// LspRenamePlaceholder says "新的符号名称"
+// in the language the app shows.
+func LspRenamePlaceholder() string {
+	return Catalog.Say("lspRenamePlaceholder", nil)
+}
+
+// LspRenamePlaceholder says "新的符号名称"
+// in the language of msgs.
+func (msgs Messages) LspRenamePlaceholder() string {
+	return Catalog.Format(msgs.locale, "lspRenamePlaceholder", nil)
+}
+
+// LspRenameUnavailable says "当前文件没有支持重命名的语言服务器。"
+// in the language the app shows.
+func LspRenameUnavailable() string {
+	return Catalog.Say("lspRenameUnavailable", nil)
+}
+
+// LspRenameUnavailable says "当前文件没有支持重命名的语言服务器。"
+// in the language of msgs.
+func (msgs Messages) LspRenameUnavailable() string {
+	return Catalog.Format(msgs.locale, "lspRenameUnavailable", nil)
+}
+
+// LspCannotRenameHere says "无法在当前位置重命名符号。"
+// in the language the app shows.
+func LspCannotRenameHere() string {
+	return Catalog.Say("lspCannotRenameHere", nil)
+}
+
+// LspCannotRenameHere says "无法在当前位置重命名符号。"
+// in the language of msgs.
+func (msgs Messages) LspCannotRenameHere() string {
+	return Catalog.Format(msgs.locale, "lspCannotRenameHere", nil)
+}
+
+// LspRenameFailed says "重命名失败：{error}"
+// in the language the app shows.
+func LspRenameFailed(error string) string {
+	return Catalog.Say("lspRenameFailed", map[string]any{"error": error})
+}
+
+// LspRenameFailed says "重命名失败：{error}"
+// in the language of msgs.
+func (msgs Messages) LspRenameFailed(error string) string {
+	return Catalog.Format(msgs.locale, "lspRenameFailed", map[string]any{"error": error})
+}
+
+// LspRenamedSummary says "已更新 {files} 个文件中的 {edits} 处引用。"
+// in the language the app shows.
+func LspRenamedSummary(files string, edits string) string {
+	return Catalog.Say("lspRenamedSummary", map[string]any{"files": files, "edits": edits})
+}
+
+// LspRenamedSummary says "已更新 {files} 个文件中的 {edits} 处引用。"
+// in the language of msgs.
+func (msgs Messages) LspRenamedSummary(files string, edits string) string {
+	return Catalog.Format(msgs.locale, "lspRenamedSummary", map[string]any{"files": files, "edits": edits})
+}
+
+// LspFindReferences says "查找所有引用"
+// in the language the app shows.
+func LspFindReferences() string {
+	return Catalog.Say("lspFindReferences", nil)
+}
+
+// LspFindReferences says "查找所有引用"
+// in the language of msgs.
+func (msgs Messages) LspFindReferences() string {
+	return Catalog.Format(msgs.locale, "lspFindReferences", nil)
+}
+
+// LspReferencesUnavailable says "当前文件没有支持查找引用的语言服务器。"
+// in the language the app shows.
+func LspReferencesUnavailable() string {
+	return Catalog.Say("lspReferencesUnavailable", nil)
+}
+
+// LspReferencesUnavailable says "当前文件没有支持查找引用的语言服务器。"
+// in the language of msgs.
+func (msgs Messages) LspReferencesUnavailable() string {
+	return Catalog.Format(msgs.locale, "lspReferencesUnavailable", nil)
+}
+
+// LspNoReferences says "未找到任何引用。"
+// in the language the app shows.
+func LspNoReferences() string {
+	return Catalog.Say("lspNoReferences", nil)
+}
+
+// LspNoReferences says "未找到任何引用。"
+// in the language of msgs.
+func (msgs Messages) LspNoReferences() string {
+	return Catalog.Format(msgs.locale, "lspNoReferences", nil)
+}
+
+// LspReferencesTitle says "引用 ({count})"
+// in the language the app shows.
+func LspReferencesTitle(count string) string {
+	return Catalog.Say("lspReferencesTitle", map[string]any{"count": count})
+}
+
+// LspReferencesTitle says "引用 ({count})"
+// in the language of msgs.
+func (msgs Messages) LspReferencesTitle(count string) string {
+	return Catalog.Format(msgs.locale, "lspReferencesTitle", map[string]any{"count": count})
+}
+
+// LspSignatureHelp says "触发参数提示"
+// in the language the app shows.
+func LspSignatureHelp() string {
+	return Catalog.Say("lspSignatureHelp", nil)
+}
+
+// LspSignatureHelp says "触发参数提示"
+// in the language of msgs.
+func (msgs Messages) LspSignatureHelp() string {
+	return Catalog.Format(msgs.locale, "lspSignatureHelp", nil)
+}
+
+// LspNoSignatureHelp says "当前位置没有可用的参数提示。"
+// in the language the app shows.
+func LspNoSignatureHelp() string {
+	return Catalog.Say("lspNoSignatureHelp", nil)
+}
+
+// LspNoSignatureHelp says "当前位置没有可用的参数提示。"
+// in the language of msgs.
+func (msgs Messages) LspNoSignatureHelp() string {
+	return Catalog.Format(msgs.locale, "lspNoSignatureHelp", nil)
+}
+
+// LspDetectedServers says "已检测语言服务器"
+// in the language the app shows.
+func LspDetectedServers() string {
+	return Catalog.Say("lspDetectedServers", nil)
+}
+
+// LspDetectedServers says "已检测语言服务器"
+// in the language of msgs.
+func (msgs Messages) LspDetectedServers() string {
+	return Catalog.Format(msgs.locale, "lspDetectedServers", nil)
+}
+
+// LspCheckingServers says "正在检测…"
+// in the language the app shows.
+func LspCheckingServers() string {
+	return Catalog.Say("lspCheckingServers", nil)
+}
+
+// LspCheckingServers says "正在检测…"
+// in the language of msgs.
+func (msgs Messages) LspCheckingServers() string {
+	return Catalog.Format(msgs.locale, "lspCheckingServers", nil)
+}
+
+// LspRecheckServers says "重新检测"
+// in the language the app shows.
+func LspRecheckServers() string {
+	return Catalog.Say("lspRecheckServers", nil)
+}
+
+// LspRecheckServers says "重新检测"
+// in the language of msgs.
+func (msgs Messages) LspRecheckServers() string {
+	return Catalog.Format(msgs.locale, "lspRecheckServers", nil)
+}
+
+// LspProjectLocalBadge says "项目内"
+// in the language the app shows.
+func LspProjectLocalBadge() string {
+	return Catalog.Say("lspProjectLocalBadge", nil)
+}
+
+// LspProjectLocalBadge says "项目内"
+// in the language of msgs.
+func (msgs Messages) LspProjectLocalBadge() string {
+	return Catalog.Format(msgs.locale, "lspProjectLocalBadge", nil)
+}
+
+// LspNotInstalled says "{server}（未安装）"
+// in the language the app shows.
+func LspNotInstalled(server string) string {
+	return Catalog.Say("lspNotInstalled", map[string]any{"server": server})
+}
+
+// LspNotInstalled says "{server}（未安装）"
+// in the language of msgs.
+func (msgs Messages) LspNotInstalled(server string) string {
+	return Catalog.Format(msgs.locale, "lspNotInstalled", map[string]any{"server": server})
+}
+
+// LspInstallButton says "安装"
+// in the language the app shows.
+func LspInstallButton() string {
+	return Catalog.Say("lspInstallButton", nil)
+}
+
+// LspInstallButton says "安装"
+// in the language of msgs.
+func (msgs Messages) LspInstallButton() string {
+	return Catalog.Format(msgs.locale, "lspInstallButton", nil)
+}
+
+// LspGoToTypeDefinition says "转到类型定义"
+// in the language the app shows.
+func LspGoToTypeDefinition() string {
+	return Catalog.Say("lspGoToTypeDefinition", nil)
+}
+
+// LspGoToTypeDefinition says "转到类型定义"
+// in the language of msgs.
+func (msgs Messages) LspGoToTypeDefinition() string {
+	return Catalog.Format(msgs.locale, "lspGoToTypeDefinition", nil)
+}
+
+// LspNoTypeDefinition says "未找到类型定义位置。"
+// in the language the app shows.
+func LspNoTypeDefinition() string {
+	return Catalog.Say("lspNoTypeDefinition", nil)
+}
+
+// LspNoTypeDefinition says "未找到类型定义位置。"
+// in the language of msgs.
+func (msgs Messages) LspNoTypeDefinition() string {
+	return Catalog.Format(msgs.locale, "lspNoTypeDefinition", nil)
+}
+
+// LspMultipleDefinitions says "多个定义时的行为"
+// in the language the app shows.
+func LspMultipleDefinitions() string {
+	return Catalog.Say("lspMultipleDefinitions", nil)
+}
+
+// LspMultipleDefinitions says "多个定义时的行为"
+// in the language of msgs.
+func (msgs Messages) LspMultipleDefinitions() string {
+	return Catalog.Format(msgs.locale, "lspMultipleDefinitions", nil)
+}
+
+// LspMultipleDefinitionsDescription says "控制存在多个目标位置时“转到定义”命令的行为。"
+// in the language the app shows.
+func LspMultipleDefinitionsDescription() string {
+	return Catalog.Say("lspMultipleDefinitionsDescription", nil)
+}
+
+// LspMultipleDefinitionsDescription says "控制存在多个目标位置时“转到定义”命令的行为。"
+// in the language of msgs.
+func (msgs Messages) LspMultipleDefinitionsDescription() string {
+	return Catalog.Format(msgs.locale, "lspMultipleDefinitionsDescription", nil)
+}
+
+// LspMultipleTypeDefinitions says "多个类型定义时的行为"
+// in the language the app shows.
+func LspMultipleTypeDefinitions() string {
+	return Catalog.Say("lspMultipleTypeDefinitions", nil)
+}
+
+// LspMultipleTypeDefinitions says "多个类型定义时的行为"
+// in the language of msgs.
+func (msgs Messages) LspMultipleTypeDefinitions() string {
+	return Catalog.Format(msgs.locale, "lspMultipleTypeDefinitions", nil)
+}
+
+// LspMultipleTypeDefinitionsDescription says "控制存在多个目标位置时“转到类型定义”命令的行为。"
+// in the language the app shows.
+func LspMultipleTypeDefinitionsDescription() string {
+	return Catalog.Say("lspMultipleTypeDefinitionsDescription", nil)
+}
+
+// LspMultipleTypeDefinitionsDescription says "控制存在多个目标位置时“转到类型定义”命令的行为。"
+// in the language of msgs.
+func (msgs Messages) LspMultipleTypeDefinitionsDescription() string {
+	return Catalog.Format(msgs.locale, "lspMultipleTypeDefinitionsDescription", nil)
+}
+
+// LspMultipleReferences says "多个引用时的行为"
+// in the language the app shows.
+func LspMultipleReferences() string {
+	return Catalog.Say("lspMultipleReferences", nil)
+}
+
+// LspMultipleReferences says "多个引用时的行为"
+// in the language of msgs.
+func (msgs Messages) LspMultipleReferences() string {
+	return Catalog.Format(msgs.locale, "lspMultipleReferences", nil)
+}
+
+// LspMultipleReferencesDescription says "控制存在多个目标位置时“查找所有引用”命令的行为。"
+// in the language the app shows.
+func LspMultipleReferencesDescription() string {
+	return Catalog.Say("lspMultipleReferencesDescription", nil)
+}
+
+// LspMultipleReferencesDescription says "控制存在多个目标位置时“查找所有引用”命令的行为。"
+// in the language of msgs.
+func (msgs Messages) LspMultipleReferencesDescription() string {
+	return Catalog.Format(msgs.locale, "lspMultipleReferencesDescription", nil)
+}
+
+// LspGotoModePeek says "内联预览 (peek)"
+// in the language the app shows.
+func LspGotoModePeek() string {
+	return Catalog.Say("lspGotoModePeek", nil)
+}
+
+// LspGotoModePeek says "内联预览 (peek)"
+// in the language of msgs.
+func (msgs Messages) LspGotoModePeek() string {
+	return Catalog.Format(msgs.locale, "lspGotoModePeek", nil)
+}
+
+// LspGotoModeGotoAndPeek says "跳转并预览 (gotoAndPeek)"
+// in the language the app shows.
+func LspGotoModeGotoAndPeek() string {
+	return Catalog.Say("lspGotoModeGotoAndPeek", nil)
+}
+
+// LspGotoModeGotoAndPeek says "跳转并预览 (gotoAndPeek)"
+// in the language of msgs.
+func (msgs Messages) LspGotoModeGotoAndPeek() string {
+	return Catalog.Format(msgs.locale, "lspGotoModeGotoAndPeek", nil)
+}
+
+// LspGotoModeGoto says "直接跳转 (goto)"
+// in the language the app shows.
+func LspGotoModeGoto() string {
+	return Catalog.Say("lspGotoModeGoto", nil)
+}
+
+// LspGotoModeGoto says "直接跳转 (goto)"
+// in the language of msgs.
+func (msgs Messages) LspGotoModeGoto() string {
+	return Catalog.Format(msgs.locale, "lspGotoModeGoto", nil)
+}
+
+// LspPeekDefinitionsTitle says "定义 ({count})"
+// in the language the app shows.
+func LspPeekDefinitionsTitle(count string) string {
+	return Catalog.Say("lspPeekDefinitionsTitle", map[string]any{"count": count})
+}
+
+// LspPeekDefinitionsTitle says "定义 ({count})"
+// in the language of msgs.
+func (msgs Messages) LspPeekDefinitionsTitle(count string) string {
+	return Catalog.Format(msgs.locale, "lspPeekDefinitionsTitle", map[string]any{"count": count})
+}
+
+// LspPeekTypeDefinitionsTitle says "类型定义 ({count})"
+// in the language the app shows.
+func LspPeekTypeDefinitionsTitle(count string) string {
+	return Catalog.Say("lspPeekTypeDefinitionsTitle", map[string]any{"count": count})
+}
+
+// LspPeekTypeDefinitionsTitle says "类型定义 ({count})"
+// in the language of msgs.
+func (msgs Messages) LspPeekTypeDefinitionsTitle(count string) string {
+	return Catalog.Format(msgs.locale, "lspPeekTypeDefinitionsTitle", map[string]any{"count": count})
+}
+
+// LspPeekOpenInEditor says "在编辑器中打开"
+// in the language the app shows.
+func LspPeekOpenInEditor() string {
+	return Catalog.Say("lspPeekOpenInEditor", nil)
+}
+
+// LspPeekOpenInEditor says "在编辑器中打开"
+// in the language of msgs.
+func (msgs Messages) LspPeekOpenInEditor() string {
+	return Catalog.Format(msgs.locale, "lspPeekOpenInEditor", nil)
+}
+
+// LspPeekPrevious says "上一个结果"
+// in the language the app shows.
+func LspPeekPrevious() string {
+	return Catalog.Say("lspPeekPrevious", nil)
+}
+
+// LspPeekPrevious says "上一个结果"
+// in the language of msgs.
+func (msgs Messages) LspPeekPrevious() string {
+	return Catalog.Format(msgs.locale, "lspPeekPrevious", nil)
+}
+
+// LspPeekNext says "下一个结果"
+// in the language the app shows.
+func LspPeekNext() string {
+	return Catalog.Say("lspPeekNext", nil)
+}
+
+// LspPeekNext says "下一个结果"
+// in the language of msgs.
+func (msgs Messages) LspPeekNext() string {
+	return Catalog.Format(msgs.locale, "lspPeekNext", nil)
+}
+
+// LspPeekLoadFailed says "无法预览此文件。"
+// in the language the app shows.
+func LspPeekLoadFailed() string {
+	return Catalog.Say("lspPeekLoadFailed", nil)
+}
+
+// LspPeekLoadFailed says "无法预览此文件。"
+// in the language of msgs.
+func (msgs Messages) LspPeekLoadFailed() string {
+	return Catalog.Format(msgs.locale, "lspPeekLoadFailed", nil)
 }
 
 // OutlineCollapseAll says "全部折叠"
