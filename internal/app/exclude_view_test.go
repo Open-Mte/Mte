@@ -98,6 +98,7 @@ func TestExcludeWorkspaceOverrides(t *testing.T) {
 	click(t, tt, "Application Settings")
 	click(t, tt, "Workspace")
 	click(t, tt, "Files")
+	click(t, tt, "Explorer")
 	click(t, tt, "Remove Pattern **/tmp")
 	click(t, tt, "Add Pattern")
 	tt.Type("!node_modules/@types")
@@ -127,6 +128,7 @@ func TestExcludeWorkspaceOverrides(t *testing.T) {
 	click(t, tt, "Application Settings")
 	click(t, tt, "Workspace")
 	click(t, tt, "Files")
+	click(t, tt, "Explorer")
 	click(t, tt, "Reset Exclude Files and Folders")
 	if !tt.HasExactText("**/tmp") || tt.HasExactText("!node_modules/@types") {
 		t.Fatal(tt.Texts())

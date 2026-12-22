@@ -125,9 +125,10 @@ func TestUpdatePreferencesInSettingsView(t *testing.T) {
 
 	click(t, tt, loc.Manage())
 	click(t, tt, loc.AppSettings())
-	click(t, tt, loc.Workbench())
+	click(t, tt, loc.SettingsApplication())
+	click(t, tt, loc.SettingsApplicationUpdate())
 	if !tt.HasExactText(loc.UpdateAutoCheck()) || !tt.HasExactText(loc.UpdateAutoDownload()) {
-		t.Fatalf("update settings missing from Workbench settings: %v", tt.Texts())
+		t.Fatalf("update settings missing from Application > Update settings: %v", tt.Texts())
 	}
 
 	click(t, tt, loc.SearchSettings())
