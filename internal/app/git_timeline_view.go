@@ -7,6 +7,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"mte/internal/gitview"
 	"mte/internal/loc"
 )
 
@@ -24,42 +25,36 @@ func (a *app) showGitHistory() {
 	a.showPanel(source)
 }
 
-func (a *app) gitSections() {
+func (a *app) gitSections(shown *ui.Memo[*gitview.Status]) {
 	t := a.newTimeline()
+	t.status, t.statusPeek = shown.Get, shown.Peek
 	fold := a.scm.hideChanges
-	ui.Row().Style(fixedRow, s.Height(27), s.PaddingRight(8), s.BorderWidth(1, 0, 0, 0), s.BorderColor(line), s.Hover(s.Background(hover))).Children(func() {
+	ui.Row().Style(fixedRow, s.Height(27), s.PaddingRight(8), s.Gap(1), s.BorderWidth(1, 0, 0, 0), s.BorderColor(line), s.Hover(s.Background(hover))).Children(func() {
 		gitSectionTitle(fold, loc.GitWorkspaceChanges(), func() string {
-			if fold.Get() || a.hasRepositoryTree() && a.width.Get() < 230 {
+			if a.hasRepositoryTree() && a.width.Get() < 230 {
 				return loc.GitChanges()
 			}
 			return loc.GitWorkspaceChanges()
 		})
 		// Keep the commit target visible even if its row scrolls out of view.
 		ui.Show(a.hasRepositoryTree, func() {
-			ui.Text(filepath.Base(t.root)).Tooltip(t.root).Style(small, single, s.PaddingRight(5), s.MaxWidth(s.Percent(42)))
+			ui.Text(func() string { return filepath.Base(a.activeGitRoot()) }).Tooltip(a.activeGitRoot).Style(small, single, s.PaddingRight(4), s.MaxWidth(s.Percent(38)))
 		})
 		a.changeViewButton()
+		iconButton(refreshIcon, loc.CmdRefreshStatus(), a.refreshGit).Disabled(a.scm.busy).Style(s.Width(23), s.Height(23))
+		ui.ButtonBase().Style(tool, s.Width(23), s.Height(23)).Label(loc.GitMoreChangesActions()).Tooltip(loc.GitMore()).Disabled(a.scm.busy).Menu(a.changesMoreMenu).
+			Children(func() { icon(moreGitIcon, 15) })
 	})
 	height := ui.NewSignal[float32](235)
 	ui.Show(a.scm.hideTimeline, func() {
-		ui.Show(func() bool { return !fold.Get() }, a.gitChanges, func() { ui.Box().Style(flex) })
+		ui.Show(func() bool { return !fold.Get() }, func() { a.gitChanges(shown) }, func() { ui.Box().Style(flex) })
 		t.header()
 	}, func() {
-		split := ui.SplitVertical(height, a.gitChanges, func() {
+		split := ui.SplitVertical(height, func() { a.gitChanges(shown) }, func() {
 			t.header()
 			t.list()
-		}).Collapsed(fold).Reset(235)
+		}).Collapsed(fold).Reset(235).Limits(ui.SplitLimits{FirstMin: 86, SecondMin: 86})
 		split.Style(fill)
-		ui.Watch(func() bool {
-			g := a.git.Get()
-			return g != nil && len(g.Changes) == 0 && a.scm.draft.Get() == ""
-		}, func(clean, _ bool) {
-			limits := ui.SplitLimits{FirstMin: 132, SecondMin: 86}
-			if clean {
-				limits.FirstMin, limits.FirstMax = 118, 118
-			}
-			split.Limits(limits)
-		})
 	})
 }
 
@@ -100,7 +95,7 @@ func (t *gitTimeline) header() {
 			})
 			iconButton(headIcon, loc.GitLocateHead(), t.locateHead).Style(s.Width(23), s.Height(23))
 			ui.Show(func() bool {
-				g := a.git.Get()
+				g := t.status()
 				return g != nil && g.Upstream != "" && a.width.Get() >= 305
 			}, func() {
 				iconButton(fetchIcon, loc.GitFetch(), a.fetchGit).Disabled(a.scm.busy)
@@ -111,20 +106,24 @@ func (t *gitTimeline) header() {
 			ui.ButtonBase().Style(tool, s.Width(23), s.Height(23)).Label(loc.GitMoreTimelineActions()).Tooltip(loc.GitMore()).Menu(func(m *ui.Menu) {
 				a.stylePopupMenu(m)
 				m.Item(loc.GitCollapseCommits()).OnClick(func() { t.expanded.Clear() })
-				m.Item(loc.GitLoadMore()).Disabled(!t.hasMore()).OnClick(t.loadMore)
 			}).Children(func() { icon(moreGitIcon, 15) })
 		})
 	})
 }
 
-func (t *gitTimeline) hasMore() bool {
-	rows := t.rows.Peek()
-	return len(rows) > 0 && rows[len(rows)-1].kind == moreRow
+func (t *gitTimeline) hasMore() bool { return t.more }
+
+func (t *gitTimeline) loadMore() {
+	if t.root != t.app.gitRoot() || !t.more || t.limit.Peek() > t.loadedLimit {
+		return
+	}
+	t.limit.Update(func(n int) int { return n + historyPage })
 }
 
-func (t *gitTimeline) loadMore() { t.limit.Update(func(n int) int { return n + historyPage }) }
-
 func (t *gitTimeline) locateHead() {
+	if t.root != t.app.gitRoot() {
+		return
+	}
 	for _, row := range t.rows.Peek() {
 		if row.kind == commitRow && row.commit.Head {
 			t.selected.Set(row.key)
@@ -178,7 +177,8 @@ func (t *gitTimeline) list() {
 	t.tree = tree
 	tree.SelectionColor(themed("#e4e8f2", "#37373d")).SelectionTextColor(ink).
 		RowStyle(s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(4), s.Padding(0, 11, 0, 5),
-			s.Radius(0), s.Hover(s.Background(hover))))
+			s.Radius(0), s.Hover(s.Background(hover)))).
+		NearEnd(historyNearEnd).EndReached(func(int) { t.loadMore() })
 	tree.OnActivate(t.activate)
 	ui.Watch(t.app.current, func(d, _ *document) {
 		if d != nil && d.commit != nil && d.path == filepath.Join(t.root, d.change.Path) {
@@ -188,9 +188,10 @@ func (t *gitTimeline) list() {
 }
 
 func (t *gitTimeline) activate(n *timelineNode) {
+	if t.root != t.app.gitRoot() {
+		return
+	}
 	switch n.kind {
-	case moreRow:
-		t.loadMore()
 	case commitRow, folderRow:
 		t.expanded.Toggle(n.key)
 		if n.kind == commitRow && t.expanded.PeekHas(n.key) {
@@ -212,10 +213,6 @@ func (t *gitTimeline) row(n *timelineNode, r ui.TreeRow) {
 	if n.notice != nil || n.kind == commitRow && n.label == "" {
 		// RowLabel runs at placement. Keep accessible text in sync in place.
 		el.Label(n.title)
-	}
-	if n.kind == moreRow {
-		ui.Text(n.title).Style(s.TextColor(link), s.PaddingLeft(20))
-		return
 	}
 	n.graph.draw(n.kind != commitRow)
 	if n.kind == commitRow {
@@ -304,7 +301,7 @@ func (t *gitTimeline) commitLine(n *timelineNode, el ui.Element) {
 	if len(c.Refs) > 0 {
 		ref = c.Refs[0]
 	}
-	if g := t.app.git.Peek(); c.Head && g != nil && !g.Detached {
+	if g := t.statusPeek(); c.Head && g != nil && !g.Detached {
 		ref = g.Branch
 	}
 	color := graphColors[n.graph.color]

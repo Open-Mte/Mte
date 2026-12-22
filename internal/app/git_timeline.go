@@ -6,13 +6,17 @@ import (
 	"reflect"
 	"slices"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"mte/internal/gitview"
 	"mte/internal/loc"
 )
 
-const historyPage = 100
+const (
+	historyPage    = 100
+	historyNearEnd = 10
+)
 
 type timelineKind int
 
@@ -21,7 +25,6 @@ const (
 	folderRow
 	fileRow
 	noteRow
-	moreRow
 )
 
 // A comparison always names two immutable revisions. Only the root commit
@@ -83,60 +86,85 @@ func commitTree(rev *timelineRevision, changes []gitview.Change) ([]*timelineNod
 }
 
 type gitTimeline struct {
-	app      *app
-	root     string
-	rootOnly bool
-	limit    *ui.Signal[int]
-	rows     *ui.Signal[[]*timelineNode]
-	selected *ui.Signal[string]
-	message  *ui.Signal[func() string]
-	expanded *ui.Set[string]
-	tree     *ui.TreeElement[*timelineNode, string]
+	app         *app
+	status      func() *gitview.Status
+	statusPeek  func() *gitview.Status
+	root        string
+	limit       *ui.Signal[int]
+	rows        *ui.Signal[[]*timelineNode]
+	selected    *ui.Signal[string]
+	message     *ui.Signal[func() string]
+	expanded    *ui.Set[string]
+	tree        *ui.TreeElement[*timelineNode, string]
+	more        bool
+	loadedLimit int
 }
 
 func (a *app) newTimeline() *gitTimeline {
-	return &gitTimeline{app: a, root: a.gitRoot(), rootOnly: a.gitRoot() != a.root.Peek(), limit: ui.NewSignal(historyPage),
+	return &gitTimeline{app: a, status: a.git.Get, statusPeek: a.git.Peek, root: a.gitRoot(), limit: ui.NewSignal(historyPage),
 		rows: ui.NewSignalFunc([]*timelineNode{}, nil), selected: ui.NewSignal(""), message: ui.NewSignalFunc[func() string](nil, nil),
 		expanded: ui.NewSet[string]()}
 }
 
 func (t *gitTimeline) watch() {
-	scope := context.Background()
-	if t.rootOnly {
-		scope = gitview.AtRoot(scope)
-	}
 	type query struct {
+		root   string
 		status *gitview.Status
 		all    bool
 		limit  int
 	}
 	c := ui.Current()
 	ui.Watch(func() query {
-		return query{t.app.git.Get(), t.app.scm.allBranches.Get(), t.limit.Get()}
+		return query{t.app.activeGitRoot(), t.app.git.Get(), t.app.scm.allBranches.Get(), t.limit.Get()}
 	}, func(q, prev query) {
+		if q.root != prev.root && prev.root != "" {
+			// Reset pagination for the newly selected repository while keeping
+			// the current rows on screen until its history arrives.
+			t.more = false
+			t.loadedLimit = 0
+			if q.limit != historyPage {
+				t.limit.Set(historyPage)
+				return
+			}
+		}
 		if q.status == nil {
+			t.more = false
+			t.loadedLimit = 0
 			return
 		}
-		if q.all != prev.all && prev.status != nil {
+		if q.all != prev.all && prev.status != nil && q.root == t.root {
 			t.rows.Set(nil)
 			t.expanded.Clear()
 			t.selected.Set("")
+			t.more = false
+			t.loadedLimit = 0
 		}
-		if len(t.rows.Peek()) == 0 {
+		if len(t.rows.Peek()) == 0 && t.message.Peek() == nil {
 			t.message.Set(loc.GitReadingHistory)
+		}
+		scope := context.Background()
+		if q.root != t.app.root.Peek() {
+			scope = gitview.AtRoot(scope)
 		}
 		ctx, cancel := context.WithCancel(scope)
 		ctx = t.app.gitContext(ctx)
 		ui.OnCleanup(cancel)
 		go func() {
-			commits, more, err := gitview.History(ctx, t.root, q.all, q.limit)
+			commits, more, err := gitview.History(ctx, q.root, q.all, q.limit)
 			if ctx.Err() != nil {
 				return
 			}
 			graph := buildGitGraph(commits)
 			c.Post(func() {
-				if ctx.Err() != nil {
+				if ctx.Err() != nil || q.root != t.app.gitRoot() {
 					return
+				}
+				switched := q.root != t.root
+				t.root = q.root
+				t.loadedLimit = q.limit
+				if switched {
+					t.expanded.Clear()
+					t.selected.Set("")
 				}
 				switch {
 				case err != nil:
@@ -146,7 +174,10 @@ func (t *gitTimeline) watch() {
 				default:
 					t.message.Set(nil)
 				}
-				t.update(commits, graph, more)
+				t.apply(commits, graph, more, !switched)
+				if switched && len(commits) > 0 && t.tree != nil {
+					t.tree.ScrollTo(0, s.Start)
+				}
 			})
 		}()
 	})
@@ -162,6 +193,14 @@ func (t *gitTimeline) watch() {
 		}
 		return open
 	}, func(open, _ []*timelineNode) {
+		root := t.root
+		if root == "" || root != t.app.gitRoot() {
+			return
+		}
+		scope := context.Background()
+		if root != t.app.root.Peek() {
+			scope = gitview.AtRoot(scope)
+		}
 		ctx, cancel := context.WithCancel(scope)
 		ctx = t.app.gitContext(ctx)
 		ui.OnCleanup(cancel)
@@ -176,7 +215,7 @@ func (t *gitTimeline) watch() {
 		}
 		go func() {
 			for _, row := range pending {
-				files, err := gitview.CommitFiles(ctx, t.root, row.key, row.parent)
+				files, err := gitview.CommitFiles(ctx, root, row.key, row.parent)
 				if ctx.Err() != nil {
 					return
 				}
@@ -189,7 +228,7 @@ func (t *gitTimeline) watch() {
 					nodes = []*timelineNode{{timelineRevision: row.timelineRevision, kind: noteRow, key: row.key + ":info", notice: notice}}
 				}
 				c.Post(func() {
-					if ctx.Err() != nil {
+					if ctx.Err() != nil || root != t.root {
 						return
 					}
 					for _, key := range expand {
@@ -205,11 +244,19 @@ func (t *gitTimeline) watch() {
 // Reuse unchanged rows and their file trees across status refreshes and
 // pagination, so a save does not collapse the comparison being read.
 func (t *gitTimeline) update(commits []gitview.Commit, graph []gitGraphRow, more bool) {
-	prior := make(map[string]*timelineNode)
-	for _, n := range t.rows.Peek() {
-		prior[n.key] = n
+	t.apply(commits, graph, more, true)
+}
+
+func (t *gitTimeline) apply(commits []gitview.Commit, graph []gitGraphRow, more, reuse bool) {
+	t.more = more
+	var prior map[string]*timelineNode
+	if reuse {
+		prior = make(map[string]*timelineNode)
+		for _, n := range t.rows.Peek() {
+			prior[n.key] = n
+		}
 	}
-	rows := make([]*timelineNode, 0, len(commits)+1)
+	rows := make([]*timelineNode, 0, len(commits))
 	for i := range commits {
 		c := &commits[i]
 		rev := &timelineRevision{commit: c, graph: &graph[i]}
@@ -227,13 +274,13 @@ func (t *gitTimeline) update(commits []gitview.Commit, graph []gitGraphRow, more
 		}
 		rows = append(rows, newCommitRow(rev))
 	}
-	if more {
-		rows = append(rows, &timelineNode{kind: moreRow, key: "more", notice: loc.GitLoadMoreRow})
-	}
 	t.rows.Set(rows)
 }
 
 func (t *gitTimeline) compareParent(n *timelineNode, parent string) {
+	if t.root != t.app.gitRoot() {
+		return
+	}
 	rows := slices.Clone(t.rows.Peek())
 	for i, row := range rows {
 		if row.key == n.key {

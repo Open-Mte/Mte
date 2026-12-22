@@ -88,3 +88,45 @@ func TestGitChangesTreeGroupExpansion(t *testing.T) {
 		t.Fatalf("cannot reopen the staged folder: %q", tt.Texts())
 	}
 }
+
+func TestChangesSectionMoreMenuViewAndSort(t *testing.T) {
+	root, git := gitWorkspace(t)
+	write(t, root, "a/z.txt", "before")
+	git("add", ".")
+	git("commit", "-m", "add z")
+	write(t, root, "a/z.txt", "after")
+	write(t, root, "b/a.txt", "untracked")
+
+	a, tt := sourceApp(t, root)
+	until(t, tt, func() bool { return tt.HasExactText("z.txt") && tt.HasExactText("a.txt") })
+
+	// Default sort is by path: a/z.txt appears above b/a.txt.
+	zBefore, okZ := tt.Find("z.txt")
+	aBefore, okA := tt.Find("a.txt")
+	if !okZ || !okA || zBefore.Y >= aBefore.Y {
+		t.Fatalf("expected path order (z.txt above a.txt): z=%v a=%v", zBefore.Y, aBefore.Y)
+	}
+
+	// Sort by name from the changes header menu: a.txt moves above z.txt.
+	click(t, tt, "更多更改操作")
+	chooseMenuItem(t, tt, "查看和排序", "按名称排序")
+	until(t, tt, func() bool {
+		zNow, ok1 := tt.Find("z.txt")
+		aNow, ok2 := tt.Find("a.txt")
+		return ok1 && ok2 && aNow.Y < zNow.Y
+	})
+
+	// Switch to tree view from the same menu.
+	click(t, tt, "更多更改操作")
+	chooseMenuItem(t, tt, "查看和排序", "以树形视图查看")
+	if !a.scm.treeView.Peek() {
+		t.Fatal("View as Tree menu item did not enable tree view")
+	}
+
+	// Full Git menu actions are also accessible from the changes header menu.
+	click(t, tt, "更多更改操作")
+	chooseMenuItem(t, tt, "显示 Git 输出")
+	until(t, tt, func() bool {
+		return a.terminals.visible.Peek() && a.terminals.tab.Peek() == bottomTabOutput && a.output.selected.Peek() == outputChannelGit
+	})
+}

@@ -1,14 +1,26 @@
 package app
 
 import (
+	"cmp"
 	"fmt"
+	"path"
 	"path/filepath"
+	"slices"
+	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"mte/internal/gitview"
 	"mte/internal/loc"
+)
+
+type changeSort int
+
+const (
+	changeSortPath changeSort = iota
+	changeSortName
+	changeSortStatus
 )
 
 // Group IDs stay fixed across locale changes and status refreshes.
@@ -63,9 +75,9 @@ func (a *app) changeViewButton() {
 		}
 		return loc.GitShowTree()
 	}
-	ui.ButtonBase().Label(label).Tooltip(label).Style(tool).KeepFocus().
+	ui.ButtonBase().Label(label).Tooltip(label).Style(tool, s.Width(23), s.Height(23)).KeepFocus().
 		OnClick(func() { tree.Set(!tree.Peek()) }).Children(func() {
-		ui.Show(tree, func() { icon(gitListIcon, 16) }, func() { icon(gitTreeIcon, 16) })
+		ui.Show(tree, func() { icon(gitListIcon, 15) }, func() { icon(gitTreeIcon, 15) })
 	})
 }
 
@@ -83,7 +95,24 @@ type changeRows struct {
 	folders  map[changeRow]string // displayed labels can change as paths compact
 }
 
-func makeChangeRows(g *gitview.Status, tree bool) *changeRows {
+func compareChanges(a, b gitview.Change, order changeSort) int {
+	switch order {
+	case changeSortName:
+		if d := strings.Compare(strings.ToLower(path.Base(a.Path)), strings.ToLower(path.Base(b.Path))); d != 0 {
+			return d
+		}
+		return strings.Compare(a.Path, b.Path)
+	case changeSortStatus:
+		if d := cmp.Compare(a.Status, b.Status); d != 0 {
+			return d
+		}
+		return strings.Compare(a.Path, b.Path)
+	default:
+		return strings.Compare(a.Path, b.Path)
+	}
+}
+
+func makeChangeRows(g *gitview.Status, tree bool, order changeSort) *changeRows {
 	rows := &changeRows{groups: groupChanges(g), children: make(map[changeRow][]changeRow), folders: make(map[changeRow]string)}
 	for _, group := range []string{conflicts, indexChanges, workChanges} {
 		items := rows.groups[group]
@@ -93,7 +122,9 @@ func makeChangeRows(g *gitview.Status, tree bool) *changeRows {
 		header := changeRow{group: group}
 		rows.roots = append(rows.roots, header)
 		if !tree {
-			for _, ch := range items {
+			sorted := slices.Clone(items)
+			slices.SortFunc(sorted, func(a, b gitview.Change) int { return compareChanges(a, b, order) })
+			for _, ch := range sorted {
 				rows.children[header] = append(rows.children[header], changeRow{file: ch})
 			}
 			continue
@@ -104,17 +135,52 @@ func makeChangeRows(g *gitview.Status, tree bool) *changeRows {
 			rows.children[folder] = children
 			return folder
 		}, func(ch gitview.Change) changeRow { return changeRow{file: ch} })
+		if order != changeSortPath {
+			sortTreeFiles(rows.children, header, order)
+		}
 	}
 	return rows
 }
 
-func (a *app) changeTree() {
-	rows := ui.NewMemo(func() *changeRows { return makeChangeRows(a.git.Get(), a.scm.treeView.Get()) })
+func sortTreeFiles(children map[changeRow][]changeRow, parent changeRow, order changeSort) {
+	items := children[parent]
+	firstFile := len(items)
+	for i, it := range items {
+		if it.dir != "" {
+			sortTreeFiles(children, it, order)
+		} else if firstFile == len(items) {
+			firstFile = i
+		}
+	}
+	if firstFile < len(items) {
+		slices.SortFunc(items[firstFile:], func(a, b changeRow) int {
+			return compareChanges(a.file, b.file, order)
+		})
+	}
+}
+
+func (a *app) changeTree(status *ui.Memo[*gitview.Status]) {
+	rows := ui.NewMemo(func() *changeRows { return makeChangeRows(status.Get(), a.scm.treeView.Get(), a.scm.changeSort.Get()) })
 	expanded := ui.NewSet(changeRow{group: conflicts}, changeRow{group: indexChanges}, changeRow{group: workChanges})
+	selected := ui.NewSignal(changeRow{})
+	var tree *ui.TreeElement[changeRow, changeRow]
 	// Open new directories once. Refreshes and a round trip through the
 	// flat list should leave a manually collapsed directory closed.
 	var known map[changeRow]string
+	shownRoot := a.gitRoot()
 	ui.Watch(rows.Get, func(current, _ *changeRows) {
+		if root := a.gitRoot(); root != shownRoot {
+			shownRoot = root
+			known = nil
+			selected.Set(changeRow{})
+			expanded.Clear()
+			expanded.Add(changeRow{group: conflicts})
+			expanded.Add(changeRow{group: indexChanges})
+			expanded.Add(changeRow{group: workChanges})
+			if tree != nil && len(current.roots) > 0 {
+				tree.ScrollTo(0, s.Start)
+			}
+		}
 		if !a.scm.treeView.Peek() {
 			return
 		}
@@ -130,13 +196,15 @@ func (a *app) changeTree() {
 		}
 		known = current.folders
 	})
-	selected := ui.NewSignal(changeRow{})
 	ui.Watch(a.current, func(d, _ *document) {
 		if d != nil && d.diff != nil && d.commit == nil {
 			selected.Set(changeRow{file: d.change})
 		}
 	})
 	open := func(item changeRow) {
+		if a.git.Peek() == nil {
+			return
+		}
 		if item.group != "" {
 			expanded.Toggle(item)
 		} else if item.file.Path != "" {
@@ -150,7 +218,7 @@ func (a *app) changeTree() {
 			}
 		}
 	}
-	tree := ui.Tree(func() []changeRow { return rows.Get().roots }, func(item changeRow) changeRow { return item },
+	tree = ui.Tree(func() []changeRow { return rows.Get().roots }, func(item changeRow) changeRow { return item },
 		func(item changeRow) []changeRow { return rows.Get().children[item] }, func(item changeRow, r ui.TreeRow) {
 			row := r.Element().Style(s.When(r.Selected, s.Hover())).OnClick(func() { open(item) })
 			if item.dir != "" {
@@ -175,10 +243,22 @@ func (a *app) changeTree() {
 						a.changeGroupMenu(m, group, items())
 					})
 					if group == indexChanges {
-						a.changeButton(unstageIcon, loc.GitUnstageAll(), func() { a.unstage(items()) })
+						a.changeButton(unstageIcon, loc.GitUnstageAll(), func() {
+							if a.git.Peek() != nil {
+								a.unstage(items())
+							}
+						})
 					} else {
-						a.changeButton(discardIcon, loc.GitDiscardAll(), func() { a.discard(items()) }).Hidden(func() bool { return !hovered.Get() })
-						a.changeButton(stageIcon, loc.GitStageAll(), func() { a.stage(items()) })
+						a.changeButton(discardIcon, loc.GitDiscardAll(), func() {
+							if a.git.Peek() != nil {
+								a.discard(items())
+							}
+						}).Hidden(func() bool { return !hovered.Get() })
+						a.changeButton(stageIcon, loc.GitStageAll(), func() {
+							if a.git.Peek() != nil {
+								a.stage(items())
+							}
+						})
 					}
 				}
 				ui.Text(func() string { return fmt.Sprint(len(rows.Get().groups[group])) }).Style(small, s.PaddingRight(4))
@@ -241,16 +321,32 @@ func (a *app) changeFileRow(row ui.Element, ch gitview.Change, hovered *ui.Signa
 	}).Style(flex, single, small)
 	ui.Row().Style(fixedRow).Hidden(func() bool { return !hovered.Get() }).Children(func() {
 		if ch.Status != "D" {
-			a.changeButton(fileIcon, loc.OpenFile(), func() { a.openChangeFile(ch) }).Hidden(func() bool { return a.width.Get() < 222 })
+			a.changeButton(fileIcon, loc.OpenFile(), func() {
+				if a.git.Peek() != nil {
+					a.openChangeFile(ch)
+				}
+			}).Hidden(func() bool { return a.width.Get() < 222 })
 		}
 		one := []gitview.Change{ch}
 		if ch.Staged {
-			a.changeButton(unstageIcon, loc.GitUnstageChanges(), func() { a.unstage(one) })
+			a.changeButton(unstageIcon, loc.GitUnstageChanges(), func() {
+				if a.git.Peek() != nil {
+					a.unstage(one)
+				}
+			})
 		} else {
 			if ch.Status != "U" {
-				a.changeButton(discardIcon, loc.GitDiscardChanges(), func() { a.discard(one) })
+				a.changeButton(discardIcon, loc.GitDiscardChanges(), func() {
+					if a.git.Peek() != nil {
+						a.discard(one)
+					}
+				})
 			}
-			a.changeButton(stageIcon, loc.GitStageChanges(), func() { a.stage(one) })
+			a.changeButton(stageIcon, loc.GitStageChanges(), func() {
+				if a.git.Peek() != nil {
+					a.stage(one)
+				}
+			})
 		}
 	})
 	ui.Text(ch.Status).Style(s.FontWeight(s.Semibold), s.TextColor(color), s.Width(15), s.NoShrink(true))
@@ -265,7 +361,7 @@ func (a *app) openChangeFile(ch gitview.Change) {
 }
 
 func (a *app) changeGroupMenu(m *ui.Menu, group string, items []gitview.Change) {
-	disabled := a.scm.running.Peek() != "" || len(items) == 0
+	disabled := a.scm.running.Peek() != "" || a.git.Peek() == nil || len(items) == 0
 	if group == indexChanges {
 		m.Item(loc.GitUnstageAll()).Disabled(disabled).OnClick(a.selectedGitAction(func() { a.unstage(items) }))
 	} else {
@@ -275,6 +371,9 @@ func (a *app) changeGroupMenu(m *ui.Menu, group string, items []gitview.Change) 
 }
 
 func (a *app) changeMenu(m *ui.Menu, ch gitview.Change) {
+	if a.git.Peek() == nil {
+		return
+	}
 	one := []gitview.Change{ch}
 	path := filepath.Join(a.gitRoot(), ch.Path)
 	disabled := a.scm.running.Peek() != ""

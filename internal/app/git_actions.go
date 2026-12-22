@@ -20,21 +20,26 @@ type gitControls struct {
 	draft, running *ui.Signal[string]
 	input          ui.Element
 	creating       *ui.Signal[bool]
+	prompt         *ui.Signal[*gitPrompt]
 	question       *ui.Signal[*gitQuestion]
 	askpass        *ui.Signal[*gitAskpassPrompt]
 	hideChanges    *ui.Signal[bool]
 	treeView       *ui.Signal[bool]
+	changeSort     *ui.Signal[changeSort]
 	hideTimeline   *ui.Signal[bool]
 	allBranches    *ui.Signal[bool]
+	cancelRead     context.CancelFunc
+	readGen        int
 }
 
 func newGitControls() gitControls {
 	return gitControls{
 		repositoryControls: newRepositoryControls(),
 		draft:              ui.NewSignal(""), running: ui.NewSignal(""),
-		creating: ui.NewSignal(false), question: ui.NewSignal[*gitQuestion](nil),
+		creating: ui.NewSignal(false), prompt: ui.NewSignal[*gitPrompt](nil),
+		question: ui.NewSignal[*gitQuestion](nil),
 		askpass:  ui.NewSignal[*gitAskpassPrompt](nil),
-		treeView: ui.NewSignal(false),
+		treeView: ui.NewSignal(false), changeSort: ui.NewSignal(changeSortPath),
 		hideChanges: ui.NewSignal(false), hideTimeline: ui.NewSignal(false), allBranches: ui.NewSignal(true),
 	}
 }
@@ -42,7 +47,7 @@ func newGitControls() gitControls {
 func (s gitControls) busy() bool { return s.running.Get() != "" }
 
 func (s gitControls) dialogOpen() bool {
-	return s.creating.Peek() || s.question.Peek() != nil || s.askpass.Peek() != nil
+	return s.creating.Peek() || s.prompt.Peek() != nil || s.question.Peek() != nil || s.askpass.Peek() != nil
 }
 
 type gitQuestion struct {
@@ -51,8 +56,12 @@ type gitQuestion struct {
 }
 
 func (a *app) askGit(q gitQuestion) {
-	if !a.scm.dialogOpen() && a.scm.running.Peek() == "" {
-		q.run = a.selectedGitAction(q.run)
+	a.askGitAt(a.gitRoot(), q)
+}
+
+func (a *app) askGitAt(root string, q gitQuestion) {
+	if !a.scm.dialogOpen() && a.scm.running.Peek() == "" && a.hasRepositoryTarget(root) {
+		q.run = a.targetGitAction(root, q.run)
 		a.scm.question.Set(&q)
 	}
 }
@@ -63,6 +72,14 @@ func (a *app) selectedGitAction(run func()) func() {
 	root := a.gitRoot()
 	return func() {
 		if root == a.gitRoot() {
+			run()
+		}
+	}
+}
+
+func (a *app) targetGitAction(root string, run func()) func() {
+	return func() {
+		if a.hasRepositoryTarget(root) {
 			run()
 		}
 	}
@@ -89,7 +106,11 @@ type gitCommand func(context.Context, string) error
 // A refresh can supersede another status read, never a write. Keep actions
 // disabled until the new index and any changed editor buffers are visible.
 func (a *app) runGit(label string, writesFiles bool, run gitCommand, success func()) {
-	workspaceRoot, root, c := a.root.Peek(), a.gitRoot(), ui.Current()
+	a.runGitAt(a.gitRoot(), label, writesFiles, run, success)
+}
+
+func (a *app) runGitAt(root, label string, writesFiles bool, run gitCommand, success func()) {
+	workspaceRoot, c := a.root.Peek(), ui.Current()
 	if root == "" || a.scm.running.Peek() != "" {
 		return
 	}
@@ -107,16 +128,23 @@ func (a *app) runGit(label string, writesFiles bool, run gitCommand, success fun
 		a.stopLoad()
 		a.files.busy, a.files.moving = true, root
 	}
-	if a.cancelGit != nil {
+	if root == a.gitRoot() && a.cancelGit != nil {
 		a.cancelGit()
 	}
+	if a.scm.cancelRead != nil {
+		a.scm.cancelRead()
+		a.scm.cancelRead = nil
+	}
+	a.scm.readGen++
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	ctx = a.gitContext(ctx)
 	if root != workspaceRoot {
 		ctx = gitview.AtRoot(ctx)
 	}
 	ctx = a.gitAskpassContext(c, ctx)
-	a.cancelGit = cancel
+	if root == a.gitRoot() {
+		a.cancelGit = cancel
+	}
 	a.scm.running.Set(label)
 	go func() {
 		defer cancel()
@@ -133,7 +161,8 @@ func (a *app) runGit(label string, writesFiles bool, run gitCommand, success fun
 			status, readErr = gitview.Read(ctx, root)
 		}
 		c.Post(func() {
-			current := func() bool { return workspaceRoot == a.root.Peek() && root == a.gitRoot() }
+			sameWorkspace := func() bool { return workspaceRoot == a.root.Peek() }
+			current := func() bool { return sameWorkspace() && root == a.gitRoot() }
 			finish := func() {
 				if writesFiles {
 					a.files.busy, a.files.moving = false, ""
@@ -143,18 +172,26 @@ func (a *app) runGit(label string, writesFiles bool, run gitCommand, success fun
 					a.refresh.Update(func(n int) int { return n + 1 })
 				}
 				a.scm.running.Set("")
-				if !current() || ctx.Err() == context.DeadlineExceeded {
-					a.readGit()
-				} else {
-					a.showGitStatus(status, readErr)
+				if current() {
+					if ctx.Err() == context.DeadlineExceeded {
+						a.readGit()
+					} else {
+						a.showGitStatus(status, readErr)
+					}
+				} else if sameWorkspace() {
+					if readErr == nil {
+						a.updateRepositoryRefFor(root, status)
+					} else {
+						a.scm.rescan()
+					}
 				}
 				if err != nil {
 					c.AddToast(ui.Toast{Title: loc.GitActionFailed(label), Description: err.Error(), Type: "error"})
-				} else if current() && success != nil {
+				} else if sameWorkspace() && success != nil {
 					success()
 				}
 			}
-			if writesFiles && current() && targetErr == nil {
+			if writesFiles && sameWorkspace() && targetErr == nil {
 				a.stopLoad()
 				a.refreshGitDocuments(root, finish)
 			} else {
@@ -164,8 +201,56 @@ func (a *app) runGit(label string, writesFiles bool, run gitCommand, success fun
 	}()
 }
 
+// readGitOp runs a read-only Git lookup off the main thread without setting
+// a.scm.running, so opening branch/tag/stash pickers never dims the sidebar.
+func (a *app) readGitOp(root, label string, run gitCommand, done func()) {
+	workspaceRoot, c := a.root.Peek(), ui.Current()
+	if root == "" || a.scm.running.Peek() != "" {
+		return
+	}
+	if a.scm.cancelRead != nil {
+		a.scm.cancelRead()
+	}
+	a.scm.readGen++
+	gen := a.scm.readGen
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx = a.gitContext(ctx)
+	if root != workspaceRoot {
+		ctx = gitview.AtRoot(ctx)
+	}
+	a.scm.cancelRead = cancel
+	go func() {
+		defer cancel()
+		err := checkGitTarget(ctx, workspaceRoot, root)
+		if err == nil {
+			err = run(ctx, root)
+		}
+		if ctx.Err() == context.Canceled {
+			return
+		}
+		if ctx.Err() == context.DeadlineExceeded {
+			err = errors.New(loc.GitTimedOut())
+		}
+		c.Post(func() {
+			if gen != a.scm.readGen || workspaceRoot != a.root.Peek() || !a.hasRepositoryTarget(root) {
+				return
+			}
+			if err != nil {
+				c.AddToast(ui.Toast{Title: loc.GitActionFailed(label), Description: err.Error(), Type: "error"})
+				return
+			}
+			if done != nil {
+				done()
+			}
+		})
+	}()
+}
+
 func (a *app) hasGitChanges() bool {
-	root := a.gitRoot()
+	return a.hasGitChangesAt(a.gitRoot())
+}
+
+func (a *app) hasGitChangesAt(root string) bool {
 	for _, d := range a.tabs.Peek() {
 		if d.edit != nil && pathInside(d.path, root) && (d.modified() || d.saving.Peek()) {
 			return true
@@ -175,6 +260,10 @@ func (a *app) hasGitChanges() bool {
 }
 
 func (a *app) unsavedGitFile(changes []gitview.Change) *document {
+	return a.unsavedGitFileAt(a.gitRoot(), changes)
+}
+
+func (a *app) unsavedGitFileAt(root string, changes []gitview.Change) *document {
 	// Git uses forward slashes on every platform. Fold only for the
 	// candidate lookup: a case-sensitive directory can contain both names.
 	var dirty map[string][]*document
@@ -183,7 +272,11 @@ func (a *app) unsavedGitFile(changes []gitview.Change) *document {
 			if dirty == nil {
 				dirty = make(map[string][]*document)
 			}
-			key := pathutil.Fold(filepath.ToSlash(a.gitRelative(d.path)))
+			rel := d.path
+			if r, err := filepath.Rel(root, d.path); err == nil && filepath.IsLocal(r) {
+				rel = r
+			}
+			key := pathutil.Fold(filepath.ToSlash(rel))
 			dirty[key] = append(dirty[key], d)
 		}
 	}
@@ -193,7 +286,7 @@ func (a *app) unsavedGitFile(changes []gitview.Change) *document {
 	for _, ch := range changes {
 		for _, name := range []string{ch.Path, ch.OldPath} {
 			for _, d := range dirty[pathutil.Fold(name)] {
-				if pathutil.Same(d.path, filepath.Join(a.gitRoot(), name)) {
+				if pathutil.Same(d.path, filepath.Join(root, name)) {
 					return d
 				}
 			}
@@ -203,7 +296,11 @@ func (a *app) unsavedGitFile(changes []gitview.Change) *document {
 }
 
 func (a *app) savedForGit(changes []gitview.Change) bool {
-	if d := a.unsavedGitFile(changes); d != nil {
+	return a.savedForGitAt(a.gitRoot(), changes)
+}
+
+func (a *app) savedForGitAt(root string, changes []gitview.Change) bool {
+	if d := a.unsavedGitFileAt(root, changes); d != nil {
 		ui.Current().Toast(loc.GitSaveFirst(d.title()))
 		return false
 	}

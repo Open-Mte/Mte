@@ -11,8 +11,9 @@ import (
 )
 
 type pickItem struct {
-	ID, Title, Detail, Keywords string
-	Group, Hint, IconPath       string
+	ID, Title, Detail, Subtitle, Keywords string
+	Group, Hint, IconPath                 string
+	Icon                                  *ui.SVG
 }
 
 type statusPicker struct {
@@ -69,7 +70,7 @@ func (a *app) pickerView() {
 		ui.Watch(open.Get, func(shown, _ bool) {
 			if !shown && a.picker.Peek() == p {
 				a.picker.Set(nil)
-				if !a.confirm.Peek() {
+				if !a.confirm.Peek() && !a.scm.dialogOpen() {
 					a.activeEditor().Focus()
 				}
 			}
@@ -91,7 +92,7 @@ func (p *statusPicker) filter(query string) []pickItem {
 			exact = append(exact, it)
 			continue
 		}
-		haystack := strings.ToLower(strings.Join([]string{it.Title, it.Detail, it.Keywords, it.Group}, " "))
+		haystack := strings.ToLower(strings.Join([]string{it.Title, it.Detail, it.Subtitle, it.Keywords, it.Group}, " "))
 		partial, ok := false, true
 		for _, term := range terms {
 			if strings.Contains(haystack, term) {
@@ -119,7 +120,12 @@ func (p *statusPicker) content(choose func(string)) {
 	query := ui.NewSignal("")
 	results := ui.NewMemoFunc(func() []pickItem { return p.filter(query.Get()) }, slices.Equal)
 	chosen := ui.NewSignal("")
-	const height float32 = 24
+	twoLine := slices.ContainsFunc(p.items, func(it pickItem) bool { return it.Subtitle != "" })
+	const (
+		compactHeight float32 = 24
+		actionHeight  float32 = 26
+		richHeight    float32 = 44
+	)
 	key := func(it pickItem) string { return it.ID }
 	var list *ui.ListElement[pickItem, string]
 	var input *ui.TextInputElement
@@ -136,27 +142,51 @@ func (p *statusPicker) content(choose func(string)) {
 	})
 	list = ui.List(results, key, func(it pickItem, row ui.ListRow) {
 		r := row.Element().Style(s.When(row.Selected, s.Hover())).OnClick(func() { choose(it.ID) })
-		if it.Detail != "" {
-			r.Description(it.Detail)
+		if twoLine {
+			if it.Subtitle != "" {
+				r.Style(s.Height(richHeight))
+			} else {
+				r.Style(s.Height(actionHeight))
+			}
+		}
+		if desc := strings.TrimSpace(it.Detail + " " + it.Subtitle); desc != "" {
+			r.Description(desc)
 		}
 		ui.Effect(func() {
 			if row.Selected() {
 				input.ActiveDescendant(r)
 			}
 		})
-		if it.IconPath != "" {
-			fileMark(it.IconPath)
-		}
-		ui.Text(it.Title).Style(single, s.FontSize(13), s.When(it.Detail == "", flex))
-		if it.Detail != "" {
-			ui.Text(it.Detail).Style(single, flex, s.FontSize(12), s.TextColor(pickMuted), s.When(row.Selected, s.TextColor(pickStrong)))
+		firstInGroup := func() bool {
+			i, items := row.Index(), results.Get()
+			return i == 0 || i > 0 && i < len(items) && items[i-1].Group != it.Group
 		}
 		if it.Group != "" {
-			ui.Show(func() bool {
-				i, items := row.Index(), results.Get()
-				return i == 0 || i > 0 && i < len(items) && items[i-1].Group != it.Group
-			}, func() {
-				ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(1), s.Background(pickBorder)).Hidden(func() bool { return row.Index() == 0 })
+			ui.Show(func() bool { return row.Index() > 0 && firstInGroup() }, func() {
+				ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(1), s.Background(pickBorder))
+			})
+		}
+		renderTitle := func() {
+			if it.Icon != nil {
+				icon(it.Icon, 14).Style(s.NoShrink(true), s.TextColor(pickMuted), s.When(row.Selected, s.TextColor(pickStrong)))
+			} else if it.IconPath != "" {
+				fileMark(it.IconPath)
+			}
+			ui.Text(it.Title).Style(single, s.FontSize(13), s.When(it.Detail == "", flex))
+			if it.Detail != "" {
+				ui.Text(it.Detail).Style(single, flex, s.FontSize(12), s.TextColor(pickMuted), s.When(row.Selected, s.TextColor(pickStrong)))
+			}
+		}
+		if it.Subtitle != "" {
+			ui.Column().Style(flex, s.Width(0), s.Justify(s.Center), s.Gap(2)).Children(func() {
+				ui.Row().Style(fixedRow, s.Width(s.Fill), s.Gap(6)).Children(renderTitle)
+				ui.Text(it.Subtitle).Style(single, s.Width(s.Fill), s.FontSize(12), s.TextColor(pickMuted), s.When(row.Selected, s.TextColor(pickStrong)))
+			})
+		} else {
+			renderTitle()
+		}
+		if it.Group != "" {
+			ui.Show(firstInGroup, func() {
 				ui.Text(it.Group).Style(s.NoShrink(true), s.FontSize(11), s.TextColor(pickMuted), s.When(row.Selected, s.TextColor(pickStrong)))
 			})
 		}
@@ -164,15 +194,33 @@ func (p *statusPicker) content(choose func(string)) {
 			ui.Text(it.Hint).Style(s.FontSize(12), s.NoShrink(true), s.TextColor(pickMuted), s.When(row.Selected, s.TextColor(pickStrong)))
 		}
 	}).Select(chosen).KeepFocus().SelectionColor(pickSelected).SelectionTextColor(pickStrong).
-		RowHeight(height).RowStyle(pickRow).RowLabel(func(it pickItem) string { return it.Title }).Label(loc.QuickChoices())
+		RowStyle(pickRow).RowLabel(func(it pickItem) string { return it.Title }).Label(loc.QuickChoices())
+	if !twoLine {
+		list.RowHeight(compactHeight)
+	}
 	size, bar := ui.Current().Size(), ui.Current().TitleBar()
 	list.ScrollbarStyle(pickScrollbar).Style(s.Width(s.Fill), s.PaddingBottom(4), s.Height(func() float32 {
 		available := size.Get().Height - max(38, bar.Get().Height) - 64
-		n := len(results.Get())
-		if n == 0 {
+		items := results.Get()
+		if len(items) == 0 {
 			return 0
 		}
-		return min(max(0, available), float32(min(16, n))*height+4)
+		if !twoLine {
+			return min(max(0, available), float32(min(16, len(items)))*compactHeight+4)
+		}
+		var total float32 = 4
+		for _, it := range items {
+			if it.Subtitle != "" {
+				total += richHeight
+			} else {
+				total += actionHeight
+			}
+			if total >= 420 {
+				total = 420
+				break
+			}
+		}
+		return min(max(0, available), total)
 	}))
 	input.Controls(list.Element)
 	ui.Watch(query.Get, func(_, _ string) {

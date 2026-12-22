@@ -134,9 +134,13 @@ func TestTimelineKeysAndFolderCompaction(t *testing.T) {
 
 func TestTimelineLoadMore(t *testing.T) {
 	root, git := gitWorkspace(t)
+	const extra = 20
+	for i := 1; i < extra; i++ {
+		git("commit", "--allow-empty", "-m", fmt.Sprintf("commit %d", i))
+	}
 	write(t, root, "next.txt", "new")
 	git("add", ".")
-	git("commit", "-m", "second commit")
+	git("commit", "-m", "latest commit")
 	a := newApp(root)
 	g, err := gitview.Read(t.Context(), root)
 	if err != nil {
@@ -144,20 +148,47 @@ func TestTimelineLoadMore(t *testing.T) {
 	}
 	a.git.Set(&g)
 	history := a.newTimeline()
-	history.limit.Set(1)
-	tt := ui.NewTester(history.list, 300, 310)
+	history.limit.Set(18)
+	tt := ui.NewTester(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(panelBG)).Children(func() {
+			history.header()
+			history.list()
+		})
+	}, 300, 177)
 	defer tt.Close()
-	until(t, tt, func() bool { return tt.HasExactText("加载更多提交…") })
-	click(t, tt, "second commit")
+	until(t, tt, func() bool { return tt.HasExactText("latest commit") && history.hasMore() })
+	if tt.HasExactText("加载更多提交…") {
+		t.Fatal("manual load-more row should not be shown")
+	}
+	click(t, tt, "更多时间线操作")
+	labels := openMenuLabels(tt)
+	for _, label := range labels {
+		if label == "加载更多提交" {
+			t.Fatalf("manual load-more menu item should not be shown: %q", labels)
+		}
+	}
+	closeOpenMenu(tt)
+	click(t, tt, "latest commit")
 	until(t, tt, func() bool { return tt.HasExactText("next.txt") })
-	if tt.HasExactText("base") {
-		t.Fatal("first page was not limited")
+	if len(history.rows.Peek()) != 18 {
+		t.Fatalf("first page was not limited: got %d rows", len(history.rows.Peek()))
 	}
-	click(t, tt, "加载更多提交…")
+	list := history.tree.Bounds()
+	tt.MoveTo(list.Center())
+	tt.Scroll(list.Center(), 0, 26)
+	tt.Frame()
+	if history.limit.Peek() != 18 {
+		t.Fatalf("small scroll loaded more too early: limit=%d", history.limit.Peek())
+	}
+	tt.Scroll(list.Center(), 0, 220)
+	until(t, tt, func() bool { return !history.hasMore() && len(history.rows.Peek()) == extra+1 })
+	tt.Scroll(list.Center(), 0, 500)
 	until(t, tt, func() bool { return tt.HasExactText("base") })
-	if tt.HasExactText("加载更多提交…") || !tt.HasExactText("next.txt") {
-		t.Fatalf("loading more lost the expanded tree: %q", tt.Texts())
+	if tt.HasExactText("加载更多提交…") {
+		t.Fatal("manual load-more row appeared after auto-load")
 	}
+	tt.Scroll(list.Center(), 0, -1000)
+	until(t, tt, func() bool { return tt.HasExactText("next.txt") })
 	if len(tt.Untracked()) > 0 || len(tt.StaticEffects()) > 0 {
 		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
 	}

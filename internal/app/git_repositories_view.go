@@ -61,7 +61,7 @@ func (a *app) repositoryTree() ui.Element {
 			a.repositoryRow(repo, row, workspace)
 		}).Expanded(expanded).Select(cursor).RowHeight(26).Indent(12).Label(loc.GitSelectRepository())
 	tree.SelectionColor(themed("#e4e8f2", "#37373d")).SelectionTextColor(ink).
-		RowStyle(s.Of(s.Padding(0, 6), s.Gap(4), s.Radius(0), s.Hover(s.Background(hover))))
+		RowStyle(s.Of(s.Padding(0, 8, 0, 6), s.Gap(4), s.Radius(0), s.Hover(s.Background(hover))))
 	tree.OnShortcut(0, ui.KeyEnter, func() { a.selectRepository(cursor.Peek()) })
 	tree.Disabled(a.scm.busy)
 	visible := ui.NewMemoFunc(func() []string {
@@ -117,11 +117,13 @@ func (a *app) repositoryRow(repo gitview.Repository, row ui.TreeRow, workspace s
 	}
 	tip := kind + " · " + ref + "\n" + repo.Path
 	menu := func(m *ui.Menu) {
-		a.stylePopupMenu(m)
-		if repo.Path == a.gitRoot() && a.git.Peek() != nil {
-			a.gitMenu(m)
-			m.Separator()
-		} else {
+		var status *gitview.Status
+		if repo.Path == a.gitRoot() {
+			status = a.git.Peek()
+		}
+		a.gitMenuFor(m, repo.Path, status)
+		m.Separator()
+		if repo.Path != a.gitRoot() {
 			m.Item(loc.GitSelectRepository()).OnClick(selectRepo)
 		}
 		m.Item(loc.CopyPath()).OnClick(func() { ui.Current().WriteClipboard(repo.Path) })
@@ -136,33 +138,52 @@ func (a *app) repositoryRow(repo gitview.Repository, row ui.TreeRow, workspace s
 		})
 	})
 	ui.Text(name).Style(single, flex, s.FontSize(13))
-	ui.ButtonBase().Label(func() string {
-		if active() {
-			return loc.GitSwitchBranch()
-		}
-		return loc.GitSelectRepository()
-	}).Tooltip(ref).Style(action, s.Gap(3), s.PaddingX(2), s.Height(22)).OnClick(func() {
-		if a.gitRoot() == repo.Path && a.git.Peek() != nil {
-			a.chooseBranch()
-		} else {
-			selectRepo()
-		}
-	}).Children(func() {
-		icon(refIcon, 14)
-		ui.Text(ref).Style(single, s.FontSize(12), s.MaxWidth(func() float32 { return min(146, a.width.Get()*0.26) }))
-	})
-	ui.Show(func() bool { return active() && a.width.Get() >= 280 }, func() {
-		ui.Show(func() bool { g := a.git.Get(); return g != nil && g.Upstream != "" }, func() {
-			a.gitSyncButton(345)
-		}, func() {
-			iconButton(refreshIcon, loc.GitRefreshRepository(), a.refreshGit).Style(s.Width(20), s.Height(22))
+	ui.Row().Style(fixedRow, s.Gap(2)).Children(func() {
+		ui.ButtonBase().Label(func() string {
+			if active() {
+				return loc.GitSwitchBranch()
+			}
+			return loc.GitSelectRepository()
+		}).Tooltip(ref).Style(action, s.Gap(3), s.PaddingX(2), s.Height(22)).OnClick(func() {
+			if a.gitRoot() == repo.Path && a.git.Peek() != nil {
+				a.chooseBranch()
+			} else {
+				selectRepo()
+			}
+		}).Children(func() {
+			icon(refIcon, 14)
+			ui.Text(ref).Style(single, s.FontSize(12), s.MaxWidth(func() float32 { return min(200, max(64, a.width.Get()-220)) }))
 		})
+		ui.Show(func() bool {
+			if !active() {
+				return false
+			}
+			g := a.git.Get()
+			return g != nil && g.Upstream != ""
+		}, func() {
+			a.gitSyncButton(345, a.git.Get).Style(s.MinWidth(20), s.Height(22), s.PaddingX(2), s.Gap(3))
+		}, func() {
+			ui.ButtonBase().Label(func() string {
+				if active() {
+					return loc.GitRefreshRepository()
+				}
+				return loc.GitRefreshRepository() + " · " + name
+			}).Tooltip(loc.GitRefreshRepository()).Disabled(a.scm.busy).
+				Style(tool, s.Width(20), s.Height(22)).OnClick(func() {
+				if a.gitRoot() == repo.Path {
+					a.refreshGit()
+				} else {
+					selectRepo()
+					a.scm.rescan()
+				}
+			}).Children(func() { icon(syncGitIcon, 15) })
+		})
+		ui.ButtonBase().Label(func() string {
+			if active() {
+				return loc.GitMoreActions()
+			}
+			return loc.GitMoreActions() + " · " + name
+		}).Tooltip(loc.GitMore()).Style(tool, s.Width(20), s.Height(22)).Menu(menu).
+			Children(func() { icon(moreGitIcon, 15) })
 	})
-	ui.ButtonBase().Label(func() string {
-		if active() {
-			return loc.GitMoreActions()
-		}
-		return loc.GitMoreActions() + " · " + name
-	}).Tooltip(loc.GitMore()).Style(tool, s.Width(20), s.Height(22)).Menu(menu).
-		Children(func() { icon(moreGitIcon, 15) })
 }

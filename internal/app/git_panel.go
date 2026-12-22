@@ -24,15 +24,28 @@ var (
 func (a *app) changesPane() {
 	scanning := a.watchRepositories()
 	a.repositorySection()
-	ui.DynamicOn(a.scm.repo.Get, func(_ string) {
-		a.repositoryPane(scanning)
-	})
+	a.repositoryPane(scanning)
 }
 
 func (a *app) repositoryPane(scanning *ui.Signal[bool]) {
-	ui.Show(func() bool { return a.git.Get() != nil }, func() {
-		ui.Show(func() bool { return !a.hasRepositoryTree() || a.scm.hideRepos.Get() }, a.gitHeader)
-		a.gitSections()
+	// Keep the last loaded status on screen while switching repositories so the
+	// changes and timeline sections update in place instead of unmounting.
+	var last *gitview.Status
+	shown := ui.NewMemo(func() *gitview.Status {
+		if g := a.git.Get(); g != nil {
+			last = g
+			return g
+		}
+		if a.gitError.Get() != nil {
+			last = nil
+		}
+		return last
+	})
+	ui.Show(func() bool { return shown.Get() != nil }, func() {
+		ui.Show(func() bool { return !a.hasRepositoryTree() }, func() {
+			a.gitHeader(shown)
+		})
+		a.gitSections(shown)
 	}, func() {
 		ui.Column().Style(s.Padding(12, 16), s.Gap(12)).Children(func() {
 			ui.Text(func() string {
@@ -45,7 +58,7 @@ func (a *app) repositoryPane(scanning *ui.Signal[bool]) {
 				return loc.GitReadingStatus()
 			}).Style(small)
 			ui.Show(func() bool {
-				return !scanning.Get() && a.gitRoot() == a.root.Peek() && errors.Is(a.gitError.Get(), gitview.ErrNotRepository)
+				return !scanning.Get() && a.activeGitRoot() == a.root.Peek() && errors.Is(a.gitError.Get(), gitview.ErrNotRepository)
 			}, func() {
 				ui.PrimaryButton(loc.GitInitRepository()).Disabled(a.scm.busy).OnClick(a.initGit)
 			})
@@ -78,12 +91,12 @@ func branchLabel(g *gitview.Status) string {
 	return g.Branch
 }
 
-func (a *app) gitHeader() {
-	branch := func() string { return branchLabel(a.git.Get()) }
+func (a *app) gitHeader(shown *ui.Memo[*gitview.Status]) {
+	branch := func() string { return branchLabel(shown.Get()) }
 	ui.Row().Style(fixedRow, s.Height(30), s.PaddingX(9), s.Gap(4)).Children(func() {
 		ui.Row().Style(flex, s.Gap(5), s.Align(s.Center)).Hidden(func() bool { return a.width.Get() < 322 }).Children(func() {
 			icon(repoIcon, 15)
-			ui.Text(filepath.Base(a.gitRoot())).Style(single).Tooltip(a.gitRoot())
+			ui.Text(func() string { return filepath.Base(a.activeGitRoot()) }).Style(single).Tooltip(a.activeGitRoot)
 		})
 		ui.ButtonBase().Label(loc.GitSwitchBranch()).Tooltip(branch).Disabled(a.scm.busy).OnClick(a.chooseBranch).
 			Style(action, flex, s.NoShrink(false), s.PaddingX(3), s.Gap(6), s.Height(25), s.Justify(s.Start),
@@ -92,35 +105,35 @@ func (a *app) gitHeader() {
 			ui.Text(branch).Style(single, s.FontWeight(s.Semibold))
 			icon(downIcon, 12).Style(s.TextColor(muted))
 		})
-		ui.Show(func() bool { g := a.git.Get(); return g != nil && g.Upstream != "" }, func() {
-			a.gitSyncButton(222)
+		ui.Show(func() bool { g := shown.Get(); return g != nil && g.Upstream != "" }, func() {
+			a.gitSyncButton(222, shown.Get)
 		})
 		ui.ButtonBase().Label(loc.GitMoreActions()).Tooltip(loc.GitMore()).Style(tool).Menu(a.gitMenu).
 			Disabled(a.scm.busy).Children(func() { icon(moreGitIcon, 16) })
 	})
 }
 
-func (a *app) gitSyncButton(minWidth float32) {
-	ui.ButtonBase().Label(loc.GitSyncChanges()).Disabled(a.scm.busy).Tooltip(func() string {
-		if g := a.git.Get(); g != nil {
+func (a *app) gitSyncButton(minWidth float32, status func() *gitview.Status) ui.Element {
+	return ui.ButtonBase().Label(loc.GitSyncChanges()).Disabled(a.scm.busy).Tooltip(func() string {
+		if g := status(); g != nil {
 			return loc.GitSyncTooltip(g.Upstream, g.Behind, g.Ahead)
 		}
 		return ""
 	}).Style(action, s.Height(25), s.PaddingX(3), s.Gap(4)).OnClick(a.syncGit).Children(func() {
 		icon(syncGitIcon, 15)
 		ui.Text(func() string {
-			if g := a.git.Get(); g != nil {
+			if g := status(); g != nil {
 				return fmt.Sprintf("%d↓ %d↑", g.Behind, g.Ahead)
 			}
 			return ""
 		}).Style(small, single, s.MaxWidth(74)).Hidden(func() bool {
-			g := a.git.Get()
+			g := status()
 			return g == nil || g.Ahead+g.Behind == 0 || a.width.Get() < minWidth
 		})
 	})
 }
 
-func (a *app) gitChanges() {
+func (a *app) gitChanges(shown *ui.Memo[*gitview.Status]) {
 	ui.Column().Style(s.Width(s.Fill), s.NoShrink(true), s.Padding(6, 12, 8, 12), s.Gap(6)).Children(func() {
 		actions := map[string]func(){"git.commit": a.commit}
 		input := ui.TextArea(a.scm.draft).Lines(1, 5).Placeholder(func() string {
@@ -137,7 +150,7 @@ func (a *app) gitChanges() {
 			return strings.TrimSpace(loc.GitCommitTooltip(a.keys.text("git.commit")))
 		}).
 			OnClick(a.commit).Disabled(func() bool {
-			g := a.git.Get()
+			g := shown.Get()
 			return a.scm.busy() || g == nil || len(g.Changes) == 0 || strings.TrimSpace(a.scm.draft.Get()) == ""
 		}).Style(fixedRow, s.Width(s.Fill), s.Height(27), s.Radius(3), s.Gap(5), s.TextColor(s.Palette.AccentText),
 			s.Background(blue), s.Hover(s.Background(themed("#0258a8", "#026ec1"))), s.Disabled(s.Opacity(0.58))).Children(func() {
@@ -150,63 +163,15 @@ func (a *app) gitChanges() {
 			}).Style(single, s.FontSize(13))
 		})
 	})
-	ui.Show(func() bool { g := a.git.Get(); return g != nil && len(g.Changes) == 0 }, func() {
-		hint(loc.GitNoChanges())
-	})
-	a.changeTree()
+	a.changeTree(shown)
 }
 
 func (a *app) gitMenu(m *ui.Menu) {
-	a.stylePopupMenu(m)
-	g := a.git.Peek()
-	if g == nil {
-		return
-	}
-	m.Item(loc.GitPull()).Disabled(g.Upstream == "").OnClick(a.selectedGitAction(a.pullGit))
-	if g.Upstream == "" {
-		m.Item(loc.GitPublishMenu()).Disabled(g.Detached || g.Unborn).OnClick(a.selectedGitAction(a.pushGit))
-	} else {
-		m.Item(loc.GitPushMenu()).OnClick(a.selectedGitAction(a.pushGit))
-		m.Item(loc.GitSyncMenu()).OnClick(a.selectedGitAction(a.syncGit))
-	}
-	m.Item(loc.GitFetch()).OnClick(a.selectedGitAction(a.fetchGit))
-	m.Separator()
-	m.Item(loc.GitSwitchMenu()).OnClick(a.selectedGitAction(a.chooseBranch))
-	m.Item(loc.GitCreateMenu()).OnClick(a.selectedGitAction(func() { a.scm.creating.Set(true) }))
-	m.Item(loc.GitViewHistory()).OnClick(a.showGitHistory)
-	m.Separator()
-	groups := groupChanges(g)
-	a.changeGroupMenu(m, indexChanges, groups[indexChanges])
-	a.changeGroupMenu(m, workChanges, groups[workChanges])
+	a.gitMenuFor(m, a.gitRoot(), a.git.Peek())
 }
 
 func (a *app) chooseBranch() {
-	var branches []string
-	a.runGit(loc.GitReadBranches(), false, func(ctx context.Context, root string) error {
-		var err error
-		branches, err = gitview.Branches(ctx, root)
-		return err
-	}, func() {
-		g := a.git.Peek()
-		if g == nil || a.picker.Peek() != nil || a.quick.open.Peek() || a.prefs.open.Peek() {
-			return
-		}
-		items := []pickItem{{ID: "create", Title: loc.GitCreateMenu(), Keywords: "new branch"}}
-		for _, name := range branches {
-			item := pickItem{ID: "branch/" + name, Title: name, Group: loc.GitLocalBranches()}
-			if !g.Detached && name == g.Branch {
-				item.Hint = loc.GitCurrent()
-			}
-			items = append(items, item)
-		}
-		a.pick(loc.GitChooseBranch(), items, func(id string) {
-			if id == "create" {
-				a.scm.creating.Set(true)
-			} else if name := strings.TrimPrefix(id, "branch/"); name != g.Branch || g.Detached {
-				a.switchBranch(name, false)
-			}
-		})
-	})
+	a.chooseBranchAt(a.gitRoot())
 }
 
 func (a *app) switchBranch(name string, create bool) {
@@ -293,5 +258,6 @@ func (a *app) gitDialogs() {
 			}).Label(loc.GitNewBranch()).Style(pickInput).FocusRing(false).Focus()
 		})
 	})
+	a.gitPromptDialog()
 	a.gitAskpassDialog()
 }

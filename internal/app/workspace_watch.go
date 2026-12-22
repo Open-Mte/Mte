@@ -119,6 +119,9 @@ func (a *app) handleWorkspaceEvents(ctx context.Context, root string, events []m
 		a.quick.loadIndex(root)
 	}
 	if (a.git.Peek() != nil || a.panel.Peek() == source) && !a.scm.dialogOpen() && a.scm.running.Peek() == "" {
+		if a.staleRepositories() {
+			a.scm.rescan()
+		}
 		a.readGit()
 	}
 	if a.disk.affectsOpenFiles(root, events) {

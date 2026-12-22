@@ -3,9 +3,11 @@ package app
 import (
 	"cmp"
 	"context"
+	"os"
 	"path/filepath"
 	"slices"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
 	"mte/internal/gitview"
@@ -36,6 +38,8 @@ func (s *repositoryControls) resetRepositories() {
 
 // Repository selection is independent of the explorer, editor and workspace settings.
 func (a *app) gitRoot() string { return cmp.Or(a.scm.repo.Peek(), a.root.Peek()) }
+
+func (a *app) activeGitRoot() string { return cmp.Or(a.scm.repo.Get(), a.root.Get()) }
 
 func (a *app) gitRelative(path string) string {
 	if rel, err := filepath.Rel(a.gitRoot(), path); err == nil && filepath.IsLocal(rel) {
@@ -100,7 +104,116 @@ func (a *app) watchRepositories() *ui.Signal[bool] {
 			a.selectRepository(target)
 		}
 	})
+	// Watch worktree registries and linked worktree .git files so adding,
+	// removing or pruning a worktree updates the repository list automatically.
+	watchers := make(map[string]context.CancelFunc)
+	ui.OnCleanup(func() {
+		if a.scm.cancelRead != nil {
+			a.scm.cancelRead()
+			a.scm.cancelRead = nil
+		}
+		a.scm.readGen++
+		for path, stop := range watchers {
+			stop()
+			delete(watchers, path)
+		}
+	})
+	ui.WatchFunc(func() []string {
+		return repositoryWatchTargets(a.scm.repos.Get())
+	}, func(targets, _ []string) {
+		keep := make(map[string]bool, len(targets))
+		for _, target := range targets {
+			keep[target] = true
+		}
+		for path, stop := range watchers {
+			if !keep[path] {
+				stop()
+				delete(watchers, path)
+			}
+		}
+		opts := mygo.FileWatchOptions{
+			Debounce: workspaceWatchDebounce,
+			MaxDelay: workspaceWatchMaxDelay,
+		}
+		for _, target := range targets {
+			if _, ok := watchers[target]; ok {
+				continue
+			}
+			ctx, cancel := context.WithCancel(context.Background())
+			watchers[target] = cancel
+			go func(path string) {
+				trigger := func() {
+					c.Post(func() {
+						if ctx.Err() == nil && a.root.Peek() == root {
+							a.scm.rescan()
+						}
+					})
+				}
+				w, err := mygo.WatchFiles(ctx, path, opts)
+				if err != nil {
+					if ctx.Err() == nil && os.IsNotExist(err) {
+						trigger()
+					}
+					return
+				}
+				defer w.Close()
+				for {
+					events, err := w.Next(ctx)
+					if err != nil {
+						if ctx.Err() == nil {
+							trigger()
+						}
+						return
+					}
+					if len(events) > 0 {
+						trigger()
+					}
+				}
+			}(target)
+		}
+	}, slices.Equal)
 	return scanning
+}
+
+func repositoryWatchTargets(repos []gitview.Repository) []string {
+	var targets []string
+	seen := make(map[string]bool)
+	add := func(path string) {
+		if path != "" && !seen[path] {
+			seen[path] = true
+			targets = append(targets, path)
+		}
+	}
+	for _, r := range repos {
+		worktrees := filepath.Join(r.Path, ".git", "worktrees")
+		if info, err := os.Stat(worktrees); err == nil && info.IsDir() {
+			add(worktrees)
+		}
+		if r.Worktree {
+			gitFile := filepath.Join(r.Path, ".git")
+			if _, err := os.Lstat(gitFile); err == nil {
+				add(gitFile)
+			}
+		}
+	}
+	slices.Sort(targets)
+	return targets
+}
+
+func (a *app) staleRepositories() bool {
+	workspace := a.root.Peek()
+	for _, r := range a.scm.repos.Peek() {
+		if r.Path == workspace {
+			if !gitview.MaybeRepository(r.Path) {
+				return true
+			}
+			continue
+		}
+		if _, err := os.Lstat(filepath.Join(r.Path, ".git")); err != nil {
+			return true
+		}
+	}
+	return false
 }
 
 func (a *app) selectRepository(root string) {
@@ -126,10 +239,24 @@ func (a *app) selectRepository(root string) {
 	a.readGit()
 }
 
+func (a *app) hasRepositoryTarget(root string) bool {
+	if root == "" {
+		return false
+	}
+	if root == a.gitRoot() {
+		return true
+	}
+	return slices.ContainsFunc(a.scm.repos.Peek(), func(r gitview.Repository) bool { return r.Path == root })
+}
+
 func (a *app) updateRepositoryRef(status gitview.Status) {
+	a.updateRepositoryRefFor(a.gitRoot(), status)
+}
+
+func (a *app) updateRepositoryRefFor(root string, status gitview.Status) {
 	repos := a.scm.repos.Peek()
 	for i, r := range repos {
-		if r.Path != a.gitRoot() {
+		if r.Path != root {
 			continue
 		}
 		r.Branch, r.Detached = status.Branch, status.Detached

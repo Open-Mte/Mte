@@ -157,7 +157,7 @@ func TestGitPanelDiffAndSmartCommit(t *testing.T) {
 	click(t, tt, "提交")
 	click(t, tt, "是")
 	gitIdle(t, a, tt)
-	if git("log", "-1", "--format=%B") != "subject\n\nbody" || !tt.HasExactText("没有待显示的更改") || a.current() != nil {
+	if git("log", "-1", "--format=%B") != "subject\n\nbody" || a.git.Peek() == nil || len(a.git.Peek().Changes) != 0 || a.current() != nil {
 		t.Fatalf("commit all: %q", tt.Texts())
 	}
 }
@@ -266,15 +266,29 @@ func TestGitPanelBranchPicker(t *testing.T) {
 	root, git := gitWorkspace(t)
 	a, tt := sourceApp(t, root)
 	click(t, tt, "更多 Git 操作")
-	chooseMenuItem(t, tt, "创建分支…")
+	chooseMenuItem(t, tt, "分支", "创建分支…")
 	tt.Type("work/test")
 	tt.Key(0, ui.KeyEnter)
 	gitIdle(t, a, tt)
 	if git("branch", "--show-current") != "work/test" || !tt.HasExactText("work/test") {
 		t.Fatalf("branch creation: %q", tt.Texts())
 	}
+	git("tag", "v1.0.0")
 	click(t, tt, "切换分支")
-	until(t, tt, func() bool { return a.picker.Peek() != nil })
+	until(t, tt, func() bool {
+		if a.scm.running.Peek() != "" || tt.HasExactText("正在读取分支…") {
+			t.Fatalf("opening branch picker set busy state: running=%q", a.scm.running.Peek())
+		}
+		return a.picker.Peek() != nil
+	})
+	if !tt.HasText("MTE Test") || !tt.HasText("v1.0.0") || !tt.HasText("创建新分支…") || !tt.HasText("创建新分支依据…") || !tt.HasText("签出已分离…") {
+		t.Fatalf("branch picker missing VS Code actions, author metadata or tag: %q", tt.Texts())
+	}
+	createRow, ok1 := tt.Find("创建新分支…")
+	branchRow, ok2 := tt.Find("main")
+	if !ok1 || !ok2 || createRow.H >= branchRow.H {
+		t.Fatalf("expected compact action row vs two-line branch row: create=%v branch=%v", createRow.H, branchRow.H)
+	}
 	tt.Type("main")
 	tt.Key(0, ui.KeyEnter)
 	gitIdle(t, a, tt)
@@ -282,7 +296,7 @@ func TestGitPanelBranchPicker(t *testing.T) {
 		t.Fatalf("branch switch: %q", tt.Texts())
 	}
 	click(t, tt, "更多 Git 操作")
-	chooseMenuItem(t, tt, "发布分支…")
+	chooseMenuItem(t, tt, "拉取，推送", "发布分支…")
 	click(t, tt, "取消")
 	if a.scm.dialogOpen() || a.scm.running.Peek() != "" {
 		t.Fatal("publish cancellation")

@@ -50,9 +50,14 @@ func TestGitRepositoryTreeSelection(t *testing.T) {
 	if !tt.HasExactText("v1.2.3") || !tt.HasExactText("topic") || !sameGitTestPath(a.gitRoot(), root) {
 		t.Fatalf("missing tag, worktree branch or selected root: %q", tt.Texts())
 	}
+	for _, label := range []string{"刷新存储库", "刷新存储库 · other-checkout", "刷新存储库 · embedded"} {
+		if !tt.HasExactText(label) {
+			t.Fatalf("missing repository refresh action %q: %q", label, tt.Texts())
+		}
+	}
 	click(t, tt, "存储库")
-	if tt.HasExactText("other-checkout") || tt.HasExactText("embedded") || !tt.HasExactText("提交消息") {
-		t.Fatalf("collapsing repositories affected other sections: %q", tt.Texts())
+	if tt.HasExactText("other-checkout") || tt.HasExactText("embedded") || tt.HasExactText("切换分支") || !tt.HasExactText("提交消息") {
+		t.Fatalf("collapsing repositories should hide repository list and header: %q", tt.Texts())
 	}
 	click(t, tt, "存储库")
 	click(t, tt, "提交消息")
@@ -223,4 +228,164 @@ func TestRepositorySelectionFollowsSavedGitignore(t *testing.T) {
 	}
 	click(t, tt, "embedded")
 	until(t, tt, func() bool { return a.scm.draft.Peek() == "private draft" })
+}
+
+func TestGitRepositorySwitchUpdatesInPlace(t *testing.T) {
+	_, git := gitWorkspace(t)
+	root := t.TempDir()
+	alpha := filepath.Join(root, "alpha")
+	beta := filepath.Join(root, "beta")
+	for _, repo := range []struct{ dir, branch string }{{alpha, "alpha"}, {beta, "beta"}} {
+		write(t, repo.dir, "readme.md", repo.branch+" base\n")
+		git("-C", repo.dir, "init", "-b", repo.branch)
+		git("-C", repo.dir, "add", "readme.md")
+		git("-C", repo.dir, "-c", "user.name=MTE Test", "-c", "user.email=test@example.invalid", "commit", "-m", repo.branch+" commit")
+	}
+
+	a, tt := testApp(t, root)
+	tt.Resize(1200, 900)
+	click(t, tt, "源代码管理")
+	until(t, tt, func() bool {
+		return tt.HasExactText("alpha") && tt.HasExactText("beta") &&
+			tt.HasExactText("alpha commit") && a.git.Peek() != nil && len(a.git.Peek().Changes) == 0
+	})
+	if tt.HasExactText("没有待显示的更改") {
+		t.Fatalf("unexpected empty-changes text: %q", tt.Texts())
+	}
+
+	input := a.scm.input
+	if !input.Valid() {
+		t.Fatal("commit input not mounted")
+	}
+	timelineBefore, ok := tt.Find("时间线")
+	if !ok {
+		t.Fatal("timeline header not found")
+	}
+
+	// Even when the repository has no changes, the changes/timeline divider is draggable.
+	divider, ok := tt.Find("Divider")
+	if !ok {
+		t.Fatal("changes/timeline divider not found")
+	}
+	tt.Drag(divider.Center(), ui.Point{X: divider.Center().X, Y: divider.Center().Y - 60})
+	timelineDragged, ok := tt.Find("时间线")
+	if !ok || timelineDragged.Y >= timelineBefore.Y {
+		t.Fatalf("clean repository divider was not draggable: before=%v after=%v", timelineBefore.Y, timelineDragged.Y)
+	}
+	timelineBefore = timelineDragged
+
+	switchAndCheck := func(dir, wantCommit, oldCommit string) {
+		t.Helper()
+		click(t, tt, filepath.Base(dir))
+		until(t, tt, func() bool {
+			if a.scm.input != input || !input.Valid() {
+				t.Fatal("switching repositories remounted the Source Control pane")
+			}
+			if tt.HasExactText("正在读取仓库状态…") || tt.HasExactText("正在读取提交历史…") {
+				t.Fatalf("switching repositories flashed loading state: %q", tt.Texts())
+			}
+			if tt.HasExactText("没有待显示的更改") {
+				t.Fatalf("unexpected empty-changes text: %q", tt.Texts())
+			}
+			now, ok := tt.Find("时间线")
+			if !ok || now.Y != timelineBefore.Y {
+				t.Fatalf("timeline header jumped from Y=%v to %v (ok=%v)", timelineBefore.Y, now.Y, ok)
+			}
+			return sameGitTestPath(a.gitRoot(), dir) && a.git.Peek() != nil &&
+				tt.HasExactText(wantCommit) && !tt.HasExactText(oldCommit)
+		})
+	}
+
+	switchAndCheck(beta, "beta commit", "alpha commit")
+	switchAndCheck(alpha, "alpha commit", "beta commit")
+	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
+		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
+	}
+}
+
+func TestWorktreeRemovalUpdatesAutomatically(t *testing.T) {
+	root, git := gitWorkspace(t)
+	removed := filepath.Join(t.TempDir(), "wt-remove")
+	deleted := filepath.Join(t.TempDir(), "wt-delete")
+	git("worktree", "add", "-b", "branch-remove", removed)
+	git("worktree", "add", "-b", "branch-delete", deleted)
+
+	a, tt := sourceApp(t, root)
+	until(t, tt, func() bool {
+		return tt.HasExactText("wt-remove") && tt.HasExactText("wt-delete")
+	})
+
+	git("worktree", "remove", removed)
+	until(t, tt, func() bool {
+		return !tt.HasExactText("wt-remove") && tt.HasExactText("wt-delete")
+	})
+
+	if err := os.RemoveAll(deleted); err != nil {
+		t.Fatal(err)
+	}
+	until(t, tt, func() bool {
+		return !tt.HasExactText("wt-delete") && !tt.HasExactText("存储库") && sameGitTestPath(a.gitRoot(), root)
+	})
+	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
+		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
+	}
+}
+
+func TestUnselectedRepositoryMenuAndConsistentChangesTitle(t *testing.T) {
+	_, git := gitWorkspace(t)
+	root := t.TempDir()
+	alpha := filepath.Join(root, "alpha")
+	beta := filepath.Join(root, "beta")
+	initTestChildRepo(t, git, alpha, "alpha")
+	initTestChildRepo(t, git, beta, "beta")
+
+	a, tt := testApp(t, root)
+	tt.Resize(1200, 900)
+	click(t, tt, "源代码管理")
+	until(t, tt, func() bool {
+		return tt.HasExactText("alpha") && tt.HasExactText("beta") &&
+			sameGitTestPath(a.gitRoot(), alpha) && a.git.Peek() != nil && tt.HasExactText("工作区更改")
+	})
+
+	// Folding workspace changes must keep its title consistent.
+	click(t, tt, "工作区更改")
+	if !tt.HasExactText("工作区更改") {
+		t.Fatalf("folding workspace changes altered its title: %q", tt.Texts())
+	}
+	click(t, tt, "工作区更改")
+
+	// Open the full Git menu on unselected repository "beta" and create a branch directly on it.
+	click(t, tt, "更多 Git 操作 · beta")
+	chooseMenuItem(t, tt, "分支", "创建分支…")
+	until(t, tt, func() bool { return a.scm.prompt.Peek() != nil })
+	tt.Type("beta-feat")
+	tt.Key(0, ui.KeyEnter)
+	gitIdle(t, a, tt)
+	if got := git("-C", beta, "branch", "--show-current"); got != "beta-feat" {
+		t.Fatalf("unselected repo branch = %q, want beta-feat", got)
+	}
+	if !sameGitTestPath(a.gitRoot(), alpha) || git("-C", alpha, "branch", "--show-current") != "alpha" {
+		t.Fatalf("running action on unselected repo changed active repo: root=%q", a.gitRoot())
+	}
+
+	// Create a tag directly on unselected repo "beta".
+	click(t, tt, "更多 Git 操作 · beta")
+	chooseMenuItem(t, tt, "标记", "创建标记…")
+	until(t, tt, func() bool { return a.scm.prompt.Peek() != nil })
+	tt.Type("v0.1.0")
+	tt.Key(0, ui.KeyEnter)
+	gitIdle(t, a, tt)
+	if got := git("-C", beta, "tag", "-l", "v0.1.0"); got != "v0.1.0" {
+		t.Fatalf("tag not created on unselected repo: %q", got)
+	}
+
+	// Show Git Output from the menu opens the bottom output panel on the Git channel.
+	click(t, tt, "更多 Git 操作 · beta")
+	chooseMenuItem(t, tt, "显示 Git 输出")
+	until(t, tt, func() bool {
+		return a.terminals.visible.Peek() && a.terminals.tab.Peek() == bottomTabOutput && a.output.selected.Peek() == outputChannelGit
+	})
+	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
+		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
+	}
 }

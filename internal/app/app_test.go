@@ -247,7 +247,7 @@ func TestGitDiff(t *testing.T) {
 	tt.Key(ui.Cmd, ui.KeyW)
 	write(t, root, "file.go", "package old\n")
 	refresh()
-	until(t, tt, func() bool { return a.current() == nil && tt.HasText("没有待显示的更改") })
+	until(t, tt, func() bool { return a.current() == nil && a.git.Peek() != nil && len(a.git.Peek().Changes) == 0 })
 }
 
 func TestExternalChangeAndWorkspaceGuard(t *testing.T) {
