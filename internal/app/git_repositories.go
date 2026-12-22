@@ -14,18 +14,28 @@ import (
 	"mte/internal/loc"
 )
 
+type repoSort int
+
+const (
+	repoSortDiscovery repoSort = iota
+	repoSortPath
+	repoSortName
+)
+
 type repositoryControls struct {
-	repo      *ui.Signal[string]
-	repos     *ui.Signal[[]gitview.Repository]
-	hideRepos *ui.Signal[bool]
-	scan      *ui.Signal[int]
-	drafts    map[string]string
+	repo             *ui.Signal[string]
+	repos            *ui.Signal[[]gitview.Repository]
+	hideRepos        *ui.Signal[bool]
+	hideReposSection *ui.Signal[bool]
+	repoSort         *ui.Signal[repoSort]
+	scan             *ui.Signal[int]
+	drafts           map[string]string
 }
 
 func newRepositoryControls() repositoryControls {
 	return repositoryControls{
 		repo: ui.NewSignal(""), repos: ui.NewSignalFunc([]gitview.Repository(nil), slices.Equal),
-		hideRepos: ui.NewSignal(false), scan: ui.NewSignal(0), drafts: make(map[string]string),
+		hideRepos: ui.NewSignal(false), hideReposSection: ui.NewSignal(false), repoSort: ui.NewSignal(repoSortDiscovery), scan: ui.NewSignal(0), drafts: make(map[string]string),
 	}
 }
 
@@ -33,6 +43,7 @@ func (s *repositoryControls) resetRepositories() {
 	s.repo.Set("")
 	s.repos.Set(nil)
 	s.hideRepos.Set(false)
+	s.hideReposSection.Set(false)
 	clear(s.drafts)
 }
 

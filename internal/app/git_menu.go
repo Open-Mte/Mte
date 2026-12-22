@@ -58,6 +58,32 @@ func (a *app) gitPromptDialog() {
 	})
 }
 
+func (a *app) commitSplitMenu(m *ui.Menu) {
+	a.stylePopupMenu(m)
+	root, g := a.gitRoot(), a.git.Peek()
+	if root == "" {
+		return
+	}
+	busy := a.scm.running.Peek() != ""
+	action := func(run func()) func() { return a.targetGitAction(root, run) }
+	hasUpstream := g == nil || g.Upstream != ""
+	canPush := g == nil || g.Upstream != "" || (!g.Detached && !g.Unborn)
+
+	m.Item(loc.GitCommit()).Disabled(busy).OnClick(action(func() { a.commitMenuAt(root, false, false) }))
+	m.Item(loc.GitCommitAndPush()).Disabled(busy || !canPush).OnClick(action(func() {
+		a.commitMenuWithAfterAt(root, false, false, func() { a.pushGitAt(root, nil) })
+	}))
+	m.Item(loc.GitCommitAndSync()).Disabled(busy || !hasUpstream).OnClick(action(func() {
+		a.commitMenuWithAfterAt(root, false, false, func() { a.syncGitAt(root, nil) })
+	}))
+	m.Separator()
+	m.Item(loc.GitCommitAll()).Disabled(busy).OnClick(action(func() { a.commitMenuAt(root, true, false) }))
+	m.Item(loc.GitCommitStaged()).Disabled(busy).OnClick(action(func() { a.commitMenuAt(root, false, true) }))
+	m.Separator()
+	m.Item(loc.GitCommitAmend()).Disabled(busy).OnClick(action(func() { a.commitAmendAt(root) }))
+	m.Item(loc.GitUndoLastCommit()).Disabled(busy).OnClick(action(func() { a.undoLastCommitAt(root) }))
+}
+
 func (a *app) changesMoreMenu(m *ui.Menu) {
 	a.stylePopupMenu(m)
 	m.Submenu(loc.GitViewAndSort(), func(sub *ui.Menu) {
@@ -687,6 +713,10 @@ func (a *app) discardAllAt(root string) {
 }
 
 func (a *app) commitMenuAt(root string, all, stagedOnly bool) {
+	a.commitMenuWithAfterAt(root, all, stagedOnly, nil)
+}
+
+func (a *app) commitMenuWithAfterAt(root string, all, stagedOnly bool, after func()) {
 	var cached *gitview.Status
 	if root == a.gitRoot() {
 		cached = a.git.Peek()
@@ -721,6 +751,9 @@ func (a *app) commitMenuAt(root string, all, stagedOnly bool) {
 				}
 				delete(a.scm.drafts, root)
 				ui.Current().Toast(loc.GitCommittedTo(branchLabel(g)))
+				if after != nil {
+					after()
+				}
 			}
 			if all {
 				if !a.savedForGitAt(root, work) {

@@ -220,7 +220,7 @@ func (a *app) changeTree(status *ui.Memo[*gitview.Status]) {
 	}
 	tree = ui.Tree(func() []changeRow { return rows.Get().roots }, func(item changeRow) changeRow { return item },
 		func(item changeRow) []changeRow { return rows.Get().children[item] }, func(item changeRow, r ui.TreeRow) {
-			row := r.Element().Style(s.When(r.Selected, s.Hover())).OnClick(func() { open(item) })
+			row := r.Element().Group().Style(s.When(r.Selected, s.Hover())).OnClick(func() { open(item) })
 			if item.dir != "" {
 				row.Tooltip(filepath.FromSlash(item.dir))
 				folderMark(item.dir, r.Expanded)
@@ -232,60 +232,74 @@ func (a *app) changeTree(status *ui.Memo[*gitview.Status]) {
 				ui.Box().Style(s.Width(7), s.Height(7), s.Radius(4), s.Background(color), s.Opacity(0.55), s.MarginRight(5), s.NoShrink(true))
 				return
 			}
-			hovered := ui.NewSignal(false)
-			row.OnHover(hovered.Set)
 			if group := item.group; group != "" {
 				items := func() []gitview.Change { return rows.Peek().groups[group] }
-				ui.Text(func() string { return changeGroupLabel(group) }).Style(single, flex, s.FontWeight(s.Semibold), s.FontSize(12))
+				ui.Text(func() string { return changeGroupLabel(group) }).Style(single, flex, s.FontSize(13))
 				if group != conflicts {
 					row.ContextMenu(func(m *ui.Menu) {
 						a.stylePopupMenu(m)
 						a.changeGroupMenu(m, group, items())
 					})
-					if group == indexChanges {
-						a.changeButton(unstageIcon, loc.GitUnstageAll(), func() {
-							if a.git.Peek() != nil {
-								a.unstage(items())
-							}
-						})
-					} else {
-						a.changeButton(discardIcon, loc.GitDiscardAll(), func() {
-							if a.git.Peek() != nil {
-								a.discard(items())
-							}
-						}).Hidden(func() bool { return !hovered.Get() })
-						a.changeButton(stageIcon, loc.GitStageAll(), func() {
-							if a.git.Peek() != nil {
-								a.stage(items())
-							}
-						})
-					}
+					ui.Row().Style(fixedRow, s.Gap(1), s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1))).Children(func() {
+						if group == indexChanges {
+							a.changeButton(unstageIcon, loc.GitUnstageAll(), func() {
+								if a.git.Peek() != nil {
+									a.unstage(items())
+								}
+							})
+						} else {
+							a.changeButton(discardIcon, loc.GitDiscardAll(), func() {
+								if a.git.Peek() != nil {
+									a.discard(items())
+								}
+							})
+							a.changeButton(stageIcon, loc.GitStageAll(), func() {
+								if a.git.Peek() != nil {
+									a.stage(items())
+								}
+							})
+						}
+					})
 				}
-				ui.Text(func() string { return fmt.Sprint(len(rows.Get().groups[group])) }).Style(small, s.PaddingRight(4))
+				ui.Box().Style(s.MinWidth(18), s.Height(18), s.PaddingX(5), s.Radius(9),
+					s.Justify(s.Center), s.Align(s.Center), s.NoShrink(true),
+					s.Background(themed("#d4d4d4", "#616161"))).Children(func() {
+					ui.Text(func() string { return fmt.Sprint(len(rows.Get().groups[group])) }).
+						Style(s.FontSize(11), s.FontWeight(s.Semibold), s.TextColor(themed("#333333", "#f8f8f8")))
+				})
 				return
 			}
+			hovered := ui.NewSignal(false)
+			row.OnHover(hovered.Set)
 			a.changeFileRow(row, item.file, hovered)
-		}).Expanded(expanded).Select(selected).RowHeight(26).Label(loc.GitChangesTree()).Style(fill)
+		}).Expanded(expanded).Select(selected).RowHeight(24).Label(loc.GitChangesTree()).Style(fill)
 	tree.Prefix(func(r ui.TreeRow) {
 		depth := r.Depth()
 		ui.Row().Style(fixedRow).Children(func() {
 			if depth > 0 {
-				ui.Box().Style(s.Height(26), s.Width(6), s.When(a.scm.treeView, s.Width(float32(min(depth, 6)*12)))).
+				ui.Box().Style(s.Height(24), s.Width(6), s.When(a.scm.treeView, s.Width(float32(min(depth, 6)*12)))).
 					Draw(func(p *ui.Painter, b ui.Rect) {
 						for x := b.X + 8; x < b.X+b.W; x += 12 {
 							p.Line(x, b.Y, x, b.Y+b.H, 1, line)
 						}
 					})
 			}
-			r.Arrow().Style(s.Width(16), s.Height(26), s.Justify(s.Center)).Children(func() {
+			r.Arrow().Style(s.Width(16), s.Height(24), s.Justify(s.Center)).Children(func() {
 				if r.HasChildren() {
 					icon(downIcon, 14).Style(s.When(func() bool { return !r.Expanded() }, s.Rotate(-90)))
 				}
 			})
 		})
 	})
-	tree.RowStyle(s.Of(s.Radius(0), s.Gap(5), s.Padding(0, 9), s.Hover(s.Background(hover))))
+	tree.RowStyle(s.Of(s.Radius(0), s.Gap(5), s.Padding(0, 10, 0, 9), s.Hover(s.Background(hover))))
 	tree.OnShortcut(0, ui.KeyEnter, func() { open(selected.Peek()) })
+}
+
+func changeStatusBadge(status string) (string, s.Color) {
+	if mark := explorerMarks[status]; mark != nil {
+		return mark.badge, mark.color
+	}
+	return status, amber
 }
 
 func (a *app) changeFileRow(row ui.Element, ch gitview.Change, hovered *ui.Signal[bool]) {
@@ -298,17 +312,9 @@ func (a *app) changeFileRow(row ui.Element, ch gitview.Change, hovered *ui.Signa
 		tip = filepath.FromSlash(ch.OldPath) + " → " + tip
 	}
 	row.Tooltip(tip)
-	color := amber
-	switch ch.Status {
-	case "?", "A":
-		color = green
-	case "U", "D":
-		color = red
-	case "R":
-		color = link
-	}
+	badge, color := changeStatusBadge(ch.Status)
 	fileMark(ch.Path)
-	ui.Text(filepath.Base(ch.Path)).Style(single, s.TextColor(color), s.When(a.scm.treeView, s.TextColor(ink)), s.Strikethrough(ch.Status == "D"))
+	ui.Text(filepath.Base(ch.Path)).Style(single, s.FontSize(13), s.TextColor(ink), s.Strikethrough(ch.Status == "D"))
 	dir := filepath.Dir(ch.Path)
 	if dir == "." {
 		dir = ""
@@ -349,7 +355,7 @@ func (a *app) changeFileRow(row ui.Element, ch gitview.Change, hovered *ui.Signa
 			})
 		}
 	})
-	ui.Text(ch.Status).Style(s.FontWeight(s.Semibold), s.TextColor(color), s.Width(15), s.NoShrink(true))
+	ui.Text(badge).Style(s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(color), s.Width(18), s.TextAlign(s.Center), s.NoShrink(true))
 }
 
 func (a *app) changeButton(svg *ui.SVG, title string, run func()) ui.Element {

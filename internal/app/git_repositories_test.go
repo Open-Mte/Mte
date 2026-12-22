@@ -216,7 +216,7 @@ func TestRepositorySelectionFollowsSavedGitignore(t *testing.T) {
 	}
 	saveRules("/cache/\n")
 	until(t, tt, func() bool {
-		return a.gitRoot() == root && a.git.Peek() != nil && !tt.HasExactText("存储库")
+		return a.gitRoot() == root && a.git.Peek() != nil && !tt.HasExactText("embedded")
 	})
 	if a.scm.draft.Peek() != "" || a.current() != doc {
 		t.Fatal("hiding a repository transferred its draft or closed the editor")
@@ -324,7 +324,7 @@ func TestWorktreeRemovalUpdatesAutomatically(t *testing.T) {
 		t.Fatal(err)
 	}
 	until(t, tt, func() bool {
-		return !tt.HasExactText("wt-delete") && !tt.HasExactText("存储库") && sameGitTestPath(a.gitRoot(), root)
+		return !tt.HasExactText("wt-delete") && len(a.scm.repos.Peek()) == 1 && sameGitTestPath(a.gitRoot(), root)
 	})
 	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
 		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
@@ -385,6 +385,44 @@ func TestUnselectedRepositoryMenuAndConsistentChangesTitle(t *testing.T) {
 	until(t, tt, func() bool {
 		return a.terminals.visible.Peek() && a.terminals.tab.Peek() == bottomTabOutput && a.output.selected.Peek() == outputChannelGit
 	})
+	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
+		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
+	}
+}
+
+func TestRepositoriesHeaderMoreMenuSort(t *testing.T) {
+	_, git := gitWorkspace(t)
+	root := t.TempDir()
+	// Directory path "a/zebra" sorts before "b/alpha" by path, while "alpha" sorts before "zebra" by name.
+	zebra := filepath.Join(root, "a", "zebra")
+	alpha := filepath.Join(root, "b", "alpha")
+	initTestChildRepo(t, git, zebra, "zebra")
+	initTestChildRepo(t, git, alpha, "alpha")
+
+	_, tt := testApp(t, root)
+	tt.Resize(1200, 900)
+	click(t, tt, "源代码管理")
+	until(t, tt, func() bool { return tt.HasExactText("zebra") && tt.HasExactText("alpha") })
+
+	// Repositories header "..." menu offers VS Code's 3 sort options.
+	click(t, tt, "更多存储库操作")
+	chooseMenuItem(t, tt, "按路径排序")
+	until(t, tt, func() bool {
+		z, ok1 := tt.Find("zebra")
+		a, ok2 := tt.Find("alpha")
+		return ok1 && ok2 && z.Y < a.Y
+	})
+
+	click(t, tt, "更多存储库操作")
+	chooseMenuItem(t, tt, "按名称排序")
+	until(t, tt, func() bool {
+		z, ok1 := tt.Find("zebra")
+		a, ok2 := tt.Find("alpha")
+		return ok1 && ok2 && a.Y < z.Y
+	})
+
+	click(t, tt, "更多存储库操作")
+	chooseMenuItem(t, tt, "按发现时间排序")
 	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
 		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
 	}

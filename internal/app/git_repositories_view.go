@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -16,18 +17,69 @@ var (
 	worktreeIcon = glyph(`<path d="M3 3h7v6H3zM14 15h7v6h-7zM6 9v7a2 2 0 0 0 2 2h6M14 5h4v6"/>`)
 	subRepoIcon  = glyph(`<path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4"/>`)
 	repoTagIcon  = glyph(`<path d="M3 13 13 3h8v8L11 21z"/><circle cx="17" cy="7" r="1"/>`)
+	gitDirtyIcon = glyph(`<circle cx="6" cy="5" r="2.5"/><circle cx="18" cy="7" r="2.5"/><circle cx="6" cy="19" r="2.5"/><path d="M6 8v8m12-6c0 5-7 2.5-10.5 4.8"/><path d="M18 14.7v5.6M15.6 16.1l4.8 2.8M20.4 16.1l-4.8 2.8"/>`)
 )
 
-func (a *app) hasRepositoryTree() bool {
-	repos := a.scm.repos.Get()
-	return len(repos) > 1 || len(repos) == 1 && (repos[0].Path != a.root.Get() || repos[0].Worktree)
+func (a *app) hasMultipleRepositories() bool {
+	return len(a.scm.repos.Get()) > 1
+}
+
+func (a *app) hasRepositorySection() bool {
+	return !a.scm.hideReposSection.Get() && (len(a.scm.repos.Get()) > 0 || a.git.Get() != nil)
+}
+
+func (a *app) scmViewsMenu(m *ui.Menu) {
+	a.stylePopupMenu(m)
+	m.Item(loc.GitRepositories()).Checked(!a.scm.hideReposSection.Peek()).OnClick(func() {
+		a.scm.hideReposSection.Set(!a.scm.hideReposSection.Peek())
+	})
+	m.Item(loc.GitChanges()).Checked(!a.scm.hideChanges.Peek()).OnClick(func() {
+		a.scm.hideChanges.Set(!a.scm.hideChanges.Peek())
+	})
+	m.Item(loc.GitTimeline()).Checked(!a.scm.hideTimeline.Peek()).OnClick(func() {
+		a.scm.hideTimeline.Set(!a.scm.hideTimeline.Peek())
+	})
+}
+
+func (a *app) repositoriesMoreMenu(m *ui.Menu) {
+	a.stylePopupMenu(m)
+	order := a.scm.repoSort.Peek()
+	m.Item(loc.GitSortByDiscoveryTime()).Checked(order == repoSortDiscovery).OnClick(func() {
+		a.scm.repoSort.Set(repoSortDiscovery)
+	})
+	m.Item(loc.GitSortByPath()).Checked(order == repoSortPath).OnClick(func() {
+		a.scm.repoSort.Set(repoSortPath)
+	})
+	m.Item(loc.GitSortByName()).Checked(order == repoSortName).OnClick(func() {
+		a.scm.repoSort.Set(repoSortName)
+	})
+}
+
+func compareRepositories(a, b gitview.Repository, order repoSort) int {
+	switch order {
+	case repoSortName:
+		if d := strings.Compare(strings.ToLower(filepath.Base(a.Path)), strings.ToLower(filepath.Base(b.Path))); d != 0 {
+			return d
+		}
+		return strings.Compare(a.Path, b.Path)
+	case repoSortPath:
+		if d := strings.Compare(strings.ToLower(a.Path), strings.ToLower(b.Path)); d != 0 {
+			return d
+		}
+		return strings.Compare(a.Path, b.Path)
+	default:
+		return 0
+	}
 }
 
 func (a *app) repositorySection() {
-	ui.Show(a.hasRepositoryTree, func() {
+	ui.Show(a.hasRepositorySection, func() {
 		fold := a.scm.hideRepos
-		ui.Row().Style(fixedRow, s.Height(27), s.BorderWidth(1, 0, 0, 0), s.BorderColor(line), s.Hover(s.Background(hover))).Children(func() {
+		ui.Row().Style(fixedRow, s.Height(26), s.PaddingRight(8), s.Gap(1), s.Hover(s.Background(hover))).Children(func() {
 			gitSectionTitle(fold, loc.GitRepositories(), loc.GitRepositories)
+			ui.ButtonBase().Label(loc.GitMoreRepositoriesActions()).Tooltip(loc.GitMore()).
+				Style(tool, s.Width(23), s.Height(23)).Menu(a.repositoriesMoreMenu).
+				Children(func() { icon(moreGitIcon, 15) })
 		})
 		a.repositoryTree().Hidden(fold)
 	})
@@ -36,10 +88,34 @@ func (a *app) repositorySection() {
 func (a *app) repositoryTree() ui.Element {
 	size := ui.Current().Size()
 	workspace := a.root.Peek()
+	displayed := ui.NewMemoFunc(func() []gitview.Repository {
+		if repos := a.scm.repos.Get(); len(repos) > 0 {
+			return repos
+		}
+		if g := a.git.Get(); g != nil {
+			return []gitview.Repository{{
+				Path:     a.activeGitRoot(),
+				Branch:   g.Branch,
+				Tag:      g.Tag,
+				Hash:     g.Hash,
+				Detached: g.Detached,
+			}}
+		}
+		return nil
+	}, slices.Equal)
 	groups := ui.NewMemoFunc(func() map[string][]gitview.Repository {
+		order := a.scm.repoSort.Get()
 		children := make(map[string][]gitview.Repository)
-		for _, repo := range a.scm.repos.Get() {
+		for _, repo := range displayed.Get() {
 			children[repo.Parent] = append(children[repo.Parent], repo)
+		}
+		if order != repoSortDiscovery {
+			for parent, list := range children {
+				slices.SortStableFunc(list, func(x, y gitview.Repository) int {
+					return compareRepositories(x, y, order)
+				})
+				children[parent] = list
+			}
 		}
 		return children
 	}, nil)
@@ -59,7 +135,7 @@ func (a *app) repositoryTree() ui.Element {
 	tree := ui.Tree(roots, func(repo gitview.Repository) string { return repo.Path }, children,
 		func(repo gitview.Repository, row ui.TreeRow) {
 			a.repositoryRow(repo, row, workspace)
-		}).Expanded(expanded).Select(cursor).RowHeight(26).Indent(12).Label(loc.GitSelectRepository())
+		}).Expanded(expanded).Select(cursor).RowHeight(24).Indent(12).Label(loc.GitSelectRepository())
 	tree.SelectionColor(themed("#e4e8f2", "#37373d")).SelectionTextColor(ink).
 		RowStyle(s.Of(s.Padding(0, 8, 0, 6), s.Gap(4), s.Radius(0), s.Hover(s.Background(hover))))
 	tree.OnShortcut(0, ui.KeyEnter, func() { a.selectRepository(cursor.Peek()) })
@@ -81,8 +157,8 @@ func (a *app) repositoryTree() ui.Element {
 	// Leave room for changes and history and reveal the active checkout
 	// again if the window shrinks or a parent is expanded.
 	height := ui.NewMemo(func() float32 {
-		maxRows := max(2, min(7, int(size.Get().Height-368)/26))
-		return float32(min(len(visible.Get()), maxRows) * 26)
+		maxRows := max(1, min(7, int(size.Get().Height-368)/24))
+		return float32(min(len(visible.Get()), maxRows) * 24)
 	})
 	tree.Style(s.Width(s.Fill), s.Padding(0), s.NoShrink(true), s.Height(height))
 	ui.Watch(func() [2]int {
@@ -115,7 +191,29 @@ func (a *app) repositoryRow(repo gitview.Repository, row ui.TreeRow, workspace s
 			refIcon = repoTagIcon
 		}
 	}
-	tip := kind + " · " + ref + "\n" + repo.Path
+	dirty := func() bool {
+		if !active() {
+			return false
+		}
+		g := a.git.Get()
+		return g != nil && len(g.Changes) > 0
+	}
+	refName := func() string {
+		if active() {
+			if g := a.git.Get(); g != nil {
+				return branchLabel(g)
+			}
+		}
+		return ref
+	}
+	refDisplay := func() string {
+		label := refName()
+		if dirty() {
+			return label + "*"
+		}
+		return label
+	}
+	tip := func() string { return kind + " · " + refName() + "\n" + repo.Path }
 	menu := func(m *ui.Menu) {
 		var status *gitview.Status
 		if repo.Path == a.gitRoot() {
@@ -129,14 +227,7 @@ func (a *app) repositoryRow(repo gitview.Repository, row ui.TreeRow, workspace s
 		m.Item(loc.CopyPath()).OnClick(func() { ui.Current().WriteClipboard(repo.Path) })
 	}
 	row.Element().Style(s.When(row.Selected, s.Hover())).Tooltip(tip).OnClick(selectRepo).ContextMenu(menu)
-	ui.Box().Style(s.Width(16), s.Height(17), s.NoShrink(true)).Children(func() {
-		icon(mark, 16)
-		ui.Show(active, func() {
-			ui.Box().Style(s.Position(s.Absolute), s.Bottom(0), s.Right(-1), s.Radius(5), s.Background(ink), s.TextColor(panelBG)).Children(func() {
-				icon(commitIcon, 10)
-			})
-		})
-	})
+	icon(mark, 15)
 	ui.Text(name).Style(single, flex, s.FontSize(13))
 	ui.Row().Style(fixedRow, s.Gap(2)).Children(func() {
 		ui.ButtonBase().Label(func() string {
@@ -144,15 +235,19 @@ func (a *app) repositoryRow(repo gitview.Repository, row ui.TreeRow, workspace s
 				return loc.GitSwitchBranch()
 			}
 			return loc.GitSelectRepository()
-		}).Tooltip(ref).Style(action, s.Gap(3), s.PaddingX(2), s.Height(22)).OnClick(func() {
+		}).Tooltip(refName).Style(action, s.Gap(3), s.PaddingX(3), s.Height(22), s.TextColor(muted)).OnClick(func() {
 			if a.gitRoot() == repo.Path && a.git.Peek() != nil {
 				a.chooseBranch()
 			} else {
 				selectRepo()
 			}
 		}).Children(func() {
-			icon(refIcon, 14)
-			ui.Text(ref).Style(single, s.FontSize(12), s.MaxWidth(func() float32 { return min(200, max(64, a.width.Get()-220)) }))
+			ui.Show(func() bool { return dirty() && refIcon == gitIcon }, func() {
+				icon(gitDirtyIcon, 14)
+			}, func() {
+				icon(refIcon, 14)
+			})
+			ui.Text(refDisplay).Style(single, s.FontSize(12), s.MaxWidth(func() float32 { return min(200, max(64, a.width.Get()-220)) }))
 		})
 		ui.Show(func() bool {
 			if !active() {
@@ -161,7 +256,7 @@ func (a *app) repositoryRow(repo gitview.Repository, row ui.TreeRow, workspace s
 			g := a.git.Get()
 			return g != nil && g.Upstream != ""
 		}, func() {
-			a.gitSyncButton(345, a.git.Get).Style(s.MinWidth(20), s.Height(22), s.PaddingX(2), s.Gap(3))
+			a.gitSyncButton(345, a.git.Get).Style(s.MinWidth(22), s.Height(22), s.PaddingX(2), s.Gap(3))
 		}, func() {
 			ui.ButtonBase().Label(func() string {
 				if active() {
@@ -169,7 +264,7 @@ func (a *app) repositoryRow(repo gitview.Repository, row ui.TreeRow, workspace s
 				}
 				return loc.GitRefreshRepository() + " · " + name
 			}).Tooltip(loc.GitRefreshRepository()).Disabled(a.scm.busy).
-				Style(tool, s.Width(20), s.Height(22)).OnClick(func() {
+				Style(tool, s.Width(22), s.Height(22)).OnClick(func() {
 				if a.gitRoot() == repo.Path {
 					a.refreshGit()
 				} else {
@@ -183,7 +278,7 @@ func (a *app) repositoryRow(repo gitview.Repository, row ui.TreeRow, workspace s
 				return loc.GitMoreActions()
 			}
 			return loc.GitMoreActions() + " · " + name
-		}).Tooltip(loc.GitMore()).Style(tool, s.Width(20), s.Height(22)).Menu(menu).
+		}).Tooltip(loc.GitMore()).Style(tool, s.Width(23), s.Height(22)).Menu(menu).
 			Children(func() { icon(moreGitIcon, 15) })
 	})
 }

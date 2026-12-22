@@ -341,10 +341,17 @@ func (a *app) unstage(changes []gitview.Change) {
 
 func (a *app) commit() {
 	g, draft := a.git.Peek(), a.scm.draft.Peek()
-	if g == nil || len(g.Changes) == 0 || a.scm.running.Peek() != "" {
+	if g == nil || a.scm.running.Peek() != "" {
+		return
+	}
+	if len(g.Changes) == 0 {
+		ui.Current().Toast(loc.GitNoChanges())
 		return
 	}
 	if strings.TrimSpace(draft) == "" {
+		if a.scm.input.Valid() {
+			a.scm.input.Focus()
+		}
 		ui.Current().Toast(loc.GitEnterMessage())
 		return
 	}
