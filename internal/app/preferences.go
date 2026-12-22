@@ -30,9 +30,14 @@ const (
 	snippetSuggestions     = "editor.suggest.showSnippets"
 	snippetTemplates       = settings.Snippets
 	lspEnabled             = "lsp.enabled"
+	lspAutoStart           = "lsp.autoStart"
 	lspServers             = settings.LSPServers
-	lspHoverEnabled        = "editor.hover.enabled"
-	formatOnSave           = "editor.formatOnSave"
+	lspHoverEnabled              = "editor.hover.enabled"
+	lspInlayHintsEnabled         = "editor.inlayHints.enabled"
+	gotoMultipleDefinitions      = "editor.gotoLocation.multipleDefinitions"
+	gotoMultipleTypeDefinitions  = "editor.gotoLocation.multipleTypeDefinitions"
+	gotoMultipleReferences       = "editor.gotoLocation.multipleReferences"
+	formatOnSave                 = "editor.formatOnSave"
 	breadcrumbsEnabled     = "breadcrumbs.enabled"
 	outlineEnabled         = "outline.enabled"
 	outlineFollowCursor    = "outline.followCursor"
@@ -74,7 +79,7 @@ const (
 )
 
 func isUserOnlyPreference(key string) bool {
-	return key == displayLanguage || key == updateAutoCheck || key == updateAutoDownload
+	return key == displayLanguage || key == updateAutoCheck || key == updateAutoDownload || key == lspAutoStart
 }
 
 const (
@@ -185,8 +190,13 @@ var preferences = []preference{
 	{snippetSuggestions, sectionEditorSuggest, false, loc.Messages.SnippetSuggestions, loc.SnippetSuggestionsDescription, "true", nil},
 	{snippetTemplates, sectionEditorSuggest, false, loc.Messages.SnippetTemplates, loc.SnippetTemplatesDescription, "", nil},
 	{lspEnabled, sectionEditorLSP, false, loc.Messages.LspEnabled, loc.LspEnabledDescription, "true", nil},
+	{lspAutoStart, sectionEditorLSP, false, loc.Messages.LspAutoStart, loc.LspAutoStartDescription, "true", nil},
 	{lspServers, sectionEditorLSP, false, loc.Messages.LspServers, loc.LspServersDescription, "", nil},
 	{lspHoverEnabled, sectionEditorLSP, false, loc.Messages.LspHoverEnabled, loc.LspHoverEnabledDescription, "true", nil},
+	{lspInlayHintsEnabled, sectionEditorLSP, false, loc.Messages.LspInlayHintsEnabled, loc.LspInlayHintsEnabledDescription, "true", nil},
+	{gotoMultipleDefinitions, sectionEditorLSP, false, loc.Messages.LspMultipleDefinitions, loc.LspMultipleDefinitionsDescription, "peek", []string{"peek", "gotoAndPeek", "goto"}},
+	{gotoMultipleTypeDefinitions, sectionEditorLSP, false, loc.Messages.LspMultipleTypeDefinitions, loc.LspMultipleTypeDefinitionsDescription, "peek", []string{"peek", "gotoAndPeek", "goto"}},
+	{gotoMultipleReferences, sectionEditorLSP, false, loc.Messages.LspMultipleReferences, loc.LspMultipleReferencesDescription, "peek", []string{"peek", "gotoAndPeek", "goto"}},
 	{sameNameEnabled, sectionEditorLSP, false, loc.Messages.FindSameName, loc.SameNameDescription, "true", nil},
 	{autoSave, sectionFilesSaving, true, loc.Messages.AutoSave, loc.AutoSaveDescription, "off", []string{"off", "afterDelay", "onFocusChange", "onWindowChange"}},
 	{autoSaveDelay, sectionFilesSaving, false, loc.Messages.AutoSaveDelay, loc.AutoSaveDelayDescription, "1000", []string{"100", "250", "500", "750", "1000", "1500", "2000", "3000", "5000", "10000"}},
@@ -355,6 +365,12 @@ func preferenceName(v string) string {
 		return loc.OutlineOrderName()
 	case outlineSortCategory:
 		return loc.OutlineOrderCategory()
+	case "peek":
+		return loc.LspGotoModePeek()
+	case "gotoAndPeek":
+		return loc.LspGotoModeGotoAndPeek()
+	case "goto":
+		return loc.LspGotoModeGoto()
 	}
 	return v
 }
@@ -483,6 +499,8 @@ func (a *app) changePreference(scope int, key, value string) {
 	} else if key == lspServers || key == lspEnabled {
 		a.lsp.reset(a)
 		a.lsp.reconcile(a)
+	} else if key == lspAutoStart {
+		a.lsp.onAutoStartChanged(a)
 	} else if a.pref(key) != before {
 		a.applyPreference(key)
 	}
@@ -554,6 +572,8 @@ func (a *app) applyRemoteUserPreference(key string, next settings.Values) {
 	} else if key == lspServers || key == lspEnabled {
 		a.lsp.reset(a)
 		a.lsp.reconcile(a)
+	} else if key == lspAutoStart {
+		a.lsp.onAutoStartChanged(a)
 	} else if !isUserOnlyPreference(key) && a.pref(key) != before {
 		a.applyPreference(key)
 	}
@@ -571,7 +591,7 @@ func (a *app) switchPreferences(root string) {
 
 func (a *app) applyPreference(key string) {
 	switch key {
-	case localHistorySize, localHistoryCount, localHistoryWindow, localHistoryExclude, localHistoryEnabled, gitIntegratedAskPass, gitAutofetch, gitAutofetchPeriod, gitAutorefresh, lspHoverEnabled, formatOnSave:
+	case localHistorySize, localHistoryCount, localHistoryWindow, localHistoryExclude, localHistoryEnabled, gitIntegratedAskPass, gitAutofetch, gitAutofetchPeriod, gitAutorefresh, lspHoverEnabled, lspInlayHintsEnabled, gotoMultipleDefinitions, gotoMultipleTypeDefinitions, gotoMultipleReferences, formatOnSave:
 		return
 	case minimapEnabled, minimapSide, autoSave, autoSaveDelay, mergeByDefault, outlineFollowCursor, outlineFilterOnType, outlineSortOrder:
 		return // The editor and file observers bind these directly.

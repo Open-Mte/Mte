@@ -45,7 +45,7 @@ func (g *gitEditor) watchConflicts() {
 		if d.gitEdit == g {
 			g.syncBlocks()
 		} else if d.gitEdit == nil || !d.gitEdit.hasBlocks {
-			st.SetBlocks(nil)
+			d.syncEditorBlocks()
 		}
 		st.Refresh()
 	}

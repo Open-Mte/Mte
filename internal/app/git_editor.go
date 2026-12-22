@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -31,6 +30,7 @@ type gitEditor struct {
 	preview        *ui.Signal[*gitPeek]
 	hasBlocks      bool
 	lineMarkers    bool
+	gutterActive   bool
 	request        int
 	peekSeq        int
 }
@@ -123,8 +123,7 @@ func (a *app) bindGitEditor(d *document) {
 				d.gitEdit = nil
 				if g.hasBlocks {
 					g.hasBlocks = false
-					d.edit.SetBlocks(nil)
-					d.edit.Refresh()
+					d.syncEditorBlocks()
 				}
 			}
 		})
@@ -149,10 +148,12 @@ func (a *app) bindGitEditor(d *document) {
 
 func (g *gitEditor) clearLineMarkers() {
 	d, st := g.doc, g.doc.edit
+	g.gutterActive = false
 	// DynamicOn mounts the replacement branch before disposing the old one.
 	// Only clear shared editor state when no replacement owns line markers.
 	if d.gitEdit == nil || d.gitEdit == g || !d.gitEdit.lineMarkers {
-		st.ChangeColumn, st.DiffBase, st.ContextMenu, st.OnInput = false, nil, nil, nil
+		st.ChangeColumn, st.DiffBase, st.ContextMenu = false, nil, nil
+		d.syncEditorInput()
 		st.Refresh()
 	}
 }
@@ -160,11 +161,13 @@ func (g *gitEditor) clearLineMarkers() {
 func (g *gitEditor) reserveColumn(prev *gitEditor) {
 	st := g.doc.edit
 	g.lineMarkers = true
+	g.gutterActive = false
 	st.ChangeColumn = true
 	if prev != nil && prev.root != g.root {
 		st.DiffBase = nil
 	}
-	st.ContextMenu, st.OnInput = nil, nil
+	st.ContextMenu = nil
+	g.doc.syncEditorInput()
 	st.Refresh()
 	ui.OnCleanup(g.clearLineMarkers)
 }
@@ -172,6 +175,7 @@ func (g *gitEditor) reserveColumn(prev *gitEditor) {
 func (g *gitEditor) watchBase(prev *gitEditor) {
 	d, st := g.doc, g.doc.edit
 	g.lineMarkers = true
+	g.gutterActive = true
 	st.ChangeColumn = true
 	sameFile := prev != nil && prev.lineMarkers && prev.root == g.root && prev.change.Path == g.change.Path
 	var prevBase *gitBase
@@ -180,10 +184,14 @@ func (g *gitEditor) watchBase(prev *gitEditor) {
 	} else {
 		st.DiffBase = nil
 	}
-	st.OnInput = g.gutterPress
+	d.syncEditorInput()
 	st.ContextMenu = func(menu *ui.Menu) {
+		addedLSP := g.a.appendLSPEditorMenu(menu, d)
 		if g.base.Peek() == nil {
 			return
+		}
+		if addedLSP {
+			menu.Separator()
 		}
 		g.lineCommands(func(title, _, id string, run func()) {
 			if id == "" {
@@ -565,20 +573,7 @@ func (g *gitEditor) syncBlocks() {
 	if g.doc.gitEdit != g {
 		return
 	}
-	var blocks []editor.Block
-	if len(g.conflictBlocks) > 0 {
-		blocks = append(blocks, slices.Clone(g.conflictBlocks)...)
-	}
-	if p := g.preview.Peek(); p != nil {
-		blocks = append(blocks, g.peekBlock(p))
-	}
-	if len(blocks) == 0 && !g.hasBlocks {
-		return
-	}
-	g.hasBlocks = len(blocks) > 0
-	st := g.doc.edit
-	st.SetBlocks(blocks)
-	st.Refresh()
+	g.doc.syncEditorBlocks()
 }
 
 func (g *gitEditor) peekBlock(p *gitPeek) editor.Block {

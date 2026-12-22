@@ -453,6 +453,19 @@ func (a *app) buildGoMenu(m *ui.Menu) {
 		}
 	})
 	a.titleEditorMenuItem(m, loc.CmdGoToDefinition(), editor.GoToDefinition, hasEdit && d.edit.OnDefinition != nil)
+	m.Item(loc.LspGoToTypeDefinition()).Disabled(!hasEdit).OnClick(func() {
+		if a.canRunMenu(false) {
+			a.goToLSPTypeDefinition(d)
+		}
+	})
+	refsItem := m.Item(loc.LspFindReferences()).Disabled(!hasEdit).OnClick(func() {
+		if a.canRunMenu(false) {
+			a.findLSPReferences(d)
+		}
+	})
+	if hint := a.keys.text("workbench.lsp.references"); hint != "" {
+		refsItem.Trailing(hint)
+	}
 	jump := m.Item(loc.QuickJump()).Disabled(!hasTextDoc).OnClick(func() {
 		if a.canRunMenu(false) {
 			a.startJump()

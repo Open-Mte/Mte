@@ -18,6 +18,7 @@ import (
 	"mte/internal/loc"
 	"mte/internal/lsp"
 	"mte/internal/pathutil"
+	"mte/internal/settings"
 )
 
 type lspServerState int
@@ -36,7 +37,15 @@ const (
 	lspLaneCompletion lspLane = iota
 	lspLaneHover
 	lspLaneDefinition
+	lspLaneTypeDefinition
 	lspLaneFormat
+	lspLaneReferences
+	lspLaneRename
+	lspLaneCodeAction
+	lspLaneSignature
+	lspLaneHighlight
+	lspLaneInlay
+	lspLaneSemantic
 )
 
 const (
@@ -60,18 +69,21 @@ type lspOpenDoc struct {
 }
 
 type lspManagedServer struct {
-	wake        uint64
-	spec        *resolvedLSPServer
-	state       lspServerState
-	session     *lsp.Session
-	caps        lsp.ServerCapabilities
-	errText     string
-	openDocs    map[string]*lspOpenDoc // keyed by URI
-	diagnostics map[string][]lsp.Diagnostic
-	logs        []string
-	idleTimer   *time.Timer
-	lastCrash   time.Time
-	cancelStart context.CancelFunc
+	wake             uint64
+	spec             *resolvedLSPServer
+	state            lspServerState
+	session          *lsp.Session
+	caps             lsp.ServerCapabilities
+	errText          string
+	openDocs         map[string]*lspOpenDoc // keyed by URI
+	companionHolders map[*lspModelBinding]bool
+	bridgedQueue     []pendingTSServerBridge
+	diagnostics      map[string][]lsp.Diagnostic
+	diagResultIDs    map[string]string
+	logs             []string
+	idleTimer        *time.Timer
+	lastCrash        time.Time
+	cancelStart      context.CancelFunc
 
 	// syncMu serializes didOpen/didChange/didSave/didClose calls to this
 	// server's session so concurrent debounced edits and on-demand flushes
@@ -80,24 +92,74 @@ type lspManagedServer struct {
 }
 
 type lspModelBinding struct {
-	model       *textModel
-	path        string
-	uri         string
-	langID      string
-	server      *lspManagedServer
-	missingCmd  string
-	probeTicket uint64
-	changeTimer *time.Timer
+	model             *textModel
+	path              string
+	uri               string
+	langID            string
+	server            *lspManagedServer
+	auxServers        []*lspManagedServer
+	companionServer   *lspManagedServer
+	pendingSpec       *resolvedLSPServer
+	pendingAux        []*resolvedLSPServer
+	pendingCompanion  *resolvedLSPServer
+	needsApproval     bool
+	projectDisabled   bool
+	missingCmd        string
+	unsupportedReason string
+	install           *lspInstallPlan
+	probeTicket       uint64
+	changeTimer       *time.Timer
+}
+
+func (b *lspModelBinding) allServers() []*lspManagedServer {
+	if b == nil {
+		return nil
+	}
+	out := make([]*lspManagedServer, 0, 1+len(b.auxServers))
+	if b.server != nil {
+		out = append(out, b.server)
+	}
+	for _, aux := range b.auxServers {
+		if aux != nil && aux != b.server {
+			out = append(out, aux)
+		}
+	}
+	return out
+}
+
+func (b *lspModelBinding) hasServer(srv *lspManagedServer) bool {
+	if b == nil || srv == nil {
+		return false
+	}
+	if b.server == srv {
+		return true
+	}
+	return slices.Contains(b.auxServers, srv)
+}
+
+func (b *lspModelBinding) hasReadyServer() bool {
+	for _, srv := range b.allServers() {
+		if srv.state == lspStateReady && srv.session != nil {
+			return true
+		}
+	}
+	return false
 }
 
 type lspDocStatus struct {
-	enabled    bool
-	langID     string
-	name       string
-	state      lspServerState
-	errText    string
-	missingCmd string
-	server     *lspManagedServer
+	enabled           bool
+	langID            string
+	name              string
+	state             lspServerState
+	errText           string
+	missingCmd        string
+	unsupportedReason string
+	needsApproval     bool
+	projectDisabled   bool
+	pendingSpec       *resolvedLSPServer
+	install           *lspInstallPlan
+	server            *lspManagedServer
+	auxServers        []*lspManagedServer
 }
 
 type lspProblemRelated struct {
@@ -148,36 +210,54 @@ type lspManager struct {
 	selectedProblem   *ui.Signal[string]
 	collapsedFiles    *ui.Set[string]
 	collapsedProblems *ui.Set[string]
+	renameDialog      *ui.Signal[*lspRenameState]
 	output            *outputManager
-	epoch      uint64
-	nextWake   uint64
-	nextTicket uint64
-	servers    map[lspServerKey]*lspManagedServer
-	models     map[*textModel]*lspModelBinding
-	lanes      map[lspLane]context.CancelFunc
-	laneGen    map[lspLane]uint64
+	store             settings.Store
+	policy            settings.LSPPolicy
+	policyPending     chan struct{}
+	epoch             uint64
+	nextWake          uint64
+	nextTicket        uint64
+	servers           map[lspServerKey]*lspManagedServer
+	models            map[*textModel]*lspModelBinding
+	lanes             map[lspLane]context.CancelFunc
+	laneGen           map[lspLane]uint64
+	failedPrograms    map[string]bool
+	offeredInstalls   map[string]bool
+	offeredApprovals  map[string]bool
+	peekCache         *lspPeekBufferCache
+	hoverInDiagCard   bool
 
 	// Overridable in tests to avoid spawning real login shells or waiting 5 min.
 	envFunc     func() []string
 	idleTimeout time.Duration
 	postFunc    func(func())
+	toastFunc   func(ui.Toast)
 
 	postMu sync.RWMutex
 	uiCtx  *ui.Context
 }
 
-func newLSPManager(output *outputManager) *lspManager {
+func newLSPManager(output *outputManager, store settings.Store) *lspManager {
+	policy, _ := store.LoadLSPPolicy()
 	return &lspManager{
 		revision:          ui.NewSignal(0),
 		diagRevision:      ui.NewSignal(0),
 		selectedProblem:   ui.NewSignal(""),
 		collapsedFiles:    ui.NewSet[string](),
 		collapsedProblems: ui.NewSet[string](),
+		renameDialog:      ui.NewSignal[*lspRenameState](nil),
 		output:            output,
+		store:             store,
+		policy:            policy,
 		servers:           make(map[lspServerKey]*lspManagedServer),
 		models:            make(map[*textModel]*lspModelBinding),
 		lanes:             make(map[lspLane]context.CancelFunc),
 		laneGen:           make(map[lspLane]uint64),
+		failedPrograms:    make(map[string]bool),
+		offeredInstalls:   make(map[string]bool),
+		offeredApprovals:  make(map[string]bool),
+		peekCache:         newLSPPeekBufferCache(),
 		idleTimeout:       lspIdleShutdownAfter,
 	}
 }
@@ -229,6 +309,281 @@ func (m *lspManager) enabled(a *app) bool {
 	return a.prefs.get(lspEnabled, workspaceScope) != "false"
 }
 
+func (m *lspManager) autoStartEnabled(a *app) bool {
+	if a == nil || a.prefs == nil {
+		return true
+	}
+	return a.prefs.get(lspAutoStart, userScope) != "false"
+}
+
+func (m *lspManager) mayAutoStart(a *app, spec *resolvedLSPServer) bool {
+	if spec == nil {
+		return false
+	}
+	if m.policy.IsDisabled(spec.root) || m.policy.IsIgnored(spec.root) {
+		return false
+	}
+	if m.policy.IsApproved(spec.root, spec.approvalRecord()) {
+		return true
+	}
+	// Security boundary (Scheme B): never silently execute binaries located
+	// inside the project directory (e.g. node_modules/.bin, .venv/bin) or
+	// commands overridden by workspace settings without explicit approval.
+	if spec.fromProject || spec.fromWorkspaceConfig {
+		return false
+	}
+	return m.autoStartEnabled(a)
+}
+
+func (m *lspManager) savePolicyAsync() {
+	if m.store.Dir == "" {
+		return
+	}
+	snapshot := m.policy.Clone()
+	prev := m.policyPending
+	done := make(chan struct{})
+	m.policyPending = done
+	store := m.store
+	go func() {
+		if prev != nil {
+			<-prev
+		}
+		_ = store.SaveLSPPolicy(snapshot)
+		close(done)
+	}()
+}
+
+func (m *lspManager) waitPolicy() {
+	if m.policyPending != nil {
+		<-m.policyPending
+		m.policyPending = nil
+	}
+}
+
+func (m *lspManager) showToast(a *app, toast ui.Toast) {
+	if m.toastFunc != nil {
+		m.toastFunc(toast)
+		return
+	}
+	if a != nil && a.win != nil {
+		ui.Current().AddToast(toast)
+	}
+}
+
+func (m *lspManager) onAutoStartChanged(a *app) {
+	if a == nil || !m.enabled(a) {
+		return
+	}
+	if !m.autoStartEnabled(a) {
+		m.bump()
+		return
+	}
+	started := false
+	for _, b := range m.models {
+		if b.server != nil || b.pendingSpec == nil || !b.needsApproval {
+			continue
+		}
+		if m.mayAutoStart(a, b.pendingSpec) && (b.pendingCompanion == nil || m.mayAutoStart(a, b.pendingCompanion)) {
+			spec := b.pendingSpec
+			comp := b.pendingCompanion
+			auxSpecs := b.pendingAux
+			b.pendingSpec = nil
+			b.pendingCompanion = nil
+			b.pendingAux = nil
+			b.needsApproval = false
+			srv := m.ensureServer(a, spec)
+			b.server = srv
+			m.attachModelToServer(a, b, srv)
+			if comp != nil {
+				m.attachCompanionToBinding(a, b, comp)
+			}
+			for _, aux := range auxSpecs {
+				if m.mayAutoStart(a, aux) {
+					m.attachAuxToBinding(a, b, aux)
+				}
+			}
+			started = true
+		}
+	}
+	if started {
+		m.bump()
+	}
+}
+
+func (m *lspManager) attachAuxToBinding(a *app, b *lspModelBinding, auxSpec *resolvedLSPServer) {
+	if a == nil || b == nil || auxSpec == nil {
+		return
+	}
+	auxSrv := m.ensureServer(a, auxSpec)
+	if !slices.Contains(b.auxServers, auxSrv) {
+		b.auxServers = append(b.auxServers, auxSrv)
+	}
+	m.attachModelToServer(a, b, auxSrv)
+}
+
+func (m *lspManager) attachCompanionToBinding(a *app, b *lspModelBinding, compSpec *resolvedLSPServer) {
+	if a == nil || b == nil || compSpec == nil {
+		return
+	}
+	compSrv := m.ensureServer(a, compSpec)
+	if compSrv.idleTimer != nil {
+		compSrv.idleTimer.Stop()
+		compSrv.idleTimer = nil
+	}
+	compSrv.companionHolders[b] = true
+	b.companionServer = compSrv
+}
+
+func (m *lspManager) approveAndStart(a *app, spec *resolvedLSPServer) {
+	if a == nil || spec == nil || !m.enabled(a) {
+		return
+	}
+	record := spec.approvalRecord()
+	changed := m.policy.Approve(spec.root, record)
+	delete(m.failedPrograms, pathutil.Spelling(spec.command[0]))
+	srv := m.ensureServer(a, spec)
+	for _, b := range m.models {
+		if b.server != nil || b.pendingSpec == nil {
+			continue
+		}
+		if b.pendingSpec.key == spec.key {
+			comp := b.pendingCompanion
+			auxSpecs := b.pendingAux
+			b.pendingSpec = nil
+			b.pendingCompanion = nil
+			b.pendingAux = nil
+			b.needsApproval = false
+			b.projectDisabled = false
+			b.server = srv
+			m.attachModelToServer(a, b, srv)
+			if comp != nil {
+				if m.policy.Approve(comp.root, comp.approvalRecord()) {
+					changed = true
+				}
+				delete(m.failedPrograms, pathutil.Spelling(comp.command[0]))
+				m.attachCompanionToBinding(a, b, comp)
+			}
+			for _, aux := range auxSpecs {
+				if m.policy.Approve(aux.root, aux.approvalRecord()) {
+					changed = true
+				}
+				delete(m.failedPrograms, pathutil.Spelling(aux.command[0]))
+				m.attachAuxToBinding(a, b, aux)
+			}
+		}
+	}
+	if changed {
+		m.savePolicyAsync()
+	}
+	m.bump()
+}
+
+func (m *lspManager) ignoreProject(a *app, root string) {
+	if root == "" {
+		return
+	}
+	if m.policy.Ignore(root) {
+		m.savePolicyAsync()
+	}
+	m.bump()
+}
+
+func (m *lspManager) disableProject(a *app, root string) {
+	if root == "" {
+		return
+	}
+	if m.policy.Disable(root, func(rec string) bool {
+		return lspApprovalBelongsToRoot(rec, root)
+	}) {
+		m.savePolicyAsync()
+	}
+	hadDiags := m.hasDiagnostics()
+	for key, srv := range m.servers {
+		if !pathutil.Same(srv.spec.root, root) {
+			continue
+		}
+		for _, b := range m.models {
+			if b.companionServer == srv {
+				delete(srv.companionHolders, b)
+				b.companionServer = nil
+				b.pendingCompanion = srv.spec
+			}
+			if idx := slices.Index(b.auxServers, srv); idx >= 0 {
+				b.auxServers = slices.Delete(b.auxServers, idx, idx+1)
+				b.pendingAux = append(b.pendingAux, srv.spec)
+			}
+			if b.server == srv {
+				b.server = nil
+				b.pendingSpec = srv.spec
+				b.needsApproval = false
+				b.projectDisabled = true
+				if a != nil {
+					for d := range a.tabs.views {
+						if d.textModel == b.model && d.edit != nil {
+							d.edit.SetDiagnostics(d.edit.Buffer.Version(), nil)
+						}
+					}
+				}
+			}
+		}
+		m.stopServerAsync(srv)
+		delete(m.servers, key)
+	}
+	for _, b := range m.models {
+		if b.pendingSpec != nil && pathutil.Same(b.pendingSpec.root, root) {
+			b.needsApproval = false
+			b.projectDisabled = true
+		}
+	}
+	m.bump()
+	if hadDiags {
+		m.bumpDiagnostics()
+	}
+}
+
+func (m *lspManager) onInstallCompleted(a *app, plan *lspInstallPlan) {
+	if a == nil || plan == nil || !m.enabled(a) {
+		return
+	}
+	if m.envFunc == nil {
+		resetLoginShellEnv()
+	}
+	delete(m.offeredInstalls, plan.serverName)
+	// Clear failure records so newly installed servers can be probed cleanly.
+	clear(m.failedPrograms)
+	var affected []*lspModelBinding
+	srvDef, hasDef := builtinServerNamed(plan.serverName)
+	for _, b := range m.models {
+		if b.server != nil && b.server.state == lspStateReady {
+			continue
+		}
+		matches := b.langID == plan.langID ||
+			(b.install != nil && b.install.serverName == plan.serverName) ||
+			(hasDef && slices.Contains(srvDef.languages, b.langID))
+		if matches {
+			affected = append(affected, b)
+		}
+	}
+	for _, b := range affected {
+		if b.server != nil {
+			m.detachBinding(a, b)
+		}
+		b.missingCmd = ""
+		b.unsupportedReason = ""
+		b.install = nil
+		b.pendingSpec = nil
+		b.needsApproval = false
+		m.probeBinding(a, b)
+	}
+	m.showToast(a, ui.Toast{
+		Title:       loc.LspInstallCompleted(plan.serverName),
+		Description: plan.commandLine(),
+		Type:        "info",
+		Timeout:     6 * time.Second,
+	})
+	m.bump()
+}
+
 func (m *lspManager) cancelLane(lane lspLane) {
 	m.laneGen[lane]++
 	if cancel, ok := m.lanes[lane]; ok {
@@ -250,7 +605,11 @@ func (m *lspManager) laneActive(lane lspLane, gen uint64) bool {
 }
 
 func (m *lspManager) cancelAllLanes() {
-	for _, lane := range []lspLane{lspLaneCompletion, lspLaneHover, lspLaneDefinition, lspLaneFormat} {
+	for _, lane := range []lspLane{
+		lspLaneCompletion, lspLaneHover, lspLaneDefinition, lspLaneTypeDefinition, lspLaneFormat,
+		lspLaneReferences, lspLaneRename, lspLaneCodeAction, lspLaneSignature,
+		lspLaneHighlight, lspLaneInlay, lspLaneSemantic,
+	} {
 		m.cancelLane(lane)
 	}
 }
@@ -291,6 +650,9 @@ func (m *lspManager) reset(a *app) {
 		}
 	}
 	clear(m.models)
+	clear(m.failedPrograms)
+	clear(m.offeredInstalls)
+	clear(m.offeredApprovals)
 	hadDiags := m.hasDiagnostics()
 	for key, srv := range m.servers {
 		m.stopServerAsync(srv)
@@ -300,6 +662,12 @@ func (m *lspManager) reset(a *app) {
 		for d := range a.tabs.views {
 			if d.edit != nil && d.diff == nil {
 				d.edit.SetDiagnostics(d.edit.Buffer.Version(), nil)
+				d.setLSPInlays(nil)
+				if len(d.edit.TextBackgrounds) > 0 || len(d.edit.SemanticTokens) > 0 {
+					d.edit.TextBackgrounds = nil
+					d.edit.SemanticTokens = nil
+					d.edit.Refresh()
+				}
 			}
 		}
 	}
@@ -322,6 +690,7 @@ func (m *lspManager) stopServerAsync(srv *lspManagedServer) {
 		srv.cancelStart = nil
 	}
 	srv.state = lspStateStopped
+	m.failBridgedRequests(srv)
 	sess := srv.session
 	srv.session = nil
 	if sess != nil {
@@ -370,10 +739,8 @@ func (m *lspManager) reconcile(a *app) {
 		binding, exists := m.models[model]
 		if exists && binding.path == d.path && binding.langID == langID {
 			// Ensure diagnostics are applied to any newly created split view.
-			if binding.server != nil && binding.server.state == lspStateReady {
-				if diags := binding.server.diagnostics[binding.uri]; len(diags) > 0 {
-					m.applyDiagnosticsToViews(a, binding.server, binding.uri, diags)
-				}
+			if binding.hasReadyServer() {
+				m.applyDiagnosticsToViews(a, binding.uri)
 			}
 			continue
 		}
@@ -400,8 +767,15 @@ func (m *lspManager) detachBinding(a *app, b *lspModelBinding) {
 		b.changeTimer.Stop()
 		b.changeTimer = nil
 	}
-	srv := b.server
+	servers := b.allServers()
 	b.server = nil
+	b.auxServers = nil
+	comp := b.companionServer
+	b.companionServer = nil
+	if comp != nil {
+		delete(comp.companionHolders, b)
+		m.scheduleIdleIfEmpty(comp)
+	}
 	if a != nil {
 		for d := range a.tabs.views {
 			if d.textModel == b.model && d.edit != nil {
@@ -409,22 +783,25 @@ func (m *lspManager) detachBinding(a *app, b *lspModelBinding) {
 			}
 		}
 	}
-	if srv == nil {
+	if len(servers) == 0 {
 		return
 	}
-	openDoc, ok := srv.openDocs[b.uri]
-	if ok && openDoc.model == b.model {
-		delete(srv.openDocs, b.uri)
-		if srv.session != nil && openDoc.opened {
-			sess := srv.session
-			uri := b.uri
-			go func() {
-				srv.syncMu.Lock()
-				defer srv.syncMu.Unlock()
-				_ = sess.CloseDocument(uri)
-			}()
+	for _, srv := range servers {
+		openDoc, ok := srv.openDocs[b.uri]
+		if ok && openDoc.model == b.model {
+			delete(srv.openDocs, b.uri)
+			if srv.session != nil && openDoc.opened {
+				sess := srv.session
+				uri := b.uri
+				srvCopy := srv
+				go func() {
+					srvCopy.syncMu.Lock()
+					defer srvCopy.syncMu.Unlock()
+					_ = sess.CloseDocument(uri)
+				}()
+			}
+			m.scheduleIdleIfEmpty(srv)
 		}
-		m.scheduleIdleIfEmpty(srv)
 	}
 	m.bump()
 }
@@ -438,10 +815,15 @@ func (m *lspManager) probeBinding(a *app, b *lspModelBinding) {
 	filePath := b.path
 	langID := b.langID
 	configs := a.prefs.lspServersFor(workspaceScope)
+	wsConfigs := a.prefs.lspServerLayer(workspaceScope)
+	failedSnapshot := make(map[string]bool, len(m.failedPrograms))
+	for k, v := range m.failedPrograms {
+		failedSnapshot[k] = v
+	}
 
 	go func() {
 		env := m.env()
-		resolved, missingCmd := resolveLSPServer(wsRoot, filePath, langID, configs, env)
+		res := resolveLSPServerDetailed(wsRoot, filePath, langID, configs, wsConfigs, env, failedSnapshot)
 		m.post(func() {
 			if m.epoch != epoch {
 				return
@@ -450,17 +832,168 @@ func (m *lspManager) probeBinding(a *app, b *lspModelBinding) {
 			if !ok || cur != b || cur.probeTicket != ticket {
 				return
 			}
-			cur.missingCmd = missingCmd
-			if resolved == nil {
+			cur.missingCmd = res.missingCmd
+			cur.unsupportedReason = res.unsupportedReason
+			cur.install = res.install
+			cur.pendingSpec = nil
+			cur.pendingAux = nil
+			cur.pendingCompanion = nil
+			cur.needsApproval = false
+			cur.projectDisabled = false
+
+			if res.server == nil {
+				// Even if no primary server is installed, attach any already-installed
+				// auxiliary servers (e.g. oxlint, ruff) that are allowed to auto-start.
+				for _, aux := range res.auxServers {
+					if m.mayAutoStart(a, aux) {
+						m.attachAuxToBinding(a, cur, aux)
+					}
+				}
+				m.offerMissingOrUnsupported(a, cur, wsRoot)
 				m.bump()
 				return
 			}
-			srv := m.ensureServer(a, resolved)
+			spec := res.server
+			if m.policy.IsDisabled(spec.root) {
+				cur.pendingSpec = spec
+				cur.pendingCompanion = res.companion
+				cur.pendingAux = res.auxServers
+				cur.projectDisabled = true
+				m.bump()
+				return
+			}
+			if !m.mayAutoStart(a, spec) || (res.companion != nil && !m.mayAutoStart(a, res.companion)) {
+				cur.pendingSpec = spec
+				cur.pendingCompanion = res.companion
+				cur.pendingAux = res.auxServers
+				cur.needsApproval = true
+				m.offerApproval(a, spec)
+				m.bump()
+				return
+			}
+			// If this exact binary already failed during this session and no
+			// other candidate was available, reattach to the error state instead
+			// of respawning in a loop; explicit Restart clears failedPrograms.
+			if existing, ok := m.servers[spec.key]; ok && existing.state == lspStateError && m.failedPrograms[pathutil.Spelling(spec.command[0])] {
+				cur.server = existing
+				m.bump()
+				return
+			}
+			srv := m.ensureServer(a, spec)
 			cur.server = srv
 			m.attachModelToServer(a, cur, srv)
+			if res.companion != nil {
+				m.attachCompanionToBinding(a, cur, res.companion)
+			} else if res.companionErr != "" {
+				m.appendLogLevel(srv, outputLevelWarning, res.companionErr)
+			}
+			for _, aux := range res.auxServers {
+				if m.policy.IsDisabled(aux.root) {
+					continue
+				}
+				if m.mayAutoStart(a, aux) {
+					m.attachAuxToBinding(a, cur, aux)
+				} else {
+					cur.pendingAux = append(cur.pendingAux, aux)
+				}
+			}
 			m.bump()
 		})
 	}()
+}
+
+func (m *lspManager) offerApproval(a *app, spec *resolvedLSPServer) {
+	if a == nil || spec == nil || m.policy.Excludes(spec.root) {
+		return
+	}
+	rec := spec.approvalRecord()
+	if m.offeredApprovals[rec] {
+		return
+	}
+	m.offeredApprovals[rec] = true
+	project := filepath.Base(spec.root)
+	if project == "" || project == "." {
+		project = spec.root
+	}
+	desc := loc.LspOfferTrust()
+	if spec.fromProject || spec.fromWorkspaceConfig {
+		desc = loc.LspOfferProjectBinary()
+	}
+	specCopy := spec
+	m.showToast(a, ui.Toast{
+		ID:          "lsp-approve:" + rec,
+		Title:       loc.LspOfferTitle(project, spec.name),
+		Description: desc,
+		Type:        "info",
+		Action:      loc.LspEnable(),
+		Timeout:     15 * time.Second,
+		OnAction:    func() { m.approveAndStart(a, specCopy) },
+	})
+}
+
+func (m *lspManager) offerMissingOrUnsupported(a *app, b *lspModelBinding, wsRoot string) {
+	if a == nil || b == nil {
+		return
+	}
+	checkRoot := wsRoot
+	if b.install != nil && b.install.root != "" {
+		checkRoot = b.install.root
+	}
+	if checkRoot != "" && m.policy.Excludes(checkRoot) {
+		return
+	}
+	if b.install != nil {
+		key := b.install.serverName
+		if m.offeredInstalls[key] {
+			return
+		}
+		m.offeredInstalls[key] = true
+		plan := *b.install
+		if plan.available() {
+			desc := plan.commandLine()
+			if b.unsupportedReason != "" {
+				desc = b.unsupportedReason
+			}
+			m.showToast(a, ui.Toast{
+				ID:          "lsp-install:" + plan.serverName,
+				Title:       loc.LspMissingServer(plan.serverName),
+				Description: desc,
+				Type:        "info",
+				Action:      loc.LspInstallServer(plan.serverName),
+				Timeout:     15 * time.Second,
+				OnAction:    func() { a.installLSP(&plan) },
+			})
+			return
+		}
+		desc := plan.instructions()
+		if b.unsupportedReason != "" {
+			desc = b.unsupportedReason
+		}
+		m.showToast(a, ui.Toast{
+			ID:          "lsp-install:" + plan.serverName,
+			Title:       loc.LspMissingServer(plan.serverName),
+			Description: desc,
+			Type:        "info",
+			Action:      loc.LspConfigureServers(),
+			Timeout:     15 * time.Second,
+			OnAction:    func() { a.openSettingsAt(settings.LSPServers) },
+		})
+		return
+	}
+	if b.unsupportedReason != "" {
+		key := "unsupported:" + b.langID
+		if m.offeredInstalls[key] {
+			return
+		}
+		m.offeredInstalls[key] = true
+		m.showToast(a, ui.Toast{
+			ID:          "lsp-unsupported:" + b.langID,
+			Title:       loc.LspStatus(),
+			Description: b.unsupportedReason,
+			Type:        "warning",
+			Timeout:     12 * time.Second,
+		})
+	}
 }
 
 func (m *lspManager) ensureServer(a *app, spec *resolvedLSPServer) *lspManagedServer {
@@ -476,11 +1009,13 @@ func (m *lspManager) ensureServer(a *app, spec *resolvedLSPServer) *lspManagedSe
 	}
 	m.nextWake++
 	srv := &lspManagedServer{
-		wake:        m.nextWake,
-		spec:        spec,
-		state:       lspStateStarting,
-		openDocs:    make(map[string]*lspOpenDoc),
-		diagnostics: make(map[string][]lsp.Diagnostic),
+		wake:             m.nextWake,
+		spec:             spec,
+		state:            lspStateStarting,
+		openDocs:         make(map[string]*lspOpenDoc),
+		companionHolders: make(map[*lspModelBinding]bool),
+		diagnostics:      make(map[string][]lsp.Diagnostic),
+		diagResultIDs:    make(map[string]string),
 	}
 	if m.output != nil {
 		m.output.ensureChannel(lspOutputChannelMeta(spec))
@@ -513,7 +1048,9 @@ func (m *lspManager) startServer(a *app, srv *lspManagedServer) {
 				srv.cancelStart = nil
 				srv.state = lspStateError
 				srv.errText = err.Error()
+				m.failBridgedRequests(srv)
 				m.appendLogLevel(srv, outputLevelError, "start failed: "+err.Error())
+				m.tryFallbackAfterFailure(a, srv)
 				m.bump()
 			})
 			return
@@ -529,7 +1066,7 @@ func (m *lspManager) startServer(a *app, srv *lspManagedServer) {
 			Capabilities:       lsp.DefaultClientCapabilities(),
 			InitializationOpts: spec.initOptions,
 			ClientInfo:         map[string]string{"name": "MTE", "version": "0.1.0"},
-			RequestHandler:     makeServerRequestHandler(spec, folders),
+			RequestHandler:     m.makeServerRequestHandler(a, srv, folders, epoch, wake),
 		})
 		if err != nil {
 			stderr := strings.TrimSpace(client.Stderr())
@@ -544,7 +1081,9 @@ func (m *lspManager) startServer(a *app, srv *lspManagedServer) {
 				srv.cancelStart = nil
 				srv.state = lspStateError
 				srv.errText = formatServerFailure(err, stderr)
+				m.failBridgedRequests(srv)
 				m.appendLogLevel(srv, outputLevelError, "initialize failed: "+srv.errText)
+				m.tryFallbackAfterFailure(a, srv)
 				m.bump()
 			})
 			return
@@ -577,12 +1116,13 @@ func (m *lspManager) startServer(a *app, srv *lspManagedServer) {
 				}()
 			}
 
-			// Open all documents currently bound to this server.
+			// Open all documents currently bound to this server (primary or auxiliary).
 			for _, b := range m.models {
-				if b.server == srv {
-					m.openBoundDocument(srv, b)
+				if b.hasServer(srv) {
+					m.openBoundDocument(a, srv, b)
 				}
 			}
+			m.flushBridgedRequests(srv)
 			m.scheduleIdleIfEmpty(srv)
 			m.bump()
 			go m.consumeServerEvents(a, srv, sess, epoch, wake)
@@ -590,7 +1130,8 @@ func (m *lspManager) startServer(a *app, srv *lspManagedServer) {
 	}()
 }
 
-func makeServerRequestHandler(spec *resolvedLSPServer, folders []lsp.WorkspaceFolder) lsp.Handler {
+func (m *lspManager) makeServerRequestHandler(a *app, srv *lspManagedServer, folders []lsp.WorkspaceFolder, epoch, wake uint64) lsp.Handler {
+	spec := srv.spec
 	return func(method string, params json.RawMessage) (any, error) {
 		switch method {
 		case "workspace/configuration":
@@ -619,10 +1160,77 @@ func makeServerRequestHandler(spec *resolvedLSPServer, folders []lsp.WorkspaceFo
 		case "workspace/workspaceFolders":
 			return folders, nil
 		case "workspace/applyEdit":
-			return map[string]any{
-				"applied":       false,
-				"failureReason": "workspace edits not supported",
-			}, nil
+			if a == nil {
+				return map[string]any{"applied": false, "failureReason": "editor unavailable"}, nil
+			}
+			var req lsp.ApplyWorkspaceEditParams
+			if err := json.Unmarshal(params, &req); err != nil {
+				return map[string]any{"applied": false, "failureReason": err.Error()}, nil
+			}
+			type applyResult struct {
+				applied bool
+				reason  string
+			}
+			done := make(chan applyResult, 1)
+			m.post(func() {
+				if m.epoch != epoch || srv.wake != wake || srv.state != lspStateReady {
+					done <- applyResult{applied: false, reason: "language server session changed"}
+					return
+				}
+				_, err := a.applyLSPWorkspaceEdit(req.Edit, srv.caps.PositionEncoding)
+				if err != nil {
+					done <- applyResult{applied: false, reason: err.Error()}
+					return
+				}
+				done <- applyResult{applied: true}
+			})
+			select {
+			case r := <-done:
+				if r.applied {
+					return map[string]any{"applied": true}, nil
+				}
+				return map[string]any{"applied": false, "failureReason": r.reason}, nil
+			case <-time.After(5 * time.Second):
+				return map[string]any{"applied": false, "failureReason": "timed out applying workspace edit"}, nil
+			}
+		case "workspace/inlayHint/refresh":
+			if a != nil {
+				m.post(func() {
+					if m.epoch != epoch || srv.wake != wake || srv.state != lspStateReady {
+						return
+					}
+					for d := range a.tabs.views {
+						if d.diff == nil && d.edit != nil && !d.isUntitled() {
+							a.requestLSPInlayHints(d)
+						}
+					}
+				})
+			}
+			return nil, nil
+		case "workspace/semanticTokens/refresh":
+			if a != nil {
+				m.post(func() {
+					if m.epoch != epoch || srv.wake != wake || srv.state != lspStateReady {
+						return
+					}
+					for d := range a.tabs.views {
+						if d.diff == nil && d.edit != nil && !d.isUntitled() {
+							a.requestLSPSemanticTokens(d)
+						}
+					}
+				})
+			}
+			return nil, nil
+		case "workspace/diagnostic/refresh":
+			if a != nil {
+				m.post(func() {
+					if m.epoch != epoch || srv.wake != wake || srv.state != lspStateReady {
+						return
+					}
+					m.pullDiagnosticsForServer(a, srv)
+				})
+			}
+			return nil, nil
 		default:
 			return nil, nil
 		}
@@ -650,10 +1258,21 @@ func (m *lspManager) consumeServerEvents(a *app, srv *lspManagedServer, sess *ls
 						srv.diagnostics[params.URI] = params.Diagnostics
 					}
 				}
-				m.applyDiagnosticsToViews(a, srv, params.URI, params.Diagnostics)
+				m.applyDiagnosticsToViews(a, params.URI)
 				if !same {
 					m.bumpDiagnostics()
 				}
+			})
+		case "tsserver/request":
+			req, ok := parseTSServerRequest(ev.Params)
+			if !ok {
+				continue
+			}
+			m.post(func() {
+				if m.epoch != epoch || m.servers[srv.spec.key] != srv || srv.wake != wake {
+					return
+				}
+				m.bridgeTSServerRequest(srv, req)
 			})
 		case "window/logMessage", "window/showMessage":
 			var msg struct {
@@ -690,19 +1309,18 @@ func (m *lspManager) consumeServerEvents(a *app, srv *lspManagedServer, sess *ls
 		srv.state = lspStateError
 		srv.session = nil
 		srv.errText = formatServerFailure(lsp.ErrServerExited, stderr)
+		m.failBridgedRequests(srv)
 		for _, od := range srv.openDocs {
 			od.opened = false
 		}
 		m.appendLogLevel(srv, outputLevelError, "server exited: "+srv.errText)
 		if time.Since(srv.lastCrash) >= lspCrashToastCooldown {
 			srv.lastCrash = time.Now()
-			if a != nil && a.win != nil {
-				ui.Current().AddToast(ui.Toast{
-					Title:       loc.LspServerCrashed(srv.spec.name),
-					Description: firstLineSummary(srv.errText),
-					Type:        "warning",
-				})
-			}
+			m.showToast(a, ui.Toast{
+				Title:       loc.LspServerCrashed(srv.spec.name),
+				Description: firstLineSummary(srv.errText),
+				Type:        "warning",
+			})
 		}
 		m.bump()
 	})
@@ -714,14 +1332,14 @@ func (m *lspManager) attachModelToServer(a *app, b *lspModelBinding, srv *lspMan
 		srv.idleTimer = nil
 	}
 	if srv.state == lspStateReady {
-		m.openBoundDocument(srv, b)
+		m.openBoundDocument(a, srv, b)
 		if diags := srv.diagnostics[b.uri]; len(diags) > 0 {
-			m.applyDiagnosticsToViews(a, srv, b.uri, diags)
+			m.applyDiagnosticsToViews(a, b.uri)
 		}
 	}
 }
 
-func (m *lspManager) openBoundDocument(srv *lspManagedServer, b *lspModelBinding) {
+func (m *lspManager) openBoundDocument(a *app, srv *lspManagedServer, b *lspModelBinding) {
 	if srv.session == nil || srv.state != lspStateReady || !srv.caps.SyncOpenClose {
 		return
 	}
@@ -743,19 +1361,24 @@ func (m *lspManager) openBoundDocument(srv *lspManagedServer, b *lspModelBinding
 	sess := srv.session
 	go func() {
 		srv.syncMu.Lock()
-		defer srv.syncMu.Unlock()
 		_ = sess.OpenDocument(od.uri, od.langID, text)
+		srv.syncMu.Unlock()
+		if srv.caps.DiagnosticPull && a != nil {
+			m.post(func() {
+				m.pullDiagnosticsForBinding(a, srv, b)
+			})
+		}
 	}()
 }
 
-// notifyBufferChanged schedules a debounced textDocument/didChange for the
-// document's shared *textModel.
+// notifyBufferChanged schedules a debounced textDocument/didChange for all
+// ready language servers bound to the document's shared *textModel.
 func (m *lspManager) notifyBufferChanged(a *app, d *document) {
 	if d == nil || d.textModel == nil {
 		return
 	}
 	b, ok := m.models[d.textModel]
-	if !ok || b.server == nil || b.server.state != lspStateReady {
+	if !ok || !b.hasReadyServer() {
 		return
 	}
 	if b.changeTimer != nil {
@@ -769,31 +1392,37 @@ func (m *lspManager) notifyBufferChanged(a *app, d *document) {
 				return
 			}
 			cur, ok := m.models[model]
-			if !ok || cur.server == nil || cur.server.state != lspStateReady || cur.server.session == nil {
+			if !ok || !cur.hasReadyServer() {
 				return
 			}
 			cur.changeTimer = nil
-			m.flushBindingAsync(cur)
+			m.flushBindingAsync(a, cur)
 		})
 	})
 }
 
-func (m *lspManager) flushBindingAsync(b *lspModelBinding) {
-	srv := b.server
-	if srv == nil || srv.session == nil || srv.state != lspStateReady || srv.caps.SyncChange == lsp.TextDocumentSyncNone {
-		return
-	}
-	od, ok := srv.openDocs[b.uri]
-	if !ok || !od.opened {
-		return
-	}
+func (m *lspManager) flushBindingAsync(a *app, b *lspModelBinding) {
 	snap := b.model.buffer.Snapshot()
 	text := snap.String()
 	ver := snap.Version()
-	sess := srv.session
-	go func() {
-		m.syncOpenDocLocked(srv, sess, od, text, ver)
-	}()
+	for _, srv := range b.allServers() {
+		if srv == nil || srv.session == nil || srv.state != lspStateReady || srv.caps.SyncChange == lsp.TextDocumentSyncNone {
+			continue
+		}
+		od, ok := srv.openDocs[b.uri]
+		if !ok || !od.opened {
+			continue
+		}
+		srvCopy := srv
+		sess := srv.session
+		go func() {
+			if err := m.syncOpenDocLocked(srvCopy, sess, od, text, ver); err == nil && srvCopy.caps.DiagnosticPull && a != nil {
+				m.post(func() {
+					m.pullDiagnosticsForBinding(a, srvCopy, b)
+				})
+			}
+		}()
+	}
 }
 
 // syncOpenDocLocked sends didChange if ver is newer than the last version sent.
@@ -814,47 +1443,57 @@ func (m *lspManager) syncOpenDocLocked(srv *lspManagedServer, sess *lsp.Session,
 	return nil
 }
 
-// notifySaved flushes any pending edit and sends textDocument/didSave.
-func (m *lspManager) notifySaved(d *document) {
+// notifySaved flushes any pending edit and sends textDocument/didSave to all
+// ready servers bound to d.
+func (m *lspManager) notifySaved(a *app, d *document) {
 	if d == nil || d.textModel == nil {
 		return
 	}
 	b, ok := m.models[d.textModel]
-	if !ok || b.server == nil || b.server.state != lspStateReady || b.server.session == nil {
+	if !ok || !b.hasReadyServer() {
 		return
 	}
 	if b.changeTimer != nil {
 		b.changeTimer.Stop()
 		b.changeTimer = nil
 	}
-	srv := b.server
-	od, ok := srv.openDocs[b.uri]
-	if !ok || !od.opened {
-		return
-	}
 	snap := d.buffer.Snapshot()
 	text := snap.String()
 	ver := snap.Version()
-	sess := srv.session
-	includeText := srv.caps.SyncSaveIncludeText
-	sendSave := srv.caps.SyncSave
-	go func() {
-		_ = m.syncOpenDocLocked(srv, sess, od, text, ver)
-		if !sendSave {
-			return
+	for _, srv := range b.allServers() {
+		if srv == nil || srv.session == nil || srv.state != lspStateReady {
+			continue
 		}
-		srv.syncMu.Lock()
-		defer srv.syncMu.Unlock()
-		var savedText *string
-		if includeText {
-			savedText = &text
+		od, ok := srv.openDocs[b.uri]
+		if !ok || !od.opened {
+			continue
 		}
-		_ = sess.SaveDocument(od.uri, savedText)
-	}()
+		srvCopy := srv
+		sess := srv.session
+		includeText := srv.caps.SyncSaveIncludeText
+		sendSave := srv.caps.SyncSave
+		go func() {
+			_ = m.syncOpenDocLocked(srvCopy, sess, od, text, ver)
+			if sendSave {
+				srvCopy.syncMu.Lock()
+				var savedText *string
+				if includeText {
+					savedText = &text
+				}
+				_ = sess.SaveDocument(od.uri, savedText)
+				srvCopy.syncMu.Unlock()
+			}
+			if srvCopy.caps.DiagnosticPull && a != nil {
+				m.post(func() {
+					m.pullDiagnosticsForBinding(a, srvCopy, b)
+				})
+			}
+		}()
+	}
 }
 
 func (m *lspManager) scheduleIdleIfEmpty(srv *lspManagedServer) {
-	if len(srv.openDocs) > 0 || srv.state != lspStateReady {
+	if len(srv.openDocs) > 0 || len(srv.companionHolders) > 0 || srv.state != lspStateReady {
 		return
 	}
 	if srv.idleTimer != nil {
@@ -873,7 +1512,7 @@ func (m *lspManager) scheduleIdleIfEmpty(srv *lspManagedServer) {
 				return
 			}
 			cur := m.servers[key]
-			if cur != srv || cur.wake != wake || len(cur.openDocs) > 0 {
+			if cur != srv || cur.wake != wake || len(cur.openDocs) > 0 || len(cur.companionHolders) > 0 {
 				return
 			}
 			hadDiags := len(cur.diagnostics) > 0
@@ -888,7 +1527,10 @@ func (m *lspManager) scheduleIdleIfEmpty(srv *lspManagedServer) {
 	})
 }
 
-func (m *lspManager) applyDiagnosticsToViews(a *app, srv *lspManagedServer, uri string, diags []lsp.Diagnostic) {
+// applyDiagnosticsToViews merges diagnostics from all active servers for uri
+// (primary + auxiliary linters such as oxlint/ruff) and updates every open
+// editor view of that file without overwriting one server with another.
+func (m *lspManager) applyDiagnosticsToViews(a *app, uri string) {
 	if a == nil {
 		return
 	}
@@ -904,8 +1546,61 @@ func (m *lspManager) applyDiagnosticsToViews(a *app, srv *lspManagedServer, uri 
 			continue
 		}
 		buf := d.edit.Buffer
-		converted := lspDiagnostics(buf, diags, srv.caps.PositionEncoding)
-		d.edit.SetDiagnostics(buf.Version(), converted)
+		var merged []editor.Diagnostic
+		for _, srv := range m.servers {
+			for diagURI, diags := range srv.diagnostics {
+				if len(diags) == 0 {
+					continue
+				}
+				diagPath, ok := lsp.URIPath(diagURI)
+				if !ok || !pathutil.Same(diagPath, path) {
+					continue
+				}
+				merged = append(merged, lspDiagnostics(buf, diags, srv.caps.PositionEncoding)...)
+			}
+		}
+		d.edit.SetDiagnostics(buf.Version(), merged)
+	}
+}
+
+// tryFallbackAfterFailure marks a failed auto-selected server binary and
+// re-probes its bound documents so another installed candidate for the same
+// language (e.g. pyright after basedpyright, or vtsls/TS7 after ts-ls) can
+// take over automatically without looping.
+func (m *lspManager) tryFallbackAfterFailure(a *app, srv *lspManagedServer) {
+	if a == nil || srv == nil || srv.spec == nil || !srv.spec.autoSelected {
+		return
+	}
+	progKey := pathutil.Spelling(srv.spec.command[0])
+	if m.failedPrograms[progKey] {
+		return
+	}
+	m.failedPrograms[progKey] = true
+
+	var affected []*lspModelBinding
+	for _, b := range m.models {
+		if b.server == srv {
+			affected = append(affected, b)
+		}
+	}
+	if len(affected) == 0 {
+		return
+	}
+	// Check whether any bound language has an alternative built-in server.
+	hasAlt := false
+	for _, b := range affected {
+		if len(builtinAutoServersForLanguage(b.langID)) > 1 || isTypeScriptLanguageID(b.langID) {
+			hasAlt = true
+			break
+		}
+	}
+	if !hasAlt {
+		return
+	}
+	m.appendLog(srv, "probing fallback language server candidate")
+	for _, b := range affected {
+		b.server = nil
+		m.probeBinding(a, b)
 	}
 }
 
@@ -921,8 +1616,12 @@ func (m *lspManager) restartForDocument(a *app, d *document) {
 		return
 	}
 	if b.server != nil {
+		delete(m.failedPrograms, pathutil.Spelling(b.server.spec.command[0]))
 		m.restartServer(a, b.server)
 		return
+	}
+	if b.pendingSpec != nil {
+		delete(m.failedPrograms, pathutil.Spelling(b.pendingSpec.command[0]))
 	}
 	m.probeBinding(a, b)
 }
@@ -949,10 +1648,23 @@ func (m *lspManager) restartServer(a *app, srv *lspManagedServer) {
 	}
 	key := srv.spec.key
 	affected := make([]*lspModelBinding, 0)
+	reattachCompanions := make([]*lspModelBinding, 0)
 	for _, b := range m.models {
 		if b.server == srv {
 			b.server = nil
+			if b.companionServer != nil {
+				delete(b.companionServer.companionHolders, b)
+				m.scheduleIdleIfEmpty(b.companionServer)
+				b.companionServer = nil
+			}
 			affected = append(affected, b)
+		} else if idx := slices.Index(b.auxServers, srv); idx >= 0 {
+			b.auxServers = slices.Delete(b.auxServers, idx, idx+1)
+			affected = append(affected, b)
+		} else if b.companionServer == srv {
+			delete(srv.companionHolders, b)
+			b.companionServer = nil
+			reattachCompanions = append(reattachCompanions, b)
 		}
 	}
 	hadDiags := len(srv.diagnostics) > 0
@@ -966,6 +1678,11 @@ func (m *lspManager) restartServer(a *app, srv *lspManagedServer) {
 				}
 			}
 			m.probeBinding(a, b)
+		}
+		if len(reattachCompanions) > 0 {
+			for _, b := range reattachCompanions {
+				m.attachCompanionToBinding(a, b, srv.spec)
+			}
 		}
 	}
 	m.bump()
@@ -988,28 +1705,78 @@ func (m *lspManager) statusFor(a *app, d *document) lspDocStatus {
 		return st
 	}
 	st.missingCmd = b.missingCmd
+	st.unsupportedReason = b.unsupportedReason
+	st.needsApproval = b.needsApproval
+	st.projectDisabled = b.projectDisabled
+	st.pendingSpec = b.pendingSpec
+	st.install = b.install
+	st.auxServers = slices.Clone(b.auxServers)
 	if b.server != nil {
 		st.server = b.server
 		st.name = b.server.spec.name
 		st.state = b.server.state
 		st.errText = b.server.errText
+	} else if len(b.auxServers) > 0 {
+		st.server = b.auxServers[0]
+		st.name = b.auxServers[0].spec.name
+		st.state = b.auxServers[0].state
+		st.errText = b.auxServers[0].errText
+		st.auxServers = slices.Clone(b.auxServers[1:])
+	} else if b.pendingSpec != nil {
+		st.name = b.pendingSpec.name
+	} else if b.install != nil {
+		st.name = b.install.serverName
 	}
 	return st
 }
 
-func (m *lspManager) readyBinding(d *document) (*lspModelBinding, *lspManagedServer, *lspOpenDoc) {
+type lspReadyTarget struct {
+	binding *lspModelBinding
+	server  *lspManagedServer
+	openDoc *lspOpenDoc
+}
+
+// readyServersFor returns all ready language servers (primary first, then
+// auxiliary servers such as oxlint/ruff) that have d open.
+func (m *lspManager) readyServersFor(d *document) []lspReadyTarget {
 	if d == nil || d.textModel == nil {
-		return nil, nil, nil
+		return nil
 	}
 	b, ok := m.models[d.textModel]
-	if !ok || b.server == nil || b.server.state != lspStateReady || b.server.session == nil {
+	if !ok {
+		return nil
+	}
+	var out []lspReadyTarget
+	for _, srv := range b.allServers() {
+		if srv == nil || srv.state != lspStateReady || srv.session == nil {
+			continue
+		}
+		od := srv.openDocs[b.uri]
+		if od == nil || !od.opened {
+			continue
+		}
+		out = append(out, lspReadyTarget{binding: b, server: srv, openDoc: od})
+	}
+	return out
+}
+
+// readyServerWithCap returns the highest-priority ready server (primary first,
+// then auxiliary) matching pred.
+func (m *lspManager) readyServerWithCap(d *document, pred func(lsp.ServerCapabilities) bool) (*lspModelBinding, *lspManagedServer, *lspOpenDoc) {
+	for _, t := range m.readyServersFor(d) {
+		if pred(t.server.caps) {
+			return t.binding, t.server, t.openDoc
+		}
+	}
+	return nil, nil, nil
+}
+
+func (m *lspManager) readyBinding(d *document) (*lspModelBinding, *lspManagedServer, *lspOpenDoc) {
+	targets := m.readyServersFor(d)
+	if len(targets) == 0 {
 		return nil, nil, nil
 	}
-	od := b.server.openDocs[b.uri]
-	if od == nil || !od.opened {
-		return nil, nil, nil
-	}
-	return b, b.server, od
+	return targets[0].binding, targets[0].server, targets[0].openDoc
 }
 
 func (m *lspManager) diagnosticsCounts() (errs, warns int) {

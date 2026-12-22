@@ -109,6 +109,11 @@ func (a *app) documentCommands(cmds *commandList, d *document) {
 	}
 
 	cmds.add(loc.CmdEditor(), loc.LspFormatDocument(), "Format Document 格式化文档 LSP", "", func() { a.formatDocumentWithLSP(d, nil) })
+	cmds.add(loc.CmdEditor(), loc.LspCodeActions(), "Code Actions Quick Fix 快速修复 自动导包 LSP", a.keys.text("workbench.lsp.codeActions"), func() { a.requestLSPCodeActions(d) })
+	cmds.add(loc.CmdEditor(), loc.LspRenameSymbol(), "Rename Symbol 重命名符号 LSP", a.keys.text("workbench.lsp.rename"), func() { a.startLSPRename(d) })
+	cmds.add(loc.CmdGo(), loc.LspGoToTypeDefinition(), "Go to Type Definition 转到类型定义 LSP", a.keys.text("workbench.lsp.typeDefinition"), func() { a.goToLSPTypeDefinition(d) })
+	cmds.add(loc.CmdGo(), loc.LspFindReferences(), "Find All References 查找所有引用 LSP", a.keys.text("workbench.lsp.references"), func() { a.findLSPReferences(d) })
+	cmds.add(loc.CmdEditor(), loc.LspSignatureHelp(), "Signature Help Parameter Hints 参数提示 LSP", a.keys.text("workbench.lsp.signatureHelp"), func() { a.requestLSPSignatureHelp(d, 1, "") })
 	cmds.add(loc.CmdGo(), loc.LspNextProblem(), "Next Problem 下一个问题 diagnostic", "", func() { a.jumpDiagnostic(d, true) })
 	cmds.add(loc.CmdGo(), loc.LspPreviousProblem(), "Previous Problem 上一个问题 diagnostic", "", func() { a.jumpDiagnostic(d, false) })
 

@@ -257,8 +257,8 @@ func preferenceSearchIndex(def preference) string {
 		terms = append(terms, "git autofetch autorefresh fetch period sync 自动提取 自动刷新 同步 远端 远程 间隔")
 	case gitBlameEnabled:
 		terms = append(terms, "git blame 追溯 提交 作者 行内 inline")
-	case lspEnabled, lspServers, lspHoverEnabled, formatOnSave:
-		terms = append(terms, "lsp language server 语言服务器 补全 诊断 悬停 hover 格式化 format")
+	case lspEnabled, lspAutoStart, lspServers, lspHoverEnabled, lspInlayHintsEnabled, formatOnSave:
+		terms = append(terms, "lsp language server auto start trust inlay hints 语言服务器 自动启动 信任 行内提示 类型提示 补全 诊断 悬停 hover 格式化 format")
 	case terminalDefaultProfile:
 		terms = append(terms, "terminal shell profile bash zsh fish powershell cmd 终端 配置文件 默认")
 	case updateAutoCheck, updateAutoDownload:

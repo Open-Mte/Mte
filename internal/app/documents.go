@@ -36,7 +36,13 @@ type document struct {
 	path     string
 	edit       *editor.State
 	gitEdit    *gitEditor // Mounted text view only.
-	blame      *ui.Signal[*gitBlameData]
+	lspPeek     *lspPeek               // Mounted text view inline peek (definitions/references).
+	hover       *editorHoverController // Mounted text view hover lifecycle controller.
+	hasBlocks   bool
+	blameInlays []editor.Inlay
+	lspInlays   []editor.Inlay
+	hasInlays   bool
+	blame       *ui.Signal[*gitBlameData]
 	blameOwner *gitBlameOwner
 	merge      *ui.Signal[*mergeEditor]
 	indent   *ui.Signal[editor.Indentation]
@@ -55,6 +61,95 @@ type document struct {
 }
 
 func (d *document) isFileCompare() bool { return d.diff != nil && d.comparePath != "" }
+
+func (d *document) syncEditorBlocks() {
+	if d == nil || d.edit == nil {
+		return
+	}
+	var blocks []editor.Block
+	if g := d.gitEdit; g != nil {
+		if len(g.conflictBlocks) > 0 {
+			blocks = append(blocks, slices.Clone(g.conflictBlocks)...)
+		}
+		if p := g.preview.Peek(); p != nil {
+			blocks = append(blocks, g.peekBlock(p))
+		}
+		g.hasBlocks = len(blocks) > 0
+	}
+	if p := d.lspPeek; p != nil {
+		blocks = append(blocks, p.block())
+	}
+	if len(blocks) == 0 && !d.hasBlocks {
+		d.syncEditorInput()
+		return
+	}
+	d.hasBlocks = len(blocks) > 0
+	d.edit.SetBlocks(blocks)
+	d.syncEditorInput()
+	d.edit.Refresh()
+}
+
+func (d *document) syncEditorInput() {
+	if d == nil || d.edit == nil {
+		return
+	}
+	var gitInput func(editor.InputEvent) bool
+	if g := d.gitEdit; g != nil && g.gutterActive {
+		gitInput = g.gutterPress
+	}
+	if d.lspPeek == nil {
+		d.edit.OnInput = gitInput
+		return
+	}
+	d.edit.OnInput = func(e editor.InputEvent) bool {
+		if e.Kind == editor.InputScroll {
+			if p := d.lspPeek; p != nil && p.handleHostScroll(e) {
+				return true
+			}
+		}
+		if gitInput != nil {
+			return gitInput(e)
+		}
+		return false
+	}
+}
+
+func (d *document) setBlameInlays(inlays []editor.Inlay) {
+	if d == nil {
+		return
+	}
+	if slices.Equal(d.blameInlays, inlays) {
+		return
+	}
+	d.blameInlays = slices.Clone(inlays)
+	d.syncEditorInlays()
+}
+
+func (d *document) setLSPInlays(inlays []editor.Inlay) {
+	if d == nil {
+		return
+	}
+	if slices.Equal(d.lspInlays, inlays) {
+		return
+	}
+	d.lspInlays = slices.Clone(inlays)
+	d.syncEditorInlays()
+}
+
+func (d *document) syncEditorInlays() {
+	if d == nil || d.edit == nil {
+		return
+	}
+	merged := make([]editor.Inlay, 0, len(d.lspInlays)+len(d.blameInlays))
+	merged = append(merged, d.lspInlays...)
+	merged = append(merged, d.blameInlays...)
+	if len(merged) == 0 && !d.hasInlays {
+		return
+	}
+	d.hasInlays = len(merged) > 0
+	d.edit.SetInlays(merged)
+	d.edit.Refresh()
+}
 
 func (d *document) title() string {
 	name := filepath.Base(d.path)

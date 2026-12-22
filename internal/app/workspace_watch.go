@@ -127,6 +127,7 @@ func (a *app) handleWorkspaceEvents(ctx context.Context, root string, events []m
 	if a.disk.affectsOpenFiles(root, events) {
 		a.disk.checkNow()
 	}
+	a.lsp.notifyWatchedFiles(root, events)
 }
 
 func (m *diskMonitor) affectsOpenFiles(root string, events []mygo.FileEvent) bool {

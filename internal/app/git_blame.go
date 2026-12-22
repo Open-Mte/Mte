@@ -58,8 +58,7 @@ func (a *app) bindGitBlame(d *document) {
 			if d.blameOwner == owner {
 				d.blameOwner = nil
 				d.blame.Set(nil)
-				d.edit.SetInlays(nil)
-				d.edit.Refresh()
+				d.setBlameInlays(nil)
 			}
 		})
 
@@ -151,8 +150,7 @@ func (a *app) bindGitBlame(d *document) {
 				return
 			}
 			prevInlays = inlays
-			d.edit.SetInlays(inlays)
-			d.edit.Refresh()
+			d.setBlameInlays(inlays)
 		})
 	})
 }
@@ -273,9 +271,11 @@ func (a *app) showBlameHover(d *document, req editor.HoverRequest) bool {
 	if commit == nil {
 		return false
 	}
-	d.edit.ShowHover(req.Offset, req.Offset, "", func() {
+	hc := d.ensureHoverController()
+	byPointer := hc.isPointerHover(d, req.Offset)
+	d.showManagedHover(req.Offset, req.Offset, "", func() {
 		a.renderBlameHover(commit, data.root, data.path)
-	})
+	}, byPointer, true)
 	return true
 }
 

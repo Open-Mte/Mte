@@ -51,6 +51,11 @@ func workbenchKeySpecs() []keySpec {
 	}
 	add(loc.View(), "workbench.terminal", loc.ToggleTerminal(), "toggle terminal", keyOf(ui.Ctrl, ui.KeyBackquote))
 	add(loc.Terminal(), "workbench.newTerminal", loc.NewTerminal(), "new terminal", keyOf(ui.Ctrl|ui.Shift, ui.KeyBackquote))
+	add(loc.CmdEditor(), "workbench.lsp.rename", loc.LspRenameSymbol(), "rename symbol 重命名符号 LSP", keyOf(0, ui.KeyF2))
+	add(loc.CmdGo(), "workbench.lsp.typeDefinition", loc.LspGoToTypeDefinition(), "go to type definition 转到类型定义 LSP")
+	add(loc.CmdGo(), "workbench.lsp.references", loc.LspFindReferences(), "find all references 查找所有引用 LSP", keyOf(ui.Shift, ui.KeyF12), keyOf(ui.Shift|ui.Alt, ui.KeyF12))
+	add(loc.CmdEditor(), "workbench.lsp.codeActions", loc.LspCodeActions(), "code actions quick fix 快速修复 LSP", keyOf(ui.Cmd, ui.KeyPeriod))
+	add(loc.CmdEditor(), "workbench.lsp.signatureHelp", loc.LspSignatureHelp(), "parameter hints signature help 参数提示 LSP", keyOf(ui.Cmd|ui.Shift, ui.KeySpace))
 	add(loc.Terminal(), "terminal.find", loc.FindInTerminal(), "find in terminal", keyOf(terminalFindMods(), ui.KeyF))
 	if ui.Cmd == ui.Ctrl {
 		add(loc.Terminal(), "terminal.split", loc.SplitTerminal(), "split terminal", keyOf(ui.Ctrl|ui.Shift, ui.Key5))
@@ -147,6 +152,36 @@ func (a *app) runWorkbench(id string) {
 		a.toggleTerminal()
 	case "workbench.newTerminal":
 		a.newTerminal()
+	case "workbench.lsp.rename":
+		if !a.terminalFocused() {
+			if d := a.current(); d != nil && d.edit != nil && !d.showingPreview() {
+				a.startLSPRename(d)
+			}
+		}
+	case "workbench.lsp.typeDefinition":
+		if !a.terminalFocused() {
+			if d := a.current(); d != nil && d.edit != nil && !d.showingPreview() {
+				a.goToLSPTypeDefinition(d)
+			}
+		}
+	case "workbench.lsp.references":
+		if !a.terminalFocused() {
+			if d := a.current(); d != nil && d.edit != nil && !d.showingPreview() {
+				a.findLSPReferences(d)
+			}
+		}
+	case "workbench.lsp.codeActions":
+		if !a.terminalFocused() {
+			if d := a.current(); d != nil && d.edit != nil && !d.showingPreview() {
+				a.requestLSPCodeActions(d)
+			}
+		}
+	case "workbench.lsp.signatureHelp":
+		if !a.terminalFocused() {
+			if d := a.current(); d != nil && d.edit != nil && !d.showingPreview() {
+				a.requestLSPSignatureHelp(d, 1, "")
+			}
+		}
 	default:
 		if run := a.fileAndNavigationAction(id, a.current()); run != nil {
 			run()
@@ -313,6 +348,12 @@ func (a *app) scopedKey(e ui.KeyEvent, actions map[string]func()) bool {
 func (a *app) editorChord(e ui.KeyEvent) bool {
 	if e.Key == ui.KeyUnknown {
 		return false
+	}
+	if e.Key == ui.KeyEscape && e.Mods == 0 {
+		if d := a.current(); d != nil && d.lspPeek != nil {
+			a.closeLSPPeek(d)
+			return true
+		}
 	}
 	k := a.keys
 	stroke := ui.KeyShortcut{Mods: e.Mods, Key: e.Key}
