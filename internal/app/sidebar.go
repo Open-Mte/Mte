@@ -20,13 +20,19 @@ import (
 func (a *app) sidebar() {
 	outlineFolded := ui.NewSignal(true)
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(panelBG)).Children(func() {
-		ui.Row().Hidden(func() bool { return a.panel.Get() == search && a.root.Get() != "" }).Style(fixedRow, s.Height(36), s.Padding(0, 12, 0, 20), s.Gap(4)).Children(func() {
+		ui.Row().Hidden(func() bool { return a.panel.Get() == search && a.root.Get() != "" }).Style(fixedRow, s.Height(36), s.Padding(0, 8, 0, 20), s.Gap(4)).Children(func() {
 			ui.Text(func() string {
 				return strings.ToUpper([]string{loc.Explorer(), loc.Search(), loc.SourceControl()}[a.panel.Get()])
 			}).Style(single, s.FontSize(12))
 			ui.Box().Style(flex)
 			ui.Show(func() bool { return a.panel.Get() != source }, func() {
 				iconButton(openIcon, loc.FilesChooseWorkspace(), func() { a.choosePath(true) }).Style(searchToolStyle)
+			}, func() {
+				ui.Show(func() bool { return a.root.Get() != "" }, func() {
+					ui.ButtonBase().Label(loc.GitViewsAndMoreActions()).Tooltip(loc.GitViewsAndMoreActions()).
+						Style(tool, s.Width(23), s.Height(23), s.TextColor(muted)).Menu(a.scmViewsMenu).
+						Children(func() { icon(moreGitIcon, 15) })
+				})
 			})
 		})
 		ui.DynamicOn(a.root.Get, func(root string) {

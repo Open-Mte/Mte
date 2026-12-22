@@ -29,21 +29,18 @@ func (a *app) gitSections(shown *ui.Memo[*gitview.Status]) {
 	t := a.newTimeline()
 	t.status, t.statusPeek = shown.Get, shown.Peek
 	fold := a.scm.hideChanges
-	ui.Row().Style(fixedRow, s.Height(27), s.PaddingRight(8), s.Gap(1), s.BorderWidth(1, 0, 0, 0), s.BorderColor(line), s.Hover(s.Background(hover))).Children(func() {
-		gitSectionTitle(fold, loc.GitWorkspaceChanges(), func() string {
-			if a.hasRepositoryTree() && a.width.Get() < 230 {
-				return loc.GitChanges()
-			}
-			return loc.GitWorkspaceChanges()
-		})
+	ui.Row().Group().Style(fixedRow, s.Height(26), s.PaddingRight(8), s.Gap(1), s.BorderWidth(1, 0, 0, 0), s.BorderColor(line), s.Hover(s.Background(hover))).Children(func() {
+		gitSectionTitle(fold, loc.GitWorkspaceChanges(), loc.GitChanges)
 		// Keep the commit target visible even if its row scrolls out of view.
-		ui.Show(a.hasRepositoryTree, func() {
+		ui.Show(a.hasMultipleRepositories, func() {
 			ui.Text(func() string { return filepath.Base(a.activeGitRoot()) }).Tooltip(a.activeGitRoot).Style(small, single, s.PaddingRight(4), s.MaxWidth(s.Percent(38)))
 		})
-		a.changeViewButton()
-		iconButton(refreshIcon, loc.CmdRefreshStatus(), a.refreshGit).Disabled(a.scm.busy).Style(s.Width(23), s.Height(23))
-		ui.ButtonBase().Style(tool, s.Width(23), s.Height(23)).Label(loc.GitMoreChangesActions()).Tooltip(loc.GitMore()).Disabled(a.scm.busy).Menu(a.changesMoreMenu).
-			Children(func() { icon(moreGitIcon, 15) })
+		ui.Row().Style(fixedRow, s.Gap(1), s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1))).Children(func() {
+			a.changeViewButton()
+			iconButton(refreshIcon, loc.CmdRefreshStatus(), a.refreshGit).Disabled(a.scm.busy).Style(s.Width(23), s.Height(23))
+			ui.ButtonBase().Style(tool, s.Width(23), s.Height(23)).Label(loc.GitMoreChangesActions()).Tooltip(loc.GitMore()).Disabled(a.scm.busy).Menu(a.changesMoreMenu).
+				Children(func() { icon(moreGitIcon, 15) })
+		})
 	})
 	height := ui.NewSignal[float32](235)
 	ui.Show(a.scm.hideTimeline, func() {
@@ -69,7 +66,7 @@ func gitSectionTitle(fold *ui.Signal[bool], label string, title func() string) {
 
 func (t *gitTimeline) header() {
 	a, all := t.app, t.app.scm.allBranches
-	ui.Row().Style(fixedRow, s.Height(27), s.PaddingRight(8), s.Gap(1), s.Background(panelBG),
+	ui.Row().Style(fixedRow, s.Height(26), s.PaddingRight(8), s.Gap(1), s.Background(panelBG),
 		s.BorderWidth(1, 0, 0, 0), s.BorderColor(line), s.Hover(s.Background(hover))).Children(func() {
 		gitSectionTitle(a.scm.hideTimeline, loc.GitTimeline(), loc.GitTimeline)
 		ui.Show(func() bool { return !a.scm.hideTimeline.Get() }, func() {

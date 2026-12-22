@@ -7570,16 +7570,64 @@ func (msgs Messages) GitMore() string {
 	return Catalog.Format(msgs.locale, "gitMore", nil)
 }
 
-// GitCommitHint says "消息（{shortcut} 提交）"
+// GitViewsAndMoreActions says "视图和更多操作…"
+// in the language the app shows.
+func GitViewsAndMoreActions() string {
+	return Catalog.Say("gitViewsAndMoreActions", nil)
+}
+
+// GitViewsAndMoreActions says "视图和更多操作…"
+// in the language of msgs.
+func (msgs Messages) GitViewsAndMoreActions() string {
+	return Catalog.Format(msgs.locale, "gitViewsAndMoreActions", nil)
+}
+
+// GitMoreRepositoriesActions says "更多存储库操作"
+// in the language the app shows.
+func GitMoreRepositoriesActions() string {
+	return Catalog.Say("gitMoreRepositoriesActions", nil)
+}
+
+// GitMoreRepositoriesActions says "更多存储库操作"
+// in the language of msgs.
+func (msgs Messages) GitMoreRepositoriesActions() string {
+	return Catalog.Format(msgs.locale, "gitMoreRepositoriesActions", nil)
+}
+
+// GitMoreCommitActions says "更多提交操作"
+// in the language the app shows.
+func GitMoreCommitActions() string {
+	return Catalog.Say("gitMoreCommitActions", nil)
+}
+
+// GitMoreCommitActions says "更多提交操作"
+// in the language of msgs.
+func (msgs Messages) GitMoreCommitActions() string {
+	return Catalog.Format(msgs.locale, "gitMoreCommitActions", nil)
+}
+
+// GitCommitHint says "消息({shortcut} 提交)"
 // in the language the app shows.
 func GitCommitHint(shortcut string) string {
 	return Catalog.Say("gitCommitHint", map[string]any{"shortcut": shortcut})
 }
 
-// GitCommitHint says "消息（{shortcut} 提交）"
+// GitCommitHint says "消息({shortcut} 提交)"
 // in the language of msgs.
 func (msgs Messages) GitCommitHint(shortcut string) string {
 	return Catalog.Format(msgs.locale, "gitCommitHint", map[string]any{"shortcut": shortcut})
+}
+
+// GitCommitHintBranch says "消息({shortcut} 在“{branch}”提交)"
+// in the language the app shows.
+func GitCommitHintBranch(shortcut string, branch string) string {
+	return Catalog.Say("gitCommitHintBranch", map[string]any{"shortcut": shortcut, "branch": branch})
+}
+
+// GitCommitHintBranch says "消息({shortcut} 在“{branch}”提交)"
+// in the language of msgs.
+func (msgs Messages) GitCommitHintBranch(shortcut string, branch string) string {
+	return Catalog.Format(msgs.locale, "gitCommitHintBranch", map[string]any{"shortcut": shortcut, "branch": branch})
 }
 
 // GitCommitMessage says "提交消息"
@@ -8300,6 +8348,30 @@ func GitCommitStaged() string {
 // in the language of msgs.
 func (msgs Messages) GitCommitStaged() string {
 	return Catalog.Format(msgs.locale, "gitCommitStaged", nil)
+}
+
+// GitCommitAndPush says "提交并推送"
+// in the language the app shows.
+func GitCommitAndPush() string {
+	return Catalog.Say("gitCommitAndPush", nil)
+}
+
+// GitCommitAndPush says "提交并推送"
+// in the language of msgs.
+func (msgs Messages) GitCommitAndPush() string {
+	return Catalog.Format(msgs.locale, "gitCommitAndPush", nil)
+}
+
+// GitCommitAndSync says "提交并同步"
+// in the language the app shows.
+func GitCommitAndSync() string {
+	return Catalog.Say("gitCommitAndSync", nil)
+}
+
+// GitCommitAndSync says "提交并同步"
+// in the language of msgs.
+func (msgs Messages) GitCommitAndSync() string {
+	return Catalog.Format(msgs.locale, "gitCommitAndSync", nil)
 }
 
 // GitCommitAmend says "提交（修改）"
@@ -9044,6 +9116,18 @@ func GitViewAsList() string {
 // in the language of msgs.
 func (msgs Messages) GitViewAsList() string {
 	return Catalog.Format(msgs.locale, "gitViewAsList", nil)
+}
+
+// GitSortByDiscoveryTime says "按发现时间排序"
+// in the language the app shows.
+func GitSortByDiscoveryTime() string {
+	return Catalog.Say("gitSortByDiscoveryTime", nil)
+}
+
+// GitSortByDiscoveryTime says "按发现时间排序"
+// in the language of msgs.
+func (msgs Messages) GitSortByDiscoveryTime() string {
+	return Catalog.Format(msgs.locale, "gitSortByDiscoveryTime", nil)
 }
 
 // GitSortByName says "按名称排序"

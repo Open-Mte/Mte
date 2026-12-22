@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -42,9 +41,6 @@ func (a *app) repositoryPane(scanning *ui.Signal[bool]) {
 		return last
 	})
 	ui.Show(func() bool { return shown.Get() != nil }, func() {
-		ui.Show(func() bool { return !a.hasRepositoryTree() }, func() {
-			a.gitHeader(shown)
-		})
 		a.gitSections(shown)
 	}, func() {
 		ui.Column().Style(s.Padding(12, 16), s.Gap(12)).Children(func() {
@@ -91,28 +87,6 @@ func branchLabel(g *gitview.Status) string {
 	return g.Branch
 }
 
-func (a *app) gitHeader(shown *ui.Memo[*gitview.Status]) {
-	branch := func() string { return branchLabel(shown.Get()) }
-	ui.Row().Style(fixedRow, s.Height(30), s.PaddingX(9), s.Gap(4)).Children(func() {
-		ui.Row().Style(flex, s.Gap(5), s.Align(s.Center)).Hidden(func() bool { return a.width.Get() < 322 }).Children(func() {
-			icon(repoIcon, 15)
-			ui.Text(func() string { return filepath.Base(a.activeGitRoot()) }).Style(single).Tooltip(a.activeGitRoot)
-		})
-		ui.ButtonBase().Label(loc.GitSwitchBranch()).Tooltip(branch).Disabled(a.scm.busy).OnClick(a.chooseBranch).
-			Style(action, flex, s.NoShrink(false), s.PaddingX(3), s.Gap(6), s.Height(25), s.Justify(s.Start),
-				s.When(func() bool { return a.width.Get() >= 322 }, s.Justify(s.End))).Children(func() {
-			icon(gitIcon, 15).Style(s.TextColor(muted))
-			ui.Text(branch).Style(single, s.FontWeight(s.Semibold))
-			icon(downIcon, 12).Style(s.TextColor(muted))
-		})
-		ui.Show(func() bool { g := shown.Get(); return g != nil && g.Upstream != "" }, func() {
-			a.gitSyncButton(222, shown.Get)
-		})
-		ui.ButtonBase().Label(loc.GitMoreActions()).Tooltip(loc.GitMore()).Style(tool).Menu(a.gitMenu).
-			Disabled(a.scm.busy).Children(func() { icon(moreGitIcon, 16) })
-	})
-}
-
 func (a *app) gitSyncButton(minWidth float32, status func() *gitview.Status) ui.Element {
 	return ui.ButtonBase().Label(loc.GitSyncChanges()).Disabled(a.scm.busy).Tooltip(func() string {
 		if g := status(); g != nil {
@@ -134,33 +108,44 @@ func (a *app) gitSyncButton(minWidth float32, status func() *gitview.Status) ui.
 }
 
 func (a *app) gitChanges(shown *ui.Memo[*gitview.Status]) {
-	ui.Column().Style(s.Width(s.Fill), s.NoShrink(true), s.Padding(6, 12, 8, 12), s.Gap(6)).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.NoShrink(true), s.Padding(4, 12, 8, 12), s.Gap(8)).Children(func() {
 		actions := map[string]func(){"git.commit": a.commit}
 		input := ui.TextArea(a.scm.draft).Lines(1, 5).Placeholder(func() string {
 			if key := a.keys.text("git.commit"); key != "" {
+				if branch := branchLabel(shown.Get()); branch != "" {
+					return loc.GitCommitHintBranch(key, branch)
+				}
 				return loc.GitCommitHint(key)
 			}
 			return loc.GitCommitMessage()
 		})
 		input.OnKey(func(k ui.KeyEvent) bool {
 			return !input.Composing() && a.scopedKey(k, actions)
-		}).Label(loc.GitCommitMessage()).Ref(&a.scm.input).Style(s.Width(s.Fill), s.MinWidth(0), s.MinHeight(30), s.Padding(6, 8), s.FontSize(13),
-			s.Background(themed("#ffffff", "#313131")), s.Radius(3))
-		ui.ButtonBase().Label(loc.GitCommit()).Tooltip(func() string {
-			return strings.TrimSpace(loc.GitCommitTooltip(a.keys.text("git.commit")))
-		}).
-			OnClick(a.commit).Disabled(func() bool {
-			g := shown.Get()
-			return a.scm.busy() || g == nil || len(g.Changes) == 0 || strings.TrimSpace(a.scm.draft.Get()) == ""
-		}).Style(fixedRow, s.Width(s.Fill), s.Height(27), s.Radius(3), s.Gap(5), s.TextColor(s.Palette.AccentText),
-			s.Background(blue), s.Hover(s.Background(themed("#0258a8", "#026ec1"))), s.Disabled(s.Opacity(0.58))).Children(func() {
-			icon(commitIcon, 16).Hidden(a.scm.busy)
-			ui.Text(func() string {
-				if action := a.scm.running.Get(); action != "" {
-					return loc.GitActionRunning(action)
-				}
-				return loc.GitCommit()
-			}).Style(single, s.FontSize(13))
+		}).Label(loc.GitCommitMessage()).Ref(&a.scm.input).Style(s.Width(s.Fill), s.MinWidth(0), s.MinHeight(28), s.Padding(4, 8), s.FontSize(13),
+			s.Background(themed("#ffffff", "#313131")), s.BorderColor(themed("#cecece", "#3c3c3c")), s.Radius(3))
+		disabled := func() bool { return a.scm.busy() || shown.Get() == nil }
+		splitHover := s.Hover(s.Background(themed("#0258a8", "#026ec1")))
+		splitPress := s.Pressed(s.Background(themed("#004c93", "#0062ad")))
+		ui.Row().Style(fixedRow, s.Width(s.Fill), s.Height(28), s.Radius(4), s.Overflow(s.Clip),
+			s.Background(blue), s.When(disabled, s.Opacity(0.58))).Children(func() {
+			ui.ButtonBase().Label(loc.GitCommit()).Tooltip(func() string {
+				return strings.TrimSpace(loc.GitCommitTooltip(a.keys.text("git.commit")))
+			}).OnClick(a.commit).Disabled(disabled).
+				Style(fixedRow, flex, s.Height(s.Fill), s.Justify(s.Center), s.Gap(5), s.TextColor(s.Palette.AccentText), splitHover, splitPress).
+				Children(func() {
+					icon(commitIcon, 15).Hidden(a.scm.busy)
+					ui.Text(func() string {
+						if action := a.scm.running.Get(); action != "" {
+							return loc.GitActionRunning(action)
+						}
+						return loc.GitCommit()
+					}).Style(single, s.FontSize(13))
+				})
+			ui.Box().Style(s.Width(1), s.Height(16), s.Background(s.RGBA(255, 255, 255, 0.35)), s.NoShrink(true))
+			ui.ButtonBase().Label(loc.GitMoreCommitActions()).Tooltip(loc.GitMoreCommitActions()).
+				Disabled(disabled).Menu(a.commitSplitMenu).
+				Style(fixedRow, s.Width(26), s.Height(s.Fill), s.Justify(s.Center), s.TextColor(s.Palette.AccentText), splitHover, splitPress).
+				Children(func() { icon(downIcon, 13) })
 		})
 	})
 	a.changeTree(shown)

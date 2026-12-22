@@ -396,3 +396,53 @@ func TestGitPanelRechecksBranchBeforeCommit(t *testing.T) {
 		t.Fatal("staged or committed after an external branch switch")
 	}
 }
+
+func TestGitPanelVSCodeAlignment(t *testing.T) {
+	root, git := gitWorkspace(t)
+	write(t, root, ".github/workflows/ci.yml", "name: ci\n")
+	a, tt := sourceApp(t, root)
+	until(t, tt, func() bool { return tt.HasExactText("ci.yml") })
+
+	// Single repository shows the Repositories section with dirty branch marker,
+	// untracked files use VS Code's U badge instead of ?, and commit split button exists.
+	for _, want := range []string{"存储库", "main*", "更改", "U", "更多提交操作", "视图和更多操作…"} {
+		if !tt.HasExactText(want) {
+			t.Fatalf("missing %q in Source Control UI: %q", want, tt.Texts())
+		}
+	}
+	if tt.HasExactText("?") {
+		t.Fatalf("untracked file should use U badge instead of ?: %q", tt.Texts())
+	}
+
+	// Clicking Commit with an empty message stays enabled, focuses input, and prompts.
+	click(t, tt, "提交")
+	if !tt.Focused("提交消息") || !tt.HasText("请输入提交消息") {
+		t.Fatalf("empty commit click should focus input and toast: %q", tt.Texts())
+	}
+
+	// Commit split dropdown exposes VS Code commit actions.
+	click(t, tt, "更多提交操作")
+	chooseMenuItem(t, tt, "提交（全部）")
+	until(t, tt, func() bool { return a.scm.prompt.Peek() != nil })
+	tt.Type("add ci")
+	tt.Key(0, ui.KeyEnter)
+	gitIdle(t, a, tt)
+	if git("log", "-1", "--format=%s") != "add ci" || !tt.HasExactText("main") || tt.HasExactText("main*") {
+		t.Fatalf("commit split menu or dirty marker update failed: %q", tt.Texts())
+	}
+
+	// Views menu can hide and restore the Repositories section.
+	click(t, tt, "视图和更多操作…")
+	chooseMenuItem(t, tt, "存储库")
+	if tt.HasExactText("存储库") {
+		t.Fatalf("expected Repositories section hidden: %q", tt.Texts())
+	}
+	click(t, tt, "视图和更多操作…")
+	chooseMenuItem(t, tt, "存储库")
+	if !tt.HasExactText("存储库") {
+		t.Fatalf("expected Repositories section restored: %q", tt.Texts())
+	}
+	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
+		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
+	}
+}

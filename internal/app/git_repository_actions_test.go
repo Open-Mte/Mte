@@ -63,10 +63,7 @@ func TestGitActionsInLinkedWorktree(t *testing.T) {
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Type("saved\n")
 	tt.Key(ui.Cmd, ui.KeyS)
-	until(t, tt, func() bool { return !doc.saving.Peek() && !doc.modified() && tt.HasExactText(workChanges) })
-	if err := tt.Hover(workChanges); err != nil {
-		t.Fatal(err)
-	}
+	until(t, tt, func() bool { return !doc.saving.Peek() && !doc.modified() && tt.HasExactText("放弃所有更改") })
 	click(t, tt, "放弃所有更改")
 	click(t, tt, "放弃文件")
 	gitIdle(t, a, tt)
