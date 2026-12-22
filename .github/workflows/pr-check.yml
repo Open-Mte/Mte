@@ -1,0 +1,53 @@
+name: PR Check
+
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Check (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, windows-2025, ubuntu-24.04]
+    steps:
+      - name: Check out pull request
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Check application
+        uses: ./.github/actions/check-release
+
+      - name: Validate release metadata
+        if: matrix.runner == 'ubuntu-24.04'
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(jq -er '.version | strings' mygo.json)
+          if [[ ! "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo '::error::Set a release version in mygo.json using MAJOR.MINOR.PATCH without leading zeros or prerelease suffixes.'
+            exit 1
+          fi
+          if [[ "$(jq -er '.slug | strings' mygo.json)" != 'mte' ]]; then
+            echo '::error::The slug in mygo.json must be mte.'
+            exit 1
+          fi
+          if [[ "$(jq -er '.updates.github | strings' mygo.json)" != "$GITHUB_REPOSITORY" ]]; then
+            echo '::error::The update repository in mygo.json must match the current GitHub repository.'
+            exit 1
+          fi
+          if [[ -z "$(jq -er '.updates.publicKey | strings' mygo.json)" ]]; then
+            echo '::error::The updates.publicKey field in mygo.json must be set.'
+            exit 1
+          fi
+          go run ./.github/scripts/releasenotes -version "$version" > /dev/null
