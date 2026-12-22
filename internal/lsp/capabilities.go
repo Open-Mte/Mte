@@ -25,11 +25,24 @@ type ServerCapabilities struct {
 	CompletionResolve      bool
 	Hover                  bool
 	Definition             bool
+	TypeDefinition         bool
 	Formatting             bool
 	RangeFormatting        bool
-	References             bool
-	Rename                 bool
-	CodeAction             bool
+	References                  bool
+	Rename                      bool
+	RenamePrepare               bool
+	CodeAction                  bool
+	CodeActionResolve           bool
+	SignatureHelp               bool
+	SignatureHelpTriggerChars   []string
+	SignatureHelpRetriggerChars []string
+	DocumentHighlight           bool
+	InlayHint                   bool
+	SemanticTokensFull          bool
+	SemanticTokenTypes          []string
+	DiagnosticPull              bool
+	DiagnosticIdentifier        string
+	WorkspaceSymbol             bool
 }
 
 // DefaultClientCapabilities returns generic LSP 3.17 client capabilities for
@@ -40,8 +53,27 @@ func DefaultClientCapabilities() map[string]any {
 			"positionEncodings": []string{string(PositionEncodingUTF8), string(PositionEncodingUTF16)},
 		},
 		"workspace": map[string]any{
+			"applyEdit":        true,
 			"configuration":    true,
 			"workspaceFolders": true,
+			"workspaceEdit": map[string]any{
+				"documentChanges": true,
+			},
+			"didChangeWatchedFiles": map[string]any{
+				"dynamicRegistration": false,
+			},
+			"symbol": map[string]any{
+				"dynamicRegistration": false,
+			},
+			"inlayHint": map[string]any{
+				"refreshSupport": true,
+			},
+			"semanticTokens": map[string]any{
+				"refreshSupport": true,
+			},
+			"diagnostics": map[string]any{
+				"refreshSupport": true,
+			},
 		},
 		"textDocument": map[string]any{
 			"synchronization": map[string]any{
@@ -66,11 +98,81 @@ func DefaultClientCapabilities() map[string]any {
 				"dynamicRegistration": false,
 				"linkSupport":         true,
 			},
+			"typeDefinition": map[string]any{
+				"dynamicRegistration": false,
+				"linkSupport":         true,
+			},
+			"references": map[string]any{
+				"dynamicRegistration": false,
+			},
+			"rename": map[string]any{
+				"dynamicRegistration": false,
+				"prepareSupport":      true,
+			},
+			"codeAction": map[string]any{
+				"dynamicRegistration": false,
+				"codeActionLiteralSupport": map[string]any{
+					"codeActionKind": map[string]any{
+						"valueSet": []string{
+							"",
+							"quickfix",
+							"refactor",
+							"refactor.extract",
+							"refactor.inline",
+							"refactor.rewrite",
+							"source",
+							"source.organizeImports",
+							"source.fixAll",
+						},
+					},
+				},
+				"isPreferredSupport": true,
+				"resolveSupport": map[string]any{
+					"properties": []string{"edit"},
+				},
+			},
+			"signatureHelp": map[string]any{
+				"dynamicRegistration": false,
+				"signatureInformation": map[string]any{
+					"documentationFormat": []string{"markdown", "plaintext"},
+					"parameterInformation": map[string]any{
+						"labelOffsetSupport": true,
+					},
+					"activeParameterSupport": true,
+				},
+				"contextSupport": true,
+			},
 			"formatting": map[string]any{
 				"dynamicRegistration": false,
 			},
 			"publishDiagnostics": map[string]any{
 				"versionSupport": true,
+			},
+			"documentHighlight": map[string]any{
+				"dynamicRegistration": false,
+			},
+			"inlayHint": map[string]any{
+				"dynamicRegistration": false,
+			},
+			"semanticTokens": map[string]any{
+				"dynamicRegistration": false,
+				"requests": map[string]any{
+					"full": true,
+				},
+				"tokenTypes": []string{
+					"namespace", "type", "class", "enum", "interface", "struct", "typeParameter",
+					"parameter", "variable", "property", "enumMember", "event", "function", "method",
+					"macro", "keyword", "modifier", "comment", "string", "number", "regexp", "operator",
+					"decorator",
+				},
+				"tokenModifiers": []string{
+					"declaration", "definition", "readonly", "static", "deprecated",
+					"abstract", "async", "modification", "documentation", "defaultLibrary",
+				},
+				"formats": []string{"relative"},
+			},
+			"diagnostic": map[string]any{
+				"dynamicRegistration": false,
 			},
 		},
 	}
@@ -96,11 +198,18 @@ func ParseServerCapabilities(raw json.RawMessage) ServerCapabilities {
 		CompletionProvider         json.RawMessage `json:"completionProvider"`
 		HoverProvider              json.RawMessage `json:"hoverProvider"`
 		DefinitionProvider         json.RawMessage `json:"definitionProvider"`
+		TypeDefinitionProvider     json.RawMessage `json:"typeDefinitionProvider"`
 		DocumentFormattingProvider json.RawMessage `json:"documentFormattingProvider"`
 		DocumentRangeFormatting    json.RawMessage `json:"documentRangeFormattingProvider"`
 		ReferencesProvider         json.RawMessage `json:"referencesProvider"`
 		RenameProvider             json.RawMessage `json:"renameProvider"`
 		CodeActionProvider         json.RawMessage `json:"codeActionProvider"`
+		SignatureHelpProvider      json.RawMessage `json:"signatureHelpProvider"`
+		DocumentHighlightProvider  json.RawMessage `json:"documentHighlightProvider"`
+		InlayHintProvider          json.RawMessage `json:"inlayHintProvider"`
+		SemanticTokensProvider     json.RawMessage `json:"semanticTokensProvider"`
+		DiagnosticProvider         json.RawMessage `json:"diagnosticProvider"`
+		WorkspaceSymbolProvider    json.RawMessage `json:"workspaceSymbolProvider"`
 	}
 	if err := json.Unmarshal(trimmed, &wire); err != nil {
 		return caps
@@ -112,11 +221,18 @@ func ParseServerCapabilities(raw json.RawMessage) ServerCapabilities {
 	parseCompletionProvider(wire.CompletionProvider, &caps)
 	caps.Hover = providerEnabled(wire.HoverProvider)
 	caps.Definition = providerEnabled(wire.DefinitionProvider)
+	caps.TypeDefinition = providerEnabled(wire.TypeDefinitionProvider)
 	caps.Formatting = providerEnabled(wire.DocumentFormattingProvider)
 	caps.RangeFormatting = providerEnabled(wire.DocumentRangeFormatting)
 	caps.References = providerEnabled(wire.ReferencesProvider)
-	caps.Rename = providerEnabled(wire.RenameProvider)
-	caps.CodeAction = providerEnabled(wire.CodeActionProvider)
+	parseRenameProvider(wire.RenameProvider, &caps)
+	parseCodeActionProvider(wire.CodeActionProvider, &caps)
+	parseSignatureHelpProvider(wire.SignatureHelpProvider, &caps)
+	caps.DocumentHighlight = providerEnabled(wire.DocumentHighlightProvider)
+	caps.InlayHint = providerEnabled(wire.InlayHintProvider)
+	parseSemanticTokensProvider(wire.SemanticTokensProvider, &caps)
+	parseDiagnosticProvider(wire.DiagnosticProvider, &caps)
+	caps.WorkspaceSymbol = providerEnabled(wire.WorkspaceSymbolProvider)
 	return caps
 }
 
@@ -185,4 +301,83 @@ func providerEnabled(raw json.RawMessage) bool {
 		return false
 	}
 	return true
+}
+
+func parseRenameProvider(raw json.RawMessage, caps *ServerCapabilities) {
+	if !providerEnabled(raw) {
+		return
+	}
+	caps.Rename = true
+	var opts struct {
+		PrepareProvider bool `json:"prepareProvider"`
+	}
+	if err := json.Unmarshal(raw, &opts); err == nil {
+		caps.RenamePrepare = opts.PrepareProvider
+	}
+}
+
+func parseCodeActionProvider(raw json.RawMessage, caps *ServerCapabilities) {
+	if !providerEnabled(raw) {
+		return
+	}
+	caps.CodeAction = true
+	var opts struct {
+		ResolveProvider bool `json:"resolveProvider"`
+	}
+	if err := json.Unmarshal(raw, &opts); err == nil {
+		caps.CodeActionResolve = opts.ResolveProvider
+	}
+}
+
+func parseSignatureHelpProvider(raw json.RawMessage, caps *ServerCapabilities) {
+	if !providerEnabled(raw) {
+		return
+	}
+	caps.SignatureHelp = true
+	var opts struct {
+		TriggerCharacters   []string `json:"triggerCharacters"`
+		RetriggerCharacters []string `json:"retriggerCharacters"`
+	}
+	if err := json.Unmarshal(raw, &opts); err == nil {
+		caps.SignatureHelpTriggerChars = opts.TriggerCharacters
+		caps.SignatureHelpRetriggerChars = opts.RetriggerCharacters
+	}
+}
+
+func parseSemanticTokensProvider(raw json.RawMessage, caps *ServerCapabilities) {
+	if !providerEnabled(raw) {
+		return
+	}
+	var opts struct {
+		Legend struct {
+			TokenTypes []string `json:"tokenTypes"`
+		} `json:"legend"`
+		Full json.RawMessage `json:"full"`
+	}
+	if err := json.Unmarshal(raw, &opts); err != nil {
+		return
+	}
+	if len(opts.Legend.TokenTypes) == 0 {
+		return
+	}
+	// If `full` is omitted or truthy (bool true or object), full semantic tokens are supported.
+	fullTrim := bytes.TrimSpace(opts.Full)
+	if len(fullTrim) > 0 && (bytes.Equal(fullTrim, []byte("false")) || bytes.Equal(fullTrim, []byte("null"))) {
+		return
+	}
+	caps.SemanticTokensFull = true
+	caps.SemanticTokenTypes = opts.Legend.TokenTypes
+}
+
+func parseDiagnosticProvider(raw json.RawMessage, caps *ServerCapabilities) {
+	if !providerEnabled(raw) {
+		return
+	}
+	caps.DiagnosticPull = true
+	var opts struct {
+		Identifier string `json:"identifier"`
+	}
+	if err := json.Unmarshal(raw, &opts); err == nil {
+		caps.DiagnosticIdentifier = opts.Identifier
+	}
 }

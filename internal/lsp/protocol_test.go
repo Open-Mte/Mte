@@ -29,6 +29,7 @@ func TestParseServerCapabilities(t *testing.T) {
 		"completionProvider": {"triggerCharacters": [".", ":"], "resolveProvider": true},
 		"hoverProvider": true,
 		"definitionProvider": {"workDoneProgress": true},
+		"typeDefinitionProvider": true,
 		"documentFormattingProvider": true
 	}`))
 	if caps.PositionEncoding != PositionEncodingUTF8 {
@@ -40,7 +41,7 @@ func TestParseServerCapabilities(t *testing.T) {
 	if !caps.Completion || !caps.CompletionResolve || len(caps.CompletionTriggerChars) != 2 {
 		t.Fatalf("completion = %+v", caps)
 	}
-	if !caps.Hover || !caps.Definition || !caps.Formatting || caps.References {
+	if !caps.Hover || !caps.Definition || !caps.TypeDefinition || !caps.Formatting || caps.References {
 		t.Fatalf("providers = %+v", caps)
 	}
 
