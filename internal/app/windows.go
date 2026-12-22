@@ -34,6 +34,7 @@ type windowManager struct {
 	pendingConfig     chan struct{}
 	goos              string
 	availableUpdate   string
+	updater           *updateService
 
 	setLocale       func(string)
 	setAppMenu      func(*mygo.Menu)
@@ -547,9 +548,15 @@ func (m *windowManager) onClosed(a *app) {
 	if m.active != nil {
 		m.syncTheme(m.active)
 	}
+	if len(m.windows) == 0 && m.goos != "darwin" && m.updater != nil {
+		m.updater.closeWindow()
+	}
 }
 
 func (m *windowManager) onQuit() {
+	if m.updater != nil {
+		m.updater.shutdown()
+	}
 	m.waitConfig()
 	m.history.wait()
 	for _, w := range m.windows {
@@ -574,6 +581,9 @@ func (m *windowManager) syncTheme(a *app) {
 	m.setWinTheme(a, mode)
 	if a == m.active && m.setThemeSource != nil {
 		m.setThemeSource(mode)
+	}
+	if a == m.active && m.updater != nil {
+		m.updater.syncTheme(mode)
 	}
 }
 

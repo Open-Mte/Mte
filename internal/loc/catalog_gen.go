@@ -154,6 +154,318 @@ func (msgs Messages) UpdateAutoDownloadDescription() string {
 	return Catalog.Format(msgs.locale, "updateAutoDownloadDescription", nil)
 }
 
+// UpdateDialogTitle says "软件更新"
+// in the language the app shows.
+func UpdateDialogTitle() string {
+	return Catalog.Say("updateDialogTitle", nil)
+}
+
+// UpdateDialogTitle says "软件更新"
+// in the language of msgs.
+func (msgs Messages) UpdateDialogTitle() string {
+	return Catalog.Format(msgs.locale, "updateDialogTitle", nil)
+}
+
+// UpdateCheckingTitle says "正在检查更新…"
+// in the language the app shows.
+func UpdateCheckingTitle() string {
+	return Catalog.Say("updateCheckingTitle", nil)
+}
+
+// UpdateCheckingTitle says "正在检查更新…"
+// in the language of msgs.
+func (msgs Messages) UpdateCheckingTitle() string {
+	return Catalog.Format(msgs.locale, "updateCheckingTitle", nil)
+}
+
+// UpdateCheckingDetail says "当前版本 {version}"
+// in the language the app shows.
+func UpdateCheckingDetail(version string) string {
+	return Catalog.Say("updateCheckingDetail", map[string]any{"version": version})
+}
+
+// UpdateCheckingDetail says "当前版本 {version}"
+// in the language of msgs.
+func (msgs Messages) UpdateCheckingDetail(version string) string {
+	return Catalog.Format(msgs.locale, "updateCheckingDetail", map[string]any{"version": version})
+}
+
+// UpdateUpToDateTitle says "已是最新版本"
+// in the language the app shows.
+func UpdateUpToDateTitle() string {
+	return Catalog.Say("updateUpToDateTitle", nil)
+}
+
+// UpdateUpToDateTitle says "已是最新版本"
+// in the language of msgs.
+func (msgs Messages) UpdateUpToDateTitle() string {
+	return Catalog.Format(msgs.locale, "updateUpToDateTitle", nil)
+}
+
+// UpdateUpToDateDetail says "MTE {version} 已是当前最新版本。"
+// in the language the app shows.
+func UpdateUpToDateDetail(version string) string {
+	return Catalog.Say("updateUpToDateDetail", map[string]any{"version": version})
+}
+
+// UpdateUpToDateDetail says "MTE {version} 已是当前最新版本。"
+// in the language of msgs.
+func (msgs Messages) UpdateUpToDateDetail(version string) string {
+	return Catalog.Format(msgs.locale, "updateUpToDateDetail", map[string]any{"version": version})
+}
+
+// UpdateUnavailableTitle says "当前版本无法自动更新"
+// in the language the app shows.
+func UpdateUnavailableTitle() string {
+	return Catalog.Say("updateUnavailableTitle", nil)
+}
+
+// UpdateUnavailableTitle says "当前版本无法自动更新"
+// in the language of msgs.
+func (msgs Messages) UpdateUnavailableTitle() string {
+	return Catalog.Format(msgs.locale, "updateUnavailableTitle", nil)
+}
+
+// UpdateUnavailableDetail says "当前运行环境不支持应用内自动更新（例如开发构建或由包管理器安装的只读目录）。"
+// in the language the app shows.
+func UpdateUnavailableDetail() string {
+	return Catalog.Say("updateUnavailableDetail", nil)
+}
+
+// UpdateUnavailableDetail says "当前运行环境不支持应用内自动更新（例如开发构建或由包管理器安装的只读目录）。"
+// in the language of msgs.
+func (msgs Messages) UpdateUnavailableDetail() string {
+	return Catalog.Format(msgs.locale, "updateUnavailableDetail", nil)
+}
+
+// UpdateAvailableTitle says "发现 MTE 新版本"
+// in the language the app shows.
+func UpdateAvailableTitle() string {
+	return Catalog.Say("updateAvailableTitle", nil)
+}
+
+// UpdateAvailableTitle says "发现 MTE 新版本"
+// in the language of msgs.
+func (msgs Messages) UpdateAvailableTitle() string {
+	return Catalog.Format(msgs.locale, "updateAvailableTitle", nil)
+}
+
+// UpdateAvailableDetail says "MTE {latest} 现已发布，你当前使用的是 {current}。"
+// in the language the app shows.
+func UpdateAvailableDetail(latest string, current string) string {
+	return Catalog.Say("updateAvailableDetail", map[string]any{"latest": latest, "current": current})
+}
+
+// UpdateAvailableDetail says "MTE {latest} 现已发布，你当前使用的是 {current}。"
+// in the language of msgs.
+func (msgs Messages) UpdateAvailableDetail(latest string, current string) string {
+	return Catalog.Format(msgs.locale, "updateAvailableDetail", map[string]any{"latest": latest, "current": current})
+}
+
+// UpdateReleaseNotes says "更新说明"
+// in the language the app shows.
+func UpdateReleaseNotes() string {
+	return Catalog.Say("updateReleaseNotes", nil)
+}
+
+// UpdateReleaseNotes says "更新说明"
+// in the language of msgs.
+func (msgs Messages) UpdateReleaseNotes() string {
+	return Catalog.Format(msgs.locale, "updateReleaseNotes", nil)
+}
+
+// UpdateSkipVersion says "跳过此版本"
+// in the language the app shows.
+func UpdateSkipVersion() string {
+	return Catalog.Say("updateSkipVersion", nil)
+}
+
+// UpdateSkipVersion says "跳过此版本"
+// in the language of msgs.
+func (msgs Messages) UpdateSkipVersion() string {
+	return Catalog.Format(msgs.locale, "updateSkipVersion", nil)
+}
+
+// UpdateRemindLater says "稍后提醒"
+// in the language the app shows.
+func UpdateRemindLater() string {
+	return Catalog.Say("updateRemindLater", nil)
+}
+
+// UpdateRemindLater says "稍后提醒"
+// in the language of msgs.
+func (msgs Messages) UpdateRemindLater() string {
+	return Catalog.Format(msgs.locale, "updateRemindLater", nil)
+}
+
+// UpdateInstall says "安装更新"
+// in the language the app shows.
+func UpdateInstall() string {
+	return Catalog.Say("updateInstall", nil)
+}
+
+// UpdateInstall says "安装更新"
+// in the language of msgs.
+func (msgs Messages) UpdateInstall() string {
+	return Catalog.Format(msgs.locale, "updateInstall", nil)
+}
+
+// UpdateDownloadingTitle says "正在下载更新…"
+// in the language the app shows.
+func UpdateDownloadingTitle() string {
+	return Catalog.Say("updateDownloadingTitle", nil)
+}
+
+// UpdateDownloadingTitle says "正在下载更新…"
+// in the language of msgs.
+func (msgs Messages) UpdateDownloadingTitle() string {
+	return Catalog.Format(msgs.locale, "updateDownloadingTitle", nil)
+}
+
+// UpdateDownloadingDetail says "正在下载 MTE {version}…"
+// in the language the app shows.
+func UpdateDownloadingDetail(version string) string {
+	return Catalog.Say("updateDownloadingDetail", map[string]any{"version": version})
+}
+
+// UpdateDownloadingDetail says "正在下载 MTE {version}…"
+// in the language of msgs.
+func (msgs Messages) UpdateDownloadingDetail(version string) string {
+	return Catalog.Format(msgs.locale, "updateDownloadingDetail", map[string]any{"version": version})
+}
+
+// UpdateDownloadingProgress says "{downloaded} / {total} ({percent}%)"
+// in the language the app shows.
+func UpdateDownloadingProgress(downloaded string, total string, percent string) string {
+	return Catalog.Say("updateDownloadingProgress", map[string]any{"downloaded": downloaded, "total": total, "percent": percent})
+}
+
+// UpdateDownloadingProgress says "{downloaded} / {total} ({percent}%)"
+// in the language of msgs.
+func (msgs Messages) UpdateDownloadingProgress(downloaded string, total string, percent string) string {
+	return Catalog.Format(msgs.locale, "updateDownloadingProgress", map[string]any{"downloaded": downloaded, "total": total, "percent": percent})
+}
+
+// UpdateInstallingTitle says "正在安装更新…"
+// in the language the app shows.
+func UpdateInstallingTitle() string {
+	return Catalog.Say("updateInstallingTitle", nil)
+}
+
+// UpdateInstallingTitle says "正在安装更新…"
+// in the language of msgs.
+func (msgs Messages) UpdateInstallingTitle() string {
+	return Catalog.Format(msgs.locale, "updateInstallingTitle", nil)
+}
+
+// UpdateInstallingDetail says "正在校验签名并准备 MTE {version}，请稍候…"
+// in the language the app shows.
+func UpdateInstallingDetail(version string) string {
+	return Catalog.Say("updateInstallingDetail", map[string]any{"version": version})
+}
+
+// UpdateInstallingDetail says "正在校验签名并准备 MTE {version}，请稍候…"
+// in the language of msgs.
+func (msgs Messages) UpdateInstallingDetail(version string) string {
+	return Catalog.Format(msgs.locale, "updateInstallingDetail", map[string]any{"version": version})
+}
+
+// UpdateReadyTitle says "更新已准备就绪"
+// in the language the app shows.
+func UpdateReadyTitle() string {
+	return Catalog.Say("updateReadyTitle", nil)
+}
+
+// UpdateReadyTitle says "更新已准备就绪"
+// in the language of msgs.
+func (msgs Messages) UpdateReadyTitle() string {
+	return Catalog.Format(msgs.locale, "updateReadyTitle", nil)
+}
+
+// UpdateReadyDetail says "MTE {version} 已安装完成，重启 MTE 即可使用新版本。"
+// in the language the app shows.
+func UpdateReadyDetail(version string) string {
+	return Catalog.Say("updateReadyDetail", map[string]any{"version": version})
+}
+
+// UpdateReadyDetail says "MTE {version} 已安装完成，重启 MTE 即可使用新版本。"
+// in the language of msgs.
+func (msgs Messages) UpdateReadyDetail(version string) string {
+	return Catalog.Format(msgs.locale, "updateReadyDetail", map[string]any{"version": version})
+}
+
+// UpdateRelaunchLater says "稍后重启"
+// in the language the app shows.
+func UpdateRelaunchLater() string {
+	return Catalog.Say("updateRelaunchLater", nil)
+}
+
+// UpdateRelaunchLater says "稍后重启"
+// in the language of msgs.
+func (msgs Messages) UpdateRelaunchLater() string {
+	return Catalog.Format(msgs.locale, "updateRelaunchLater", nil)
+}
+
+// UpdateRelaunchNow says "立即重启"
+// in the language the app shows.
+func UpdateRelaunchNow() string {
+	return Catalog.Say("updateRelaunchNow", nil)
+}
+
+// UpdateRelaunchNow says "立即重启"
+// in the language of msgs.
+func (msgs Messages) UpdateRelaunchNow() string {
+	return Catalog.Format(msgs.locale, "updateRelaunchNow", nil)
+}
+
+// UpdateCheckFailedTitle says "检查更新失败"
+// in the language the app shows.
+func UpdateCheckFailedTitle() string {
+	return Catalog.Say("updateCheckFailedTitle", nil)
+}
+
+// UpdateCheckFailedTitle says "检查更新失败"
+// in the language of msgs.
+func (msgs Messages) UpdateCheckFailedTitle() string {
+	return Catalog.Format(msgs.locale, "updateCheckFailedTitle", nil)
+}
+
+// UpdateInstallFailedTitle says "安装更新失败"
+// in the language the app shows.
+func UpdateInstallFailedTitle() string {
+	return Catalog.Say("updateInstallFailedTitle", nil)
+}
+
+// UpdateInstallFailedTitle says "安装更新失败"
+// in the language of msgs.
+func (msgs Messages) UpdateInstallFailedTitle() string {
+	return Catalog.Format(msgs.locale, "updateInstallFailedTitle", nil)
+}
+
+// UpdateRetry says "重试"
+// in the language the app shows.
+func UpdateRetry() string {
+	return Catalog.Say("updateRetry", nil)
+}
+
+// UpdateRetry says "重试"
+// in the language of msgs.
+func (msgs Messages) UpdateRetry() string {
+	return Catalog.Format(msgs.locale, "updateRetry", nil)
+}
+
+// UpdateOK says "好"
+// in the language the app shows.
+func UpdateOK() string {
+	return Catalog.Say("updateOK", nil)
+}
+
+// UpdateOK says "好"
+// in the language of msgs.
+func (msgs Messages) UpdateOK() string {
+	return Catalog.Format(msgs.locale, "updateOK", nil)
+}
+
 // KeyFocusGroup says "聚焦到编辑器组 {number}"
 // in the language the app shows.
 func KeyFocusGroup(number string) string {

@@ -493,6 +493,9 @@ func Run() {
 	mygo.App.OnLocaleChanged(func(string) {
 		mgr.syncMenu()
 		mgr.syncTaskbarMenu()
+		if mgr.updater != nil {
+			mgr.updater.syncTitle(loc.UpdateDialogTitle())
+		}
 	})
 	if runtime.GOOS == "darwin" {
 		mygo.App.OnWindowAllClosed(func() {})
