@@ -73,19 +73,37 @@ func compareRepositories(a, b gitview.Repository, order repoSort) int {
 }
 
 func (a *app) repositorySection() {
+	a.repositorySectionIn(nil)
+}
+
+func (a *app) repositorySectionIn(els map[workbenchViewID]ui.Element) {
 	ui.Show(a.hasRepositorySection, func() {
 		fold := a.scm.hideRepos
-		ui.Row().Style(fixedRow, s.Height(26), s.PaddingRight(8), s.Gap(1), s.Hover(s.Background(hover))).Children(func() {
-			gitSectionTitle(fold, loc.GitRepositories(), loc.GitRepositories)
+		hdr := ui.Row().Style(fixedRow, s.Height(26), s.PaddingRight(8), s.Gap(1), s.Hover(s.Background(hover))).
+			ContextMenu(func(m *ui.Menu) {
+				a.stylePopupMenu(m)
+				a.viewMoveMenu(m, viewGitRepos)
+			})
+		a.attachViewDrag(hdr, viewGitRepos)
+		if els != nil {
+			els[viewGitRepos] = hdr
+			ui.OnCleanup(func() { delete(els, viewGitRepos) })
+		}
+		hdr.Children(func() {
+			a.draggableGitSectionTitle(fold, viewGitRepos, loc.GitRepositories(), loc.GitRepositories)
 			ui.ButtonBase().Label(loc.GitMoreRepositoriesActions()).Tooltip(loc.GitMore()).
 				Style(tool, s.Width(23), s.Height(23)).Menu(a.repositoriesMoreMenu).
 				Children(func() { icon(moreGitIcon, 15) })
 		})
-		a.repositoryTree().Hidden(fold)
+		a.repositoryTreeIn(true).Hidden(fold)
 	})
 }
 
 func (a *app) repositoryTree() ui.Element {
+	return a.repositoryTreeIn(true)
+}
+
+func (a *app) repositoryTreeIn(capped bool) ui.Element {
 	size := ui.Current().Size()
 	workspace := a.root.Peek()
 	displayed := ui.NewMemoFunc(func() []gitview.Repository {
@@ -159,7 +177,11 @@ func (a *app) repositoryTree() ui.Element {
 		maxRows := max(1, min(7, int(size.Get().Height-368)/24))
 		return float32(min(len(visible.Get()), maxRows) * 24)
 	})
-	tree.Style(s.Width(s.Fill), s.Padding(0), s.NoShrink(true), s.Height(height))
+	if capped {
+		tree.Style(s.Width(s.Fill), s.Padding(0), s.NoShrink(true), s.Height(height))
+	} else {
+		tree.Style(fill, s.Padding(0))
+	}
 	ui.Watch(func() [2]int {
 		return [2]int{slices.Index(visible.Get(), cmp.Or(a.scm.repo.Get(), workspace)), int(height.Get())}
 	}, func(position, _ [2]int) {

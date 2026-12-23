@@ -48,6 +48,7 @@ type sessionLayout struct {
 
 type sessionTab struct {
 	File                      int
+	PanelView                 string `json:",omitempty"`
 	Pinned, Preview, Rendered bool
 	Selections                []editor.Selection
 	ScrollX                   float32
@@ -64,7 +65,7 @@ const maxSessionBytes = 128 << 20
 
 func (s *workspaceSession) write(store settings.Store) error {
 	path := sessionPath(store, s.Root)
-	if len(s.Files) == 0 {
+	if len(s.Files) == 0 && s.Layout == nil {
 		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}

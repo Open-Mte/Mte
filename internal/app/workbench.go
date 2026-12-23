@@ -59,7 +59,10 @@ func (a *app) view() {
 		a.lsp.reconcile(a)
 	})
 	ui.Watch(c.WindowActive().Get, func(active, wasActive bool) {
-		if active && !wasActive && a.pref(gitAutorefresh) == "true" && (a.git.Peek() != nil || a.panel.Peek() == source) && !a.scm.dialogOpen() {
+		if !active && a.dock != nil && a.dock.dragging.Peek() != "" {
+			a.dock.dragging.Set("")
+		}
+		if active && !wasActive && a.pref(gitAutorefresh) == "true" && (a.git.Peek() != nil || a.hasVisibleGitView()) && !a.scm.dialogOpen() {
 			a.refreshGit()
 		}
 	})
@@ -89,9 +92,19 @@ func (a *app) view() {
 		a.titlebar()
 		ui.Row().Style(fill, s.Align(s.Stretch)).Children(func() {
 			a.activityBar()
-			ui.Split(a.width, a.sidebar, a.editorArea).Collapsed(a.hidden).Reset(252).
-				Limits(ui.SplitLimits{FirstMin: 190, FirstMax: 520, SecondMin: 420}).Gap(1).
-				Style(flex, s.Height(s.Fill), s.Background(line))
+			wb := ui.Box().Style(flex, s.Height(s.Fill))
+			a.dock.workbenchArea = wb
+			wb.Children(func() {
+				ui.Split(a.dock.rightWidth, func() {
+					ui.Split(a.width, a.sidebar, a.editorArea).Collapsed(a.hidden).Reset(252).
+						Limits(ui.SplitLimits{FirstMin: 190, FirstMax: 520, SecondMin: 360}).Gap(1).
+						Style(fill, s.Height(s.Fill), s.Background(line))
+				}, a.secondarySidebar).Second().Collapsed(func() bool { return !a.dock.rightVisible.Get() }).
+					Reset(defaultRightSidebarWidth).
+					Limits(ui.SplitLimits{FirstMin: 360, SecondMin: 200, SecondMax: 640}).Gap(1).
+					Style(fill, s.Height(s.Fill), s.Background(line))
+				a.workbenchEdgeDropZones()
+			})
 		})
 		a.statusbar()
 	})
@@ -109,6 +122,7 @@ func (a *app) view() {
 	a.watchGitAutofetch()
 	a.watchStatusGit()
 	a.sessionView()
+	a.watchDockPersistence()
 }
 
 func (a *app) titlebar() {
@@ -178,8 +192,8 @@ func (a *app) titlebar() {
 }
 
 func (a *app) layoutButtons() {
-	toggle := func(label, keyID string, on func() bool, onIcon, offIcon *ui.SVG, run func()) {
-		ui.ButtonBase().Style(tool).KeepFocus().Label(label).Tooltip(a.keys.hint(label, keyID)).
+	toggle := func(label, keyID string, on func() bool, onIcon, offIcon *ui.SVG, run func(), dropZone func() dockZone) {
+		btn := ui.ButtonBase().Style(tool).KeepFocus().Label(label).Tooltip(a.keys.hint(label, keyID)).
 			OnClick(run).Children(func() {
 			ui.Icon(func() *ui.SVG {
 				if on() {
@@ -188,11 +202,16 @@ func (a *app) layoutButtons() {
 				return offIcon
 			}).Style(s.Width(16), s.Height(16), s.NoShrink(true))
 		})
+		if dropZone != nil {
+			a.layoutButtonDropTarget(btn, dropZone)
+		}
 	}
 	toggle(loc.ToggleSidebar(), "workbench.sidebar", func() bool { return !a.hidden.Get() },
-		layoutSidebarOnIcon, layoutSidebarOffIcon, a.toggleSidebar)
+		layoutSidebarOnIcon, layoutSidebarOffIcon, a.toggleSidebar, func() dockZone { return panelDockZone(a.panel.Peek()) })
 	toggle(loc.ToggleTerminal(), "workbench.terminal", a.terminals.visible.Get,
-		layoutPanelOnIcon, layoutPanelOffIcon, a.toggleTerminalPanel)
+		layoutPanelOnIcon, layoutPanelOffIcon, a.toggleTerminalPanel, func() dockZone { return dockBottom })
+	toggle(loc.ToggleSecondarySidebar(), "workbench.secondarySidebar", a.dock.rightVisible.Get,
+		layoutRightOnIcon, layoutRightOffIcon, a.toggleSecondarySidebar, func() dockZone { return dockRight })
 }
 
 const activityBarWidth = 48
@@ -210,7 +229,7 @@ func (a *app) activityBar() {
 			{explorer, loc.Explorer(), filesIcon, "workbench.explorer"}, {search, loc.Search(), searchIcon, "workbench.find"}, {source, loc.SourceControl(), gitIcon, "workbench.git"},
 		} {
 			on := func() bool { return !a.hidden.Get() && a.panel.Get() == it.p }
-			ui.ButtonBase().Label(it.label).Tooltip(a.keys.hint(it.label, it.id)).
+			btn := ui.ButtonBase().Label(it.label).Tooltip(a.keys.hint(it.label, it.id)).
 				Style(fixedRow, s.Width(s.Fill), s.Height(48), s.Justify(s.Center), s.TextColor(muted),
 					s.BorderWidth(0, 0, 0, 2), s.BorderColor(s.Transparent), s.PaddingRight(2), s.Hover(s.TextColor(bright)),
 					s.When(on, s.BorderColor(blue), s.TextColor(bright))).
@@ -248,6 +267,7 @@ func (a *app) activityBar() {
 					})
 				}
 			})
+			a.activityBarDropTarget(btn, panelDockZone(it.p))
 		}
 		ui.Box().Style(flex)
 		ui.ButtonBase().Label(loc.Manage()).Tooltip(func() string {
@@ -338,6 +358,10 @@ func (a *app) editorPane(g *editorGroup) {
 				if d == nil {
 					return
 				}
+				if d.panelView != "" {
+					a.editorDockedView(d.panelView, g)
+					return
+				}
 				if d.diff != nil {
 					a.diffPage(d)
 					return
@@ -419,11 +443,16 @@ func (a *app) tabbar(g *editorGroup) {
 					d.pinned = ui.NewSignal(false)
 				}
 				activeTab := func() bool { return g.current() == d && !showingPreview() }
-				tab := tabs.Tab().Group().KeepFocus().Drag(d).Label(d.title()).Tooltip(d.tabDescription).ContextMenu(a.tabMenu(d)).Style(fixedRow, s.Padding(0, 9, 0, 12), s.Gap(7),
+				tab := tabs.Tab().Group().KeepFocus().Label(d.title()).Tooltip(d.tabDescription).ContextMenu(a.tabMenu(d)).Style(fixedRow, s.Padding(0, 9, 0, 12), s.Gap(7),
 					s.MaxWidth(tabWidth), s.When(compact, s.PaddingX(5), s.Gap(4)),
 					s.TextColor(muted), s.BorderWidth(0, 1, 0, 0), s.BorderColor(line),
 					s.Hover(s.Background(hover)),
 					s.When(activeTab, s.Background(canvas), s.TextColor(bright), s.Hover()))
+				if d.panelView != "" {
+					a.attachViewDrag(tab, d.panelView)
+				} else {
+					tab.Drag(d)
+				}
 				elements[d] = tab
 				ui.OnCleanup(func() { delete(elements, d) })
 				ui.Watch(func() bool { return g.current() == d }, func(active, _ bool) {
@@ -463,7 +492,9 @@ func (a *app) tabbar(g *editorGroup) {
 						s.When(func() bool { return a.current() == d && !showingPreview() }, s.Background(blue)))
 					ui.Box().Style(s.Position(s.Absolute), s.Bottom(0), s.Left(0), s.Right(0), s.Height(1),
 						s.Background(line), s.When(activeTab, s.Background(s.Transparent)))
-					if d.diff != nil {
+					if d.panelView != "" {
+						icon(dockViewIcon(d.panelView), 15).Style(s.TextColor(muted))
+					} else if d.diff != nil {
 						icon(diffIcon, 15).Style(s.TextColor(link))
 					} else {
 						fileMark(d.path)
@@ -496,6 +527,9 @@ func (a *app) tabbar(g *editorGroup) {
 			ui.Box().Style(s.Position(s.Absolute), s.Bottom(0), s.Left(0), s.Right(0), s.Height(1), s.Background(line))
 			ui.DynamicOn(g.currentView, func(view documentView) {
 				d := view.doc
+				if d != nil && d.panelView != "" {
+					return
+				}
 				if d != nil && d.diff != nil {
 					a.gitDiffActions(g, d, narrower)
 					return
@@ -520,7 +554,7 @@ func (a *app) tabbar(g *editorGroup) {
 						Hidden(func() bool { return narrower(144) })
 				}
 			})
-			ui.Show(func() bool { d := g.current(); return d == nil || d.diff == nil }, func() { a.splitEditorButton(g) })
+			ui.Show(func() bool { d := g.current(); return d == nil || (d.diff == nil && d.panelView == "") }, func() { a.splitEditorButton(g) })
 		})
 	})
 }
@@ -552,6 +586,7 @@ func (a *app) splitEditorButton(g *editorGroup) {
 
 func (a *app) welcome() {
 	page := ui.Column().Style(fill, s.Justify(s.Center), s.Align(s.Center), s.PaddingX(16))
+	a.welcomeDropTarget(page)
 	size := page.Size()
 	compact := func() bool { return size.Get().Width < 570 }
 	page.Children(func() {
@@ -670,7 +705,7 @@ func (a *app) statusbar() {
 				})
 				return
 			}
-			if d == nil {
+			if d == nil || d.panelView != "" {
 				return
 			}
 			if d.image != nil {

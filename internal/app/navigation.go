@@ -78,7 +78,7 @@ func (a *app) watchNavigation() {
 	ui.Watch(func() current {
 		d := a.current()
 		now := current{root: a.root.Get(), doc: d, preview: a.quick.jump.Get() != nil}
-		if d == nil || d.diff != nil {
+		if d == nil || d.diff != nil || d.panelView != "" {
 			return now
 		}
 		now.location = locationOf(a.tabs.active.Get(), d)

@@ -80,6 +80,10 @@ func (v *searchView) query() searchQuery {
 }
 
 func (a *app) searchPane(root string) {
+	a.searchPaneIn(root, true, nil)
+}
+
+func (a *app) searchPaneIn(root string, showHeader bool, els map[workbenchViewID]ui.Element) {
 	v := &searchView{a: a, root: root, controls: &a.searchOptions,
 		results: ui.NewSignal(&searchResults{}), selected: ui.NewSignal(workspace.ContentMatch{}), expanded: ui.NewSet[workspace.ContentMatch]()}
 	v.controls.view = v
@@ -97,7 +101,11 @@ func (a *app) searchPane(root string) {
 			v.controls.preview.Set(nil)
 		}
 	})
-	v.header()
+	if showHeader {
+		v.headerIn(els)
+	} else {
+		v.headerIn(nil)
+	}
 	v.form()
 	v.resultTree()
 	v.replaceAllDialog()
@@ -105,9 +113,19 @@ func (a *app) searchPane(root string) {
 	a.focusSearch()
 }
 
-func (v *searchView) header() {
+func (v *searchView) headerIn(els map[workbenchViewID]ui.Element) {
 	a := v.a
-	ui.Row().Style(fixedRow, s.Height(36), s.Padding(0, 12, 0, 20), s.Gap(4)).Children(func() {
+	hdr := ui.Row().Style(fixedRow, s.Height(36), s.Padding(0, 12, 0, 20), s.Gap(4)).
+		ContextMenu(func(m *ui.Menu) {
+			a.stylePopupMenu(m)
+			a.viewMoveMenu(m, viewSearch)
+		})
+	a.attachViewDrag(hdr, viewSearch)
+	if els != nil {
+		els[viewSearch] = hdr
+		ui.OnCleanup(func() { delete(els, viewSearch) })
+	}
+	hdr.Children(func() {
 		ui.Text(strings.ToUpper(loc.Search())).Style(single, flex, s.FontSize(12))
 		v.historyButton()
 		iconButton(refreshIcon, loc.SearchRefresh(), func() { a.refresh.Update(func(n int) int { return n + 1 }) }).Style(searchToolStyle)

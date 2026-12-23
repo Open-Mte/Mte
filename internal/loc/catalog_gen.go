@@ -14181,3 +14181,255 @@ func SettingsCollapseGroup(name string) string {
 func (msgs Messages) SettingsCollapseGroup(name string) string {
 	return Catalog.Format(msgs.locale, "settingsCollapseGroup", map[string]any{"name": name})
 }
+
+// ToggleSecondarySidebar says "切换辅助侧边栏"
+// in the language the app shows.
+func ToggleSecondarySidebar() string {
+	return Catalog.Say("toggleSecondarySidebar", nil)
+}
+
+// ToggleSecondarySidebar says "切换辅助侧边栏"
+// in the language of msgs.
+func (msgs Messages) ToggleSecondarySidebar() string {
+	return Catalog.Format(msgs.locale, "toggleSecondarySidebar", nil)
+}
+
+// SecondarySidebar says "辅助侧边栏"
+// in the language the app shows.
+func SecondarySidebar() string {
+	return Catalog.Say("secondarySidebar", nil)
+}
+
+// SecondarySidebar says "辅助侧边栏"
+// in the language of msgs.
+func (msgs Messages) SecondarySidebar() string {
+	return Catalog.Format(msgs.locale, "secondarySidebar", nil)
+}
+
+// PrimarySidebar says "主侧边栏"
+// in the language the app shows.
+func PrimarySidebar() string {
+	return Catalog.Say("primarySidebar", nil)
+}
+
+// PrimarySidebar says "主侧边栏"
+// in the language of msgs.
+func (msgs Messages) PrimarySidebar() string {
+	return Catalog.Format(msgs.locale, "primarySidebar", nil)
+}
+
+// BottomPanel says "底部面板"
+// in the language the app shows.
+func BottomPanel() string {
+	return Catalog.Say("bottomPanel", nil)
+}
+
+// BottomPanel says "底部面板"
+// in the language of msgs.
+func (msgs Messages) BottomPanel() string {
+	return Catalog.Format(msgs.locale, "bottomPanel", nil)
+}
+
+// EditorArea says "编辑器区域"
+// in the language the app shows.
+func EditorArea() string {
+	return Catalog.Say("editorArea", nil)
+}
+
+// EditorArea says "编辑器区域"
+// in the language of msgs.
+func (msgs Messages) EditorArea() string {
+	return Catalog.Format(msgs.locale, "editorArea", nil)
+}
+
+// MoveViewTo says "将视图移至"
+// in the language the app shows.
+func MoveViewTo() string {
+	return Catalog.Say("moveViewTo", nil)
+}
+
+// MoveViewTo says "将视图移至"
+// in the language of msgs.
+func (msgs Messages) MoveViewTo() string {
+	return Catalog.Format(msgs.locale, "moveViewTo", nil)
+}
+
+// MoveToPrimarySidebar says "移至主侧边栏"
+// in the language the app shows.
+func MoveToPrimarySidebar() string {
+	return Catalog.Say("moveToPrimarySidebar", nil)
+}
+
+// MoveToPrimarySidebar says "移至主侧边栏"
+// in the language of msgs.
+func (msgs Messages) MoveToPrimarySidebar() string {
+	return Catalog.Format(msgs.locale, "moveToPrimarySidebar", nil)
+}
+
+// MoveToSecondarySidebar says "移至辅助侧边栏"
+// in the language the app shows.
+func MoveToSecondarySidebar() string {
+	return Catalog.Say("moveToSecondarySidebar", nil)
+}
+
+// MoveToSecondarySidebar says "移至辅助侧边栏"
+// in the language of msgs.
+func (msgs Messages) MoveToSecondarySidebar() string {
+	return Catalog.Format(msgs.locale, "moveToSecondarySidebar", nil)
+}
+
+// MoveToBottomPanel says "移至底部面板"
+// in the language the app shows.
+func MoveToBottomPanel() string {
+	return Catalog.Say("moveToBottomPanel", nil)
+}
+
+// MoveToBottomPanel says "移至底部面板"
+// in the language of msgs.
+func (msgs Messages) MoveToBottomPanel() string {
+	return Catalog.Format(msgs.locale, "moveToBottomPanel", nil)
+}
+
+// MoveToEditorArea says "移至编辑器区域"
+// in the language the app shows.
+func MoveToEditorArea() string {
+	return Catalog.Say("moveToEditorArea", nil)
+}
+
+// MoveToEditorArea says "移至编辑器区域"
+// in the language of msgs.
+func (msgs Messages) MoveToEditorArea() string {
+	return Catalog.Format(msgs.locale, "moveToEditorArea", nil)
+}
+
+// ResetViewLocation says "重置视图位置"
+// in the language the app shows.
+func ResetViewLocation() string {
+	return Catalog.Say("resetViewLocation", nil)
+}
+
+// ResetViewLocation says "重置视图位置"
+// in the language of msgs.
+func (msgs Messages) ResetViewLocation() string {
+	return Catalog.Format(msgs.locale, "resetViewLocation", nil)
+}
+
+// ResetViewLocations says "重置所有视图位置"
+// in the language the app shows.
+func ResetViewLocations() string {
+	return Catalog.Say("resetViewLocations", nil)
+}
+
+// ResetViewLocations says "重置所有视图位置"
+// in the language of msgs.
+func (msgs Messages) ResetViewLocations() string {
+	return Catalog.Format(msgs.locale, "resetViewLocations", nil)
+}
+
+// DockEmptyHint says "将任意视图拖放到此处即可停靠"
+// in the language the app shows.
+func DockEmptyHint() string {
+	return Catalog.Say("dockEmptyHint", nil)
+}
+
+// DockEmptyHint says "将任意视图拖放到此处即可停靠"
+// in the language of msgs.
+func (msgs Messages) DockEmptyHint() string {
+	return Catalog.Format(msgs.locale, "dockEmptyHint", nil)
+}
+
+// DockDropRight says "停靠到辅助侧边栏"
+// in the language the app shows.
+func DockDropRight() string {
+	return Catalog.Say("dockDropRight", nil)
+}
+
+// DockDropRight says "停靠到辅助侧边栏"
+// in the language of msgs.
+func (msgs Messages) DockDropRight() string {
+	return Catalog.Format(msgs.locale, "dockDropRight", nil)
+}
+
+// DockDropBottom says "停靠到底部面板"
+// in the language the app shows.
+func DockDropBottom() string {
+	return Catalog.Say("dockDropBottom", nil)
+}
+
+// DockDropBottom says "停靠到底部面板"
+// in the language of msgs.
+func (msgs Messages) DockDropBottom() string {
+	return Catalog.Format(msgs.locale, "dockDropBottom", nil)
+}
+
+// DockDropLeft says "停靠到主侧边栏"
+// in the language the app shows.
+func DockDropLeft() string {
+	return Catalog.Say("dockDropLeft", nil)
+}
+
+// DockDropLeft says "停靠到主侧边栏"
+// in the language of msgs.
+func (msgs Messages) DockDropLeft() string {
+	return Catalog.Format(msgs.locale, "dockDropLeft", nil)
+}
+
+// GitCommitHistory says "提交历史"
+// in the language the app shows.
+func GitCommitHistory() string {
+	return Catalog.Say("gitCommitHistory", nil)
+}
+
+// GitCommitHistory says "提交历史"
+// in the language of msgs.
+func (msgs Messages) GitCommitHistory() string {
+	return Catalog.Format(msgs.locale, "gitCommitHistory", nil)
+}
+
+// DockLayoutTabs says "横向标签排布"
+// in the language the app shows.
+func DockLayoutTabs() string {
+	return Catalog.Say("dockLayoutTabs", nil)
+}
+
+// DockLayoutTabs says "横向标签排布"
+// in the language of msgs.
+func (msgs Messages) DockLayoutTabs() string {
+	return Catalog.Format(msgs.locale, "dockLayoutTabs", nil)
+}
+
+// DockLayoutStack says "上下折叠排布"
+// in the language the app shows.
+func DockLayoutStack() string {
+	return Catalog.Say("dockLayoutStack", nil)
+}
+
+// DockLayoutStack says "上下折叠排布"
+// in the language of msgs.
+func (msgs Messages) DockLayoutStack() string {
+	return Catalog.Format(msgs.locale, "dockLayoutStack", nil)
+}
+
+// DockSwitchToStack says "切换为上下折叠排布"
+// in the language the app shows.
+func DockSwitchToStack() string {
+	return Catalog.Say("dockSwitchToStack", nil)
+}
+
+// DockSwitchToStack says "切换为上下折叠排布"
+// in the language of msgs.
+func (msgs Messages) DockSwitchToStack() string {
+	return Catalog.Format(msgs.locale, "dockSwitchToStack", nil)
+}
+
+// DockSwitchToTabs says "切换为横向标签排布"
+// in the language the app shows.
+func DockSwitchToTabs() string {
+	return Catalog.Say("dockSwitchToTabs", nil)
+}
+
+// DockSwitchToTabs says "切换为横向标签排布"
+// in the language of msgs.
+func (msgs Messages) DockSwitchToTabs() string {
+	return Catalog.Format(msgs.locale, "dockSwitchToTabs", nil)
+}

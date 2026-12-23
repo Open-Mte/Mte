@@ -43,6 +43,7 @@ func workbenchKeySpecs() []keySpec {
 	add(loc.View(), "workbench.explorer", loc.ShowExplorer(), "show explorer", keyOf(ui.Cmd|ui.Shift, ui.KeyE))
 	add(loc.View(), "workbench.git", loc.CmdShowSource(), "source control git", keyOf(ui.Cmd|ui.Shift, ui.KeyG))
 	add(loc.View(), "workbench.sidebar", loc.ToggleSidebar(), "toggle sidebar", keyOf(ui.Cmd, ui.KeyB))
+	add(loc.View(), "workbench.secondarySidebar", loc.ToggleSecondarySidebar(), "toggle secondary side bar auxiliary 辅助侧边栏", keyOf(ui.Cmd|ui.Alt, ui.KeyB))
 	add(loc.View(), "workbench.splitRight", loc.SplitEditorRight(), "split editor right", keyOf(ui.Cmd, ui.KeyBackslash))
 	add(loc.View(), "workbench.splitDown", loc.SplitEditorDown(), "split editor down", keyOf(ui.Cmd|ui.Alt, ui.KeyBackslash))
 	for i, key := range []ui.Key{ui.Key1, ui.Key2, ui.Key3} {
@@ -131,6 +132,8 @@ func (a *app) runWorkbench(id string) {
 		a.showPanel(source)
 	case "workbench.sidebar":
 		a.toggleSidebar()
+	case "workbench.secondarySidebar":
+		a.toggleSecondarySidebar()
 	case "workbench.splitRight", "workbench.splitDown":
 		if a.terminalFocused() {
 			a.splitTerminal()

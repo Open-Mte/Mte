@@ -1,9 +1,6 @@
 package app
 
 import (
-	"strconv"
-	"strings"
-
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -17,55 +14,19 @@ var (
 
 func (a *app) editorArea() {
 	p := &a.terminals
-	// Only the terminal view moves for maximization. Keep the editor
+	// Only the bottom panel view moves for maximization. Keep the editor
 	// layout and its selections mounted, and retain the divider height.
 	normal := func() bool { return p.visible.Get() && !p.maximized.Get() }
-	ui.Column().Style(fill, s.Height(s.Fill)).Children(func() {
+	col := ui.Column().Style(fill, s.Height(s.Fill))
+	a.dock.editorAreaEl = col
+	col.Children(func() {
 		ui.SplitVertical(p.height, a.editors, func() {
-			ui.Show(normal, a.terminalView)
+			ui.Show(normal, a.bottomPanelView)
 		}).Second().Collapsed(func() bool { return !normal() }).Reset(terminalHeight).Gap(1).
 			Limits(ui.SplitLimits{FirstMin: 132, SecondMin: 108}).
 			Style(fill, s.Height(s.Fill), s.Background(line)).Hidden(p.maximized)
-		ui.Show(p.maximized, a.terminalView)
-	})
-}
-
-func (a *app) terminalView() {
-	p := &a.terminals
-	panel := ui.Column().Role(ui.RoleRegion).Label(loc.Terminal()).
-		Style(fill, s.Height(s.Fill), s.Background(canvas), s.Overflow(s.Clip))
-	ui.Watch(panel.FocusWithin, func(focused, _ bool) { p.focused.Set(focused) })
-	size := panel.Size()
-	showList := func() bool {
-		groups := p.groups.Get()
-		return (len(groups) > 1 || len(groups) == 1 && len(groups[0].panes) > 1) && size.Get().Width >= 600
-	}
-	panel.Children(func() {
-		a.terminalToolbar(showList)
-		ui.DynamicOn(p.tab.Get, func(tab bottomPanelTab) {
-			switch tab {
-			case bottomTabProblems:
-				a.problemsPanelView()
-			case bottomTabOutput:
-				a.outputPanelView()
-			default:
-				ui.Split(p.listWidth, func() {
-					ui.Box().Style(fill, s.Height(s.Fill), s.Overflow(s.Clip), s.Background(canvas)).Children(func() {
-						ui.DynamicOn(p.group, func(g *terminalGroup) {
-							if g == nil {
-								ui.Text(loc.TerminalStarting()).Role(ui.RoleStatus).Style(small, s.Padding(12))
-								return
-							}
-							p.panes(g, 0)
-						})
-					})
-				}, func() {
-					ui.Show(showList, a.terminalSessionList)
-				}).Second().Collapsed(func() bool { return !showList() }).Reset(terminalListWidth).Gap(1).
-					Limits(ui.SplitLimits{FirstMin: 240, SecondMin: 110, SecondMax: 420}).
-					Style(fill, s.Height(0), s.Background(line))
-			}
-		})
+		ui.Show(p.maximized, a.bottomPanelView)
+		a.bottomEdgeDropZone()
 	})
 }
 
@@ -98,93 +59,38 @@ func (p *terminalPanel) panes(g *terminalGroup, i int) {
 	}).Style(fill, s.Height(s.Fill), s.Background(line))
 }
 
-func (p *terminalPanel) selectPane(pane *terminalPane) {
-	p.tab.Set(bottomTabTerminal)
+func (a *app) selectTerminalPane(pane *terminalPane) {
+	p := &a.terminals
 	p.active.Set(pane)
-	p.visible.Set(true)
+	z := a.dock.peekZoneOf(viewTerminal)
+	switch {
+	case z == dockBottom:
+		a.syncBottomPanelTab(viewTerminal)
+		p.visible.Set(true)
+	case z == dockRight:
+		a.dock.rightActive.Set(viewTerminal)
+		a.dock.rightVisible.Set(true)
+	case isSidebarDock(z):
+		if sp, ok := dockZonePanel(z); ok {
+			a.panel.Set(sp)
+			a.hidden.Set(false)
+		}
+		a.dock.foldSignal(viewTerminal).Set(false)
+	case z == dockEditor:
+		if g, idx, _ := a.locateEditorView(viewTerminal); g != nil {
+			if p.maximized.Peek() {
+				p.maximized.Set(false)
+			}
+			g.index.Set(idx)
+			a.tabs.active.Set(g)
+		}
+	}
 	// Another group mounts and focuses its own view. Within the same
 	// group only the focus changes.
 	p.focusOnMount = !pane.view.Valid()
 	if !p.focusOnMount {
 		pane.view.Focus()
 	}
-}
-
-func (a *app) terminalToolbar(showList func() bool) {
-	p := &a.terminals
-	toggleSize := func() {
-		p.focusOnMount = true
-		p.maximized.Set(!p.maximized.Peek())
-	}
-	ui.Row().Style(fixedRow, s.Width(s.Fill), s.Height(35), s.PaddingX(10), s.Gap(2)).
-		OnPointer(func(e ui.PointerEvent) {
-			if e.Kind == ui.PointerPress && e.Button == 0 && e.Clicks == 2 {
-				toggleSize()
-			}
-		}).Children(func() {
-		bottomTab := func(tab bottomPanelTab, title string, badge func() string) {
-			selected := func() bool { return p.tab.Get() == tab }
-			ui.ButtonBase().KeepFocus().Label(title).OnClick(func() { a.showBottomTab(tab) }).
-				Style(fixedRow, s.Height(28), s.Justify(s.Center), s.PaddingX(8), s.Gap(5),
-					s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Transparent),
-					s.When(selected, s.BorderColor(blue))).Children(func() {
-				ui.Text(strings.ToUpper(title)).Style(s.FontSize(12), s.TextColor(muted), s.When(selected, s.TextColor(bright)))
-				if badge != nil {
-					ui.Show(func() bool { return badge() != "" }, func() {
-						ui.Text(badge).Style(s.FontSize(10), s.Padding(1, 5), s.Radius(8), s.Background(hover), s.TextColor(bright))
-					})
-				}
-			})
-		}
-		bottomTab(bottomTabProblems, loc.LspProblems(), func() string {
-			a.lsp.diagRevision.Get()
-			e, w := a.lsp.diagnosticsCounts()
-			if total := e + w; total > 0 {
-				return strconv.Itoa(total)
-			}
-			return ""
-		})
-		bottomTab(bottomTabOutput, loc.LspOutput(), nil)
-		bottomTab(bottomTabTerminal, loc.Terminal(), nil)
-		ui.Box().Style(flex)
-		ui.Show(func() bool { return p.tab.Get() == bottomTabProblems }, func() {
-			filterBtn := func(mode int, label string) {
-				active := func() bool { return p.problemFilter.Get() == mode }
-				ui.ButtonBase().KeepFocus().Label(label).OnClick(func() { p.problemFilter.Set(mode) }).
-					Style(fixedRow, s.Height(22), s.PaddingX(7), s.Radius(3), s.FontSize(11), s.TextColor(muted),
-						s.Hover(s.Background(hover)), s.When(active, s.Background(chosen), s.TextColor(bright))).
-					Children(func() { ui.Text(label) })
-			}
-			filterBtn(0, loc.LspFilterAll())
-			filterBtn(1, loc.LspFilterErrors())
-			filterBtn(2, loc.LspFilterWarnings())
-		})
-		ui.Show(func() bool { return p.tab.Get() == bottomTabOutput }, func() {
-			a.outputToolbar()
-		})
-		ui.Show(func() bool { return p.tab.Get() == bottomTabTerminal && p.active.Get() != nil }, func() {
-			a.terminalNewSplitButton()
-			ui.Show(func() bool { return !showList() }, func() {
-				a.terminalSessionPicker()
-				iconButton(splitRightIcon, loc.SplitTerminal(), a.splitTerminal).Tooltip(a.keys.hint(loc.SplitTerminal(), terminalSplitKeyID()))
-				iconButton(killTerminalIcon, loc.KillTerminal(), func() { a.removeTerminal(p.active.Peek()) })
-			})
-			ui.ButtonBase().KeepFocus().Label(loc.TerminalMore()).Tooltip(loc.TerminalMore()).Style(tool).Menu(func(m *ui.Menu) {
-				a.stylePopupMenu(m)
-				if active := p.active.Get(); active != nil {
-					a.scopedMenuItem(m, loc.FindInTerminal(), "terminal.find").OnClick(active.Find)
-					m.Item(loc.ClearTerminal()).OnClick(active.Clear)
-				}
-			}).Children(func() { icon(moreGitIcon, 16) })
-			ui.Box().Style(s.Width(1), s.Height(14), s.Margin(0, 4), s.Background(line))
-		})
-		ui.Show(p.maximized, func() {
-			iconButton(shrinkIcon, loc.RestoreTerminal(), toggleSize)
-		}, func() {
-			iconButton(expandIcon, loc.MaximizeTerminal(), toggleSize)
-		})
-		iconButton(closeIcon, loc.HideTerminal(), a.hideTerminal).Tooltip(a.keys.hint(loc.HideTerminal(), "workbench.terminal"))
-	})
 }
 
 func (pane *terminalPane) label() string {
@@ -220,7 +126,7 @@ func (a *app) terminalSessionPicker() {
 				m.Separator()
 			}
 			for _, pane := range g.panes {
-				m.Item(pane.label()).Radio(p.active.Get() == pane).OnClick(func() { p.selectPane(pane) })
+				m.Item(pane.label()).Radio(p.active.Get() == pane).OnClick(func() { a.selectTerminalPane(pane) })
 			}
 		}
 	}).Children(func() {
@@ -304,7 +210,7 @@ func (a *app) terminalSessionList() {
 					OnHover(hovered.Set).Children(func() {
 					ui.ButtonBase().KeepFocus().Label(pane.label).Tooltip(pane.tooltip).
 						Style(fixedRow, flex, s.Width(0), s.Height(s.Fill), s.Justify(s.Start), s.Gap(6), s.Padding(0, 4, 0, 7)).
-						OnClick(func() { p.selectPane(pane) }).Children(func() {
+						OnClick(func() { a.selectTerminalPane(pane) }).Children(func() {
 						if len(g.panes) > 1 {
 							branch := "├"
 							if i == 0 {

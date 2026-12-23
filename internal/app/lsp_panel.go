@@ -32,21 +32,15 @@ var (
 )
 
 func (a *app) showBottomTab(tab bottomPanelTab) {
-	p := &a.terminals
-	p.tab.Set(tab)
-	p.visible.Set(true)
-	if tab == bottomTabTerminal && p.active.Peek() == nil && p.pending == nil {
-		a.newTerminal()
-	}
+	a.revealView(viewForBottomTab(tab))
 }
 
 func (a *app) toggleProblemsPanel() {
-	p := &a.terminals
-	if p.visible.Peek() && p.tab.Peek() == bottomTabProblems {
-		a.hideTerminal()
+	if ui.Untrack(func() bool { return a.isViewVisible(viewProblems) }) {
+		a.hideViewContainer(viewProblems)
 		return
 	}
-	a.showBottomTab(bottomTabProblems)
+	a.revealView(viewProblems)
 }
 
 // statusDiagnostics renders VS Code's left-side error & warning counter button.

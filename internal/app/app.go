@@ -64,6 +64,7 @@ type app struct {
 
 	tabs            editorTabs
 	terminals       terminalPanel
+	dock            *workbenchDock
 	output          *outputManager
 	lsp             *lspManager
 	loading         *ui.Signal[bool]
@@ -105,19 +106,26 @@ func newWorkbench(root string, history *openHistory) *app {
 	if root != "" {
 		output.log(outputChannelApp, outputLevelInfo, "workspace: "+root)
 	}
+	timelineFolded := ui.NewSignal(true)
+	scm := newGitControls()
+	dock := newWorkbenchDock(history.store, timelineFolded, &scm)
+	terminals := newTerminalPanel()
+	if tab, ok := bottomTabForView(dock.bottomActive.Peek()); ok {
+		terminals.tab.Set(tab)
+	}
 	return &app{
 		keys: newKeymap(history.store), langs: langs, prefs: prefs, history: history, quick: newQuickOpenState(),
 		localHistory: ui.NewSignal[*historyComparison](nil),
 		diffUI:       newDiffControls(),
 		historyUI:    historyState{recover: ui.NewSignal[*historyRecovery](nil), restore: ui.NewSignal[*historyComparison](nil)},
 		root:         ui.NewSignal(root), panel: ui.NewSignal(explorer), hidden: ui.NewSignal(prefs.value(sidebarVisible, workspaceScope) == "false"),
-		timelineFolded: ui.NewSignal(true),
+		timelineFolded: timelineFolded,
 		width:          ui.NewSignal[float32](252), expanded: ui.NewSet[string](),
 		files: newFileOperations(),
 		query: ui.NewSignal(""), mode: ui.NewSignal(1), searchOptions: newSearchControls(), refresh: ui.NewSignal(0), treeRefresh: ui.NewSignal(0),
 		editorPreserveCase: ui.NewSignal(false),
-		git:                ui.NewSignal[*gitview.Status](nil), gitError: ui.NewSignal[error](nil), scm: newGitControls(),
-		tabs: newEditorTabs(), terminals: newTerminalPanel(), output: output, lsp: newLSPManager(output, history.store),
+		git:                ui.NewSignal[*gitview.Status](nil), gitError: ui.NewSignal[error](nil), scm: scm,
+		tabs: newEditorTabs(), terminals: terminals, dock: dock, output: output, lsp: newLSPManager(output, history.store),
 		loading: ui.NewSignal(false), picker: ui.NewSignal[*statusPicker](nil),
 		confirm: ui.NewSignal(false), updateAvailable: ui.NewSignal(""),
 	}
@@ -232,6 +240,7 @@ func (a *app) openPath(path string) {
 	a.guard(nil, func() {
 		a.stopLoad()
 		a.leaveSession()
+		a.returnAllEditorViews()
 		a.tabs.Set(nil)
 		a.files.clip.Set(fileClip{})
 		a.files.compare = ""
@@ -287,7 +296,7 @@ func (a *app) showPanel(p panel) {
 
 func (a *app) find(mode int) {
 	a.mode.Set(mode)
-	a.showPanel(search)
+	a.revealView(viewSearch)
 }
 
 func (a *app) toggleSidebar() { a.hidden.Set(!a.hidden.Peek()) }

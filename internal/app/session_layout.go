@@ -31,6 +31,13 @@ func (a *app) captureSession(discard bool) *workspaceSession {
 		}
 		out := &sessionLayout{Active: a.tabs.active.Peek() == g}
 		for i, d := range g.tabs.Peek() {
+			if d.panelView != "" {
+				if i <= g.index.Peek() {
+					out.Index = len(out.Tabs)
+				}
+				out.Tabs = append(out.Tabs, sessionTab{File: -1, PanelView: string(d.panelView), Pinned: d.isPinned()})
+				continue
+			}
 			// Git diffs represent temporary revisions, not editable files.
 			if d.diff != nil || discard && d.isUntitled() {
 				continue
@@ -122,6 +129,29 @@ func (a *app) restoreTabs(s *workspaceSession, docs []*document) {
 		var tabs []*document
 		at := 0
 		for i, tab := range l.Tabs {
+			if tab.PanelView != "" {
+				id := workbenchViewID(tab.PanelView)
+				if !isValidWorkbenchView(id) {
+					continue
+				}
+				if a.dock != nil {
+					next := cloneDockZones(a.dock.zones.Peek())
+					if oldZone, _ := a.removeViewFromZones(next, id); oldZone != "" {
+						a.dock.zones.Set(next)
+						a.reconcileEmptyDock(oldZone, next)
+					}
+				}
+				d := a.newPanelViewDocument(id)
+				d.pinned.Set(tab.Pinned)
+				if i <= l.Index {
+					at = len(tabs)
+				}
+				tabs = append(tabs, d)
+				continue
+			}
+			if tab.File < 0 || tab.File >= len(docs) {
+				continue
+			}
 			d := docs[tab.File]
 			if d == nil {
 				continue

@@ -80,28 +80,71 @@ func (p *terminalPanel) group() *terminalGroup {
 }
 
 func (a *app) terminalFocused() bool {
-	return a.terminals.visible.Get() && a.terminals.focused.Get()
+	return a.isViewVisible(viewTerminal) && a.terminals.focused.Get()
+}
+
+func (a *app) hideViewContainer(id workbenchViewID) {
+	z := a.dock.peekZoneOf(id)
+	switch {
+	case z == dockBottom:
+		a.hideTerminal()
+	case z == dockRight:
+		a.dock.rightVisible.Set(false)
+		if id == viewTerminal {
+			a.terminals.focused.Set(false)
+		}
+		a.tabs.active.Peek().focus()
+	case isSidebarDock(z):
+		a.hidden.Set(true)
+		if id == viewTerminal {
+			a.terminals.focused.Set(false)
+		}
+		a.tabs.active.Peek().focus()
+	case z == dockEditor:
+		if id == viewTerminal {
+			a.terminals.focused.Set(false)
+		}
+		if g, _, d := a.locateEditorView(id); g != nil && d != nil {
+			for i, tab := range g.tabs.Peek() {
+				if tab != d {
+					g.index.Set(i)
+					g.focus()
+					return
+				}
+			}
+		}
+	}
 }
 
 func (a *app) toggleTerminal() {
 	p := &a.terminals
-	if (a.terminalFocused() && p.tab.Peek() == bottomTabTerminal) || p.pending != nil {
-		a.hideTerminal()
+	if a.terminalFocused() || p.pending != nil {
+		p.pending = nil
+		a.hideViewContainer(viewTerminal)
 	} else if active := p.active.Peek(); active != nil {
-		p.tab.Set(bottomTabTerminal)
-		p.selectPane(active)
+		a.selectTerminalPane(active)
 	} else {
-		p.tab.Set(bottomTabTerminal)
-		a.newTerminal()
+		a.revealView(viewTerminal)
 	}
 }
 
 func (a *app) toggleTerminalPanel() {
 	if a.terminals.visible.Peek() || a.terminals.pending != nil {
 		a.hideTerminal()
-	} else {
-		a.toggleTerminal()
+		return
 	}
+	views := a.dock.peekViewsIn(dockBottom)
+	if len(views) > 0 {
+		active := a.dock.bottomActive.Peek()
+		if !slices.Contains(views, active) {
+			active = views[0]
+			a.syncBottomPanelTab(active)
+		}
+		a.terminals.visible.Set(true)
+		a.onViewShown(active)
+		return
+	}
+	a.terminals.visible.Set(true)
 }
 
 func (a *app) hideTerminal() {
@@ -191,7 +234,7 @@ func (a *app) openTerminalProfile(dir string, profile terminalProfile, splitTarg
 			groups = append(groups, newTerminalGroup([]*terminalPane{pane}))
 		}
 		p.groups.Set(groups)
-		p.selectPane(pane)
+		a.selectTerminalPane(pane)
 	}
 	if p.start != nil {
 		start()
@@ -200,7 +243,13 @@ func (a *app) openTerminalProfile(dir string, profile terminalProfile, splitTarg
 	// With go run the first lookup may download libghostty-vt. Do this
 	// outside the UI thread and discard requests from a previous workspace.
 	p.pending = pane
-	p.visible.Set(true)
+	if a.dock.peekZoneOf(viewTerminal) == dockBottom {
+		a.syncBottomPanelTab(viewTerminal)
+		p.visible.Set(true)
+	} else if a.dock.peekZoneOf(viewTerminal) == dockRight {
+		a.dock.rightActive.Set(viewTerminal)
+		a.dock.rightVisible.Set(true)
+	}
 	c := ui.Current()
 	go func() {
 		_, err := terminal.LibraryPath()
@@ -239,16 +288,20 @@ func (a *app) runTerminalCommand(dir, title string, command, env []string, onExi
 		groups := slices.Clone(p.groups.Peek())
 		groups = append(groups, newTerminalGroup([]*terminalPane{pane}))
 		p.groups.Set(groups)
-		p.tab.Set(bottomTabTerminal)
-		p.selectPane(pane)
+		a.selectTerminalPane(pane)
 	}
 	if p.runCommand != nil || p.start != nil {
 		start()
 		return
 	}
 	p.pending = pane
-	p.tab.Set(bottomTabTerminal)
-	p.visible.Set(true)
+	if a.dock.peekZoneOf(viewTerminal) == dockBottom {
+		a.syncBottomPanelTab(viewTerminal)
+		p.visible.Set(true)
+	} else if a.dock.peekZoneOf(viewTerminal) == dockRight {
+		a.dock.rightActive.Set(viewTerminal)
+		a.dock.rightVisible.Set(true)
+	}
 	c := ui.Current()
 	go func() {
 		_, err := terminal.LibraryPath()
@@ -298,11 +351,15 @@ func (a *app) removeTerminal(pane *terminalPane) {
 		p.groups.Set(groups)
 		if len(groups) == 0 {
 			p.active.Set(nil)
-			if a.terminalFocused() {
-				a.hideTerminal()
-			} else {
-				p.visible.Set(false)
-				p.maximized.Set(false)
+			if a.dock.peekZoneOf(viewTerminal) == dockBottom {
+				if a.terminalFocused() {
+					a.hideTerminal()
+				} else {
+					p.visible.Set(false)
+					p.maximized.Set(false)
+				}
+			} else if a.terminalFocused() {
+				a.hideViewContainer(viewTerminal)
 			}
 		} else if p.active.Peek() == pane {
 			next := groups[min(i, len(groups)-1)].panes
