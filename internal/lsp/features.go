@@ -224,7 +224,9 @@ type Diagnostic struct {
 	CodeDescription    *DiagnosticCodeDescription     `json:"codeDescription,omitempty"`
 	Source             string                         `json:"source,omitempty"`
 	Message            string                         `json:"message"`
+	Tags               []int                          `json:"tags,omitempty"`
 	RelatedInformation []DiagnosticRelatedInformation `json:"relatedInformation,omitempty"`
+	Data               json.RawMessage                `json:"data,omitempty"`
 }
 
 func (d Diagnostic) Equal(other Diagnostic) bool {
@@ -237,7 +239,9 @@ func (d Diagnostic) Equal(other Diagnostic) bool {
 	if d.CodeDescription != nil && d.CodeDescription.Href != other.CodeDescription.Href {
 		return false
 	}
-	return slices.Equal(d.RelatedInformation, other.RelatedInformation)
+	return slices.Equal(d.Tags, other.Tags) &&
+		slices.Equal(d.RelatedInformation, other.RelatedInformation) &&
+		bytes.Equal(d.Data, other.Data)
 }
 
 func DiagnosticsEqual(a, b []Diagnostic) bool {

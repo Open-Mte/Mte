@@ -382,10 +382,22 @@ type lspCodeActionCandidate struct {
 	action lsp.CodeAction
 }
 
-// requestLSPCodeActions queries textDocument/codeAction across all ready
-// language servers for d (primary + auxiliary linters such as oxlint/ruff)
-// and displays a quick-pick list of fixes and refactorings.
+// requestLSPCodeActions queries textDocument/codeAction at the current
+// selection across all ready language servers for d (primary + auxiliary
+// linters such as oxlint/ruff) and displays a quick-pick list of fixes and
+// refactorings.
 func (a *app) requestLSPCodeActions(d *document) {
+	if d == nil || d.edit == nil || d.edit.ReadOnly {
+		return
+	}
+	sel := d.edit.Selection()
+	a.requestLSPCodeActionsAt(d, sel.Start(), sel.End(), nil)
+}
+
+// requestLSPCodeActionsAt queries textDocument/codeAction for the buffer range
+// [startOff, endOff] (optionally filtered by LSP code action kinds in only)
+// and anchors the resulting popup at startOff.
+func (a *app) requestLSPCodeActionsAt(d *document, startOff, endOff int, only []string) {
 	if d == nil || d.edit == nil || d.edit.ReadOnly {
 		return
 	}
@@ -402,11 +414,9 @@ func (a *app) requestLSPCodeActions(d *document) {
 	snap := d.edit.Buffer.Snapshot()
 	text := snap.String()
 	ver := snap.Version()
-	sel := d.edit.Selection()
-	startOff, endOff := sel.Start(), sel.End()
-	if startOff < 0 || endOff > snap.Len() || startOff > endOff {
-		return
-	}
+	startOff = max(0, min(startOff, snap.Len()))
+	endOff = max(startOff, min(endOff, snap.Len()))
+	onlyCopy := slices.Clone(only)
 
 	ctx, cancel, gen := a.lsp.startLane(lspLaneCodeAction, lspRequestTimeout)
 	epoch := a.lsp.epoch
@@ -454,6 +464,7 @@ func (a *app) requestLSPCodeActions(d *document) {
 				Range:        reqRange,
 				Context: lsp.CodeActionContext{
 					Diagnostics: overlapping,
+					Only:        onlyCopy,
 					TriggerKind: 1,
 				},
 			},
@@ -548,11 +559,12 @@ func (a *app) requestLSPCodeActions(d *document) {
 }
 
 // showLSPCodeActionsPopup presents VS Code-style Quick Fix / Code Actions
-// anchored directly below the caret with keyboard navigation.
+// anchored directly below offset with keyboard navigation.
 func (a *app) showLSPCodeActionsPopup(d *document, offset int, candidates []lspCodeActionCandidate) {
 	if d == nil || d.edit == nil || len(candidates) == 0 {
 		return
 	}
+	d.hideManagedHover()
 	d.edit.ShowPopup(offset, func(panel ui.Element) {
 		selected := ui.NewSignal(0)
 		closePopup := func() {

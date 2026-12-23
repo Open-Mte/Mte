@@ -97,6 +97,8 @@ func TestDecodeFeaturePayloads(t *testing.T) {
 				"codeDescription": {"href": "https://aka.ms/ts6"},
 				"source": "json",
 				"message": "Line 1\n  Line 2",
+				"tags": [1],
+				"data": {"fix": "remove-unused"},
 				"relatedInformation": [
 					{
 						"location": {"uri": "file:///tsconfig.json", "range": {"start": {"line": 0, "character": 0}, "end": {"line": 0, "character": 1}}},
@@ -121,6 +123,12 @@ func TestDecodeFeaturePayloads(t *testing.T) {
 	if diagParams.Diagnostics[0].Code != "65541" || diagParams.Diagnostics[0].CodeDescription == nil || diagParams.Diagnostics[0].CodeDescription.Href != "https://aka.ms/ts6" {
 		t.Fatalf("diag[0] = %+v", diagParams.Diagnostics[0])
 	}
+	if len(diagParams.Diagnostics[0].Tags) != 1 || diagParams.Diagnostics[0].Tags[0] != 1 {
+		t.Fatalf("diag[0].Tags = %+v, want [1]", diagParams.Diagnostics[0].Tags)
+	}
+	if string(diagParams.Diagnostics[0].Data) != `{"fix": "remove-unused"}` {
+		t.Fatalf("diag[0].Data = %s", string(diagParams.Diagnostics[0].Data))
+	}
 	if len(diagParams.Diagnostics[0].RelatedInformation) != 1 || diagParams.Diagnostics[0].RelatedInformation[0].Message != "related detail" {
 		t.Fatalf("diag[0].RelatedInformation = %+v", diagParams.Diagnostics[0].RelatedInformation)
 	}
@@ -129,5 +137,15 @@ func TestDecodeFeaturePayloads(t *testing.T) {
 	}
 	if !DiagnosticsEqual(diagParams.Diagnostics, diagParams.Diagnostics) {
 		t.Fatal("DiagnosticsEqual returned false for identical slices")
+	}
+	modified := append([]Diagnostic(nil), diagParams.Diagnostics...)
+	modified[0].Data = json.RawMessage(`{"fix": "other"}`)
+	if DiagnosticsEqual(diagParams.Diagnostics, modified) {
+		t.Fatal("DiagnosticsEqual returned true when diagnostic data differed")
+	}
+	modifiedTag := append([]Diagnostic(nil), diagParams.Diagnostics...)
+	modifiedTag[0].Tags = []int{2}
+	if DiagnosticsEqual(diagParams.Diagnostics, modifiedTag) {
+		t.Fatal("DiagnosticsEqual returned true when diagnostic tags differed")
 	}
 }

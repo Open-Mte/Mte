@@ -269,7 +269,6 @@ func TestEditorDiagnosticHoverDetailsCopyAndViewProblem(t *testing.T) {
 		"github.com/example/dep should be direct",
 		"Run go mod tidy to fix.",
 		"go mod tidy(tidy)",
-		"https://go.dev/ref/mod#go-mod-tidy",
 		"declared in module root",
 		loc.LspViewProblem(),
 		loc.LspCopyMessage(),
@@ -278,6 +277,9 @@ func TestEditorDiagnosticHoverDetailsCopyAndViewProblem(t *testing.T) {
 		if !strings.Contains(joined, want) {
 			t.Fatalf("Diagnostic hover missing %q in:\n%s", want, joined)
 		}
+	}
+	if strings.Contains(joined, "https://go.dev/ref/mod#go-mod-tidy") {
+		t.Fatalf("Diagnostic hover should attach CodeHref to inline code link instead of rendering raw URL line:\n%s", joined)
 	}
 
 	// Click Copy Message in hover footer.
