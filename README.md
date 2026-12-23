@@ -15,7 +15,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue" alt="GNU GPL v3.0"></a>
 </p>
 
-![MTE editing markup.go in the dark theme, with the Explorer, syntax highlighting, and minimap visible](assets/screenshots/mte-en.png)
+![MTE editing markup.go in the dark theme, with the Explorer, syntax highlighting, and minimap visible](website/assets/screenshots/mte-en.png)
 
 ## Quick start
 

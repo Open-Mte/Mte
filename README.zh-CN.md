@@ -15,7 +15,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue" alt="GNU GPL v3.0"></a>
 </p>
 
-![MTE 深色主题下的编辑界面，左侧为资源管理器，中间是带语法高亮的 markup.go，右侧为代码缩略图](assets/screenshots/mte-zh-CN.png)
+![MTE 深色主题下的编辑界面，左侧为资源管理器，中间是带语法高亮的 markup.go，右侧为代码缩略图](website/assets/screenshots/mte-zh-CN.png)
 
 ## 快速开始
 
