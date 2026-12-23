@@ -18,9 +18,17 @@ import (
 )
 
 func (a *app) sidebar() {
-	outlineFolded := ui.NewSignal(true)
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(panelBG)).Children(func() {
-		ui.Row().Hidden(func() bool { return a.panel.Get() == search && a.root.Get() != "" }).Style(fixedRow, s.Height(36), s.Padding(0, 8, 0, 20), s.Gap(4)).Children(func() {
+	elements := make(map[workbenchViewID]ui.Element)
+	zoneFn := func() dockZone { return panelDockZone(a.panel.Peek()) }
+	col := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(panelBG))
+	a.sidebarDropTarget(col, zoneFn, elements)
+	size := col.Size()
+	col.Children(func() {
+		ui.Row().Hidden(func() bool {
+			z := panelDockZone(a.panel.Get())
+			return a.dock.modeOf(z) == dockLayoutTabs ||
+				(a.panel.Get() == search && a.root.Get() != "" && slices.Equal(a.dock.viewsIn(dockSearch), []workbenchViewID{viewSearch}))
+		}).Style(fixedRow, s.Height(36), s.Padding(0, 8, 0, 20), s.Gap(4)).Children(func() {
 			ui.Text(func() string {
 				return strings.ToUpper([]string{loc.Explorer(), loc.Search(), loc.SourceControl()}[a.panel.Get()])
 			}).Style(single, s.FontSize(12))
@@ -36,24 +44,15 @@ func (a *app) sidebar() {
 			})
 		})
 		ui.DynamicOn(a.root.Get, func(root string) {
-			if root == "" {
-				ui.Column().Style(s.Padding(16), s.Gap(14)).Children(func() {
-					ui.Text(loc.FilesNoFolderOpen()).Style(s.TextColor(muted))
-					ui.PrimaryButton(loc.OpenFolder()).OnClick(func() { a.choosePath(true) })
-				})
-				return
-			}
 			ui.DynamicOn(a.panel.Get, func(p panel) {
-				switch p {
-				case explorer:
-					a.fileTree(root)
-					a.outlineSection(outlineFolded)
-					a.fileTimelineSection(a.timelineFolded)
-				case search:
-					a.searchPane(root)
-				case source:
-					a.changesPane()
-				}
+				z := panelDockZone(p)
+				ui.DynamicOn(func() dockLayoutMode { return a.dock.modeOf(z) }, func(mode dockLayoutMode) {
+					if mode == dockLayoutTabs {
+						a.dockTabbedContent(z, size, nil, nil, false)
+						return
+					}
+					a.sidebarZoneViews(z, root, elements)
+				})
 			})
 		})
 	})
@@ -74,15 +73,27 @@ var (
 	newFolderIcon = glyph(`<path d="M10 20H2V5h8l2 2h10v5"/><circle cx="17" cy="17" r="5"/><path d="M14.5 17h5M17 14.5v5"/>`)
 )
 
-func (t *treeActions) rootHeader(collapsed *ui.Signal[bool], menu func(*ui.Menu)) {
+func (t *treeActions) rootHeader(collapsed *ui.Signal[bool], menu func(*ui.Menu), els map[workbenchViewID]ui.Element) {
 	hovered := ui.NewSignal(false)
-	ui.Row().Style(fixedRow, s.Width(s.Fill), s.Height(26), s.Hover(s.Background(hover))).
-		OnHover(hovered.Set).ContextMenu(menu).Children(func() {
-		ui.ButtonBase().Style(flex, s.Width(0), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Start), s.PaddingX(8), s.Gap(5)).
+	fullMenu := func(m *ui.Menu) {
+		menu(m)
+		m.Separator()
+		t.app.viewMoveMenu(m, viewExplorer)
+	}
+	row := ui.Row().Style(fixedRow, s.Width(s.Fill), s.Height(26), s.Hover(s.Background(hover))).
+		OnHover(hovered.Set).ContextMenu(fullMenu)
+	t.app.attachViewDrag(row, viewExplorer)
+	if els != nil {
+		els[viewExplorer] = row
+		ui.OnCleanup(func() { delete(els, viewExplorer) })
+	}
+	row.Children(func() {
+		btn := ui.ButtonBase().Style(flex, s.Width(0), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Start), s.PaddingX(8), s.Gap(5)).
 			Label(loc.FilesWorkspaceFolder()).Tooltip(t.root).OnClick(func() { collapsed.Set(!collapsed.Peek()) }).Children(func() {
 			icon(downIcon, 14).Style(s.When(collapsed, s.Rotate(-90)))
 			ui.Text(strings.ToUpper(filepath.Base(t.root))).Style(single, s.FontWeight(s.Bold), s.FontSize(12))
 		})
+		t.app.attachViewDrag(btn, viewExplorer)
 		ui.Row().Style(fixedRow, s.Gap(2), s.PaddingRight(8)).Hidden(func() bool { return !hovered.Get() }).Children(func() {
 			iconButton(newFileIcon, loc.FilesNewFileMenu(), func() { t.startCreate("", false) }).Style(searchToolStyle)
 			iconButton(newFolderIcon, loc.FilesNewFolderMenu(), func() { t.startCreate("", true) }).Style(searchToolStyle)
@@ -96,8 +107,15 @@ func (t *treeActions) rootHeader(collapsed *ui.Signal[bool], menu func(*ui.Menu)
 }
 
 func (a *app) fileTree(root string) {
+	a.fileTreeIn(root, true, nil)
+}
+
+func (a *app) fileTreeIn(root string, showHeader bool, els map[workbenchViewID]ui.Element) {
 	c := ui.Current()
-	collapsed := ui.NewSignal(false)
+	collapsed := a.dock.foldSignal(viewExplorer)
+	if !showHeader {
+		collapsed = ui.NewSignal(false)
+	}
 	selected := ui.NewSignal("")
 	chosen := ui.NewSet[string]()
 	actions := &treeActions{
@@ -105,7 +123,11 @@ func (a *app) fileTree(root string) {
 		creating: ui.NewSignal[*createDraft](nil),
 	}
 	rootMenu := actions.menu(workspace.Entry{Dir: true})
-	actions.rootHeader(collapsed, rootMenu)
+	if showHeader {
+		actions.rootHeader(collapsed, rootMenu, els)
+	} else {
+		actions.rootHeader(collapsed, rootMenu, nil)
+	}
 
 	// An empty non-nil child list gives folders a disclosure arrow before
 	// their first expansion. Only read directories the user has opened.

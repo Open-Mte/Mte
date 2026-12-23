@@ -56,8 +56,9 @@ type document struct {
 	parent      string
 	repoRoot    string
 	comparePath string
-	diff        *editor.DiffState
+	diff            *editor.DiffState
 	revealFirstHunk bool
+	panelView       workbenchViewID // Non-empty when hosting a docked workbench view.
 }
 
 func (d *document) isFileCompare() bool { return d.diff != nil && d.comparePath != "" }
@@ -152,6 +153,9 @@ func (d *document) syncEditorInlays() {
 }
 
 func (d *document) title() string {
+	if d.panelView != "" {
+		return dockViewTitle(d.panelView)
+	}
 	name := filepath.Base(d.path)
 	if d.isFileCompare() {
 		return filepath.Base(d.comparePath) + " ↔ " + name

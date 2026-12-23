@@ -57,6 +57,8 @@ func (a *app) availableCommands() commandList {
 		cmds.add(loc.File(), loc.CloseTab(), "close editor 关闭当前文件", a.keys.text("workbench.close"), a.closeCurrent)
 	}
 	cmds.add(loc.View(), loc.ToggleSidebar(), "toggle sidebar 显示侧边栏 隐藏侧边栏", a.keys.text("workbench.sidebar"), a.toggleSidebar)
+	cmds.add(loc.View(), loc.ToggleSecondarySidebar(), "toggle secondary side bar auxiliary 辅助侧边栏 右侧栏", a.keys.text("workbench.secondarySidebar"), a.toggleSecondarySidebar)
+	cmds.add(loc.View(), loc.ResetViewLocations(), "reset view locations 恢复默认面板布局 重置视图位置", "", a.resetAllViewLocations)
 	a.fileAndNavigationCommands(&cmds, d)
 	if m := a.currentView().merge; m != nil && m.g != nil {
 		m.commands(a, &cmds)

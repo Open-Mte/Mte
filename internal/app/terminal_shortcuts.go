@@ -31,7 +31,11 @@ func (a *app) terminalKey(mods ui.Modifiers, key ui.Key) bool {
 
 func (a *app) closeFocused() {
 	if a.terminalFocused() {
-		a.hideTerminal()
+		if a.dock.peekZoneOf(viewTerminal) == dockEditor {
+			a.closeCurrent()
+			return
+		}
+		a.hideViewContainer(viewTerminal)
 		return
 	}
 	a.closeCurrent()

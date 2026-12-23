@@ -440,12 +440,11 @@ func filterOutputEntries(entries []outputEntry, rawFilter string) []outputEntry 
 }
 
 func (a *app) toggleOutputPanel() {
-	p := &a.terminals
-	if p.visible.Peek() && p.tab.Peek() == bottomTabOutput {
-		a.hideTerminal()
+	if ui.Untrack(func() bool { return a.isViewVisible(viewOutput) }) {
+		a.hideViewContainer(viewOutput)
 		return
 	}
-	a.showBottomTab(bottomTabOutput)
+	a.revealView(viewOutput)
 }
 
 func (a *app) showOutputChannel(channelID string) {

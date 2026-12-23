@@ -20,36 +20,54 @@ var localSaveIcon = glyph(`<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/
 // The Explorer follows the active file. The repository-wide graph remains
 // independent, and a collapsed timeline performs no file or Git reads.
 func (a *app) fileTimelineSection(folded *ui.Signal[bool]) {
-	local, git := ui.NewSignal(true), ui.NewSignal(true)
-	ui.Row().Style(fixedRow, s.Height(27), s.PaddingRight(8), s.BorderWidth(1, 0, 0, 0), s.BorderColor(line), s.Hover(s.Background(hover))).Children(func() {
-		gitSectionTitle(folded, loc.GitTimeline(), loc.GitTimeline)
+	a.fileTimelineSectionIn(folded, nil)
+}
+
+func (a *app) fileTimelineSectionIn(folded *ui.Signal[bool], els map[workbenchViewID]ui.Element) {
+	local, git := a.dock.fileTimelineLocal, a.dock.fileTimelineGit
+	hdr := ui.Row().Style(fixedRow, s.Height(27), s.PaddingRight(8), s.BorderWidth(1, 0, 0, 0), s.BorderColor(line), s.Hover(s.Background(hover))).
+		ContextMenu(func(m *ui.Menu) {
+			a.stylePopupMenu(m)
+			a.viewMoveMenu(m, viewFileTimeline)
+		})
+	a.attachViewDrag(hdr, viewFileTimeline)
+	if els != nil {
+		els[viewFileTimeline] = hdr
+		ui.OnCleanup(func() { delete(els, viewFileTimeline) })
+	}
+	hdr.Children(func() {
+		a.draggableGitSectionTitle(folded, viewFileTimeline, loc.GitTimeline(), loc.GitTimeline)
 		ui.Show(func() bool { return !folded.Get() }, func() {
-			button := func(iconSVG *ui.SVG, title string, menu func(*ui.Menu)) {
-				ui.ButtonBase().Style(tool, s.Width(23), s.Height(23)).Label(title).Tooltip(title).Menu(func(m *ui.Menu) {
-					a.stylePopupMenu(m)
-					menu(m)
-				}).Children(func() { icon(iconSVG, 15) })
-			}
-			button(filterIcon, loc.HistoryFilter(), func(m *ui.Menu) {
-				m.Item(loc.HistoryGitSource()).Checked(git.Peek()).OnClick(func() { git.Set(!git.Peek()) })
-				m.Item(loc.HistorySource()).Checked(local.Peek()).OnClick(func() { local.Set(!local.Peek()) })
-			})
-			button(moreGitIcon, loc.GitMoreTimelineActions(), func(m *ui.Menu) {
-				a.scopedMenuItem(m, loc.HistoryFindEntry(), "workbench.action.localHistory.restoreViaPicker").Disabled(a.historyDirectory() == "").OnClick(a.findHistoryEntry)
-				m.Item(loc.Refresh()).OnClick(a.reloadContents)
-			})
+			a.fileTimelineActions(local, git)
 		})
 	})
-	ui.Show(func() bool { return !folded.Get() && !a.hidden.Get() }, func() {
+	ui.Show(func() bool { return !folded.Get() && a.isViewVisible(viewFileTimeline) }, func() {
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Percent(31)), s.MaxHeight(360), s.NoShrink(true)).Children(func() {
 			ui.DynamicOn(a.current, func(d *document) {
-				if d == nil || d.isUntitled() {
+				if d == nil || d.isUntitled() || d.panelView != "" {
 					hint(loc.HistoryNoFile())
 					return
 				}
 				a.fileTimelineList(d.path, local, git)
 			})
 		})
+	})
+}
+
+func (a *app) fileTimelineActions(local, git *ui.Signal[bool]) {
+	button := func(iconSVG *ui.SVG, title string, menu func(*ui.Menu)) {
+		ui.ButtonBase().Style(tool, s.Width(23), s.Height(23)).Label(title).Tooltip(title).Menu(func(m *ui.Menu) {
+			a.stylePopupMenu(m)
+			menu(m)
+		}).Children(func() { icon(iconSVG, 15) })
+	}
+	button(filterIcon, loc.HistoryFilter(), func(m *ui.Menu) {
+		m.Item(loc.HistoryGitSource()).Checked(git.Peek()).OnClick(func() { git.Set(!git.Peek()) })
+		m.Item(loc.HistorySource()).Checked(local.Peek()).OnClick(func() { local.Set(!local.Peek()) })
+	})
+	button(moreGitIcon, loc.GitMoreTimelineActions(), func(m *ui.Menu) {
+		a.scopedMenuItem(m, loc.HistoryFindEntry(), "workbench.action.localHistory.restoreViaPicker").Disabled(a.historyDirectory() == "").OnClick(a.findHistoryEntry)
+		m.Item(loc.Refresh()).OnClick(a.reloadContents)
 	})
 }
 

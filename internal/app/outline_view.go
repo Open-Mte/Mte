@@ -31,50 +31,36 @@ func (a *app) setOutlinePreference(key, value string) {
 }
 
 func (a *app) outlineSection(folded *ui.Signal[bool]) {
-	collapse := ui.NewSignal(0)
+	a.outlineSectionIn(folded, nil)
+}
+
+func (a *app) outlineSectionIn(folded *ui.Signal[bool], els map[workbenchViewID]ui.Element) {
+	collapse := a.dock.outlineCollapse
 	ui.Show(func() bool { return a.prefs.get(outlineEnabled, workspaceScope) == "true" }, func() {
-		ui.Row().Style(fixedRow, s.Height(27), s.PaddingRight(8), s.Gap(2),
-			s.BorderWidth(1, 0, 0, 0), s.BorderColor(line), s.Hover(s.Background(hover))).Children(func() {
-			ui.ButtonBase().Label(loc.FileOutline()).KeepFocus().
+		hdr := ui.Row().Style(fixedRow, s.Height(27), s.PaddingRight(8), s.Gap(2),
+			s.BorderWidth(1, 0, 0, 0), s.BorderColor(line), s.Hover(s.Background(hover))).
+			ContextMenu(func(m *ui.Menu) {
+				a.stylePopupMenu(m)
+				a.viewMoveMenu(m, viewOutline)
+			})
+		a.attachViewDrag(hdr, viewOutline)
+		if els != nil {
+			els[viewOutline] = hdr
+			ui.OnCleanup(func() { delete(els, viewOutline) })
+		}
+		hdr.Children(func() {
+			btn := ui.ButtonBase().Label(loc.FileOutline()).KeepFocus().
 				Style(flex, s.Width(0), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Start), s.PaddingX(8), s.Gap(5)).
 				OnClick(func() { folded.Set(!folded.Peek()) }).Children(func() {
 				icon(downIcon, 14).Style(s.When(folded, s.Rotate(-90)))
 				ui.Text(loc.FileOutline()).Style(single, s.FontSize(12), s.FontWeight(s.Bold))
 			})
+			a.attachViewDrag(btn, viewOutline)
 			ui.Show(func() bool { return !folded.Get() }, func() {
-				iconButton(collapseResultsIcon, loc.OutlineCollapseAll(), func() {
-					collapse.Update(func(n int) int { return n + 1 })
-				}).KeepFocus().Style(s.Width(23), s.Height(23))
-				ui.ButtonBase().Style(tool, s.Width(23), s.Height(23)).KeepFocus().
-					Label(loc.OutlineMoreActions()).Tooltip(loc.OutlineMoreActions()).
-					Menu(func(m *ui.Menu) {
-						a.stylePopupMenu(m)
-						follow := a.pref(outlineFollowCursor) == "true"
-						filter := a.pref(outlineFilterOnType) == "true"
-						order := a.pref(outlineSortOrder)
-						m.Item(loc.OutlineFollowCursor()).Checked(follow).OnClick(func() {
-							a.setOutlinePreference(outlineFollowCursor, strconv.FormatBool(!follow))
-						})
-						m.Item(loc.OutlineFilterOnType()).Checked(filter).OnClick(func() {
-							a.setOutlinePreference(outlineFilterOnType, strconv.FormatBool(!filter))
-						})
-						m.Separator()
-						for _, opt := range []struct {
-							label string
-							value string
-						}{
-							{loc.OutlineSortByPosition(), outlineSortPosition},
-							{loc.OutlineSortByName(), outlineSortName},
-							{loc.OutlineSortByCategory(), outlineSortCategory},
-						} {
-							m.Item(opt.label).Checked(order == opt.value).OnClick(func() {
-								a.setOutlinePreference(outlineSortOrder, opt.value)
-							})
-						}
-					}).Children(func() { icon(moreGitIcon, 15) })
+				a.outlineActions(collapse)
 			})
 		})
-		ui.Show(func() bool { return !folded.Get() && !a.hidden.Get() }, func() {
+		ui.Show(func() bool { return !folded.Get() && a.isViewVisible(viewOutline) }, func() {
 			ui.Column().Style(s.Width(s.Fill), s.Height(s.Percent(35)), s.MaxHeight(380), s.NoShrink(true)).Children(func() {
 				ui.DynamicOn(a.currentView, func(view documentView) {
 					if view.doc == nil || view.doc.edit == nil || view.rendered {
@@ -86,6 +72,39 @@ func (a *app) outlineSection(folded *ui.Signal[bool]) {
 			})
 		})
 	})
+}
+
+func (a *app) outlineActions(collapse *ui.Signal[int]) {
+	iconButton(collapseResultsIcon, loc.OutlineCollapseAll(), func() {
+		collapse.Update(func(n int) int { return n + 1 })
+	}).KeepFocus().Style(s.Width(23), s.Height(23))
+	ui.ButtonBase().Style(tool, s.Width(23), s.Height(23)).KeepFocus().
+		Label(loc.OutlineMoreActions()).Tooltip(loc.OutlineMoreActions()).
+		Menu(func(m *ui.Menu) {
+			a.stylePopupMenu(m)
+			follow := a.pref(outlineFollowCursor) == "true"
+			filter := a.pref(outlineFilterOnType) == "true"
+			order := a.pref(outlineSortOrder)
+			m.Item(loc.OutlineFollowCursor()).Checked(follow).OnClick(func() {
+				a.setOutlinePreference(outlineFollowCursor, strconv.FormatBool(!follow))
+			})
+			m.Item(loc.OutlineFilterOnType()).Checked(filter).OnClick(func() {
+				a.setOutlinePreference(outlineFilterOnType, strconv.FormatBool(!filter))
+			})
+			m.Separator()
+			for _, opt := range []struct {
+				label string
+				value string
+			}{
+				{loc.OutlineSortByPosition(), outlineSortPosition},
+				{loc.OutlineSortByName(), outlineSortName},
+				{loc.OutlineSortByCategory(), outlineSortCategory},
+			} {
+				m.Item(opt.label).Checked(order == opt.value).OnClick(func() {
+					a.setOutlinePreference(outlineSortOrder, opt.value)
+				})
+			}
+		}).Children(func() { icon(moreGitIcon, 15) })
 }
 
 type outlineRows struct {

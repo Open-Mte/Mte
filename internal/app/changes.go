@@ -180,6 +180,9 @@ func (a *app) watchLiveDiff(d *document) {
 }
 
 func (d *document) tabDescription() string {
+	if d.panelView != "" {
+		return dockViewTitle(d.panelView)
+	}
 	if d.diff == nil {
 		return d.path
 	}

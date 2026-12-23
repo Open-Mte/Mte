@@ -30,6 +30,8 @@ func (g *editorGroup) focus() {
 	switch {
 	case d == nil:
 		return
+	case d.panelView != "":
+		g.body.Focus()
 	case d.diff != nil:
 		d.diff.Focus()
 	case d.showingPreview():
@@ -156,7 +158,9 @@ func (t editorTabs) views(yield func(*document) bool) {
 }
 
 func (d *document) sameResource(other *document) bool {
-	return d == other || d.textModel != nil && d.textModel == other.textModel ||
+	return d == other ||
+		d.panelView != "" && d.panelView == other.panelView ||
+		d.textModel != nil && d.textModel == other.textModel ||
 		d.image != nil && other.image != nil && d.path == other.path ||
 		d.diff != nil && other.diff != nil && d.diff.New == other.diff.New
 }
@@ -238,6 +242,9 @@ func (a *app) splitEditorTo(g *editorGroup, side editorDrop) {
 }
 
 func (a *app) transferTab(d *document, target *editorGroup, side editorDrop, before int, duplicate bool) {
+	if d.panelView != "" {
+		duplicate = false
+	}
 	source, from := a.tabs.locate(d)
 	root := a.tabs.layout.Peek()
 	if source == nil || side == dropNone || !slices.Contains(root.groups(), target) {

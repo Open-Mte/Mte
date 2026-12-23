@@ -22,15 +22,29 @@ var (
 
 func (a *app) showGitHistory() {
 	a.scm.hideTimeline.Set(false)
-	a.showPanel(source)
+	a.revealView(viewGitTimeline)
 }
 
 func (a *app) gitSections(shown *ui.Memo[*gitview.Status]) {
+	a.gitSectionsIn(shown, nil)
+}
+
+func (a *app) gitSectionsIn(shown *ui.Memo[*gitview.Status], els map[workbenchViewID]ui.Element) {
 	t := a.newTimeline()
 	t.status, t.statusPeek = shown.Get, shown.Peek
 	fold := a.scm.hideChanges
-	ui.Row().Group().Style(fixedRow, s.Height(26), s.PaddingRight(8), s.Gap(1), s.BorderWidth(1, 0, 0, 0), s.BorderColor(line), s.Hover(s.Background(hover))).Children(func() {
-		gitSectionTitle(fold, loc.GitWorkspaceChanges(), loc.GitChanges)
+	hdr := ui.Row().Group().Style(fixedRow, s.Height(26), s.PaddingRight(8), s.Gap(1), s.BorderWidth(1, 0, 0, 0), s.BorderColor(line), s.Hover(s.Background(hover))).
+		ContextMenu(func(m *ui.Menu) {
+			a.stylePopupMenu(m)
+			a.viewMoveMenu(m, viewGitChanges)
+		})
+	a.attachViewDrag(hdr, viewGitChanges)
+	if els != nil {
+		els[viewGitChanges] = hdr
+		ui.OnCleanup(func() { delete(els, viewGitChanges) })
+	}
+	hdr.Children(func() {
+		a.draggableGitSectionTitle(fold, viewGitChanges, loc.GitWorkspaceChanges(), loc.GitChanges)
 		// Keep the commit target visible even if its row scrolls out of view.
 		ui.Show(a.hasMultipleRepositories, func() {
 			ui.Text(func() string { return filepath.Base(a.activeGitRoot()) }).Tooltip(a.activeGitRoot).Style(small, single, s.PaddingRight(4), s.MaxWidth(s.Percent(38)))
@@ -46,10 +60,10 @@ func (a *app) gitSections(shown *ui.Memo[*gitview.Status]) {
 	height := ui.NewSignal[float32](235)
 	ui.Show(a.scm.hideTimeline, func() {
 		ui.Show(func() bool { return !fold.Get() }, func() { a.gitChanges(shown) }, func() { ui.Box().Style(flex) })
-		t.header()
+		t.headerIn(els)
 	}, func() {
 		split := ui.SplitVertical(height, func() { a.gitChanges(shown) }, func() {
-			t.header()
+			t.headerIn(els)
 			t.list()
 		}).Collapsed(fold).Reset(235).Limits(ui.SplitLimits{FirstMin: 86, SecondMin: 86})
 		split.Style(fill)
@@ -66,47 +80,76 @@ func gitSectionTitle(fold *ui.Signal[bool], label string, title func() string) {
 }
 
 func (t *gitTimeline) header() {
-	a, all := t.app, t.app.scm.allBranches
-	ui.Row().Style(fixedRow, s.Height(26), s.PaddingRight(8), s.Gap(1), s.Background(panelBG),
-		s.BorderWidth(1, 0, 0, 0), s.BorderColor(line), s.Hover(s.Background(hover))).Children(func() {
-		gitSectionTitle(a.scm.hideTimeline, loc.GitTimeline(), loc.GitTimeline)
+	t.headerIn(nil)
+}
+
+func (t *gitTimeline) headerIn(els map[workbenchViewID]ui.Element) {
+	a := t.app
+	hdr := ui.Row().Style(fixedRow, s.Height(26), s.PaddingRight(8), s.Gap(1), s.Background(panelBG),
+		s.BorderWidth(1, 0, 0, 0), s.BorderColor(line), s.Hover(s.Background(hover))).
+		ContextMenu(func(m *ui.Menu) {
+			a.stylePopupMenu(m)
+			a.viewMoveMenu(m, viewGitTimeline)
+		})
+	a.attachViewDrag(hdr, viewGitTimeline)
+	if els != nil {
+		els[viewGitTimeline] = hdr
+		ui.OnCleanup(func() { delete(els, viewGitTimeline) })
+	}
+	hdr.Children(func() {
+		a.draggableGitSectionTitle(a.scm.hideTimeline, viewGitTimeline, loc.GitTimeline(), loc.GitTimeline)
 		ui.Show(func() bool { return !a.scm.hideTimeline.Get() }, func() {
-			ui.ButtonBase().Label(loc.GitFilterBranches()).Tooltip(loc.GitHistoryScope()).Style(action, s.Height(23), s.PaddingX(4), s.Gap(3)).
-				Menu(func(m *ui.Menu) {
-					for _, option := range []struct {
-						name string
-						all  bool
-					}{{loc.GitAllBranches(), true}, {loc.GitCurrentBranch(), false}} {
-						m.Item(option.name).Checked(option.all == all.Peek()).OnClick(func() {
-							all.Set(option.all)
-							t.limit.Set(historyPage)
-						})
-					}
-				}).Children(func() {
-				icon(gitIcon, 14)
-				ui.Text(func() string {
-					if all.Get() {
-						return loc.GitAll()
-					}
-					return loc.GitCurrent()
-				}).Style(small).Hidden(func() bool { return a.width.Get() < 215 })
-			})
-			iconButton(headIcon, loc.GitLocateHead(), t.locateHead).Style(s.Width(23), s.Height(23))
-			ui.Show(func() bool {
-				g := t.status()
-				return g != nil && g.Upstream != "" && a.width.Get() >= 305
-			}, func() {
-				iconButton(fetchIcon, loc.GitFetch(), a.fetchGit).Disabled(a.scm.busy)
-				iconButton(pullIcon, loc.GitPull(), a.pullGit).Disabled(a.scm.busy)
-				iconButton(pushIcon, loc.GitPush(), a.pushGit).Disabled(a.scm.busy)
-			})
-			iconButton(refreshIcon, loc.GitRefreshHistory(), a.readGit).Style(s.Width(23), s.Height(23))
-			ui.ButtonBase().Style(tool, s.Width(23), s.Height(23)).Label(loc.GitMoreTimelineActions()).Tooltip(loc.GitMore()).Menu(func(m *ui.Menu) {
-				a.stylePopupMenu(m)
-				m.Item(loc.GitCollapseCommits()).OnClick(func() { t.expanded.Clear() })
-			}).Children(func() { icon(moreGitIcon, 15) })
+			a.gitTimelineActions(func() *gitTimeline { return t }, t.status, a.width.Get)
 		})
 	})
+}
+
+func (a *app) gitTimelineActions(current func() *gitTimeline, status func() *gitview.Status, widthFn func() float32) {
+	all := a.scm.allBranches
+	ui.ButtonBase().Label(loc.GitFilterBranches()).Tooltip(loc.GitHistoryScope()).Style(action, s.Height(23), s.PaddingX(4), s.Gap(3)).
+		Menu(func(m *ui.Menu) {
+			for _, option := range []struct {
+				name string
+				all  bool
+			}{{loc.GitAllBranches(), true}, {loc.GitCurrentBranch(), false}} {
+				m.Item(option.name).Checked(option.all == all.Peek()).OnClick(func() {
+					all.Set(option.all)
+					if t := current(); t != nil {
+						t.limit.Set(historyPage)
+					}
+				})
+			}
+		}).Children(func() {
+		icon(gitIcon, 14)
+		ui.Text(func() string {
+			if all.Get() {
+				return loc.GitAll()
+			}
+			return loc.GitCurrent()
+		}).Style(small).Hidden(func() bool { return widthFn() < 215 })
+	})
+	iconButton(headIcon, loc.GitLocateHead(), func() {
+		if t := current(); t != nil {
+			t.locateHead()
+		}
+	}).Style(s.Width(23), s.Height(23))
+	ui.Show(func() bool {
+		g := status()
+		return g != nil && g.Upstream != "" && widthFn() >= 305
+	}, func() {
+		iconButton(fetchIcon, loc.GitFetch(), a.fetchGit).Disabled(a.scm.busy)
+		iconButton(pullIcon, loc.GitPull(), a.pullGit).Disabled(a.scm.busy)
+		iconButton(pushIcon, loc.GitPush(), a.pushGit).Disabled(a.scm.busy)
+	})
+	iconButton(refreshIcon, loc.GitRefreshHistory(), a.readGit).Style(s.Width(23), s.Height(23))
+	ui.ButtonBase().Style(tool, s.Width(23), s.Height(23)).Label(loc.GitMoreTimelineActions()).Tooltip(loc.GitMore()).Menu(func(m *ui.Menu) {
+		a.stylePopupMenu(m)
+		m.Item(loc.GitCollapseCommits()).OnClick(func() {
+			if t := current(); t != nil {
+				t.expanded.Clear()
+			}
+		})
+	}).Children(func() { icon(moreGitIcon, 15) })
 }
 
 func (t *gitTimeline) hasMore() bool { return t.more }

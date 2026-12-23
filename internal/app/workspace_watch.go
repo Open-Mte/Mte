@@ -118,7 +118,7 @@ func (a *app) handleWorkspaceEvents(ctx context.Context, root string, events []m
 	if a.quick.open.Peek() {
 		a.quick.loadIndex(root)
 	}
-	if a.pref(gitAutorefresh) == "true" && (a.git.Peek() != nil || a.panel.Peek() == source) && !a.scm.dialogOpen() && a.scm.running.Peek() == "" {
+	if a.pref(gitAutorefresh) == "true" && (a.git.Peek() != nil || a.hasVisibleGitView()) && !a.scm.dialogOpen() && a.scm.running.Peek() == "" {
 		if a.staleRepositories() {
 			a.scm.rescan()
 		}

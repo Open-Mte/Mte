@@ -92,38 +92,17 @@ func (a *app) changesPane() {
 }
 
 func (a *app) repositoryPane(scanning *ui.Signal[bool]) {
+	a.repositoryPaneIn(scanning, nil)
+}
+
+func (a *app) repositoryPaneIn(scanning *ui.Signal[bool], els map[workbenchViewID]ui.Element) {
 	// Keep the last loaded status on screen while switching repositories so the
 	// changes and timeline sections update in place instead of unmounting.
-	var last *gitview.Status
-	shown := ui.NewMemo(func() *gitview.Status {
-		if g := a.git.Get(); g != nil {
-			last = g
-			return g
-		}
-		if a.gitError.Get() != nil {
-			last = nil
-		}
-		return last
-	})
+	shown := a.gitStatusMemo()
 	ui.Show(func() bool { return shown.Get() != nil }, func() {
-		a.gitSections(shown)
+		a.gitSectionsIn(shown, els)
 	}, func() {
-		ui.Column().Style(s.Padding(12, 16), s.Gap(12)).Children(func() {
-			ui.Text(func() string {
-				if err := a.gitError.Get(); err != nil && !scanning.Get() {
-					if errors.Is(err, gitview.ErrNotRepository) {
-						return err.Error()
-					}
-					return loc.GitReadStatusFailed(err.Error())
-				}
-				return loc.GitReadingStatus()
-			}).Style(small)
-			ui.Show(func() bool {
-				return !scanning.Get() && a.activeGitRoot() == a.root.Peek() && errors.Is(a.gitError.Get(), gitview.ErrNotRepository)
-			}, func() {
-				ui.PrimaryButton(loc.GitInitRepository()).Disabled(a.scm.busy).OnClick(a.initGit)
-			})
-		})
+		a.gitEmptyOrError(scanning)
 	})
 }
 

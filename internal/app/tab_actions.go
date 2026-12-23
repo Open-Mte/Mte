@@ -69,6 +69,10 @@ func (a *app) tabMenu(d *document) func(*ui.Menu) {
 			label = loc.UnpinTab()
 		}
 		a.scopedMenuItem(m, label, "workbench.pin").OnClick(func() { a.togglePin(d) })
+		if d.panelView != "" {
+			m.Separator()
+			a.viewMoveMenu(m, d.panelView)
+		}
 		if a.canShowLocalHistory(d) {
 			a.scopedMenuItem(m, loc.ShowLocalHistory(), "workbench.localHistory").OnClick(func() { a.showLocalHistory(d) })
 		}
@@ -141,6 +145,12 @@ func (a *app) closeViews(docs []*document) {
 				continue
 			}
 			if g, i := a.tabs.locate(d); g != nil {
+				if d.panelView != "" {
+					g.remove(i)
+					a.tabs.closeEmpty(g)
+					a.returnEditorView(d.panelView)
+					continue
+				}
 				a.rememberClosed(g, i, d)
 				g.remove(i)
 				a.tabs.closeEmpty(g)
