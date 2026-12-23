@@ -284,7 +284,7 @@ func (a *app) selectRepository(root string) {
 	// A live diff's stage and discard actions belong to its original index.
 	// Text tabs and immutable historical comparisons remain open.
 	for _, d := range a.tabs.Peek() {
-		if d.diff != nil && d.commit == nil {
+		if (d.diff != nil || d.isGitPreview()) && d.commit == nil {
 			a.closeTab(d)
 		}
 	}

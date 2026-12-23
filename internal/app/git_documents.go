@@ -28,6 +28,9 @@ func (a *app) refreshGitDocuments(root string, done func()) {
 			continue
 		}
 		if d.image != nil {
+			if d.isGitPreview() {
+				continue
+			}
 			pending = append(pending, request{doc: d})
 			continue
 		}

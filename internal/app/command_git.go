@@ -108,13 +108,13 @@ func (a *app) gitCommands(cmds *commandList, d *document) {
 			!pathutil.Same(d.path, filepath.Join(root, ch.Path))) {
 			continue
 		}
-		if !diff || ch.Staged != d.change.Staged {
+		if (!diff && !d.isGitPreview()) || ch.Staged != d.change.Staged {
 			if ch.Staged {
 				add(loc.CmdOpenStaged(), "open staged changes diff", func() { a.openDiff(ch) })
-			} else {
+			} else if d.image == nil || d.isGitPreview() {
 				add(loc.GitOpenChanges(), "open changes diff 查看差异", func() { a.openDiff(ch) })
 			}
-			if diff {
+			if diff || d.isGitPreview() {
 				continue
 			}
 		}

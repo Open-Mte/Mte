@@ -161,7 +161,7 @@ func (d *document) sameResource(other *document) bool {
 	return d == other ||
 		d.panelView != "" && d.panelView == other.panelView ||
 		d.textModel != nil && d.textModel == other.textModel ||
-		d.image != nil && other.image != nil && d.path == other.path ||
+		d.image != nil && other.image != nil && !d.isGitPreview() && !other.isGitPreview() && d.path == other.path ||
 		d.diff != nil && other.diff != nil && d.diff.New == other.diff.New
 }
 

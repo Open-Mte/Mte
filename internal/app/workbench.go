@@ -370,6 +370,16 @@ func (a *app) editorPane(g *editorGroup) {
 					view.merge.mount(a, g, d)
 					return
 				}
+				if d.isGitPreview() {
+					if d.commit == nil {
+						a.watchLiveDiff(d)
+					}
+					a.previewPage(d)
+					if a.tabs.active.Peek() == g {
+						body.Focus()
+					}
+					return
+				}
 				a.breadcrumbs(g, view)
 				if view.rendered {
 					a.previewPage(d)

@@ -3,8 +3,10 @@ package app
 import (
 	"cmp"
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 
 	"github.com/egoist/mygo/ui"
@@ -83,6 +85,10 @@ func (a *app) openCommitDiff(commit *gitview.Commit, parent string, ch gitview.C
 }
 
 func (a *app) loadDiff(doc *document) {
+	if isNonTextPreviewable(doc.change.Path) {
+		a.loadGitPreview(doc)
+		return
+	}
 	workspace := a.root.Peek()
 	root := cmp.Or(doc.repoRoot, a.gitRoot())
 	nested := doc.repoRoot != "" || root != workspace
@@ -142,6 +148,85 @@ func (a *app) loadDiff(doc *document) {
 	})
 }
 
+func (a *app) loadGitPreview(doc *document) {
+	workspace := a.root.Peek()
+	root := cmp.Or(doc.repoRoot, a.gitRoot())
+	nested := doc.repoRoot != "" || root != workspace
+	ch := doc.change
+	fullPath := filepath.Join(root, ch.Path)
+	// Working-tree files that exist on disk open directly in the file previewer.
+	if doc.commit == nil && !ch.Staged && ch.Status != "D" && ch.Status != "U" {
+		a.openFile(fullPath, 0, 0)
+		return
+	}
+	current := a.current()
+	refresh := doc.commit == nil && current != nil && current.isGitPreview() && current.commit == nil &&
+		current.change == ch && current.status != doc.status && current.path == fullPath
+	var previousSum [sha256.Size]byte
+	if refresh && current.image != nil {
+		previousSum = current.image.sum
+	}
+	openDisk := false
+	a.load(func(ctx context.Context) (*document, error) {
+		ctx = a.gitContext(ctx)
+		if nested {
+			ctx = gitview.AtRoot(ctx)
+		}
+		if doc.commit == nil && ch.Status == "U" {
+			if _, err := os.Lstat(fullPath); err == nil {
+				openDisk = true
+				return nil, nil
+			} else if !errors.Is(err, os.ErrNotExist) {
+				return nil, fmt.Errorf("%s · %w", loc.GitPreviewFailed(ch.Path), err)
+			}
+		}
+		var data []byte
+		var err error
+		if doc.commit != nil {
+			data, err = gitview.CommitPreviewBytes(ctx, root, doc.commit.Hash, doc.parent, ch)
+		} else {
+			data, err = gitview.PreviewBytes(ctx, root, ch)
+		}
+		if err != nil {
+			return nil, fmt.Errorf("%s · %w", loc.GitPreviewFailed(ch.Path), err)
+		}
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		if refresh && sha256.Sum256(data) == previousSum {
+			return current, nil
+		}
+		img, err := decodeImagePreview(ch.Path, data)
+		if err != nil {
+			return nil, fmt.Errorf("%s · %w", loc.GitPreviewFailed(ch.Path), err)
+		}
+		doc.path = fullPath
+		doc.image = img
+		return doc, nil
+	}, func(loaded *document, err error) {
+		if doc.repoRoot != "" {
+			if workspace != a.root.Peek() {
+				return
+			}
+		} else if root != a.gitRoot() {
+			return
+		}
+		if err != nil {
+			ui.Current().Toast(err.Error())
+			return
+		}
+		if openDisk {
+			a.openFile(fullPath, 0, 0)
+			return
+		}
+		if refresh && loaded == current {
+			current.status = doc.status
+			return
+		}
+		a.addTab(loaded, 0, 0, false, nil)
+	})
+}
+
 func (a *app) newDiff(before, after *editor.Buffer, layout editor.DiffLayout) *editor.DiffState {
 	return &editor.DiffState{Old: before, New: after, Layout: layout, Font: codeFont, Theme: codeTheme,
 		RenderFindBar: editorFind{app: a}.render, RenderGoToLine: a.renderGoToLine}
@@ -171,6 +256,9 @@ func (a *app) watchLiveDiff(d *document) {
 		}
 		// Follow a file moved to the other group by stage or unstage.
 		if other.Path != "" {
+			if d.isGitPreview() && !other.Staged && other.Status != "D" && other.Status != "U" {
+				a.closeTab(d)
+			}
 			a.openDiff(other)
 			return
 		}
@@ -183,15 +271,14 @@ func (d *document) tabDescription() string {
 	if d.panelView != "" {
 		return dockViewTitle(d.panelView)
 	}
-	if d.diff == nil {
+	if d.diff == nil && !d.isGitPreview() {
 		return d.path
-	}
-	added, removed := d.diff.Stats()
-	if d.isFileCompare() {
-		return fmt.Sprintf("%s ↔ %s\n+%d  −%d", d.comparePath, d.path, added, removed)
 	}
 	var base string
 	switch {
+	case d.isFileCompare():
+		added, removed := d.diff.Stats()
+		return fmt.Sprintf("%s ↔ %s\n+%d  −%d", d.comparePath, d.path, added, removed)
 	case d.commit != nil:
 		base = cmp.Or(shortCommitHash(d.parent), loc.GitEmptyTree()) + " → " + shortCommitHash(d.commit.Hash) + " · " + d.commit.Subject
 	case d.change.Staged:
@@ -203,6 +290,10 @@ func (d *document) tabDescription() string {
 	default:
 		base = loc.GitIndexToWorktree()
 	}
+	if d.diff == nil {
+		return fmt.Sprintf("%s\n%s", d.path, base)
+	}
+	added, removed := d.diff.Stats()
 	return fmt.Sprintf("%s\n%s  +%d  −%d", d.path, base, added, removed)
 }
 

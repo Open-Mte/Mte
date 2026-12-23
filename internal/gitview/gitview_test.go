@@ -220,3 +220,75 @@ func TestLimits(t *testing.T) {
 		t.Fatalf("non-repository: %v", err)
 	}
 }
+
+func TestPreviewBytes(t *testing.T) {
+	dir, git, write := repository(t)
+	ctx := t.Context()
+	headBin := "\x89PNG\r\n\x1a\n\x00head\xff"
+	indexBin := "\x89PNG\r\n\x1a\n\x00index\xff"
+	workBin := "\x89PNG\r\n\x1a\n\x00work\xff"
+	untrackedBin := "\x89PNG\r\n\x1a\n\x00new\xff"
+
+	write("img.png", headBin)
+	write("deleted-work.png", headBin)
+	write("deleted-staged.png", headBin)
+	git("add", ".")
+	git("commit", "-m", "base")
+
+	write("img.png", indexBin)
+	git("add", "img.png")
+	write("img.png", workBin)
+	write("untracked.png", untrackedBin)
+	if err := os.Remove(filepath.Join(dir, "deleted-work.png")); err != nil {
+		t.Fatal(err)
+	}
+	git("rm", "deleted-staged.png")
+
+	for _, tc := range []struct {
+		name string
+		ch   Change
+		want string
+	}{
+		{"untracked", Change{Path: "untracked.png", Status: "?"}, untrackedBin},
+		{"modified worktree", Change{Path: "img.png", Status: "M"}, workBin},
+		{"modified staged", Change{Path: "img.png", Status: "M", Staged: true}, indexBin},
+		{"deleted worktree", Change{Path: "deleted-work.png", Status: "D"}, headBin},
+		{"deleted staged", Change{Path: "deleted-staged.png", Status: "D", Staged: true}, headBin},
+	} {
+		got, err := PreviewBytes(ctx, dir, tc.ch)
+		if err != nil || string(got) != tc.want {
+			t.Errorf("%s: got %q, %v; want %q", tc.name, got, err, tc.want)
+		}
+	}
+
+	// Unmerged modify/delete conflict absent on disk falls back to conflict stage.
+	git("commit", "-am", "main-change")
+	git("checkout", "-b", "other", "HEAD~1")
+	write("conflict.png", indexBin)
+	git("add", "conflict.png")
+	git("commit", "-m", "other-add")
+	git("checkout", "main")
+	write("conflict.png", workBin)
+	git("add", "conflict.png")
+	git("commit", "-m", "main-add")
+	cmd := exec.CommandContext(ctx, "git", "merge", "other")
+	cmd.Dir = dir
+	if err := cmd.Run(); err == nil {
+		t.Fatal("expected binary merge conflict")
+	}
+	if err := os.Remove(filepath.Join(dir, "conflict.png")); err != nil {
+		t.Fatal(err)
+	}
+	got, err := PreviewBytes(ctx, dir, Change{Path: "conflict.png", Status: "U"})
+	if err != nil || string(got) != workBin {
+		t.Fatalf("conflict fallback: got %q, %v; want %q", got, err, workBin)
+	}
+
+	// Limits and path checks still apply.
+	write("large.png", strings.Repeat("\x00", maxBytes+1))
+	for _, p := range []string{"large.png", ".git/config", "../outside.png"} {
+		if _, err := PreviewBytes(ctx, dir, Change{Path: p, Status: "?"}); err == nil {
+			t.Errorf("accepted %q", p)
+		}
+	}
+}
