@@ -59,16 +59,11 @@ func (a *app) findLSPReferencesAt(d *document, offset int) {
 	if offset < 0 || offset > snap.Len() {
 		return
 	}
-	text := snap.String()
-	ver := snap.Version()
 	originLine := snap.LineOf(offset)
 	openSnaps := a.openFileSnapshots()
 	reg := a.registry()
 	peekCache := a.lsp.peekCache
-	pos, err := lsp.OffsetToPosition(text, offset, srv.caps.PositionEncoding)
-	if err != nil {
-		return
-	}
+	pos := snapshotOffsetToLSPPosition(snap, offset, srv.caps.PositionEncoding)
 
 	ctx, cancel, gen := a.lsp.startLane(lspLaneReferences, lspRequestTimeout)
 	sess := srv.session
@@ -79,7 +74,7 @@ func (a *app) findLSPReferencesAt(d *document, offset int) {
 
 	go func() {
 		defer cancel()
-		if err := a.lsp.syncOpenDocLocked(srv, sess, od, text, ver); err != nil {
+		if err := a.lsp.syncOpenDocLocked(srv, sess, od, snap); err != nil {
 			a.lsp.post(func() {
 				if a.lsp.laneActive(lspLaneReferences, gen) {
 					a.lspToast(loc.LspNoReferences())
@@ -137,13 +132,9 @@ func (a *app) startLSPRename(d *document) {
 	if offset < 0 || offset > snap.Len() {
 		return
 	}
-	text := snap.String()
 	ver := snap.Version()
-	pos, err := lsp.OffsetToPosition(text, offset, srv.caps.PositionEncoding)
-	if err != nil {
-		return
-	}
-	fallbackWord := identifierAtOffset(text, offset)
+	pos := snapshotOffsetToLSPPosition(snap, offset, srv.caps.PositionEncoding)
+	fallbackWord := identifierAtSnapshotOffset(snap, offset)
 
 	if !srv.caps.RenamePrepare {
 		a.openLSPRenamePrompt(&lspRenameState{
@@ -168,7 +159,7 @@ func (a *app) startLSPRename(d *document) {
 
 	go func() {
 		defer cancel()
-		if err := a.lsp.syncOpenDocLocked(srv, sess, od, text, ver); err != nil {
+		if err := a.lsp.syncOpenDocLocked(srv, sess, od, snap); err != nil {
 			a.lsp.post(func() {
 				if a.lsp.laneActive(lspLaneRename, gen) {
 					a.lspToast(loc.LspRenameFailed(err.Error()))
@@ -187,6 +178,17 @@ func (a *app) startLSPRename(d *document) {
 		if err == nil {
 			prep, ok, err = lsp.DecodePrepareRename(raw)
 		}
+		var rangePlaceholder string
+		if err == nil && ok && strings.TrimSpace(prep.Placeholder) == "" && prep.Range != nil {
+			text := snap.String()
+			if idx, idxErr := lsp.NewLineIndex(text); idxErr == nil {
+				if s, e1 := idx.PositionToOffset(prep.Range.Start, enc); e1 == nil {
+					if e, e2 := idx.PositionToOffset(prep.Range.End, enc); e2 == nil && e > s && e <= len(text) {
+						rangePlaceholder = text[s:e]
+					}
+				}
+			}
+		}
 		a.lsp.post(func() {
 			if !a.lsp.laneActive(lspLaneRename, gen) || a.lsp.epoch != epoch || srv.wake != wake {
 				return
@@ -199,14 +201,8 @@ func (a *app) startLSPRename(d *document) {
 				return
 			}
 			placeholder := strings.TrimSpace(prep.Placeholder)
-			if placeholder == "" && prep.Range != nil {
-				if idx, idxErr := lsp.NewLineIndex(text); idxErr == nil {
-					if s, e1 := idx.PositionToOffset(prep.Range.Start, enc); e1 == nil {
-						if e, e2 := idx.PositionToOffset(prep.Range.End, enc); e2 == nil && e > s && e <= len(text) {
-							placeholder = text[s:e]
-						}
-					}
-				}
+			if placeholder == "" {
+				placeholder = rangePlaceholder
 			}
 			if placeholder == "" {
 				placeholder = fallbackWord
@@ -237,7 +233,6 @@ func (a *app) commitLSPRename(state *lspRenameState, newName string) {
 	srv := state.server
 	od := state.openDoc
 	snap := d.edit.Buffer.Snapshot()
-	text := snap.String()
 	ver := snap.Version()
 	if ver != state.version {
 		a.lspToast(loc.LspRenameFailed("document changed"))
@@ -254,7 +249,7 @@ func (a *app) commitLSPRename(state *lspRenameState, newName string) {
 
 	go func() {
 		defer cancel()
-		if err := a.lsp.syncOpenDocLocked(srv, sess, od, text, ver); err != nil {
+		if err := a.lsp.syncOpenDocLocked(srv, sess, od, snap); err != nil {
 			a.lsp.post(func() {
 				if a.lsp.laneActive(lspLaneRename, gen) {
 					a.lspToast(loc.LspRenameFailed(err.Error()))
@@ -412,7 +407,6 @@ func (a *app) requestLSPCodeActionsAt(d *document, startOff, endOff int, only []
 		return
 	}
 	snap := d.edit.Buffer.Snapshot()
-	text := snap.String()
 	ver := snap.Version()
 	startOff = max(0, min(startOff, snap.Len()))
 	endOff = max(startOff, min(endOff, snap.Len()))
@@ -427,19 +421,11 @@ func (a *app) requestLSPCodeActionsAt(d *document, startOff, endOff int, only []
 		params lsp.CodeActionParams
 		wake   uint64
 	}
-	idx, err := lsp.NewLineIndex(text)
-	if err != nil {
-		cancel()
-		return
-	}
 	var queries []serverQuery
 	for _, t := range targets {
 		enc := t.server.caps.PositionEncoding
-		sPos, e1 := idx.OffsetToPosition(startOff, enc)
-		ePos, e2 := idx.OffsetToPosition(endOff, enc)
-		if e1 != nil || e2 != nil {
-			continue
-		}
+		sPos := snapshotOffsetToLSPPosition(snap, startOff, enc)
+		ePos := snapshotOffsetToLSPPosition(snap, endOff, enc)
 		reqRange := lsp.Range{Start: sPos, End: ePos}
 		var overlapping []lsp.Diagnostic
 		for diagURI, diags := range t.server.diagnostics {
@@ -488,7 +474,7 @@ func (a *app) requestLSPCodeActionsAt(d *document, startOff, endOff int, only []
 			go func() {
 				defer wg.Done()
 				sess := q.target.server.session
-				if err := a.lsp.syncOpenDocLocked(q.target.server, sess, q.target.openDoc, text, ver); err != nil {
+				if err := a.lsp.syncOpenDocLocked(q.target.server, sess, q.target.openDoc, snap); err != nil {
 					return
 				}
 				var raw json.RawMessage
@@ -793,12 +779,8 @@ func (a *app) requestLSPSignatureHelp(d *document, triggerKind int, triggerChar 
 	if offset < 0 || offset > snap.Len() {
 		return
 	}
-	text := snap.String()
 	ver := snap.Version()
-	pos, err := lsp.OffsetToPosition(text, offset, srv.caps.PositionEncoding)
-	if err != nil {
-		return
-	}
+	pos := snapshotOffsetToLSPPosition(snap, offset, srv.caps.PositionEncoding)
 
 	ctx, cancel, gen := a.lsp.startLane(lspLaneSignature, lspRequestTimeout)
 	sess := srv.session
@@ -808,7 +790,7 @@ func (a *app) requestLSPSignatureHelp(d *document, triggerKind int, triggerChar 
 
 	go func() {
 		defer cancel()
-		if err := a.lsp.syncOpenDocLocked(srv, sess, od, text, ver); err != nil {
+		if err := a.lsp.syncOpenDocLocked(srv, sess, od, snap); err != nil {
 			return
 		}
 		var help lsp.SignatureHelp

@@ -27,8 +27,6 @@ func (m *lspManager) pullDiagnosticsForBinding(a *app, srv *lspManagedServer, b 
 		return
 	}
 	snap := b.model.buffer.Snapshot()
-	text := snap.String()
-	ver := snap.Version()
 	sess := srv.session
 	uri := b.uri
 	epoch := m.epoch
@@ -37,7 +35,7 @@ func (m *lspManager) pullDiagnosticsForBinding(a *app, srv *lspManagedServer, b 
 	ident := srv.caps.DiagnosticIdentifier
 
 	go func() {
-		if err := m.syncOpenDocLocked(srv, sess, od, text, ver); err != nil {
+		if err := m.syncOpenDocLocked(srv, sess, od, snap); err != nil {
 			return
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), lspRequestTimeout)

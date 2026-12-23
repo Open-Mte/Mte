@@ -391,7 +391,9 @@ func (a *app) editorPane(g *editorGroup) {
 				a.bindGitEditor(d)
 				a.bindGitBlame(d)
 				onLeft := func() bool { return a.prefs.get(minimapSide, workspaceScope) == "left" }
-				showMinimap := func() bool { return a.prefs.get(minimapEnabled, workspaceScope) == "true" }
+				showMinimap := func() bool {
+					return !isLargeBuffer(d.buffer) && a.prefs.get(minimapEnabled, workspaceScope) == "true"
+				}
 				ui.Row().Style(fill, s.Reverse(onLeft)).Children(func() {
 					a.bindEditingAssist(d)
 					c := ui.Current()

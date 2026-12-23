@@ -194,13 +194,53 @@ func (s *Session) ChangeDocument(uri, text string) error {
 
 	if err := s.client.Notify(context.Background(), "textDocument/didChange", didChangeParams{
 		TextDocument:   versionedTextDocument{URI: uri, Version: version},
-		ContentChanges: []textDocumentContentChangeEvent{{Text: text}},
+		ContentChanges: []ContentChangeEvent{{Text: text}},
 	}); err != nil {
 		return err
 	}
 	s.mu.Lock()
 	if !s.closed {
 		doc.Version, doc.Text = version, text
+	}
+	s.mu.Unlock()
+	return nil
+}
+
+// ChangeDocumentIncremental sends incremental textDocument/didChange events
+// and advances the document version without retaining a redundant full-text
+// copy in Session.
+func (s *Session) ChangeDocumentIncremental(uri string, changes []ContentChangeEvent) error {
+	if len(changes) == 0 {
+		return nil
+	}
+	s.docOpMu.Lock()
+	defer s.docOpMu.Unlock()
+	if s.isClosed() {
+		return ErrClosed
+	}
+	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		return ErrClosed
+	}
+	doc, ok := s.docs[uri]
+	if !ok {
+		s.mu.Unlock()
+		return fmt.Errorf("lsp document is not open: %s", uri)
+	}
+	version := doc.Version + 1
+	s.mu.Unlock()
+
+	if err := s.client.Notify(context.Background(), "textDocument/didChange", didChangeParams{
+		TextDocument:   versionedTextDocument{URI: uri, Version: version},
+		ContentChanges: changes,
+	}); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	if !s.closed {
+		doc.Version = version
+		doc.Text = ""
 	}
 	s.mu.Unlock()
 	return nil
@@ -448,8 +488,11 @@ type versionedTextDocument struct {
 	Version int    `json:"version"`
 }
 
-type textDocumentContentChangeEvent struct {
-	Text string `json:"text"`
+// ContentChangeEvent represents a single textDocument/didChange entry.
+// When Range is nil, Text replaces the entire document content.
+type ContentChangeEvent struct {
+	Range *Range `json:"range,omitempty"`
+	Text  string `json:"text"`
 }
 
 type didOpenParams struct {
@@ -457,8 +500,8 @@ type didOpenParams struct {
 }
 
 type didChangeParams struct {
-	TextDocument   versionedTextDocument            `json:"textDocument"`
-	ContentChanges []textDocumentContentChangeEvent `json:"contentChanges"`
+	TextDocument   versionedTextDocument `json:"textDocument"`
+	ContentChanges []ContentChangeEvent  `json:"contentChanges"`
 }
 
 type didSaveParams struct {

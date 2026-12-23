@@ -47,16 +47,12 @@ func (a *app) requestLSPDocumentHighlights(d *document) {
 		a.clearLSPDocumentHighlights(d)
 		return
 	}
-	text := snap.String()
 	ver := snap.Version()
-	if identifierAtOffset(text, offset) == "" {
+	if identifierAtSnapshotOffset(snap, offset) == "" {
 		a.clearLSPDocumentHighlights(d)
 		return
 	}
-	pos, err := lsp.OffsetToPosition(text, offset, srv.caps.PositionEncoding)
-	if err != nil {
-		return
-	}
+	pos := snapshotOffsetToLSPPosition(snap, offset, srv.caps.PositionEncoding)
 
 	ctx, cancel, gen := a.lsp.startLane(lspLaneHighlight, lspRequestTimeout)
 	sess := srv.session
@@ -67,7 +63,7 @@ func (a *app) requestLSPDocumentHighlights(d *document) {
 
 	go func() {
 		defer cancel()
-		if err := a.lsp.syncOpenDocLocked(srv, sess, od, text, ver); err != nil {
+		if err := a.lsp.syncOpenDocLocked(srv, sess, od, snap); err != nil {
 			return
 		}
 		var highlights []lsp.DocumentHighlight
@@ -78,7 +74,10 @@ func (a *app) requestLSPDocumentHighlights(d *document) {
 		if err := sess.Request(ctx, "textDocument/documentHighlight", params, &highlights); err != nil {
 			return
 		}
-		bgs := convertLSPHighlights(text, highlights, enc)
+		var bgs []editor.TextBackground
+		if len(highlights) > 0 {
+			bgs = convertLSPHighlights(snap.String(), highlights, enc)
+		}
 		a.lsp.post(func() {
 			if !a.lsp.laneActive(lspLaneHighlight, gen) || a.lsp.epoch != epoch || srv.wake != wake {
 				return
@@ -138,7 +137,6 @@ func (a *app) requestLSPInlayHints(d *document) {
 		return
 	}
 	snap := d.edit.Buffer.Snapshot()
-	text := snap.String()
 	ver := snap.Version()
 	lineCount := snap.LineCount()
 	if lineCount <= 0 {
@@ -168,7 +166,7 @@ func (a *app) requestLSPInlayHints(d *document) {
 
 	go func() {
 		defer cancel()
-		if err := a.lsp.syncOpenDocLocked(srv, sess, od, text, ver); err != nil {
+		if err := a.lsp.syncOpenDocLocked(srv, sess, od, snap); err != nil {
 			return
 		}
 		var hints []lsp.InlayHint
@@ -179,7 +177,10 @@ func (a *app) requestLSPInlayHints(d *document) {
 		if err := sess.Request(ctx, "textDocument/inlayHint", params, &hints); err != nil {
 			return
 		}
-		inlays := convertLSPInlayHints(text, hints, enc)
+		var inlays []editor.Inlay
+		if len(hints) > 0 {
+			inlays = convertLSPInlayHints(snap.String(), hints, enc)
+		}
 		a.lsp.post(func() {
 			if !a.lsp.laneActive(lspLaneInlay, gen) || a.lsp.epoch != epoch || srv.wake != wake {
 				return
@@ -220,6 +221,7 @@ func convertLSPInlayHints(text string, hints []lsp.InlayHint, enc lsp.PositionEn
 			Offset: off,
 			Text:   label,
 			Suffix: h.Kind != lsp.InlayHintKindParameter,
+			Color:  lspInlayColor,
 		})
 	}
 	return out
@@ -242,7 +244,6 @@ func (a *app) requestLSPSemanticTokens(d *document) {
 		return
 	}
 	snap := d.edit.Buffer.Snapshot()
-	text := snap.String()
 	ver := snap.Version()
 
 	ctx, cancel, gen := a.lsp.startLane(lspLaneSemantic, lspFormatTimeout)
@@ -255,7 +256,7 @@ func (a *app) requestLSPSemanticTokens(d *document) {
 
 	go func() {
 		defer cancel()
-		if err := a.lsp.syncOpenDocLocked(srv, sess, od, text, ver); err != nil {
+		if err := a.lsp.syncOpenDocLocked(srv, sess, od, snap); err != nil {
 			return
 		}
 		var result lsp.SemanticTokens
@@ -265,7 +266,10 @@ func (a *app) requestLSPSemanticTokens(d *document) {
 		if err := sess.Request(ctx, "textDocument/semanticTokens/full", params, &result); err != nil {
 			return
 		}
-		tokens := decodeLSPSemanticTokens(text, result.Data, legend, enc)
+		var tokens []editor.SemanticToken
+		if len(result.Data) > 0 {
+			tokens = decodeLSPSemanticTokens(snap.String(), result.Data, legend, enc)
+		}
 		a.lsp.post(func() {
 			if !a.lsp.laneActive(lspLaneSemantic, gen) || a.lsp.epoch != epoch || srv.wake != wake {
 				return

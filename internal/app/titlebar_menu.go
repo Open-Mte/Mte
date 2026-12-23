@@ -171,7 +171,7 @@ func (a *app) titleMenuBar(visibleCount *ui.Memo[int]) {
 				Style(titleMenuButtonStyle, s.When(open.Get, titleMenuOpenStyle)).
 				OnHover(switchOnHover(idx)).
 				PopoverMenuButton(entry.build, ui.PopoverMenuButtonOptions{
-					Placement: ui.Placement{Side: ui.SideBottom, Align: s.Start, Offset: 2},
+					Placement: ui.Placement{Side: ui.SideBottom, Align: s.Start, Offset: 2, SwallowOutside: true},
 					Open:      open,
 					Panel:     titleMenuPanelStyle,
 					Item:      titleMenuItemStyle,
@@ -191,7 +191,7 @@ func (a *app) titleMenuBar(visibleCount *ui.Memo[int]) {
 					m.Submenu(entry.displayLabel(), entry.build)
 				}
 			}, ui.PopoverMenuButtonOptions{
-				Placement: ui.Placement{Side: ui.SideBottom, Align: s.Start, Offset: 2},
+				Placement: ui.Placement{Side: ui.SideBottom, Align: s.Start, Offset: 2, SwallowOutside: true},
 				Open:      moreOpen,
 				Panel:     titleMenuPanelStyle,
 				Item:      titleMenuItemStyle,
@@ -312,13 +312,29 @@ func (a *app) buildEditMenu(m *ui.Menu) {
 	hasDiff := d != nil && d.diff != nil
 	hasDoc := hasEdit || hasDiff
 	editable := hasEdit && !d.edit.ReadOnly || hasDiff && d.diff.Editable
-	canUndo := hasEdit && !d.edit.ReadOnly && d.edit.Buffer.CanUndo() ||
-		hasDiff && d.diff.Editable && d.diff.New != nil && d.diff.New.CanUndo()
-	canRedo := hasEdit && !d.edit.ReadOnly && d.edit.Buffer.CanRedo() ||
-		hasDiff && d.diff.Editable && d.diff.New != nil && d.diff.New.CanRedo()
+	var activeBuf *editor.Buffer
+	if hasEdit && !d.edit.ReadOnly {
+		activeBuf = d.edit.Buffer
+	} else if hasDiff && d.diff.Editable && d.diff.New != nil {
+		activeBuf = d.diff.New
+	}
+	canUndo := activeBuf != nil && activeBuf.CanUndo()
+	canRedo := activeBuf != nil && activeBuf.CanRedo()
+	undoLabel := loc.CmdUndo()
+	if canUndo {
+		if step := activeBuf.UndoName(); step != "" {
+			undoLabel = loc.CmdUndoNamed(step)
+		}
+	}
+	redoLabel := loc.CmdRedo()
+	if canRedo {
+		if step := activeBuf.RedoName(); step != "" {
+			redoLabel = loc.CmdRedoNamed(step)
+		}
+	}
 
-	a.titleEditorMenuItem(m, loc.CmdUndo(), editor.Undo, canUndo)
-	a.titleEditorMenuItem(m, loc.CmdRedo(), editor.Redo, canRedo)
+	a.titleEditorMenuItem(m, undoLabel, editor.Undo, canUndo)
+	a.titleEditorMenuItem(m, redoLabel, editor.Redo, canRedo)
 	m.Separator()
 	a.titleEditorMenuItem(m, loc.Cut(), editor.Cut, editable)
 	a.titleEditorMenuItem(m, loc.Copy(), editor.Copy, hasDoc)

@@ -187,6 +187,12 @@ func lineRange(text string, wanted int) (start, end int, ok bool) {
 	return 0, 0, false
 }
 
+// CharacterWidth returns the LSP column width of a single-line UTF-8 prefix
+// in the requested position encoding.
+func CharacterWidth(text string, encoding PositionEncoding) int {
+	return characterWidth(text, encoding)
+}
+
 func characterWidth(text string, encoding PositionEncoding) int {
 	width := 0
 	for _, r := range text {

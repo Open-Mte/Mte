@@ -74,15 +74,26 @@ func TestConvertIndentLargeFile(t *testing.T) {
 }
 
 func TestConvertIndentRejectsWithoutEditing(t *testing.T) {
-	buf := editor.NewBuffer("\tx\n" + strings.Repeat("\t", 1<<20))
+	buf := editor.NewBuffer("\tx\n\ty")
 	st := &editor.State{Buffer: buf}
 	for _, target := range []editor.Indentation{
-		{Style: editor.IndentSpaces, Width: 8},
+		{Style: editor.IndentSpaces, Width: 2048},
 		{Style: editor.IndentTabs, Width: 0},
 		{Style: editor.IndentAuto, Width: 2},
 	} {
 		if err := convertIndent(st, target); err == nil || buf.Modified() || buf.CanUndo() {
 			t.Fatalf("not rejected atomically: %+v", target)
 		}
+	}
+}
+
+func TestConvertIndentAbove8MiB(t *testing.T) {
+	buf := editor.NewBuffer("\tx\n" + strings.Repeat("\t", 1<<20))
+	st := &editor.State{Buffer: buf}
+	if err := convertIndent(st, editor.Indentation{Style: editor.IndentSpaces, Width: 8}); err != nil {
+		t.Fatalf("expected >8 MiB indent conversion to succeed, got %v", err)
+	}
+	if got, want := buf.Len(), 8+2+(8<<20); got != want {
+		t.Fatalf("converted len = %d, want %d", got, want)
 	}
 }

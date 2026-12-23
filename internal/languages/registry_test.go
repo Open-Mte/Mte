@@ -396,3 +396,35 @@ func TestAllRegisteredLanguagesResolvable(t *testing.T) {
 		}
 	}
 }
+
+func TestLimnTokenCacheEvictionAndRescan(t *testing.T) {
+	reg := Default()
+	goLang := reg.For("main.go")
+	hlFunc := goLang.Tokenizer.(editor.HighlighterFunc)
+
+	var sb strings.Builder
+	sb.WriteString("package main\n")
+	for range maxLimnCachedLines + 1500 {
+		sb.WriteString("var x = 123\n")
+	}
+	buf := editor.NewBuffer(sb.String())
+	snap := buf.Snapshot()
+	h := hlFunc(snap, func() {}).(*limnHighlighter)
+
+	if !h.Highlight(snap.LineCount()-1, 5*time.Second) {
+		t.Fatal("Highlight did not finish")
+	}
+	if h.cachedLines > maxLimnCachedLines {
+		t.Fatalf("cachedLines = %d, exceeded maxLimnCachedLines (%d)", h.cachedLines, maxLimnCachedLines)
+	}
+	if h.lineToks[1] != nil {
+		t.Fatal("expected early line 1 to be evicted after scanning past maxLimnCachedLines")
+	}
+	toks, ok := h.Tokens(1, snap.Line(1), nil)
+	if !ok || !hasTokenKind([][]editor.Token{toks}, editor.TokenKeyword) || !hasTokenKind([][]editor.Token{toks}, editor.TokenNumber) {
+		t.Fatalf("evicted line 1 rescan failed: ok=%v toks=%+v", ok, toks)
+	}
+	if h.cachedLines > maxLimnCachedLines {
+		t.Fatalf("cachedLines after rescan = %d, exceeded maxLimnCachedLines (%d)", h.cachedLines, maxLimnCachedLines)
+	}
+}

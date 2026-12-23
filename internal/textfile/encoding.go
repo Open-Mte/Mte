@@ -159,12 +159,9 @@ func encode(dst io.Writer, src io.WriterTo, enc Encoding) error {
 	return nil
 }
 
-type byteCount int
+type byteCount int64
 
 func (n *byteCount) Write(p []byte) (int, error) {
-	if len(p) > maxBytes-int(*n) {
-		return 0, errTooLarge
-	}
 	*n += byteCount(len(p))
 	return len(p), nil
 }

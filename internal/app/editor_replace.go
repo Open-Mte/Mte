@@ -6,7 +6,6 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
-	"mte/internal/loc"
 	"mte/internal/replacecase"
 )
 
@@ -70,18 +69,12 @@ func (v editorFind) replaceAll(f *editor.FindBar, query, replacement *ui.TextInp
 	}
 	snapshot := st.Buffer.Snapshot()
 	edits := make([]editor.Edit, 0, count)
-	remaining := 8 << 20 // Same replacement budget as workspace search.
 	for _, hit := range hits {
 		start, end := hit.Start(), hit.End()
 		text := snapshot.Slice(start, end)
 		with := replacecase.Apply(text, value)
 		if with == text {
 			continue
-		}
-		remaining -= len(with)
-		if remaining < 0 {
-			ui.Current().Toast(loc.SearchReplaceTooLarge())
-			return
 		}
 		edits = append(edits, editor.Edit{Start: start, End: end, Text: with})
 	}

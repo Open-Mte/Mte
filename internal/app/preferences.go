@@ -678,8 +678,9 @@ func (a *app) configureDocument(d, previous *document) {
 	st := d.edit
 	a.configureText(st)
 	if previous == nil {
-		st.SoftWrap = a.pref(wordWrap) == "true"
-		if st.Buffer.Language() == nil && a.pref(defaultLanguage) != "plain" {
+		large := isLargeBuffer(st.Buffer)
+		st.SoftWrap = !large && a.pref(wordWrap) == "true"
+		if !large && st.Buffer.Language() == nil && a.pref(defaultLanguage) != "plain" {
 			st.Buffer.SetLanguage(a.languageNamed(a.pref(defaultLanguage)))
 		}
 		if st.Buffer.LineCount() == 1 {

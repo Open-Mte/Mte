@@ -211,7 +211,8 @@ func (a *app) writeVersion(d *document, enc textfile.Encoding, target string, do
 				a.reloadContents()
 			}
 			if d.edit.Buffer.Version() != snap.Version() {
-				d.diverged = true
+				d.diverged = false
+				d.edit.Buffer.MarkSavedAt(snap)
 				c.Toast(loc.FilesChangedDuringSave())
 				return
 			}
@@ -224,6 +225,7 @@ func (a *app) writeVersion(d *document, enc textfile.Encoding, target string, do
 			}
 			d.diverged = false
 			d.edit.Buffer.MarkSaved()
+			d.edit.Buffer.EndGroup()
 			if target != "" {
 				a.lsp.reconcile(a)
 			}

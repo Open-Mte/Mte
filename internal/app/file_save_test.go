@@ -4,12 +4,14 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
 
 	"mte/internal/loc"
 	"mte/internal/settings"
+	"mte/internal/textfile"
 )
 
 func TestUntitledFirstSave(t *testing.T) {
@@ -186,4 +188,84 @@ func TestSaveMultipleDraftsCancelClose(t *testing.T) {
 	if a.tabs.Peek()[0].path != firstPath || second.edit.Buffer.String() != "second" {
 		t.Fatal("saved document or pending draft was lost")
 	}
+}
+
+func TestOpenAndSaveFileAbove8MiB(t *testing.T) {
+	body := strings.Repeat("0123456789abcdef\n", (9<<20)/17)
+	a, tt, d := openStatusFile(t, "large.txt", body)
+	if !tt.HasExactText(formatSize(len(body))) {
+		t.Fatalf("missing large file size %q in status bar: %v", formatSize(len(body)), tt.Texts())
+	}
+	tt.Type("prefix:")
+	tt.Key(ui.Cmd, ui.KeyS)
+	until(t, tt, func() bool { return !d.modified() && !d.saving.Peek() })
+	got, err := os.ReadFile(d.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "prefix:" + body
+	if string(got) != want {
+		t.Fatalf("saved len = %d, want %d", len(got), len(want))
+	}
+	if a.current() != d {
+		t.Fatal("expected large file tab to remain active")
+	}
+}
+
+func TestLargeFileAutoDegradationAndPreviewGuard(t *testing.T) {
+	// Over largeFileOptimizeLines triggers automatic degradation for heavy features.
+	body := strings.Repeat("var x = 1\n", largeFileOptimizeLines+10)
+	a := newApp(t.TempDir())
+	a.prefs.layers[userScope].Set(settings.Values{wordWrap: "true"})
+	d := a.textDocument(filepath.Join(a.root.Peek(), "huge.go"), body, textfile.Untitled(textfile.UTF8))
+	a.initTextDocument(d, nil)
+	if d.edit.Buffer.Language() != nil {
+		t.Fatalf("large file should open as plain text, got %q", d.edit.Buffer.Language().Name)
+	}
+	if d.edit.BracketColors {
+		t.Fatal("large file should disable bracket colors")
+	}
+	if d.edit.SoftWrap {
+		t.Fatal("large file should disable default soft wrap")
+	}
+
+	// Markdown preview > maxPreviewBytes shows the paused hint instead of rendering.
+	bigMD := strings.Repeat("# heading\n", maxPreviewBytes/10+10)
+	mdDoc := a.textDocument(filepath.Join(a.root.Peek(), "big.md"), bigMD, textfile.Untitled(textfile.UTF8))
+	a.initTextDocument(mdDoc, nil)
+	tt := ui.NewTester(func() {
+		a.previewPage(mdDoc)
+	}, 640, 400)
+	tt.Frame()
+	if !tt.HasText(loc.FilesPreviewTooLarge()) {
+		t.Fatalf("expected large preview guard hint, got %q", tt.Texts())
+	}
+}
+
+func TestSaveEndsUndoGroupAndGoToLineDisablesIME(t *testing.T) {
+	a, tt, d := openStatusFile(t, "note.txt", "base\n")
+	// Type before save, save immediately, then type again within the 300ms merge window.
+	tt.Type("A")
+	tt.Key(ui.Cmd, ui.KeyS)
+	until(t, tt, func() bool { return !d.modified() && !d.saving.Peek() })
+	tt.Type("B")
+	if got := d.edit.Buffer.String(); got != "ABbase\n" {
+		t.Fatalf("buffer = %q", got)
+	}
+	// Undo once must revert only the post-save edit ("B"), returning cleanly to saved state.
+	tt.Key(ui.Cmd, ui.KeyZ)
+	if got := d.edit.Buffer.String(); got != "Abase\n" || d.modified() {
+		t.Fatalf("after undo post-save typing: buf=%q modified=%v", got, d.modified())
+	}
+
+	// Opening Go To Line (:) disables IME on the Quick Open input; clearing ":" re-enables it.
+	tt.Key(ui.Ctrl, ui.KeyG)
+	if active, noIME := tt.TextInputActive(); !active || !noIME {
+		t.Fatalf("Go To Line input: active=%v noIME=%v, want true/true", active, noIME)
+	}
+	tt.Key(0, ui.KeyBackspace)
+	if active, noIME := tt.TextInputActive(); !active || noIME {
+		t.Fatalf("Quick Open file search input: active=%v noIME=%v, want true/false", active, noIME)
+	}
+	_ = a
 }

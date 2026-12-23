@@ -109,7 +109,7 @@ func (a *app) symbolCrumb(g *editorGroup, d *document, data *ui.Signal[*fileOutl
 	ui.Popover(button, open, func(panel ui.Element) {
 		panel.Style(crumbPanel)
 		a.symbolCrumbPicker(g, d, open, data, sym)
-	}, ui.Placement{Side: ui.SideBottom, Align: s.Start, Offset: 2})
+	}, ui.Placement{Side: ui.SideBottom, Align: s.Start, Offset: 2, SwallowOutside: true})
 }
 
 func (a *app) symbolCrumbPicker(g *editorGroup, d *document, open *ui.Signal[bool], data *ui.Signal[*fileOutline], current symbols.Symbol) {
@@ -214,7 +214,7 @@ func (a *app) fileCrumb(g *editorGroup, root, path string, file bool) {
 	ui.Popover(button, open, func(panel ui.Element) {
 		panel.Style(crumbPanel)
 		a.fileCrumbPicker(g, open, root, filepath.Dir(path), path)
-	}, ui.Placement{Side: ui.SideBottom, Align: s.Start, Offset: 2})
+	}, ui.Placement{Side: ui.SideBottom, Align: s.Start, Offset: 2, SwallowOutside: true})
 }
 
 func (a *app) fileCrumbPicker(g *editorGroup, open *ui.Signal[bool], root, baseDir, current string) {
