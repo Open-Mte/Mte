@@ -1,6 +1,7 @@
 package languages
 
 import (
+	"cmp"
 	"slices"
 	"time"
 
@@ -15,11 +16,16 @@ const (
 
 	// maxLimnWindowBytes caps how much rope text is copied into a contiguous
 	// string per incremental ScanFrom window on very large files.
-	maxLimnWindowBytes = 2 << 20 // 2 MiB
+	maxLimnWindowBytes = 512 << 10 // 512 KiB
+
+	// limnCheckpointStride stores a line-start checkpoint at least every N lines
+	// (plus early-stop frontier lines), keeping checkpoint memory small on very
+	// large files while bounding backtrack rescans to fewer than N lines.
+	limnCheckpointStride = 64
 
 	// maxLimnCachedLines bounds the number of lines whose token slices stay
 	// resident in memory. Evicted lines are re-scanned on demand from their
-	// line-start checkpoint in Tokens.
+	// nearest checkpoint in Tokens.
 	maxLimnCachedLines = 4096
 	limnKeepRadius     = 1024
 )
@@ -59,44 +65,34 @@ func newLimnTokenizer(reg *limn.Registry, g *limn.Grammar) editor.Tokenizer {
 	})
 }
 
-type limnLineState struct {
-	hasCP bool
-	cp    limn.Checkpoint
+type limnCP struct {
+	line int
+	cp   limn.Checkpoint
 }
 
 // limnHighlighter implements MyGo's editor.Highlighter synchronously using
-// limn's bytecode scanner and line-start Checkpoints for O(changed lines)
+// limn's bytecode scanner and sparse line-start Checkpoints for O(changed lines)
 // incremental highlighting, including embedded languages (Vue, Astro, Markdown).
 type limnHighlighter struct {
 	reg         *limn.Registry
 	grammar     *limn.Grammar
 	text        editor.Snapshot
 	restarts    []int
-	states      []limnLineState
-	lineToks    [][]editor.Token
-	cachedLines int // count of lines with len(lineToks[i]) > 0
-	frontier    int // lines [0, frontier) have up-to-date tokens and start states
-	confirmed   int // lines [0, confirmed) had valid start states before pending edits
-	dirty       int // highest line index touched by an edit since last full sync (-1 if none)
+	checkpoints []limnCP               // sorted by line; segment starts implicitly use zero Checkpoint
+	lineToks    map[int][]editor.Token // bounded sparse cache of tokenized lines
+	cachedLines int                    // count of entries in lineToks with len(toks) > 0
+	frontier    int                    // lines [0, frontier) have up-to-date tokens and start states
+	confirmed   int                    // lines [0, confirmed) had valid start states before pending edits
+	dirty       int                    // highest line index touched by an edit since last full sync (-1 if none)
 }
 
 func newLimnHighlighter(reg *limn.Registry, g *limn.Grammar, snap editor.Snapshot) *limnHighlighter {
-	n := snap.LineCount()
-	states := make([]limnLineState, max(1, n))
-	states[0] = limnLineState{hasCP: true}
-	restarts := snap.Restarts()
-	for _, r := range restarts {
-		if r >= 0 && r < len(states) {
-			states[r] = limnLineState{hasCP: true}
-		}
-	}
 	return &limnHighlighter{
 		reg:      reg,
 		grammar:  g,
 		text:     snap,
-		restarts: restarts,
-		states:   states,
-		lineToks: make([][]editor.Token, max(1, n)),
+		restarts: snap.Restarts(),
+		lineToks: make(map[int][]editor.Token),
 		dirty:    -1,
 	}
 }
@@ -104,14 +100,15 @@ func newLimnHighlighter(reg *limn.Registry, g *limn.Grammar, snap editor.Snapsho
 func (h *limnHighlighter) Edit(old, new editor.Snapshot, changes []editor.Change) {
 	h.text = new
 	h.restarts = new.Restarts()
+	newLines := new.LineCount()
 
 	if len(changes) == 0 {
 		h.frontier = 0
 		h.confirmed = 0
-		h.dirty = new.LineCount() - 1
+		h.dirty = newLines - 1
 		clear(h.lineToks)
 		h.cachedLines = 0
-		h.resetRestarts()
+		h.checkpoints = h.checkpoints[:0]
 		return
 	}
 
@@ -119,86 +116,206 @@ func (h *limnHighlighter) Edit(old, new editor.Snapshot, changes []editor.Change
 		oldLine, oldEndLine := old.LineOf(c.OldStart), old.LineOf(c.OldEnd)
 		newLine, newEndLine := new.LineOf(c.NewStart), new.LineOf(c.NewEnd)
 		removed, added := oldEndLine-oldLine, newEndLine-newLine
+		delta := added - removed
+		delHi := newLine + removed
 
-		if from := newLine + 1; from <= len(h.states) {
-			if delEnd := min(len(h.states), from+removed); from < delEnd {
-				for j := from; j < delEnd; j++ {
-					if len(h.lineToks[j]) > 0 {
+		// Update bounded token cache in O(len(lineToks)).
+		if delta == 0 {
+			for line := newLine; line <= delHi; line++ {
+				if toks, ok := h.lineToks[line]; ok {
+					if len(toks) > 0 {
 						h.cachedLines--
 					}
+					delete(h.lineToks, line)
 				}
-				h.states = slices.Delete(h.states, from, delEnd)
-				h.lineToks = slices.Delete(h.lineToks, from, delEnd)
 			}
-			if added > 0 {
-				h.states = slices.Insert(h.states, from, make([]limnLineState, added)...)
-				h.lineToks = slices.Insert(h.lineToks, from, make([][]editor.Token, added)...)
+		} else if len(h.lineToks) > 0 {
+			next := make(map[int][]editor.Token, len(h.lineToks))
+			cached := 0
+			for line, toks := range h.lineToks {
+				if line >= newLine && line <= delHi {
+					continue
+				}
+				if line > delHi {
+					line += delta
+				}
+				next[line] = toks
+				if len(toks) > 0 {
+					cached++
+				}
 			}
+			h.lineToks = next
+			h.cachedLines = cached
 		}
-		if newLine >= 0 && newLine < len(h.lineToks) {
-			if len(h.lineToks[newLine]) > 0 {
-				h.cachedLines--
+
+		// Update sparse checkpoints: line newLine's start state is still valid,
+		// lines in (newLine, delHi] were deleted, and lines > delHi shift by delta.
+		if len(h.checkpoints) > 0 {
+			write := 0
+			for _, cp := range h.checkpoints {
+				if cp.line <= newLine {
+					h.checkpoints[write] = cp
+					write++
+					continue
+				}
+				if cp.line <= delHi {
+					continue
+				}
+				cp.line += delta
+				h.checkpoints[write] = cp
+				write++
 			}
-			h.lineToks[newLine] = nil
+			h.checkpoints = h.checkpoints[:write]
 		}
 
 		h.frontier = min(h.frontier, newLine)
 		if oldEndLine < h.confirmed {
-			h.confirmed += added - removed
+			h.confirmed += delta
 		} else {
 			h.confirmed = min(h.confirmed, newLine)
 		}
 		if h.dirty > oldEndLine {
-			h.dirty += added - removed
+			h.dirty += delta
 		}
 		h.dirty = max(h.dirty, newEndLine)
 	}
-	h.resetRestarts()
+
+	h.clampToLines(newLines)
 }
 
-func (h *limnHighlighter) resetRestarts() {
-	if len(h.states) > 0 {
-		h.states[0] = limnLineState{hasCP: true}
+func (h *limnHighlighter) clampToLines(n int) {
+	if n <= 0 {
+		h.frontier = 0
+		h.confirmed = 0
+		h.dirty = -1
+		clear(h.lineToks)
+		h.cachedLines = 0
+		h.checkpoints = h.checkpoints[:0]
+		return
 	}
-	for _, r := range h.restarts {
-		if r >= 0 && r < len(h.states) {
-			h.states[r] = limnLineState{hasCP: true}
-		}
+	for len(h.checkpoints) > 0 && h.checkpoints[len(h.checkpoints)-1].line >= n {
+		h.checkpoints = h.checkpoints[:len(h.checkpoints)-1]
 	}
-}
-
-func (h *limnHighlighter) ensureCapacity(n int) {
-	if len(h.states) > n {
-		for j := n; j < len(h.lineToks); j++ {
-			if len(h.lineToks[j]) > 0 {
+	for line, toks := range h.lineToks {
+		if line >= n {
+			if len(toks) > 0 {
 				h.cachedLines--
 			}
+			delete(h.lineToks, line)
 		}
-		h.states = h.states[:n]
-		h.lineToks = h.lineToks[:n]
-	} else if len(h.states) < n {
-		grow := n - len(h.states)
-		h.states = append(h.states, make([]limnLineState, grow)...)
-		h.lineToks = append(h.lineToks, make([][]editor.Token, grow)...)
 	}
-	h.resetRestarts()
+	h.frontier = max(0, min(h.frontier, n))
+	h.confirmed = max(h.frontier, min(h.confirmed, n))
+	if h.dirty >= n {
+		h.dirty = n - 1
+	}
+}
+
+func (h *limnHighlighter) checkpointIndex(line int) (int, bool) {
+	return slices.BinarySearchFunc(h.checkpoints, line, func(c limnCP, target int) int {
+		return cmp.Compare(c.line, target)
+	})
+}
+
+func (h *limnHighlighter) checkpointAtOrBefore(line, segStart int) (int, limn.Checkpoint) {
+	if line <= segStart || len(h.checkpoints) == 0 {
+		return segStart, limn.Checkpoint{}
+	}
+	idx, found := h.checkpointIndex(line)
+	if !found {
+		idx--
+	}
+	if idx >= 0 && h.checkpoints[idx].line > segStart {
+		return h.checkpoints[idx].line, h.checkpoints[idx].cp
+	}
+	return segStart, limn.Checkpoint{}
+}
+
+func (h *limnHighlighter) checkpointAt(line, segStart int) (limn.Checkpoint, bool) {
+	if line == segStart {
+		return limn.Checkpoint{}, true
+	}
+	if len(h.checkpoints) == 0 {
+		return limn.Checkpoint{}, false
+	}
+	idx, found := h.checkpointIndex(line)
+	if !found {
+		return limn.Checkpoint{}, false
+	}
+	return h.checkpoints[idx].cp, true
+}
+
+func (h *limnHighlighter) setCheckpoint(line, segStart int, cp limn.Checkpoint) {
+	if line <= segStart {
+		return
+	}
+	n := len(h.checkpoints)
+	if n == 0 || h.checkpoints[n-1].line < line {
+		h.checkpoints = append(h.checkpoints, limnCP{line: line, cp: cp})
+		return
+	}
+	if h.checkpoints[n-1].line == line {
+		h.checkpoints[n-1].cp = cp
+		return
+	}
+	idx, found := h.checkpointIndex(line)
+	if found {
+		h.checkpoints[idx].cp = cp
+		return
+	}
+	h.checkpoints = slices.Insert(h.checkpoints, idx, limnCP{line: line, cp: cp})
+}
+
+func (h *limnHighlighter) clearCheckpointsRange(fromExclusive, toExclusive int) {
+	if toExclusive <= fromExclusive+1 || len(h.checkpoints) == 0 {
+		return
+	}
+	if h.checkpoints[len(h.checkpoints)-1].line <= fromExclusive {
+		return
+	}
+	if h.checkpoints[0].line >= toExclusive {
+		return
+	}
+	start, _ := h.checkpointIndex(fromExclusive + 1)
+	if start >= len(h.checkpoints) || h.checkpoints[start].line >= toExclusive {
+		return
+	}
+	end, _ := h.checkpointIndex(toExclusive)
+	h.checkpoints = slices.Delete(h.checkpoints, start, end)
+}
+
+func (h *limnHighlighter) setLineTokens(line int, toks []editor.Token) {
+	if old, ok := h.lineToks[line]; ok && len(old) > 0 {
+		h.cachedLines--
+	}
+	h.lineToks[line] = toks
+	if len(toks) > 0 {
+		h.cachedLines++
+	}
+}
+
+func (h *limnHighlighter) deleteLineTokens(line int) {
+	if old, ok := h.lineToks[line]; ok {
+		if len(old) > 0 {
+			h.cachedLines--
+		}
+		delete(h.lineToks, line)
+	}
 }
 
 func (h *limnHighlighter) evictTokensFarFrom(center int) {
-	if h.cachedLines <= maxLimnCachedLines {
+	if len(h.lineToks) <= maxLimnCachedLines {
 		return
 	}
 	lo, hi := center-limnKeepRadius, center+limnKeepRadius
-	for j := range h.lineToks {
+	for j, toks := range h.lineToks {
 		if j >= lo && j <= hi {
 			continue
 		}
-		if h.lineToks[j] != nil {
-			if len(h.lineToks[j]) > 0 {
-				h.cachedLines--
-			}
-			h.lineToks[j] = nil
+		if len(toks) > 0 {
+			h.cachedLines--
 		}
+		delete(h.lineToks, j)
 	}
 }
 
@@ -231,11 +348,8 @@ func (h *limnHighlighter) Highlight(last int, budget time.Duration) bool {
 	if n <= 0 {
 		return true
 	}
-	h.ensureCapacity(n)
+	h.clampToLines(n)
 	last = min(max(last, 0), n-1)
-
-	h.frontier = max(0, min(h.frontier, n))
-	h.confirmed = max(h.frontier, min(h.confirmed, n))
 
 	if h.frontier > last {
 		if h.frontier > h.dirty {
@@ -250,17 +364,11 @@ func (h *limnHighlighter) Highlight(last int, budget time.Duration) bool {
 		target := min(last, segEnd-1)
 
 		// Backtrack to the closest safe checkpoint at or before frontier in this segment.
-		resumeLine := min(h.frontier, segEnd-1)
-		for resumeLine > segStart && !h.states[resumeLine].hasCP {
-			resumeLine--
-		}
-		resumeCP := h.states[resumeLine].cp
-		if resumeLine == segStart {
-			resumeCP = limn.Checkpoint{}
-		}
+		frontierLine := min(h.frontier, segEnd-1)
+		resumeLine, resumeCP := h.checkpointAtOrBefore(frontierLine, segStart)
 
 		baseOffset := h.text.LineStart(resumeLine)
-		windowEndLine := h.pickWindowEnd(resumeLine, target, segEnd-1, baseOffset)
+		windowEndLine := h.pickWindowEnd(resumeLine, frontierLine, target, segEnd-1, baseOffset)
 		sliceEndByte := h.text.LineEnd(windowEndLine)
 		if windowEndLine+1 < segEnd {
 			// Include the '\n' after windowEndLine so limn can emit the checkpoint
@@ -283,20 +391,32 @@ func (h *limnHighlighter) Highlight(last int, budget time.Duration) bool {
 	return h.frontier > last
 }
 
-func (h *limnHighlighter) pickWindowEnd(resumeLine, target, segLast, baseOffset int) int {
-	if h.text.LineEnd(segLast)-baseOffset <= maxLimnWindowBytes {
-		return segLast
+func (h *limnHighlighter) pickWindowEnd(resumeLine, frontierLine, target, segLast, baseOffset int) int {
+	wantLine := min(segLast, max(target+64, frontierLine))
+	capBytes := maxLimnWindowBytes
+	minEnd := resumeLine
+	if resumeLine < frontierLine {
+		// Backtracked past a multi-line token that crossed a previous window edge.
+		// Guarantee forward progress past frontierLine and grow the span smoothly.
+		minEnd = min(segLast, frontierLine)
+		already := h.text.LineEnd(minEnd) - baseOffset
+		capBytes = max(capBytes, already*2)
 	}
-	// Cap slice size on very large files while covering at least target + 64 lines.
-	endLine := min(segLast, target+64)
-	for endLine < segLast && h.text.LineEnd(endLine)-baseOffset < maxLimnWindowBytes {
-		next := min(segLast, endLine+256)
-		if h.text.LineEnd(next)-baseOffset > maxLimnWindowBytes {
-			break
+	if h.text.LineEnd(wantLine)-baseOffset <= capBytes {
+		return wantLine
+	}
+	// Binary search for the furthest line within capBytes so jumping to the
+	// end of a huge file never copies the whole tail into a contiguous string.
+	lo, hi := minEnd, wantLine
+	for lo < hi {
+		mid := lo + (hi-lo+1)/2
+		if h.text.LineEnd(mid)-baseOffset <= capBytes {
+			lo = mid
+		} else {
+			hi = mid - 1
 		}
-		endLine = next
 	}
-	return endLine
+	return lo
 }
 
 func (h *limnHighlighter) scanSegmentWindow(
@@ -306,27 +426,23 @@ func (h *limnHighlighter) scanSegmentWindow(
 	startTime time.Time,
 	budget time.Duration,
 ) {
+	keepLo, keepHi := target-limnKeepRadius, target+limnKeepRadius
 	curLine := resumeLine
 	curLineStart := h.text.LineStart(curLine)
 	curLineEnd := h.text.LineEnd(curLine)
 	clearedThrough := resumeLine - 1
-	lastCPLine := resumeLine
+	lastStoredCPLine := resumeLine
+	lastAnyCPLine := resumeLine
 	converged := false
 	stoppedEarly := false
 
 	clearUpTo := func(line int) {
 		for clearedThrough < line {
 			clearedThrough++
-			if len(h.lineToks[clearedThrough]) > 0 {
-				h.cachedLines--
-			}
-			h.lineToks[clearedThrough] = emptyLimnTokens
-		}
-	}
-	clearCPBetween := func(fromExclusive, toExclusive int) {
-		for l := fromExclusive + 1; l < toExclusive; l++ {
-			if l != segStart {
-				h.states[l] = limnLineState{}
+			if clearedThrough >= keepLo && clearedThrough <= keepHi {
+				h.setLineTokens(clearedThrough, emptyLimnTokens)
+			} else {
+				h.deleteLineTokens(clearedThrough)
 			}
 		}
 	}
@@ -358,12 +474,14 @@ func (h *limnHighlighter) scanSegmentWindow(
 				segE := min(tokEnd, curLineEnd)
 				if segS < segE {
 					clearUpTo(curLine)
-					if curLineEnd-curLineStart <= maxLimnLineBytes {
+					if curLine >= keepLo && curLine <= keepHi && curLineEnd-curLineStart <= maxLimnLineBytes {
 						relStart := segS - curLineStart
 						relEnd := segE - curLineStart
-						wasEmpty := len(h.lineToks[curLine]) == 0
-						h.lineToks[curLine] = appendLimnToken(h.lineToks[curLine], relStart, relEnd, kind)
-						if wasEmpty && len(h.lineToks[curLine]) > 0 {
+						prev := h.lineToks[curLine]
+						wasEmpty := len(prev) == 0
+						updated := appendLimnToken(prev, relStart, relEnd, kind)
+						h.lineToks[curLine] = updated
+						if wasEmpty && len(updated) > 0 {
 							h.cachedLines++
 						}
 					}
@@ -395,23 +513,29 @@ func (h *limnHighlighter) scanSegmentWindow(
 			}
 
 			clearUpTo(cpLineCursor - 1)
-			clearCPBetween(lastCPLine, cpLineCursor)
+			lastAnyCPLine = cpLineCursor
 
 			// If we passed the last edited line and the scanner state matches
-			// the previously confirmed checkpoint at this line, the rest of the
+			// a previously confirmed checkpoint at this line, the rest of the
 			// confirmed prefix in this segment is unchanged.
-			if cpLineCursor > h.dirty && cpLineCursor < h.confirmed &&
-				h.states[cpLineCursor].hasCP && h.states[cpLineCursor].cp == cp {
-				converged = true
-				h.frontier = min(h.confirmed, segEnd)
-				return false
+			if cpLineCursor > h.dirty && cpLineCursor < h.confirmed {
+				if prevCP, ok := h.checkpointAt(cpLineCursor, segStart); ok && prevCP == cp {
+					h.clearCheckpointsRange(lastStoredCPLine, cpLineCursor)
+					converged = true
+					h.frontier = min(h.confirmed, segEnd)
+					return false
+				}
 			}
 
-			h.states[cpLineCursor] = limnLineState{hasCP: true, cp: cp}
-			lastCPLine = cpLineCursor
+			stop := cpLineCursor > target || (budget > 0 && time.Since(startTime) > budget)
+			if stop || cpLineCursor-lastStoredCPLine >= limnCheckpointStride || cpLineCursor == windowEndLine+1 {
+				h.clearCheckpointsRange(lastStoredCPLine, cpLineCursor)
+				h.setCheckpoint(cpLineCursor, segStart, cp)
+				lastStoredCPLine = cpLineCursor
+			}
 			h.frontier = cpLineCursor
 
-			if cpLineCursor > target || (budget > 0 && time.Since(startTime) > budget) {
+			if stop {
 				stoppedEarly = true
 				return false
 			}
@@ -421,12 +545,12 @@ func (h *limnHighlighter) scanSegmentWindow(
 
 	if !converged && !stoppedEarly {
 		clearUpTo(windowEndLine)
-		clearCPBetween(lastCPLine, windowEndLine+1)
 		nextLine := windowEndLine + 1
-		if nextLine < segEnd && lastCPLine < nextLine {
+		h.clearCheckpointsRange(lastStoredCPLine, min(nextLine+1, segEnd))
+		if nextLine < segEnd && lastAnyCPLine < nextLine {
 			// Reached end of capped window without a checkpoint on nextLine
 			// (e.g. inside a multi-line token); ensure next pass backtracks.
-			h.states[nextLine] = limnLineState{}
+			h.clearCheckpointsRange(lastStoredCPLine, nextLine+1)
 		}
 		h.frontier = nextLine
 	}
@@ -435,41 +559,87 @@ func (h *limnHighlighter) scanSegmentWindow(
 
 func (h *limnHighlighter) rescanSingleLine(i int, text string) {
 	n := h.text.LineCount()
-	segStart, _ := h.segmentBounds(i, n)
-	cpLine := i
-	for cpLine > segStart && !h.states[cpLine].hasCP {
-		cpLine--
-	}
-	cp := h.states[cpLine].cp
-	if cpLine == segStart {
-		cp = limn.Checkpoint{}
-	}
+	segStart, segEnd := h.segmentBounds(i, n)
+	cpLine, cp := h.checkpointAtOrBefore(i, segStart)
 
-	toks := emptyLimnTokens
 	if cpLine == i {
+		toks := emptyLimnTokens
 		limn.ScanFrom(text, 0, cp, h.grammar, h.reg, func(tok limn.Token) {
 			s, e := max(0, int(tok.Start)), min(len(text), int(tok.End))
 			if s < e {
 				toks = appendLimnToken(toks, s, e, limnKindToEditor(tok.Kind))
 			}
 		}, nil)
-	} else {
-		baseOffset := h.text.LineStart(cpLine)
-		lineStart := h.text.LineStart(i)
-		lineEnd := h.text.LineEnd(i)
-		span := h.text.Slice(baseOffset, lineEnd)
-		limn.ScanFrom(span, baseOffset, cp, h.grammar, h.reg, func(tok limn.Token) {
-			s, e := max(int(tok.Start), lineStart), min(int(tok.End), lineEnd)
-			if s < e {
-				toks = appendLimnToken(toks, s-lineStart, e-lineStart, limnKindToEditor(tok.Kind))
-			}
-		}, nil)
-	}
-	h.lineToks[i] = toks
-	if len(toks) > 0 {
-		h.cachedLines++
+		h.setLineTokens(i, toks)
 		h.evictTokensFarFrom(i)
+		return
 	}
+
+	// Rescan and cache the small stride block containing i so neighboring
+	// visible lines in an evicted region hit cache in O(1).
+	blockEnd := min(segEnd-1, min(h.frontier-1, max(i, cpLine+limnCheckpointStride-1)))
+	baseOffset := h.text.LineStart(cpLine)
+	for blockEnd > i && h.text.LineEnd(blockEnd)-baseOffset > maxLimnWindowBytes {
+		blockEnd = i + (blockEnd-i)/2
+	}
+	spanEnd := h.text.LineEnd(blockEnd)
+	span := h.text.Slice(baseOffset, spanEnd)
+
+	curLine := cpLine
+	curLineStart := h.text.LineStart(curLine)
+	curLineEnd := h.text.LineEnd(curLine)
+	clearedThrough := cpLine - 1
+	clearUpTo := func(line int) {
+		for clearedThrough < line {
+			clearedThrough++
+			h.setLineTokens(clearedThrough, emptyLimnTokens)
+		}
+	}
+
+	limn.ScanFrom(span, baseOffset, cp, h.grammar, h.reg, func(tok limn.Token) {
+		tokStart, tokEnd := int(tok.Start), int(tok.End)
+		if tokStart >= tokEnd {
+			return
+		}
+		kind := limnKindToEditor(tok.Kind)
+		for tokStart < tokEnd && curLine <= blockEnd {
+			for curLine < blockEnd && tokStart > curLineEnd {
+				curLine++
+				curLineStart = h.text.LineStart(curLine)
+				curLineEnd = h.text.LineEnd(curLine)
+			}
+			if tokStart > curLineEnd {
+				break
+			}
+			segS := max(tokStart, curLineStart)
+			segE := min(tokEnd, curLineEnd)
+			if segS < segE {
+				clearUpTo(curLine)
+				if curLineEnd-curLineStart <= maxLimnLineBytes {
+					prev := h.lineToks[curLine]
+					wasEmpty := len(prev) == 0
+					updated := appendLimnToken(prev, segS-curLineStart, segE-curLineStart, kind)
+					h.lineToks[curLine] = updated
+					if wasEmpty && len(updated) > 0 {
+						h.cachedLines++
+					}
+				}
+			}
+			if tokEnd > curLineEnd {
+				tokStart = curLineEnd + 1
+				if curLine == blockEnd {
+					break
+				}
+				curLine++
+				curLineStart = h.text.LineStart(curLine)
+				curLineEnd = h.text.LineEnd(curLine)
+			} else {
+				break
+			}
+		}
+	}, nil)
+	clearUpTo(blockEnd)
+	h.evictTokensFarFrom(i)
 }
 
 func appendLimnToken(dst []editor.Token, start, end int, kind editor.TokenKind) []editor.Token {
@@ -503,7 +673,7 @@ func appendOrMergeToken(dst []editor.Token, end int, kind editor.TokenKind) []ed
 }
 
 func (h *limnHighlighter) Tokens(i int, text string, dst []editor.Token) ([]editor.Token, bool) {
-	if i < 0 || i >= h.text.LineCount() || i >= h.frontier || i >= len(h.lineToks) {
+	if i < 0 || i >= h.text.LineCount() || i >= h.frontier {
 		return dst, false
 	}
 	if len(text) == 0 {
@@ -512,10 +682,11 @@ func (h *limnHighlighter) Tokens(i int, text string, dst []editor.Token) ([]edit
 	if len(text) > maxLimnLineBytes {
 		return append(dst, editor.Token{End: len(text), Kind: editor.TokenText}), true
 	}
-	if h.lineToks[i] == nil {
+	cached, ok := h.lineToks[i]
+	if !ok {
 		h.rescanSingleLine(i, text)
+		cached = h.lineToks[i]
 	}
-	cached := h.lineToks[i]
 	if len(cached) == 0 {
 		return append(dst, editor.Token{End: len(text), Kind: editor.TokenText}), true
 	}

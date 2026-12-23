@@ -106,6 +106,20 @@ func ReadBytes(path string) ([]byte, error) {
 	return b, nil
 }
 
+// ReadAllBytes reads a regular file without a size limit (used for image previews).
+func ReadAllBytes(path string) ([]byte, error) {
+	in, _, err := openRegular(path)
+	if err != nil {
+		return nil, fmt.Errorf("%s%w", loc.FilesOpenFailed(), err)
+	}
+	defer in.Close()
+	b, err := io.ReadAll(in)
+	if err != nil {
+		return nil, fmt.Errorf("%s%w", loc.FilesOpenFailed(), err)
+	}
+	return b, nil
+}
+
 // SameDigest reports whether path is still a regular file with the given
 // SHA-256 checksum, streaming without buffering the file in memory.
 func SameDigest(path string, want [sha256.Size]byte) bool {

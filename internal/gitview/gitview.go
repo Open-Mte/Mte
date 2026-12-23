@@ -322,18 +322,18 @@ func PreviewBytes(ctx context.Context, root string, c Change) ([]byte, error) {
 	}
 	switch {
 	case c.Status == "D" && c.Staged:
-		return blobBytes(ctx, root, "HEAD:./"+old)
+		return blobBytes(ctx, root, "HEAD:./"+old, false)
 	case c.Status == "D":
-		return blobBytes(ctx, root, ":./"+old)
+		return blobBytes(ctx, root, ":./"+old, false)
 	case c.Staged:
-		return blobBytes(ctx, root, ":./"+c.Path)
+		return blobBytes(ctx, root, ":./"+c.Path, false)
 	case c.Status == "U":
-		data, err := diskBytes(root, c.Path)
+		data, err := diskBytes(root, c.Path, false)
 		if !errors.Is(err, os.ErrNotExist) {
 			return data, err
 		}
 		for _, stage := range []string{":2:", ":3:", ":1:"} {
-			data, err = blobBytes(ctx, root, stage+"./"+old)
+			data, err = blobBytes(ctx, root, stage+"./"+old, false)
 			var missing *exec.ExitError
 			if !errors.As(err, &missing) {
 				return data, err
@@ -341,11 +341,11 @@ func PreviewBytes(ctx context.Context, root string, c Change) ([]byte, error) {
 		}
 		return data, err
 	default:
-		return diskBytes(root, c.Path)
+		return diskBytes(root, c.Path, false)
 	}
 }
 
-func blobBytes(ctx context.Context, root, revision string) ([]byte, error) {
+func blobBytes(ctx context.Context, root, revision string, limit bool) ([]byte, error) {
 	start := time.Now()
 	args := []string{"cat-file", "blob", revision}
 	cmd := command(ctx, root, args...)
@@ -358,7 +358,7 @@ func blobBytes(ctx context.Context, root, revision string) ([]byte, error) {
 		observe(ctx, root, args, start, err)
 		return nil, err
 	}
-	data, err := readBytes(out)
+	data, err := readBytes(out, limit)
 	out.Close()
 	waitErr := cmd.Wait()
 	if err != nil {
@@ -370,14 +370,14 @@ func blobBytes(ctx context.Context, root, revision string) ([]byte, error) {
 }
 
 func blob(ctx context.Context, root, revision string) (string, error) {
-	data, err := blobBytes(ctx, root, revision)
+	data, err := blobBytes(ctx, root, revision, true)
 	if err != nil {
 		return "", err
 	}
 	return decodeText(data)
 }
 
-func diskBytes(root, path string) ([]byte, error) {
+func diskBytes(root, path string, limit bool) ([]byte, error) {
 	base, err := os.OpenRoot(root)
 	if err != nil {
 		return nil, err
@@ -400,7 +400,7 @@ func diskBytes(root, path string) ([]byte, error) {
 	if !info.Mode().IsRegular() {
 		return nil, errors.New(loc.GitRegularFileDiff())
 	}
-	if info.Size() > maxBytes {
+	if limit && info.Size() > maxBytes {
 		return nil, errTooLarge
 	}
 	f, err := base.Open(path)
@@ -408,18 +408,21 @@ func diskBytes(root, path string) ([]byte, error) {
 		return nil, err
 	}
 	defer f.Close()
-	return readBytes(f)
+	return readBytes(f, limit)
 }
 
 func disk(root, path string) (string, error) {
-	data, err := diskBytes(root, path)
+	data, err := diskBytes(root, path, true)
 	if err != nil {
 		return "", err
 	}
 	return decodeText(data)
 }
 
-func readBytes(r io.Reader) ([]byte, error) {
+func readBytes(r io.Reader, limit bool) ([]byte, error) {
+	if !limit {
+		return io.ReadAll(r)
+	}
 	data, err := io.ReadAll(io.LimitReader(r, maxBytes+1))
 	if err != nil {
 		return nil, err

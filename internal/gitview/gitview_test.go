@@ -284,9 +284,13 @@ func TestPreviewBytes(t *testing.T) {
 		t.Fatalf("conflict fallback: got %q, %v; want %q", got, err, workBin)
 	}
 
-	// Limits and path checks still apply.
-	write("large.png", strings.Repeat("\x00", maxBytes+1))
-	for _, p := range []string{"large.png", ".git/config", "../outside.png"} {
+	// Large image previews are allowed, while path checks still apply.
+	largeImg := strings.Repeat("\x00", maxBytes+1)
+	write("large.png", largeImg)
+	if got, err := PreviewBytes(ctx, dir, Change{Path: "large.png", Status: "?"}); err != nil || len(got) != len(largeImg) {
+		t.Fatalf("large image preview: got len=%d, %v; want %d", len(got), err, len(largeImg))
+	}
+	for _, p := range []string{".git/config", "../outside.png"} {
 		if _, err := PreviewBytes(ctx, dir, Change{Path: p, Status: "?"}); err == nil {
 			t.Errorf("accepted %q", p)
 		}

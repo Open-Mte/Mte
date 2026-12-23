@@ -194,7 +194,7 @@ func CommitPreviewBytes(ctx context.Context, root, hash, parent string, ch Chang
 		if ch.OldPath != "" {
 			path = ch.OldPath
 		}
-		return blobBytes(ctx, root, parent+":./"+path)
+		return blobBytes(ctx, root, parent+":./"+path, false)
 	}
-	return blobBytes(ctx, root, hash+":./"+ch.Path)
+	return blobBytes(ctx, root, hash+":./"+ch.Path, false)
 }

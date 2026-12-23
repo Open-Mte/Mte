@@ -13,7 +13,7 @@ import (
 	"mte/internal/loc"
 )
 
-const maxPreviewBytes = 4 << 20
+const maxMarkdownPreviewBytes = 16 << 20
 
 var previewIcon = glyph(`<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>`)
 
@@ -48,7 +48,7 @@ func (g *editorGroup) currentView() documentView {
 }
 
 func (a *app) previewPage(d *document) {
-	if d.image == nil && d.edit != nil && d.edit.Buffer.Len() > maxPreviewBytes {
+	if d.image == nil && isMarkdown(d.path) && d.edit != nil && d.edit.Buffer.Len() > maxMarkdownPreviewBytes {
 		ui.Column().Style(fill, s.Height(0), s.Padding(24), s.Justify(s.Center), s.Align(s.Center)).Children(func() {
 			hint(loc.FilesPreviewTooLarge())
 		})

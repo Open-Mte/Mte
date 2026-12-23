@@ -528,8 +528,9 @@ func (a *app) preferredEncoding() textfile.Encoding {
 
 const (
 	// largeFileOptimizeBytes and largeFileOptimizeLines disable expensive
-	// per-line editor features (auto syntax highlighting, soft wrap, bracket
-	// colorization, minimap) when opening very large files.
+	// per-line editor features (soft wrap, bracket colorization, minimap)
+	// when opening very large files while keeping incremental syntax
+	// highlighting active.
 	largeFileOptimizeBytes = 16 << 20
 	largeFileOptimizeLines = 200_000
 )
@@ -540,9 +541,7 @@ func isLargeBuffer(buf *editor.Buffer) bool {
 
 func (a *app) textDocument(path, text string, f *textfile.File) *document {
 	buf := editor.NewBuffer(text)
-	if !isLargeBuffer(buf) {
-		buf.SetLanguage(a.languageForText(path, text))
-	}
+	buf.SetLanguage(a.languageForText(path, text))
 	return &document{path: path, textModel: &textModel{file: f, buffer: buf}, edit: a.textEditor(path, buf)}
 }
 
@@ -640,7 +639,7 @@ func (a *app) readDocument(path string, opt fileOpen, enc textfile.Encoding, old
 			a.gitHint = maybeGit
 		}
 		a.initTextDocument(doc, old)
-		if opt.render && doc.buffer != nil && doc.buffer.Len() > maxPreviewBytes {
+		if opt.render && isMarkdown(doc.path) && doc.buffer != nil && doc.buffer.Len() > maxMarkdownPreviewBytes {
 			opt.render = false
 		}
 		doc.rendered.Set(opt.render)
