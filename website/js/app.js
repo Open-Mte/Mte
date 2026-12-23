@@ -4,6 +4,7 @@ import { initShaders } from './shader.js';
 import { initDraftingReveals } from './reveal.js';
 import { initParticleScroll } from './particle-scroll.js';
 import { initIntroParticleSplash } from './intro-shader.js';
+import { initBenchmarks } from './benchmarks.js';
 
 const STORAGE_THEME = 'mte-site-theme';
 const STORAGE_LANG = 'mte-site-lang';
@@ -23,6 +24,7 @@ const state = {
   release: { ...DEFAULT_RELEASE },
   shaderCtl: null,
   particleCtl: null,
+  benchmarksCtl: null,
   appearanceTimer: 0,
   appearanceMode: 'system',
   appearanceAuto: true,
@@ -167,6 +169,7 @@ function applyLang(lang, persist = true) {
 
   updateDetectedOS();
   syncStatusBarMode(state.activeTab);
+  if (state.benchmarksCtl) state.benchmarksCtl.setLang(target);
   if (state.particleCtl) state.particleCtl.rebuild();
 }
 
@@ -802,6 +805,18 @@ function bootstrap() {
   initInteractiveWorkbench();
   initAppearanceSwitcher();
   initCopyButtons();
+  state.benchmarksCtl = initBenchmarks({
+    getLang: () => state.lang,
+    onRendered() {
+      if (state.particleCtl) state.particleCtl.rebuild();
+      window.dispatchEvent(new Event('resize'));
+    },
+    onMutate() {
+      if (state.particleCtl?.mode === 'html-in-canvas') {
+        state.particleCtl.requestPaint();
+      }
+    },
+  });
   state.particleCtl = initParticleScroll({
     onActivityChange(active) {
       if (state.shaderCtl) state.shaderCtl.setCtaPaused(active);

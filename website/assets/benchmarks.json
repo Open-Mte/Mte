@@ -1,0 +1,661 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-23T11:58:34Z",
+  "commit": "67306c209ee30f4ea74ae45797ea26ee60116924",
+  "machine": {
+    "os": "macOS 26.2",
+    "model": "Mac16,1",
+    "cpu": "Apple M4",
+    "cpus": 10,
+    "memory": 17179869184,
+    "display": "5120 x 2880 (5K/UHD+ - Ultra High Definition Plus)",
+    "refreshHz": 60
+  },
+  "versions": {
+    "mte": "0.1.1",
+    "go": "1.27.3",
+    "mygo": "1.0.0-beta.15"
+  },
+  "config": {
+    "runs": 5,
+    "idleSeconds": 5,
+    "scrollSeconds": 5,
+    "glideVelocityDipPerSec": 480,
+    "flingVelocityDipPerSec": 8000,
+    "workspaceName": "mte",
+    "workspaceEntryFile": "internal/app/workbench.go",
+    "mediumFileBytes": 1048686,
+    "mediumFileLines": 8794,
+    "largeFileBytes": 52428856,
+    "largeFileLines": 439655
+  },
+  "method": {
+    "units": "memory and sizes in bytes (phys_footprint matching Activity Monitor); durations in milliseconds; CPU percent relative to 1 core (100% = 1000 ms/s)",
+    "startup": "exec to max(first Metal GPUEndTime, window onScreen via CGWindowListCopyWindowInfo) with -_NS_4445425547 NO; idle measured for 5s starting 5s after first frame with readback disabled",
+    "workspace": "open the current project repository and a representative source file with isolated HOME/XDG_RUNTIME_DIR; measure first frame, settled resident memory, peak memory, and 5s idle CPU",
+    "idle": "whole-process CPU time (user+system), phys_footprint, and wakeups via proc_pid_rusage (rusage_info_v4) over a 5s settled window",
+    "memoryTimeline": "phys_footprint and lifetime peak sampled every 5 seconds for 12 samples (5s to 60s) after window appears (empty window, current project workspace, and large log file), readback disabled",
+    "largeFileOpen": "exec with file path to first frame whose editor viewport ROI hash matches settled content (readback enabled); core breakdown times ReadFile, SHA-256, UTF-8 validation, and editor.NewBuffer",
+    "largeFileScroll": "touchpad glide (480 DIP/s, 1s warmup + 5s measured) and fling (8000 DIP/s decaying over 1s) posted via frames.m with readback disabled; FPS and P50/P99 from MTLDrawable.presentedTime, CPU/frame and peak memory from proc_pid_rusage"
+  },
+  "app": {
+    "name": "MTE",
+    "binarySize": 32498866
+  },
+  "scenes": {
+    "startup": {
+      "firstFrameMs": {
+        "median": 209.559459,
+        "low": 207.131125,
+        "high": 231.875542,
+        "runs": [
+          231.875542,
+          207.886333,
+          209.559459,
+          220.902333,
+          207.131125
+        ]
+      },
+      "settledFrameMs": {
+        "median": 233.936166,
+        "low": 231.292792,
+        "high": 256.750667,
+        "runs": [
+          256.750667,
+          231.292792,
+          232.077334,
+          244.727667,
+          233.936166
+        ]
+      },
+      "peakMemory": {
+        "median": 139789464,
+        "low": 139494552,
+        "high": 139904152,
+        "runs": [
+          139494552,
+          139904152,
+          139805848,
+          139789464,
+          139494552
+        ]
+      },
+      "idleMemory": {
+        "median": 61080728,
+        "low": 60867736,
+        "high": 61277336,
+        "runs": [
+          60916888,
+          61277336,
+          61179032,
+          61080728,
+          60867736
+        ]
+      },
+      "idleCpuMsPerSec": {
+        "median": 0.150093,
+        "low": 0.059441999999999995,
+        "high": 0.1930266,
+        "runs": [
+          0.059508799999999994,
+          0.150093,
+          0.18681799999999998,
+          0.1930266,
+          0.059441999999999995
+        ]
+      },
+      "idleCpuPercent": {
+        "median": 0.0150093,
+        "low": 0.005944199999999999,
+        "high": 0.01930266,
+        "runs": [
+          0.0059508799999999995,
+          0.0150093,
+          0.0186818,
+          0.01930266,
+          0.005944199999999999
+        ]
+      },
+      "idleWakeupsPerSec": {
+        "median": 1.2,
+        "low": 1,
+        "high": 1.6,
+        "runs": [
+          1,
+          1.6,
+          1.2,
+          1.2,
+          1.4
+        ]
+      },
+      "idleFramesPerSec": {
+        "median": 0,
+        "low": 0,
+        "high": 0,
+        "runs": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "workspace": {
+      "workspaceName": "mte",
+      "entryFile": "internal/app/workbench.go",
+      "firstFrameMs": {
+        "median": 217.473584,
+        "low": 208.369916,
+        "high": 224.020125,
+        "runs": [
+          212.589542,
+          217.473584,
+          224.020125,
+          222.547792,
+          208.369916
+        ]
+      },
+      "peakMemory": {
+        "median": 184878304,
+        "low": 183452896,
+        "high": 186975480,
+        "runs": [
+          186975480,
+          184878304,
+          183452896,
+          184435936,
+          185550048
+        ]
+      },
+      "idleMemory": {
+        "median": 184780000,
+        "low": 183370976,
+        "high": 186926328,
+        "runs": [
+          186926328,
+          184780000,
+          183370976,
+          184435936,
+          185517280
+        ]
+      },
+      "idleCpuMsPerSec": {
+        "median": 5.2511162,
+        "low": 5.1945326000000005,
+        "high": 7.3081242,
+        "runs": [
+          5.2511162,
+          5.2483828,
+          6.657835799999999,
+          7.3081242,
+          5.1945326000000005
+        ]
+      },
+      "idleCpuPercent": {
+        "median": 0.52511162,
+        "low": 0.51945326,
+        "high": 0.73081242,
+        "runs": [
+          0.52511162,
+          0.52483828,
+          0.6657835799999999,
+          0.73081242,
+          0.51945326
+        ]
+      },
+      "idleWakeupsPerSec": {
+        "median": 184.4,
+        "low": 173.4,
+        "high": 195.6,
+        "runs": [
+          181.4,
+          184.4,
+          173.4,
+          194.4,
+          195.6
+        ]
+      },
+      "idleFramesPerSec": {
+        "median": 2.2,
+        "low": 2.2,
+        "high": 2.2,
+        "runs": [
+          2.2,
+          2.2,
+          2.2,
+          2.2,
+          2.2
+        ]
+      }
+    },
+    "mediumFileOpen": {
+      "fileBytes": 1048686,
+      "lines": 8794,
+      "coldToVisibleMs": {
+        "median": 308.326084,
+        "low": 269.167,
+        "high": 349.355041,
+        "runs": [
+          309.867584,
+          276.467042,
+          269.167,
+          349.355041,
+          308.326084
+        ]
+      },
+      "loadDeltaMs": {
+        "median": 52.753417,
+        "low": 51.125541,
+        "high": 71.627042,
+        "runs": [
+          71.627042,
+          52.753417,
+          52.882333,
+          51.125541,
+          52.677959
+        ]
+      }
+    },
+    "largeFileOpen": {
+      "fileBytes": 52428856,
+      "lines": 439655,
+      "coldToVisibleMs": {
+        "median": 401.541126,
+        "low": 366.193834,
+        "high": 497.593834,
+        "runs": [
+          468.710292,
+          388.222041,
+          497.593834,
+          401.541126,
+          366.193834
+        ]
+      },
+      "loadDeltaMs": {
+        "median": 106.073792,
+        "low": 87.695666,
+        "high": 118.11725,
+        "runs": [
+          106.073792,
+          87.695666,
+          118.11725,
+          90.112792,
+          109.12875
+        ]
+      },
+      "idleMemory": {
+        "median": 174671096,
+        "low": 174261496,
+        "high": 175621392,
+        "runs": [
+          175621392,
+          174474488,
+          174769448,
+          174671096,
+          174261496
+        ]
+      },
+      "idleCpuPercent": {
+        "median": 0.07089138,
+        "low": 0.03500026,
+        "high": 0.08154313999999999,
+        "runs": [
+          0.03500026,
+          0.08154313999999999,
+          0.07089138,
+          0.06378133999999999,
+          0.0726889
+        ]
+      },
+      "coreBreakdownMs": {
+        "readFile": 7.878,
+        "sha256": 19.294708,
+        "utf8Decode": 7.560417,
+        "newBuffer": 19.041708,
+        "total": 53.774833
+      }
+    },
+    "largeFileScroll": {
+      "fileBytes": 52428856,
+      "lines": 439655,
+      "scrollVerified": true,
+      "glide": {
+        "fps": {
+          "median": 60.00009431452952,
+          "low": 60.0000897994655,
+          "high": 60.000111881145074,
+          "runs": [
+            60.000111881145074,
+            60.00009882959422,
+            60.00009431452952,
+            60.000091810173934,
+            60.0000897994655
+          ]
+        },
+        "cpuMsPerFrame": {
+          "median": 4.141046623333334,
+          "low": 3.3476019033333335,
+          "high": 4.393156523333333,
+          "runs": [
+            4.37145427,
+            4.393156523333333,
+            4.141046623333334,
+            3.89536927,
+            3.3476019033333335
+          ]
+        },
+        "p50Ms": {
+          "median": 16.666625,
+          "low": 16.666625,
+          "high": 16.666626,
+          "runs": [
+            16.666625,
+            16.666625,
+            16.666625,
+            16.666626,
+            16.666625
+          ]
+        },
+        "p99Ms": {
+          "median": 16.66675,
+          "low": 16.66675,
+          "high": 25,
+          "runs": [
+            25,
+            25,
+            16.66675,
+            16.66675,
+            16.66675
+          ]
+        },
+        "maxMs": {
+          "median": 25.000042,
+          "low": 16.667833,
+          "high": 25.000042,
+          "runs": [
+            25.000042,
+            25.000042,
+            24.999875,
+            16.667833,
+            25.000042
+          ]
+        },
+        "missedFrames": {
+          "median": 1,
+          "low": 0,
+          "high": 15,
+          "runs": [
+            15,
+            8,
+            0,
+            0,
+            1
+          ]
+        },
+        "endMemory": {
+          "median": 271418616,
+          "low": 270664952,
+          "high": 271975696,
+          "runs": [
+            271975696,
+            270894328,
+            271484200,
+            271418616,
+            270664952
+          ]
+        },
+        "peakMemory": {
+          "median": 271418616,
+          "low": 270664952,
+          "high": 271975696,
+          "runs": [
+            271975696,
+            270894328,
+            271484200,
+            271418616,
+            270664952
+          ]
+        }
+      },
+      "fling": {
+        "fps": {
+          "median": 59.48728625923175,
+          "low": 58.96561128136282,
+          "high": 60.000090475998505,
+          "runs": [
+            59.48728625923175,
+            58.965613843321165,
+            60.000090475998505,
+            58.96561128136282,
+            60.000085324259274
+          ]
+        },
+        "cpuMsPerFrame": {
+          "median": 4.124653949152542,
+          "low": 2.486232847457627,
+          "high": 4.550292186440678,
+          "runs": [
+            2.486232847457627,
+            3.2823333103448276,
+            4.550292186440678,
+            4.359904293103448,
+            4.124653949152542
+          ]
+        },
+        "p99Ms": {
+          "median": 24.999916,
+          "low": 16.666709,
+          "high": 25,
+          "runs": [
+            25,
+            24.999959,
+            16.666709,
+            24.999916,
+            16.66675
+          ]
+        },
+        "peakMemory": {
+          "median": 271549688,
+          "low": 270746872,
+          "high": 272024848,
+          "runs": [
+            272024848,
+            270976248,
+            271582504,
+            271549688,
+            270746872
+          ]
+        }
+      }
+    }
+  },
+  "memoryTimeline": {
+    "empty": [
+      {
+        "sec": 5,
+        "footprint": 60343496,
+        "peak": 138872008
+      },
+      {
+        "sec": 10,
+        "footprint": 60228808,
+        "peak": 138872008
+      },
+      {
+        "sec": 15,
+        "footprint": 56034504,
+        "peak": 138872008
+      },
+      {
+        "sec": 20,
+        "footprint": 55559368,
+        "peak": 138872008
+      },
+      {
+        "sec": 25,
+        "footprint": 55559368,
+        "peak": 138872008
+      },
+      {
+        "sec": 30,
+        "footprint": 55559368,
+        "peak": 138872008
+      },
+      {
+        "sec": 35,
+        "footprint": 55559368,
+        "peak": 138872008
+      },
+      {
+        "sec": 40,
+        "footprint": 55559368,
+        "peak": 138872008
+      },
+      {
+        "sec": 45,
+        "footprint": 55559368,
+        "peak": 138872008
+      },
+      {
+        "sec": 50,
+        "footprint": 55559368,
+        "peak": 138872008
+      },
+      {
+        "sec": 55,
+        "footprint": 55559368,
+        "peak": 138872008
+      },
+      {
+        "sec": 60,
+        "footprint": 55559368,
+        "peak": 138872008
+      }
+    ],
+    "workspace": [
+      {
+        "sec": 5,
+        "footprint": 183649504,
+        "peak": 183682272
+      },
+      {
+        "sec": 10,
+        "footprint": 183616736,
+        "peak": 183682272
+      },
+      {
+        "sec": 15,
+        "footprint": 183616736,
+        "peak": 183682272
+      },
+      {
+        "sec": 20,
+        "footprint": 183616736,
+        "peak": 183682272
+      },
+      {
+        "sec": 25,
+        "footprint": 191218912,
+        "peak": 191218912
+      },
+      {
+        "sec": 30,
+        "footprint": 191218912,
+        "peak": 191218912
+      },
+      {
+        "sec": 35,
+        "footprint": 93979872,
+        "peak": 191218912
+      },
+      {
+        "sec": 40,
+        "footprint": 93930720,
+        "peak": 191218912
+      },
+      {
+        "sec": 45,
+        "footprint": 89736416,
+        "peak": 191218912
+      },
+      {
+        "sec": 50,
+        "footprint": 89261280,
+        "peak": 191218912
+      },
+      {
+        "sec": 55,
+        "footprint": 89261280,
+        "peak": 191218912
+      },
+      {
+        "sec": 60,
+        "footprint": 89261280,
+        "peak": 191218912
+      }
+    ],
+    "largeFile": [
+      {
+        "sec": 5,
+        "footprint": 271418640,
+        "peak": 271435024
+      },
+      {
+        "sec": 10,
+        "footprint": 271435024,
+        "peak": 271435024
+      },
+      {
+        "sec": 15,
+        "footprint": 271484176,
+        "peak": 271484176
+      },
+      {
+        "sec": 20,
+        "footprint": 271533328,
+        "peak": 271533328
+      },
+      {
+        "sec": 25,
+        "footprint": 271582480,
+        "peak": 271582480
+      },
+      {
+        "sec": 30,
+        "footprint": 271500560,
+        "peak": 271598864
+      },
+      {
+        "sec": 35,
+        "footprint": 175506704,
+        "peak": 271598864
+      },
+      {
+        "sec": 40,
+        "footprint": 175457552,
+        "peak": 271598864
+      },
+      {
+        "sec": 45,
+        "footprint": 171263248,
+        "peak": 271598864
+      },
+      {
+        "sec": 50,
+        "footprint": 170788112,
+        "peak": 271598864
+      },
+      {
+        "sec": 55,
+        "footprint": 170788112,
+        "peak": 271598864
+      },
+      {
+        "sec": 60,
+        "footprint": 170788112,
+        "peak": 271598864
+      }
+    ]
+  }
+}
