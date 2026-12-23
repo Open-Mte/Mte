@@ -346,7 +346,7 @@ func (t *treeActions) relocate(from, to string, dirty map[*textModel]fileRevisio
 				tabs = append(tabs, d)
 				continue
 			}
-			if to == "" || d.diff != nil {
+			if to == "" || d.diff != nil || d.isGitPreview() {
 				// The confirmation only covered edits made before the trash request.
 				if before, ok := dirty[d.textModel]; d.modified() && (!ok || before != revision(d)) {
 					ui.Current().Toast(loc.FilesDeletedWhileEditing(d.title()))

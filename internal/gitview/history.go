@@ -176,3 +176,25 @@ func CompareCommit(ctx context.Context, root, hash, parent string, ch Change) (b
 	}
 	return before, after, err
 }
+
+// CommitPreviewBytes reads the raw bytes for a non-text change in a commit:
+// the commit's blob when present, or the parent's blob for a deletion.
+func CommitPreviewBytes(ctx context.Context, root, hash, parent string, ch Change) ([]byte, error) {
+	if root == "" || !commitID(hash) || parent != "" && !commitID(parent) || parent == "" && ch.Status != "A" {
+		return nil, errors.New(loc.GitInvalidCommit())
+	}
+	if !validPath(ch.Path) || ch.OldPath != "" && !validPath(ch.OldPath) {
+		return nil, errors.New(loc.GitInvalidPath())
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if ch.Status == "D" {
+		path := ch.Path
+		if ch.OldPath != "" {
+			path = ch.OldPath
+		}
+		return blobBytes(ctx, root, parent+":./"+path)
+	}
+	return blobBytes(ctx, root, hash+":./"+ch.Path)
+}

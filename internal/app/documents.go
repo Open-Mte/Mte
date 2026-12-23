@@ -63,6 +63,10 @@ type document struct {
 
 func (d *document) isFileCompare() bool { return d.diff != nil && d.comparePath != "" }
 
+func (d *document) isGitPreview() bool {
+	return d != nil && d.image != nil && d.diff == nil && (d.commit != nil || d.change.Path != "")
+}
+
 func (d *document) syncEditorBlocks() {
 	if d == nil || d.edit == nil {
 		return
@@ -163,7 +167,7 @@ func (d *document) title() string {
 	if d.commit != nil {
 		return loc.FilesCommitTab(name, shortCommitHash(d.commit.Hash))
 	}
-	if d.diff != nil {
+	if d.diff != nil || d.isGitPreview() {
 		if d.change.Staged {
 			return loc.FilesStagedTab(name)
 		}
@@ -262,11 +266,11 @@ func (a *app) addTab(doc *document, line, col int, preview bool, replace *docume
 				other.tabs.Set(groupTabs)
 			}
 		}
-	case doc.diff != nil:
+	case doc.diff != nil || doc.isGitPreview():
 		// History, live changes and file comparisons use separate slots. After
 		// a merge there can be several of each kind, so refresh the visible one.
 		sameKind := func(d *document) bool {
-			if d.diff == nil {
+			if d.diff == nil && !d.isGitPreview() {
 				return false
 			}
 			if doc.isFileCompare() {
@@ -371,7 +375,7 @@ func (a *app) showFile(path string, opt fileOpen) {
 		opt.render = true
 	}
 	for _, d := range a.tabs.Peek() {
-		if d.diff == nil && pathutil.Same(d.path, path) {
+		if d.diff == nil && !d.isGitPreview() && pathutil.Same(d.path, path) {
 			// A navigation request should preserve the other panes' positions.
 			if local := a.tabs.active.Peek().viewOf(d); local != nil {
 				d = local
@@ -443,7 +447,7 @@ func (a *app) openFilesToSide(paths []string) {
 			step(i + 1)
 		}
 		for _, d := range a.tabs.Peek() {
-			if d.diff == nil && !d.isUntitled() && pathutil.Same(d.path, path) {
+			if d.diff == nil && !d.isGitPreview() && !d.isUntitled() && pathutil.Same(d.path, path) {
 				place(a.copyView(d))
 				return
 			}
@@ -572,7 +576,7 @@ func (a *app) readDocument(path string, opt fileOpen, enc textfile.Encoding, old
 		// Use the same spelling as the tree and search index for unsaved
 		// buffers, moves and saves, even when opened via a command-line alias.
 		path := pathutil.Spelling(path)
-		if old == nil && isImagePath(path) && !isSVG(path) {
+		if old == nil && isNonTextPreviewable(path) {
 			img, err := readImage(path)
 			if err != nil {
 				return nil, err

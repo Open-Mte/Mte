@@ -2,6 +2,7 @@ package app
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"image"
 	"path/filepath"
 	"strings"
@@ -19,6 +20,7 @@ type imagePreview struct {
 	src           ui.ImageSource
 	size          int
 	width, height int
+	sum           [sha256.Size]byte
 }
 
 func isSVG(path string) bool { return strings.EqualFold(filepath.Ext(path), ".svg") }
@@ -29,6 +31,12 @@ func isImagePath(path string) bool {
 		return true
 	}
 	return false
+}
+
+// isNonTextPreviewable reports whether path is a non-text file that MTE can
+// preview directly instead of opening as a text diff.
+func isNonTextPreviewable(path string) bool {
+	return isImagePath(path) && !isSVG(path)
 }
 
 func readImage(path string) (*imagePreview, error) {
@@ -53,6 +61,7 @@ func readWorkspaceImage(root, path string) (*imagePreview, error) {
 }
 
 func decodeImagePreview(path string, data []byte) (*imagePreview, error) {
+	sum := sha256.Sum256(data)
 	if isSVG(path) {
 		svg, err := ui.ParseSVG(data)
 		if err != nil {
@@ -62,7 +71,7 @@ func decodeImagePreview(path string, data []byte) (*imagePreview, error) {
 		if w <= 0 || h <= 0 {
 			return nil, loc.Error(loc.FilesInvalidImage)
 		}
-		return &imagePreview{svg, len(data), max(1, int(w+0.5)), max(1, int(h+0.5))}, nil
+		return &imagePreview{svg, len(data), max(1, int(w+0.5)), max(1, int(h+0.5)), sum}, nil
 	}
 
 	// Even a small compressed file can expand to a huge bitmap. Limit the
@@ -80,5 +89,5 @@ func decodeImagePreview(path string, data []byte) (*imagePreview, error) {
 		return nil, loc.Error(loc.FilesInvalidImage)
 	}
 	w, h := bitmap.Size() // JPEG orientation can swap width and height.
-	return &imagePreview{bitmap, len(data), w, h}, nil
+	return &imagePreview{bitmap, len(data), w, h, sum}, nil
 }

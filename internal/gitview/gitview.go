@@ -306,75 +306,133 @@ func Compare(ctx context.Context, root string, c Change) (before, after string, 
 	return before, after, err
 }
 
-func blob(ctx context.Context, root, revision string) (string, error) {
+// PreviewBytes reads the raw bytes to preview a non-text change: HEAD for
+// staged deletions, the index for staged changes or unstaged deletions, and
+// disk (falling back to conflict stages when absent) otherwise.
+func PreviewBytes(ctx context.Context, root string, c Change) ([]byte, error) {
+	if !validPath(c.Path) || c.OldPath != "" && !validPath(c.OldPath) {
+		return nil, errors.New(loc.GitInvalidPath())
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	old := c.Path
+	if c.OldPath != "" {
+		old = c.OldPath
+	}
+	switch {
+	case c.Status == "D" && c.Staged:
+		return blobBytes(ctx, root, "HEAD:./"+old)
+	case c.Status == "D":
+		return blobBytes(ctx, root, ":./"+old)
+	case c.Staged:
+		return blobBytes(ctx, root, ":./"+c.Path)
+	case c.Status == "U":
+		data, err := diskBytes(root, c.Path)
+		if !errors.Is(err, os.ErrNotExist) {
+			return data, err
+		}
+		for _, stage := range []string{":2:", ":3:", ":1:"} {
+			data, err = blobBytes(ctx, root, stage+"./"+old)
+			var missing *exec.ExitError
+			if !errors.As(err, &missing) {
+				return data, err
+			}
+		}
+		return data, err
+	default:
+		return diskBytes(root, c.Path)
+	}
+}
+
+func blobBytes(ctx context.Context, root, revision string) ([]byte, error) {
 	start := time.Now()
 	args := []string{"cat-file", "blob", revision}
 	cmd := command(ctx, root, args...)
 	out, err := cmd.StdoutPipe()
 	if err != nil {
 		observe(ctx, root, args, start, err)
-		return "", err
+		return nil, err
 	}
 	if err := cmd.Start(); err != nil {
 		observe(ctx, root, args, start, err)
-		return "", err
+		return nil, err
 	}
-	text, err := readText(out)
+	data, err := readBytes(out)
 	out.Close()
 	waitErr := cmd.Wait()
 	if err != nil {
 		observe(ctx, root, args, start, err)
-		return "", err
+		return nil, err
 	}
 	observe(ctx, root, args, start, waitErr)
-	return text, waitErr
+	return data, waitErr
 }
 
-func disk(root, path string) (string, error) {
-	base, err := os.OpenRoot(root)
+func blob(ctx context.Context, root, revision string) (string, error) {
+	data, err := blobBytes(ctx, root, revision)
 	if err != nil {
 		return "", err
+	}
+	return decodeText(data)
+}
+
+func diskBytes(root, path string) ([]byte, error) {
+	base, err := os.OpenRoot(root)
+	if err != nil {
+		return nil, err
 	}
 	defer base.Close()
 	path = filepath.FromSlash(path)
 	for parent := filepath.Dir(path); parent != "."; parent = filepath.Dir(parent) {
 		info, err := base.Lstat(parent)
 		if err != nil {
-			return "", err
+			return nil, err
 		}
 		if !info.IsDir() {
-			return "", errors.New(loc.GitSymlinkDiff())
+			return nil, errors.New(loc.GitSymlinkDiff())
 		}
 	}
 	info, err := base.Lstat(path)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	if !info.Mode().IsRegular() {
-		return "", errors.New(loc.GitRegularFileDiff())
+		return nil, errors.New(loc.GitRegularFileDiff())
 	}
 	if info.Size() > maxBytes {
-		return "", errTooLarge
+		return nil, errTooLarge
 	}
 	f, err := base.Open(path)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	defer f.Close()
-	return readText(f)
+	return readBytes(f)
 }
 
-func readText(r io.Reader) (string, error) {
-	var data strings.Builder
-	if _, err := io.Copy(&data, io.LimitReader(r, maxBytes+1)); err != nil {
+func disk(root, path string) (string, error) {
+	data, err := diskBytes(root, path)
+	if err != nil {
 		return "", err
 	}
-	if data.Len() > maxBytes {
-		return "", errTooLarge
+	return decodeText(data)
+}
+
+func readBytes(r io.Reader) ([]byte, error) {
+	data, err := io.ReadAll(io.LimitReader(r, maxBytes+1))
+	if err != nil {
+		return nil, err
 	}
-	text := data.String()
-	if strings.IndexByte(text, 0) >= 0 || !utf8.ValidString(text) {
+	if len(data) > maxBytes {
+		return nil, errTooLarge
+	}
+	return data, nil
+}
+
+func decodeText(data []byte) (string, error) {
+	if bytes.IndexByte(data, 0) >= 0 || !utf8.Valid(data) {
 		return "", errors.New(loc.GitBinaryDiff())
 	}
-	return text, nil
+	return string(data), nil
 }

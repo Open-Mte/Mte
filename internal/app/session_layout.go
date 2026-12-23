@@ -39,7 +39,7 @@ func (a *app) captureSession(discard bool) *workspaceSession {
 				continue
 			}
 			// Git diffs represent temporary revisions, not editable files.
-			if d.diff != nil || discard && d.isUntitled() {
+			if d.diff != nil || d.isGitPreview() || discard && d.isUntitled() {
 				continue
 			}
 			id, ok := ids[d.path]

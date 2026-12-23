@@ -197,7 +197,7 @@ func (a *app) changeTree(status *ui.Memo[*gitview.Status]) {
 		known = current.folders
 	})
 	ui.Watch(a.current, func(d, _ *document) {
-		if d != nil && d.diff != nil && d.commit == nil {
+		if d != nil && (d.diff != nil || d.isGitPreview()) && d.commit == nil {
 			selected.Set(changeRow{file: d.change})
 		}
 	})
@@ -209,7 +209,9 @@ func (a *app) changeTree(status *ui.Memo[*gitview.Status]) {
 			expanded.Toggle(item)
 		} else if item.file.Path != "" {
 			selected.Set(item)
-			if item.file.Status == "U" && a.pref(mergeByDefault) == "true" {
+			if isNonTextPreviewable(item.file.Path) {
+				a.openDiff(item.file)
+			} else if item.file.Status == "U" && a.pref(mergeByDefault) == "true" {
 				a.openMerge(item.file)
 			} else if item.file.Status == "U" && a.pref(mergeActions) == "true" {
 				a.openConflict(item.file)
@@ -383,7 +385,7 @@ func (a *app) changeMenu(m *ui.Menu, ch gitview.Change) {
 	one := []gitview.Change{ch}
 	path := filepath.Join(a.gitRoot(), ch.Path)
 	disabled := a.scm.running.Peek() != ""
-	if ch.Status == "U" {
+	if ch.Status == "U" && !isNonTextPreviewable(ch.Path) {
 		m.Item(loc.MergeOpen()).Disabled(disabled).OnClick(a.selectedGitAction(func() { a.openMerge(ch) }))
 		m.Item(loc.GitResolveFile()).OnClick(a.selectedGitAction(func() { a.openConflict(ch) }))
 	}

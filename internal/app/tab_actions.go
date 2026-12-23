@@ -185,7 +185,7 @@ func (a *app) rememberClosed(g *editorGroup, index int, d *document) {
 		t.anchor = d.buffer.Pos(d.edit.Selection().Anchor)
 		t.x, t.y = d.edit.ScrollX(), d.edit.ScrollY()
 	}
-	if d.diff != nil {
+	if d.diff != nil || d.isGitPreview() {
 		if d.isFileCompare() {
 			t.comparePath = d.comparePath
 		} else {

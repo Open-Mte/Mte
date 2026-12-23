@@ -199,3 +199,47 @@ func TestHistoryValidationAndLimits(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestCommitPreviewBytes(t *testing.T) {
+	dir, git, write := repository(t)
+	ctx := t.Context()
+	v1 := "\x89PNG\r\n\x1a\n\x00v1\xff"
+	v2 := "\x89PNG\r\n\x1a\n\x00v2\xff"
+	gone := "\x89PNG\r\n\x1a\n\x00gone\xff"
+
+	write("img.png", v1)
+	write("gone.png", gone)
+	git("add", ".")
+	git("commit", "-m", "first")
+
+	write("img.png", v2)
+	git("rm", "gone.png")
+	git("commit", "-am", "second")
+
+	// Local working-tree deletion must not affect historical previews.
+	if err := os.Remove(filepath.Join(dir, "img.png")); err != nil {
+		t.Fatal(err)
+	}
+
+	log, _, err := History(ctx, dir, false, 2)
+	if err != nil || len(log) != 2 {
+		t.Fatalf("history: %+v %v", log, err)
+	}
+	second, first := log[0], log[1]
+
+	if got, err := CommitPreviewBytes(ctx, dir, first.Hash, "", Change{Path: "img.png", Status: "A"}); err != nil || string(got) != v1 {
+		t.Fatalf("root add: got %q, %v; want %q", got, err, v1)
+	}
+	if got, err := CommitPreviewBytes(ctx, dir, second.Hash, first.Hash, Change{Path: "img.png", Status: "M"}); err != nil || string(got) != v2 {
+		t.Fatalf("second mod: got %q, %v; want %q", got, err, v2)
+	}
+	if got, err := CommitPreviewBytes(ctx, dir, second.Hash, first.Hash, Change{Path: "gone.png", Status: "D"}); err != nil || string(got) != gone {
+		t.Fatalf("second del: got %q, %v; want %q", got, err, gone)
+	}
+	if _, err := CommitPreviewBytes(ctx, dir, "HEAD", "", Change{Path: "img.png", Status: "A"}); err == nil {
+		t.Fatal("accepted symbolic revision")
+	}
+	if _, err := CommitPreviewBytes(ctx, dir, first.Hash, "", Change{Path: "gone.png", Status: "D"}); err == nil {
+		t.Fatal("accepted deletion without parent")
+	}
+}
