@@ -72,7 +72,7 @@ func TestExplorerRootActions(t *testing.T) {
 	press(loc.FilesNewFolderMenu())
 	tt.Type("docs")
 	tt.Key(0, ui.KeyEnter)
-	until(t, tt, func() bool { return tt.HasExactText("docs") })
+	until(t, tt, func() bool { return !a.files.busy && tt.HasExactText("docs") })
 	press(loc.FilesNewFileMenu())
 	tt.Type("note.md")
 	tt.Key(0, ui.KeyEnter)

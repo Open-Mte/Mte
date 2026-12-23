@@ -3610,6 +3610,18 @@ func (msgs Messages) FilesTooLarge() string {
 	return Catalog.Format(msgs.locale, "filesTooLarge", nil)
 }
 
+// FilesPreviewTooLarge says "文件较大，已暂停预览。"
+// in the language the app shows.
+func FilesPreviewTooLarge() string {
+	return Catalog.Say("filesPreviewTooLarge", nil)
+}
+
+// FilesPreviewTooLarge says "文件较大，已暂停预览。"
+// in the language of msgs.
+func (msgs Messages) FilesPreviewTooLarge() string {
+	return Catalog.Format(msgs.locale, "filesPreviewTooLarge", nil)
+}
+
 // FilesBinary says "不支持包含空字符的二进制文件"
 // in the language the app shows.
 func FilesBinary() string {
@@ -4258,6 +4270,18 @@ func (msgs Messages) CmdUndo() string {
 	return Catalog.Format(msgs.locale, "cmdUndo", nil)
 }
 
+// CmdUndoNamed says "撤销 {action}"
+// in the language the app shows.
+func CmdUndoNamed(action string) string {
+	return Catalog.Say("cmdUndoNamed", map[string]any{"action": action})
+}
+
+// CmdUndoNamed says "撤销 {action}"
+// in the language of msgs.
+func (msgs Messages) CmdUndoNamed(action string) string {
+	return Catalog.Format(msgs.locale, "cmdUndoNamed", map[string]any{"action": action})
+}
+
 // CmdRedo says "重做"
 // in the language the app shows.
 func CmdRedo() string {
@@ -4268,6 +4292,18 @@ func CmdRedo() string {
 // in the language of msgs.
 func (msgs Messages) CmdRedo() string {
 	return Catalog.Format(msgs.locale, "cmdRedo", nil)
+}
+
+// CmdRedoNamed says "重做 {action}"
+// in the language the app shows.
+func CmdRedoNamed(action string) string {
+	return Catalog.Say("cmdRedoNamed", map[string]any{"action": action})
+}
+
+// CmdRedoNamed says "重做 {action}"
+// in the language of msgs.
+func (msgs Messages) CmdRedoNamed(action string) string {
+	return Catalog.Format(msgs.locale, "cmdRedoNamed", map[string]any{"action": action})
 }
 
 // CmdSelectAll says "全选"
@@ -6332,18 +6368,6 @@ func StatusIndentInvalid() string {
 // in the language of msgs.
 func (msgs Messages) StatusIndentInvalid() string {
 	return Catalog.Format(msgs.locale, "statusIndentInvalid", nil)
-}
-
-// StatusIndentLarge says "转换后文件将超过 8 MiB"
-// in the language the app shows.
-func StatusIndentLarge() string {
-	return Catalog.Say("statusIndentLarge", nil)
-}
-
-// StatusIndentLarge says "转换后文件将超过 8 MiB"
-// in the language of msgs.
-func (msgs Messages) StatusIndentLarge() string {
-	return Catalog.Format(msgs.locale, "statusIndentLarge", nil)
 }
 
 // StatusTabs says "制表符: {width}"

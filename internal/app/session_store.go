@@ -63,6 +63,19 @@ func sessionPath(store settings.Store, root string) string {
 // next launch after telling the user it was safe to exit.
 const maxSessionBytes = 128 << 20
 
+func (s *workspaceSession) exceedsLimit() bool {
+	total := 0
+	for i := range s.Files {
+		if f := &s.Files[i]; f.pending != nil {
+			total += f.pending.Len()
+			if total > maxSessionBytes {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func (s *workspaceSession) write(store settings.Store) error {
 	path := sessionPath(store, s.Root)
 	if len(s.Files) == 0 && s.Layout == nil {

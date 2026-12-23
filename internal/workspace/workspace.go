@@ -138,7 +138,10 @@ func walkFilesIn(ctx context.Context, r *os.Root, start string, rules *Exclusion
 	})
 }
 
-const maxBytes = 8 << 20
+const (
+	maxBytes       = 8 << 20
+	MaxSearchBytes = maxBytes
+)
 
 type searchMode int
 

@@ -16,7 +16,15 @@ const (
 	// maxLimnWindowBytes caps how much rope text is copied into a contiguous
 	// string per incremental ScanFrom window on very large files.
 	maxLimnWindowBytes = 2 << 20 // 2 MiB
+
+	// maxLimnCachedLines bounds the number of lines whose token slices stay
+	// resident in memory. Evicted lines are re-scanned on demand from their
+	// line-start checkpoint in Tokens.
+	maxLimnCachedLines = 4096
+	limnKeepRadius     = 1024
 )
+
+var emptyLimnTokens = []editor.Token{}
 
 var limnTokenKinds = [limn.KindCount]editor.TokenKind{
 	limn.Plain:       editor.TokenText,
@@ -60,15 +68,16 @@ type limnLineState struct {
 // limn's bytecode scanner and line-start Checkpoints for O(changed lines)
 // incremental highlighting, including embedded languages (Vue, Astro, Markdown).
 type limnHighlighter struct {
-	reg       *limn.Registry
-	grammar   *limn.Grammar
-	text      editor.Snapshot
-	restarts  []int
-	states    []limnLineState
-	lineToks  [][]editor.Token
-	frontier  int // lines [0, frontier) have up-to-date tokens and start states
-	confirmed int // lines [0, confirmed) had valid start states before pending edits
-	dirty     int // highest line index touched by an edit since last full sync (-1 if none)
+	reg         *limn.Registry
+	grammar     *limn.Grammar
+	text        editor.Snapshot
+	restarts    []int
+	states      []limnLineState
+	lineToks    [][]editor.Token
+	cachedLines int // count of lines with len(lineToks[i]) > 0
+	frontier    int // lines [0, frontier) have up-to-date tokens and start states
+	confirmed   int // lines [0, confirmed) had valid start states before pending edits
+	dirty       int // highest line index touched by an edit since last full sync (-1 if none)
 }
 
 func newLimnHighlighter(reg *limn.Registry, g *limn.Grammar, snap editor.Snapshot) *limnHighlighter {
@@ -100,6 +109,8 @@ func (h *limnHighlighter) Edit(old, new editor.Snapshot, changes []editor.Change
 		h.frontier = 0
 		h.confirmed = 0
 		h.dirty = new.LineCount() - 1
+		clear(h.lineToks)
+		h.cachedLines = 0
 		h.resetRestarts()
 		return
 	}
@@ -111,6 +122,11 @@ func (h *limnHighlighter) Edit(old, new editor.Snapshot, changes []editor.Change
 
 		if from := newLine + 1; from <= len(h.states) {
 			if delEnd := min(len(h.states), from+removed); from < delEnd {
+				for j := from; j < delEnd; j++ {
+					if len(h.lineToks[j]) > 0 {
+						h.cachedLines--
+					}
+				}
 				h.states = slices.Delete(h.states, from, delEnd)
 				h.lineToks = slices.Delete(h.lineToks, from, delEnd)
 			}
@@ -120,7 +136,10 @@ func (h *limnHighlighter) Edit(old, new editor.Snapshot, changes []editor.Change
 			}
 		}
 		if newLine >= 0 && newLine < len(h.lineToks) {
-			h.lineToks[newLine] = h.lineToks[newLine][:0]
+			if len(h.lineToks[newLine]) > 0 {
+				h.cachedLines--
+			}
+			h.lineToks[newLine] = nil
 		}
 
 		h.frontier = min(h.frontier, newLine)
@@ -150,6 +169,11 @@ func (h *limnHighlighter) resetRestarts() {
 
 func (h *limnHighlighter) ensureCapacity(n int) {
 	if len(h.states) > n {
+		for j := n; j < len(h.lineToks); j++ {
+			if len(h.lineToks[j]) > 0 {
+				h.cachedLines--
+			}
+		}
 		h.states = h.states[:n]
 		h.lineToks = h.lineToks[:n]
 	} else if len(h.states) < n {
@@ -158,6 +182,24 @@ func (h *limnHighlighter) ensureCapacity(n int) {
 		h.lineToks = append(h.lineToks, make([][]editor.Token, grow)...)
 	}
 	h.resetRestarts()
+}
+
+func (h *limnHighlighter) evictTokensFarFrom(center int) {
+	if h.cachedLines <= maxLimnCachedLines {
+		return
+	}
+	lo, hi := center-limnKeepRadius, center+limnKeepRadius
+	for j := range h.lineToks {
+		if j >= lo && j <= hi {
+			continue
+		}
+		if h.lineToks[j] != nil {
+			if len(h.lineToks[j]) > 0 {
+				h.cachedLines--
+			}
+			h.lineToks[j] = nil
+		}
+	}
 }
 
 // segmentBounds returns the hunk segment [segStart, segEnd) containing line.
@@ -275,7 +317,10 @@ func (h *limnHighlighter) scanSegmentWindow(
 	clearUpTo := func(line int) {
 		for clearedThrough < line {
 			clearedThrough++
-			h.lineToks[clearedThrough] = h.lineToks[clearedThrough][:0]
+			if len(h.lineToks[clearedThrough]) > 0 {
+				h.cachedLines--
+			}
+			h.lineToks[clearedThrough] = emptyLimnTokens
 		}
 	}
 	clearCPBetween := func(fromExclusive, toExclusive int) {
@@ -316,7 +361,11 @@ func (h *limnHighlighter) scanSegmentWindow(
 					if curLineEnd-curLineStart <= maxLimnLineBytes {
 						relStart := segS - curLineStart
 						relEnd := segE - curLineStart
+						wasEmpty := len(h.lineToks[curLine]) == 0
 						h.lineToks[curLine] = appendLimnToken(h.lineToks[curLine], relStart, relEnd, kind)
+						if wasEmpty && len(h.lineToks[curLine]) > 0 {
+							h.cachedLines++
+						}
 					}
 				}
 				if tokEnd > curLineEnd {
@@ -381,6 +430,46 @@ func (h *limnHighlighter) scanSegmentWindow(
 		}
 		h.frontier = nextLine
 	}
+	h.evictTokensFarFrom(target)
+}
+
+func (h *limnHighlighter) rescanSingleLine(i int, text string) {
+	n := h.text.LineCount()
+	segStart, _ := h.segmentBounds(i, n)
+	cpLine := i
+	for cpLine > segStart && !h.states[cpLine].hasCP {
+		cpLine--
+	}
+	cp := h.states[cpLine].cp
+	if cpLine == segStart {
+		cp = limn.Checkpoint{}
+	}
+
+	toks := emptyLimnTokens
+	if cpLine == i {
+		limn.ScanFrom(text, 0, cp, h.grammar, h.reg, func(tok limn.Token) {
+			s, e := max(0, int(tok.Start)), min(len(text), int(tok.End))
+			if s < e {
+				toks = appendLimnToken(toks, s, e, limnKindToEditor(tok.Kind))
+			}
+		}, nil)
+	} else {
+		baseOffset := h.text.LineStart(cpLine)
+		lineStart := h.text.LineStart(i)
+		lineEnd := h.text.LineEnd(i)
+		span := h.text.Slice(baseOffset, lineEnd)
+		limn.ScanFrom(span, baseOffset, cp, h.grammar, h.reg, func(tok limn.Token) {
+			s, e := max(int(tok.Start), lineStart), min(int(tok.End), lineEnd)
+			if s < e {
+				toks = appendLimnToken(toks, s-lineStart, e-lineStart, limnKindToEditor(tok.Kind))
+			}
+		}, nil)
+	}
+	h.lineToks[i] = toks
+	if len(toks) > 0 {
+		h.cachedLines++
+		h.evictTokensFarFrom(i)
+	}
 }
 
 func appendLimnToken(dst []editor.Token, start, end int, kind editor.TokenKind) []editor.Token {
@@ -422,6 +511,9 @@ func (h *limnHighlighter) Tokens(i int, text string, dst []editor.Token) ([]edit
 	}
 	if len(text) > maxLimnLineBytes {
 		return append(dst, editor.Token{End: len(text), Kind: editor.TokenText}), true
+	}
+	if h.lineToks[i] == nil {
+		h.rescanSingleLine(i, text)
 	}
 	cached := h.lineToks[i]
 	if len(cached) == 0 {

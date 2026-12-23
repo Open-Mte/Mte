@@ -526,15 +526,29 @@ func (a *app) preferredEncoding() textfile.Encoding {
 	return preferred
 }
 
+const (
+	// largeFileOptimizeBytes and largeFileOptimizeLines disable expensive
+	// per-line editor features (auto syntax highlighting, soft wrap, bracket
+	// colorization, minimap) when opening very large files.
+	largeFileOptimizeBytes = 16 << 20
+	largeFileOptimizeLines = 200_000
+)
+
+func isLargeBuffer(buf *editor.Buffer) bool {
+	return buf != nil && (buf.Len() > largeFileOptimizeBytes || buf.LineCount() > largeFileOptimizeLines)
+}
+
 func (a *app) textDocument(path, text string, f *textfile.File) *document {
 	buf := editor.NewBuffer(text)
-	buf.SetLanguage(a.languageForText(path, text))
+	if !isLargeBuffer(buf) {
+		buf.SetLanguage(a.languageForText(path, text))
+	}
 	return &document{path: path, textModel: &textModel{file: f, buffer: buf}, edit: a.textEditor(path, buf)}
 }
 
 func (a *app) textEditor(path string, buf *editor.Buffer) *editor.State {
 	st := &editor.State{Buffer: buf, Label: filepath.Base(path), Theme: codeTheme, Font: codeFont,
-		BracketColors: true, GutterDigits: 3, GutterPadding: 10, Indent: editor.IndentDetect,
+		BracketColors: !isLargeBuffer(buf), GutterDigits: 3, GutterPadding: 10, Indent: editor.IndentDetect,
 		Scrollbar: codeScrollbar, RenderGoToLine: a.renderGoToLine}
 	st.RenderFindBar = editorFind{app: a, state: st, preserveCase: a.editorPreserveCase}.render
 	return st
@@ -626,6 +640,9 @@ func (a *app) readDocument(path string, opt fileOpen, enc textfile.Encoding, old
 			a.gitHint = maybeGit
 		}
 		a.initTextDocument(doc, old)
+		if opt.render && doc.buffer != nil && doc.buffer.Len() > maxPreviewBytes {
+			opt.render = false
+		}
 		doc.rendered.Set(opt.render)
 		doc.merge.Set(opt.merge)
 		if opt.loaded != nil {

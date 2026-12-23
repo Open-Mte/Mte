@@ -88,7 +88,13 @@ func watchSearch(a *app, root string, query func() searchQuery, show func(search
 			// Only immutable snapshots cross the UI thread boundary.
 			buffers := make(map[string]func() string, len(q.versions))
 			for d := range q.versions {
-				buffers[a.relative(d.path)] = d.edit.Buffer.Snapshot().String
+				snap := d.edit.Buffer.Snapshot()
+				if snap.Len() > workspace.MaxSearchBytes {
+					// Skip both snap.String() allocation and stale disk fallback.
+					buffers[a.relative(d.path)] = func() string { return "" }
+					continue
+				}
+				buffers[a.relative(d.path)] = snap.String
 			}
 			go func() {
 				rows, more, err := q.find(ctx, root, buffers)

@@ -50,12 +50,7 @@ func (a *app) requestLSPCompletion(d *document, req editor.CompletionRequest, lo
 	if req.Version != snap.Version() || req.Offset < len(req.Prefix) || req.Offset > snap.Len() {
 		return
 	}
-	text := snap.String()
-	pos, err := lsp.OffsetToPosition(text, req.Offset, srv.caps.PositionEncoding)
-	if err != nil {
-		d.edit.ShowCompletions(req.Offset-len(req.Prefix), localItems)
-		return
-	}
+	pos := snapshotOffsetToLSPPosition(snap, req.Offset, srv.caps.PositionEncoding)
 
 	if len(localItems) > 0 {
 		d.edit.ShowCompletions(req.Offset-len(req.Prefix), localItems)
@@ -70,7 +65,7 @@ func (a *app) requestLSPCompletion(d *document, req editor.CompletionRequest, lo
 
 	go func() {
 		defer cancel()
-		if err := a.lsp.syncOpenDocLocked(srv, sess, od, text, req.Version); err != nil {
+		if err := a.lsp.syncOpenDocLocked(srv, sess, od, snap); err != nil {
 			a.lsp.post(func() {
 				if !a.lsp.laneActive(lspLaneCompletion, gen) || a.lsp.epoch != epoch || d.edit.Buffer.Version() != req.Version {
 					return
@@ -148,11 +143,7 @@ func (a *app) requestLSPHover(d *document, req editor.HoverRequest) {
 	if req.Version != snap.Version() || req.Offset < 0 || req.Offset > snap.Len() {
 		return
 	}
-	text := snap.String()
-	pos, err := lsp.OffsetToPosition(text, req.Offset, srv.caps.PositionEncoding)
-	if err != nil {
-		return
-	}
+	pos := snapshotOffsetToLSPPosition(snap, req.Offset, srv.caps.PositionEncoding)
 
 	ctx, cancel, gen := a.lsp.startLane(lspLaneHover, lspRequestTimeout)
 	sess := srv.session
@@ -165,7 +156,7 @@ func (a *app) requestLSPHover(d *document, req editor.HoverRequest) {
 
 	go func() {
 		defer cancel()
-		if err := a.lsp.syncOpenDocLocked(srv, sess, od, text, req.Version); err != nil {
+		if err := a.lsp.syncOpenDocLocked(srv, sess, od, snap); err != nil {
 			return
 		}
 		var hover lsp.Hover
@@ -466,8 +457,9 @@ func (a *app) renderLSPHoverMarkdownOptions(content string, allowCodeCopy bool) 
 				hoverCodeCopyButton(b)
 			})
 		},
-		OnLink: func(dest string) {
+		OnLink: func(dest string) bool {
 			a.openHoverLink(dest)
+			return true
 		},
 	}
 	a.renderLSPHoverContainer(func() {
@@ -636,17 +628,11 @@ func (a *app) goToLSPDefinition(d *document, offset int, fallbackSameName bool) 
 		fallback()
 		return
 	}
-	text := snap.String()
-	ver := snap.Version()
 	originLine := snap.LineOf(offset)
 	openSnaps := a.openFileSnapshots()
 	reg := a.registry()
 	peekCache := a.lsp.peekCache
-	pos, err := lsp.OffsetToPosition(text, offset, srv.caps.PositionEncoding)
-	if err != nil {
-		fallback()
-		return
-	}
+	pos := snapshotOffsetToLSPPosition(snap, offset, srv.caps.PositionEncoding)
 
 	ctx, cancel, gen := a.lsp.startLane(lspLaneDefinition, lspRequestTimeout)
 	sess := srv.session
@@ -657,7 +643,7 @@ func (a *app) goToLSPDefinition(d *document, offset int, fallbackSameName bool) 
 
 	go func() {
 		defer cancel()
-		if err := a.lsp.syncOpenDocLocked(srv, sess, od, text, ver); err != nil {
+		if err := a.lsp.syncOpenDocLocked(srv, sess, od, snap); err != nil {
 			a.lsp.post(func() {
 				if a.lsp.laneActive(lspLaneDefinition, gen) && a.lsp.epoch == epoch {
 					fallback()
@@ -714,17 +700,11 @@ func (a *app) goToLSPTypeDefinition(d *document) {
 		a.lspToast(loc.LspNoTypeDefinition())
 		return
 	}
-	text := snap.String()
-	ver := snap.Version()
 	originLine := snap.LineOf(offset)
 	openSnaps := a.openFileSnapshots()
 	reg := a.registry()
 	peekCache := a.lsp.peekCache
-	pos, err := lsp.OffsetToPosition(text, offset, srv.caps.PositionEncoding)
-	if err != nil {
-		a.lspToast(loc.LspNoTypeDefinition())
-		return
-	}
+	pos := snapshotOffsetToLSPPosition(snap, offset, srv.caps.PositionEncoding)
 
 	ctx, cancel, gen := a.lsp.startLane(lspLaneTypeDefinition, lspRequestTimeout)
 	sess := srv.session
@@ -735,7 +715,7 @@ func (a *app) goToLSPTypeDefinition(d *document) {
 
 	go func() {
 		defer cancel()
-		if err := a.lsp.syncOpenDocLocked(srv, sess, od, text, ver); err != nil {
+		if err := a.lsp.syncOpenDocLocked(srv, sess, od, snap); err != nil {
 			a.lsp.post(func() {
 				if a.lsp.laneActive(lspLaneTypeDefinition, gen) && a.lsp.epoch == epoch {
 					a.lspToast(loc.LspNoTypeDefinition())
@@ -804,7 +784,6 @@ func (a *app) formatDocumentWithLSP(d *document, done func()) {
 		return
 	}
 	snap := d.edit.Buffer.Snapshot()
-	text := snap.String()
 	ver := snap.Version()
 	ind := d.indent.Peek()
 	tabSize := ind.Width
@@ -822,7 +801,7 @@ func (a *app) formatDocumentWithLSP(d *document, done func()) {
 
 	go func() {
 		defer cancel()
-		if err := a.lsp.syncOpenDocLocked(srv, sess, od, text, ver); err != nil {
+		if err := a.lsp.syncOpenDocLocked(srv, sess, od, snap); err != nil {
 			a.lsp.post(func() {
 				if done == nil && a.lsp.laneActive(lspLaneFormat, gen) {
 					ui.Current().Toast(loc.LspFormatFailed(err.Error()))
@@ -862,6 +841,7 @@ func (a *app) formatDocumentWithLSP(d *document, done func()) {
 						ui.Current().Toast(loc.LspFormatFailed(applyErr.Error()))
 					}
 				} else {
+					d.edit.Buffer.NameStep(loc.LspFormatDocument())
 					for _, v := range a.tabs.viewsOf(d) {
 						v.refreshBuffer()
 					}

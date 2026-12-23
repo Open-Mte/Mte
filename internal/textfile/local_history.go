@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -35,14 +36,14 @@ type HistoryCapture struct {
 
 // HistoryEligible uses the last on-disk size, which can differ from the
 // editor's UTF-8 length. As with Fingerprint, exclude concurrent saves.
-func (f *File) HistoryEligible(limit int) bool { return f.size <= limit }
+func (f *File) HistoryEligible(limit int) bool { return f.size <= int64(limit) }
 
 // Version retains the original bytes, including an optional BOM and mixed
 // line endings. A preview never needs to re-encode text to restore it.
 type Version struct {
 	path     string
 	encoding Encoding
-	data     text
+	data     []byte
 }
 
 func (v Version) Encoding() Encoding { return v.encoding }
@@ -63,7 +64,10 @@ func (v Version) RestoreWithHistory(f *File, history *HistoryCapture) error {
 	if !f.HistoryEligible(history.MaxSize) {
 		return errors.New(loc.LocalHistoryLarge())
 	}
-	return f.replace(slices.Clone(v.data), v.encoding, false, history)
+	return f.replace(v.encoding, false, history, func(w io.Writer) error {
+		_, err := w.Write(v.data)
+		return err
+	})
 }
 
 // HistoryEntry refers to the private, bounded directory. The filename

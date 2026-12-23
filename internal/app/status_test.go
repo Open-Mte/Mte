@@ -62,7 +62,7 @@ func TestStatusbar(t *testing.T) {
 }
 
 func TestStatusIndentAndSize(t *testing.T) {
-	for n, want := range map[int]string{0: "0 B", 1023: "1023 B", 1024: "1.00 KiB", 1 << 20: "1.00 MiB"} {
+	for n, want := range map[int]string{0: "0 B", 1023: "1023 B", 1024: "1.00 KiB", 1 << 20: "1.00 MiB", 1 << 30: "1.00 GiB"} {
 		if got := formatSize(n); got != want {
 			t.Errorf("size %d: %s", n, got)
 		}

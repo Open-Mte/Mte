@@ -160,7 +160,9 @@ func (a *app) quickOpenView() {
 		})
 		var input *ui.TextInputElement
 		ui.Box().Style(pickInputBox).Children(func() {
-			input = ui.TextInputBase(query).Placeholder(loc.QuickPlaceholder())
+			input = ui.TextInputBase(query).Placeholder(loc.QuickPlaceholder()).InputMethod(func() bool {
+				return mode.Get() != ":"
+			})
 			q.input = input
 			ui.OnCleanup(func() { q.input = nil })
 			input.OnKey(func(k ui.KeyEvent) bool {

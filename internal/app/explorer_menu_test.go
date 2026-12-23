@@ -932,7 +932,7 @@ func TestExplorerCreatePositionAndKeyInput(t *testing.T) {
 	}
 	tt.Type("app")
 	tt.Key(0, ui.KeyEnter)
-	until(t, tt, func() bool { return tt.HasExactText("app") })
+	until(t, tt, func() bool { return !a.files.busy && tt.HasExactText("app") })
 
 	// Collapsed subfolder New File expands the folder and places input after its subfolders.
 	explorerMenu(t, tt, "src")

@@ -181,6 +181,7 @@ func buildBlameInlays(snap editor.Snapshot, sels []editor.Selection, result *git
 			Text:     text,
 			Trailing: true,
 			Ellipsis: "…",
+			Color:    blameInlayColor,
 		})
 	}
 	return inlays

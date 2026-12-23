@@ -449,10 +449,11 @@ func updateDialogContent(c *ui.Context, m *updateDialogModel, v updateViewState,
 							s.Padding(10, 14),
 						).Children(func() {
 							markdown.View(v.notes, &markdown.Options{
-								OnLink: func(dest string) {
+								OnLink: func(dest string) bool {
 									if isExternalUpdateLink(dest) {
 										c.OpenURL(dest)
 									}
+									return true
 								},
 							}).Style(s.Width(s.Fill))
 						})

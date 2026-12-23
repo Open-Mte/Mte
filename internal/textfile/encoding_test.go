@@ -120,7 +120,6 @@ func TestSaveAsProtectsOriginal(t *testing.T) {
 		{Windows1252, "中文"},
 		{GB18030, "x\x00"},
 		{UTF16LE, "\xc2"},
-		{UTF16BE, strings.Repeat("a", maxBytes/2)},
 		{"unknown", "a"},
 	} {
 		if _, err := EncodedSize(strings.NewReader(tc.text), tc.enc); err == nil {
@@ -155,5 +154,26 @@ func TestSplitUTF8(t *testing.T) {
 	n, err := EncodedSize(chunked("中文😀"), UTF16LE)
 	if err != nil || n != 10 {
 		t.Fatalf("UTF-16LE size %d, err %v", n, err)
+	}
+}
+
+func TestLargeUTF16RoundTrip(t *testing.T) {
+	// Over 8 MiB encoded in UTF-16BE (2 bytes per ASCII char + 2-byte BOM).
+	content := strings.Repeat("a", maxBytes/2+1024)
+	path := sample(t, "before")
+	_, file, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantLen := 2 + len(content)*2
+	if got, err := EncodedSize(strings.NewReader(content), UTF16BE); err != nil || got != wantLen {
+		t.Fatalf("UTF-16BE EncodedSize = %d, %v; want %d", got, err, wantLen)
+	}
+	if err := file.SaveAs(strings.NewReader(content), UTF16BE); err != nil {
+		t.Fatalf("UTF-16BE SaveAs >8 MiB failed: %v", err)
+	}
+	reopened, _, err := Open(path)
+	if err != nil || reopened != content {
+		t.Fatalf("UTF-16BE Open >8 MiB: len=%d err=%v", len(reopened), err)
 	}
 }

@@ -13,6 +13,8 @@ import (
 	"mte/internal/loc"
 )
 
+const maxPreviewBytes = 4 << 20
+
 var previewIcon = glyph(`<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>`)
 
 func isMarkdown(path string) bool {
@@ -46,6 +48,12 @@ func (g *editorGroup) currentView() documentView {
 }
 
 func (a *app) previewPage(d *document) {
+	if d.image == nil && d.edit != nil && d.edit.Buffer.Len() > maxPreviewBytes {
+		ui.Column().Style(fill, s.Height(0), s.Padding(24), s.Justify(s.Center), s.Align(s.Center)).Children(func() {
+			hint(loc.FilesPreviewTooLarge())
+		})
+		return
+	}
 	if d.image != nil || isSVG(d.path) {
 		ui.Column().Style(fill, s.Height(0), s.Padding(24), s.Justify(s.Center), s.Align(s.Center)).Children(func() {
 			if d.image != nil {
@@ -75,12 +83,16 @@ func (a *app) previewPage(d *document) {
 	cache := newMarkdownImageCache(ctx, a.root.Peek(), filepath.Dir(d.path))
 	var mdView *markdown.ViewElement
 	onLink := func(dest string) { a.openMarkdownLink(c, d, &mdView, dest) }
+	handleLink := func(dest string) bool {
+		onLink(dest)
+		return true
+	}
 	ext := parser.Default | parser.ExtDollarMath | parser.ExtFrontmatter
 	opts := &markdown.Options{
 		Theme:      theme,
 		Extensions: ext,
 		LoadImage:  cache.load,
-		OnLink:     onLink,
+		OnLink:     handleLink,
 		OnTask:     func(line int, checked bool) { toggleMarkdownTask(d, line, checked) },
 	}
 	// README headers and docs often use HTML for badges, sized logos, tables,
@@ -89,7 +101,7 @@ func (a *app) previewPage(d *document) {
 		Theme:          theme,
 		Extensions:     ext,
 		LoadImage:      cache.load,
-		OnLink:         onLink,
+		OnLink:         handleLink,
 		ShareSelection: true,
 	}
 	renderer := &markdownHTMLRenderer{app: a, cache: cache, inner: inner, onLink: onLink}

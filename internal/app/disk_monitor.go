@@ -3,12 +3,14 @@ package app
 import (
 	"errors"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 
 	"mte/internal/loc"
 	"mte/internal/textfile"
+	"mte/internal/workspace"
 )
 
 type diskMonitor struct {
@@ -80,13 +82,18 @@ func (a *app) watchOpenFiles() {
 			go func() {
 				for _, check := range batch {
 					info, err := os.Lstat(check.path)
-					if !force && sameStamp(info, check.stamp) {
+					if sameStamp(info, check.stamp) && (!force || info.Size() > largeFileOptimizeBytes) {
 						continue
 					}
 					var text string
 					var disk *textfile.File
+					var unchanged bool
 					if err == nil {
-						text, disk, err = check.read()
+						if check.sameDigest() {
+							unchanged = true
+						} else {
+							text, disk, err = check.read()
+						}
 					}
 					c.Post(func() {
 						if stopped || !check.current(a) {
@@ -101,7 +108,7 @@ func (a *app) watchOpenFiles() {
 								a.diskError(d, err)
 							}
 							w.blocked = true
-						case d.file.SameContent(disk):
+						case unchanged || d.file.SameContent(disk):
 							if w.orphan {
 								d.diverged = false
 								d.version.Notify()
@@ -175,6 +182,16 @@ func (f fileCheck) current(a *app) bool {
 	d := f.watched.doc
 	return f.watched.canRead(a) && f.path == d.path && f.encoding == d.encoding.Peek() &&
 		f.base == d.file.Fingerprint() && !composingText(a.tabs.viewsOf(d))
+}
+
+func (f fileCheck) sameDigest() bool {
+	if pathInside(f.path, f.root) {
+		rel, err := filepath.Rel(f.root, f.path)
+		if err != nil || workspace.CheckEntry(f.root, workspace.Entry{Path: rel}) != nil {
+			return false
+		}
+	}
+	return textfile.SameDigest(f.path, f.base)
 }
 
 func (f fileCheck) read() (string, *textfile.File, error) {

@@ -2,7 +2,6 @@ package app
 
 import (
 	"errors"
-	"io"
 	"strings"
 
 	"github.com/egoist/mygo/ui/editor"
@@ -13,20 +12,16 @@ import (
 // convertIndent changes leading whitespace only. Each tab advances to the
 // next tab stop, so partial levels and mixed indentation retain alignment.
 func convertIndent(st *editor.State, target editor.Indentation) error {
-	const maxBytes = 8 << 20 // Same limit as textfile.Save.
+	const maxIndentWidth = 1024
 	if st == nil || st.Buffer == nil || st.ReadOnly {
 		return errors.New(loc.StatusIndentReadOnly())
 	}
-	if target.Width <= 0 || target.Width > maxBytes ||
+	if target.Width <= 0 || target.Width > maxIndentWidth ||
 		(target.Style != editor.IndentTabs && target.Style != editor.IndentSpaces) {
 		return errors.New(loc.StatusIndentInvalid())
 	}
 
 	snap := st.Buffer.Snapshot()
-	size, err := snap.WriteTo(io.Discard) // Include CRLF bytes in the expansion budget.
-	if err != nil {
-		return err
-	}
 	// Millions of short lines would make per-line undo records much larger
 	// than the file. Coalesce nearby changes, except at selection endpoints
 	// where the editor needs a precise edit to remap the caret.
@@ -70,10 +65,6 @@ func convertIndent(st *editor.State, target editor.Indentation) error {
 			tabs = columns / target.Width
 		}
 		spaces := columns - tabs*target.Width
-		size += int64(tabs + spaces - len(lead))
-		if target.Style == editor.IndentSpaces && size > maxBytes {
-			return errors.New(loc.StatusIndentLarge())
-		}
 		prefix := strings.Repeat("\t", tabs) + strings.Repeat(" ", spaces)
 		if prefix != lead {
 			if start < 0 {
@@ -92,6 +83,9 @@ func convertIndent(st *editor.State, target editor.Indentation) error {
 	}
 	flush()
 	// A single Edit keeps the original line endings and undoes in one step.
-	st.Buffer.Edit(edits...)
+	if len(edits) > 0 {
+		st.Buffer.Edit(edits...)
+		st.Buffer.NameStep(loc.StatusIndent())
+	}
 	return nil
 }

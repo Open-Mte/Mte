@@ -180,7 +180,9 @@ func (a *app) keybindingList(panel ui.Element) {
 	ui.Row().Style(fixedRow, s.Height(30), s.PaddingX(4), s.Gap(2), s.MarginBottom(11), s.Radius(3),
 		s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.FocusWithin(s.BorderColor(s.Palette.Focus))).Children(func() {
 		icon(searchIcon, 15).Style(s.TextColor(muted), s.MarginX(4))
-		input = ui.TextInputBase(query).Placeholder(loc.KeySearchPlaceholder()).ReadOnly(record)
+		input = ui.TextInputBase(query).Placeholder(loc.KeySearchPlaceholder()).ReadOnly(record).InputMethod(func() bool {
+			return !record.Get()
+		})
 		input.Label(loc.KeySearchPlaceholder()).Style(flex, s.Height(s.Fill), s.FontSize(13), s.PlaceholderColor(pickMuted)).FocusRing(false).Focus()
 		input.OnKey(func(k ui.KeyEvent) bool {
 			if !record.Peek() {

@@ -49,14 +49,18 @@ const (
 )
 
 const (
-	lspInitializeTimeout = 15 * time.Second
-	lspRequestTimeout    = 2500 * time.Millisecond
-	lspFormatTimeout     = 8 * time.Second
-	lspChangeDebounce    = 80 * time.Millisecond
-	lspIdleShutdownAfter = 5 * time.Minute
-	lspCrashToastCooldown = 15 * time.Second
-	lspMaxLogLines       = 250
-	lspMaxProblems       = 1000
+	lspInitializeTimeout   = 15 * time.Second
+	lspRequestTimeout      = 2500 * time.Millisecond
+	lspFormatTimeout       = 8 * time.Second
+	lspChangeDebounce      = 80 * time.Millisecond
+	lspIdleShutdownAfter   = 5 * time.Minute
+	lspCrashToastCooldown  = 15 * time.Second
+	lspMaxLogLines         = 250
+	lspMaxProblems         = 1000
+	lspMaxDocumentBytes    = 4 << 20
+	lspMaxDocumentLines    = 100_000
+	lspMaxPendingIncEvents = 256
+	lspMaxPendingIncBytes  = 256 << 10
 )
 
 type lspOpenDoc struct {
@@ -64,8 +68,44 @@ type lspOpenDoc struct {
 	path          string
 	uri           string
 	langID        string
-	syncedVersion uint64
-	opened        bool
+	syncedVersion uint64          // guarded by srv.syncMu
+	opened        bool            // guarded by srv.syncMu / UI thread
+	openSent      bool            // guarded by srv.syncMu
+	openSnap      editor.Snapshot // immutable initial snapshot for didOpen
+	encoding      lsp.PositionEncoding
+	incremental   bool
+
+	// deltaMu guards pending incremental edits accumulated by Buffer.OnEdit.
+	// Lock order: srv.syncMu -> deltaMu, or binding.editMu -> deltaMu.
+	// Never acquire srv.syncMu while holding deltaMu or binding.editMu.
+	deltaMu      sync.Mutex
+	deltaBaseVer uint64
+	deltaHeadVer uint64
+	pending      []lsp.ContentChangeEvent
+	pendingBytes int
+	forceFull    bool
+}
+
+func lspDocumentTooLarge(buf *editor.Buffer) bool {
+	return buf != nil && (buf.Len() > lspMaxDocumentBytes || buf.LineCount() > lspMaxDocumentLines)
+}
+
+func snapshotOffsetToLSPPosition(snap editor.Snapshot, offset int, enc lsp.PositionEncoding) lsp.Position {
+	offset = max(0, min(offset, snap.Len()))
+	line := snap.LineOf(offset)
+	lineStart := snap.LineStart(line)
+	return lsp.Position{
+		Line:      line,
+		Character: lsp.CharacterWidth(snap.Slice(lineStart, offset), enc),
+	}
+}
+
+func identifierAtSnapshotOffset(snap editor.Snapshot, offset int) string {
+	if offset < 0 || offset > snap.Len() {
+		return ""
+	}
+	line := snap.LineOf(offset)
+	return identifierAtOffset(snap.Line(line), offset-snap.LineStart(line))
 }
 
 type lspManagedServer struct {
@@ -108,6 +148,10 @@ type lspModelBinding struct {
 	unsupportedReason string
 	install           *lspInstallPlan
 	probeTicket       uint64
+	offEdit           func()
+	editMu            sync.Mutex
+	editDocs          []*lspOpenDoc
+	timerMu           sync.Mutex
 	changeTimer       *time.Timer
 }
 
@@ -520,7 +564,7 @@ func (m *lspManager) disableProject(a *app, root string) {
 				if a != nil {
 					for d := range a.tabs.views {
 						if d.textModel == b.model && d.edit != nil {
-							d.edit.SetDiagnostics(d.edit.Buffer.Version(), nil)
+							applyEditorDiagnostics(d, nil)
 						}
 					}
 				}
@@ -661,7 +705,7 @@ func (m *lspManager) reset(a *app) {
 	if a != nil {
 		for d := range a.tabs.views {
 			if d.edit != nil && d.diff == nil {
-				d.edit.SetDiagnostics(d.edit.Buffer.Version(), nil)
+				applyEditorDiagnostics(d, nil)
 				d.setLSPInlays(nil)
 				if len(d.edit.TextBackgrounds) > 0 || len(d.edit.SemanticTokens) > 0 {
 					d.edit.TextBackgrounds = nil
@@ -719,6 +763,9 @@ func (m *lspManager) reconcile(a *app) {
 		if d.diff != nil || d.edit == nil || d.textModel == nil || d.isUntitled() || d.path == "" {
 			continue
 		}
+		if lspDocumentTooLarge(d.textModel.buffer) {
+			continue
+		}
 		if _, exists := activeModels[d.textModel]; !exists {
 			activeModels[d.textModel] = d
 		}
@@ -757,16 +804,28 @@ func (m *lspManager) reconcile(a *app) {
 			uri:    uri,
 			langID: langID,
 		}
+		b.offEdit = model.buffer.OnEdit(func(old, next editor.Snapshot, changes []editor.Change) {
+			m.onBufferEdit(a, b, old, next, changes)
+		})
 		m.models[model] = b
 		m.probeBinding(a, b)
 	}
 }
 
 func (m *lspManager) detachBinding(a *app, b *lspModelBinding) {
+	if b.offEdit != nil {
+		b.offEdit()
+		b.offEdit = nil
+	}
+	b.editMu.Lock()
+	b.editDocs = nil
+	b.editMu.Unlock()
+	b.timerMu.Lock()
 	if b.changeTimer != nil {
 		b.changeTimer.Stop()
 		b.changeTimer = nil
 	}
+	b.timerMu.Unlock()
 	servers := b.allServers()
 	b.server = nil
 	b.auxServers = nil
@@ -779,7 +838,7 @@ func (m *lspManager) detachBinding(a *app, b *lspModelBinding) {
 	if a != nil {
 		for d := range a.tabs.views {
 			if d.textModel == b.model && d.edit != nil {
-				d.edit.SetDiagnostics(d.edit.Buffer.Version(), nil)
+				applyEditorDiagnostics(d, nil)
 			}
 		}
 	}
@@ -794,10 +853,14 @@ func (m *lspManager) detachBinding(a *app, b *lspModelBinding) {
 				sess := srv.session
 				uri := b.uri
 				srvCopy := srv
+				odCopy := openDoc
 				go func() {
 					srvCopy.syncMu.Lock()
 					defer srvCopy.syncMu.Unlock()
-					_ = sess.CloseDocument(uri)
+					odCopy.opened = false
+					if odCopy.openSent {
+						_ = sess.CloseDocument(uri)
+					}
 				}()
 			}
 			m.scheduleIdleIfEmpty(srv)
@@ -1347,7 +1410,6 @@ func (m *lspManager) openBoundDocument(a *app, srv *lspManagedServer, b *lspMode
 		return
 	}
 	snap := b.model.buffer.Snapshot()
-	text := snap.String()
 	ver := snap.Version()
 	od := &lspOpenDoc{
 		model:         b.model,
@@ -1356,12 +1418,20 @@ func (m *lspManager) openBoundDocument(a *app, srv *lspManagedServer, b *lspMode
 		langID:        b.langID,
 		syncedVersion: ver,
 		opened:        true,
+		openSnap:      snap,
+		encoding:      srv.caps.PositionEncoding,
+		incremental:   srv.caps.SyncChange == lsp.TextDocumentSyncIncremental,
+		deltaBaseVer:  ver,
+		deltaHeadVer:  ver,
 	}
 	srv.openDocs[b.uri] = od
+	b.editMu.Lock()
+	b.editDocs = append(b.editDocs, od)
+	b.editMu.Unlock()
 	sess := srv.session
 	go func() {
 		srv.syncMu.Lock()
-		_ = sess.OpenDocument(od.uri, od.langID, text)
+		_ = m.ensureOpenedLocked(sess, od)
 		srv.syncMu.Unlock()
 		if srv.caps.DiagnosticPull && a != nil {
 			m.post(func() {
@@ -1369,6 +1439,107 @@ func (m *lspManager) openBoundDocument(a *app, srv *lspManagedServer, b *lspMode
 			})
 		}
 	}()
+}
+
+// ensureOpenedLocked sends textDocument/didOpen once before any didChange/didSave.
+// Caller must hold srv.syncMu.
+func (m *lspManager) ensureOpenedLocked(sess *lsp.Session, od *lspOpenDoc) error {
+	if !od.opened {
+		return nil
+	}
+	if od.openSent {
+		return nil
+	}
+	text := od.openSnap.String()
+	od.openSnap = editor.Snapshot{}
+	if err := sess.OpenDocument(od.uri, od.langID, text); err != nil {
+		return err
+	}
+	od.openSent = true
+	return nil
+}
+
+// onBufferEdit records incremental deltas from Buffer.OnEdit and schedules a
+// debounced flush. Runs with buffer unlocked on whichever goroutine edited it.
+func (m *lspManager) onBufferEdit(a *app, b *lspModelBinding, old, next editor.Snapshot, changes []editor.Change) {
+	if next.Len() > lspMaxDocumentBytes || next.LineCount() > lspMaxDocumentLines {
+		m.post(func() { m.reconcile(a) })
+		return
+	}
+	b.editMu.Lock()
+	docs := slices.Clone(b.editDocs)
+	b.editMu.Unlock()
+	if len(docs) == 0 {
+		return
+	}
+
+	oldVer, newVer := old.Version(), next.Version()
+	wholeReplace := len(changes) == 1 && changes[0].OldStart == 0 && changes[0].OldEnd == old.Len()
+
+	for _, od := range docs {
+		od.deltaMu.Lock()
+		switch {
+		case !od.incremental || od.forceFull:
+			od.deltaHeadVer = newVer
+		case len(changes) == 0:
+			if od.deltaHeadVer == oldVer {
+				od.deltaHeadVer = newVer
+			} else {
+				od.forceFull = true
+				od.pending = nil
+				od.pendingBytes = 0
+				od.deltaHeadVer = newVer
+			}
+		case od.deltaHeadVer != oldVer || wholeReplace:
+			od.forceFull = true
+			od.pending = nil
+			od.pendingBytes = 0
+			od.deltaHeadVer = newVer
+		default:
+			// Emit non-overlapping changes in reverse offset order so each
+			// LSP sequential change uses the exact positions from old.
+			for i := len(changes) - 1; i >= 0; i-- {
+				c := changes[i]
+				startPos := snapshotOffsetToLSPPosition(old, c.OldStart, od.encoding)
+				endPos := snapshotOffsetToLSPPosition(old, c.OldEnd, od.encoding)
+				inserted := next.Slice(c.NewStart, c.NewEnd)
+				od.pending = append(od.pending, lsp.ContentChangeEvent{
+					Range: &lsp.Range{Start: startPos, End: endPos},
+					Text:  inserted,
+				})
+				od.pendingBytes += len(inserted)
+			}
+			if len(od.pending) > lspMaxPendingIncEvents || od.pendingBytes > lspMaxPendingIncBytes {
+				od.forceFull = true
+				od.pending = nil
+				od.pendingBytes = 0
+			}
+			od.deltaHeadVer = newVer
+		}
+		od.deltaMu.Unlock()
+	}
+	m.scheduleBindingFlush(a, b)
+}
+
+func (m *lspManager) scheduleBindingFlush(a *app, b *lspModelBinding) {
+	model := b.model
+	b.timerMu.Lock()
+	if b.changeTimer != nil {
+		b.changeTimer.Stop()
+	}
+	b.changeTimer = time.AfterFunc(lspChangeDebounce, func() {
+		m.post(func() {
+			cur, ok := m.models[model]
+			if !ok || cur != b || !cur.hasReadyServer() {
+				return
+			}
+			cur.timerMu.Lock()
+			cur.changeTimer = nil
+			cur.timerMu.Unlock()
+			m.flushBindingAsync(a, cur)
+		})
+	})
+	b.timerMu.Unlock()
 }
 
 // notifyBufferChanged schedules a debounced textDocument/didChange for all
@@ -1381,30 +1552,15 @@ func (m *lspManager) notifyBufferChanged(a *app, d *document) {
 	if !ok || !b.hasReadyServer() {
 		return
 	}
-	if b.changeTimer != nil {
-		b.changeTimer.Stop()
+	if b.offEdit != nil {
+		// Buffer.OnEdit already captured this edit and scheduled the flush.
+		return
 	}
-	epoch := m.epoch
-	model := d.textModel
-	b.changeTimer = time.AfterFunc(lspChangeDebounce, func() {
-		m.post(func() {
-			if m.epoch != epoch {
-				return
-			}
-			cur, ok := m.models[model]
-			if !ok || !cur.hasReadyServer() {
-				return
-			}
-			cur.changeTimer = nil
-			m.flushBindingAsync(a, cur)
-		})
-	})
+	m.scheduleBindingFlush(a, b)
 }
 
 func (m *lspManager) flushBindingAsync(a *app, b *lspModelBinding) {
 	snap := b.model.buffer.Snapshot()
-	text := snap.String()
-	ver := snap.Version()
 	for _, srv := range b.allServers() {
 		if srv == nil || srv.session == nil || srv.state != lspStateReady || srv.caps.SyncChange == lsp.TextDocumentSyncNone {
 			continue
@@ -1416,7 +1572,7 @@ func (m *lspManager) flushBindingAsync(a *app, b *lspModelBinding) {
 		srvCopy := srv
 		sess := srv.session
 		go func() {
-			if err := m.syncOpenDocLocked(srvCopy, sess, od, text, ver); err == nil && srvCopy.caps.DiagnosticPull && a != nil {
+			if err := m.syncOpenDocLocked(srvCopy, sess, od, snap); err == nil && srvCopy.caps.DiagnosticPull && a != nil {
 				m.post(func() {
 					m.pullDiagnosticsForBinding(a, srvCopy, b)
 				})
@@ -1425,18 +1581,62 @@ func (m *lspManager) flushBindingAsync(a *app, b *lspModelBinding) {
 	}
 }
 
-// syncOpenDocLocked sends didChange if ver is newer than the last version sent.
-// Safe to call from any background goroutine before issuing an LSP request.
-func (m *lspManager) syncOpenDocLocked(srv *lspManagedServer, sess *lsp.Session, od *lspOpenDoc, text string, ver uint64) error {
+// syncOpenDocLocked sends incremental or full didChange if snap is newer than
+// the last version sent. Safe to call from any background goroutine.
+func (m *lspManager) syncOpenDocLocked(srv *lspManagedServer, sess *lsp.Session, od *lspOpenDoc, snap editor.Snapshot) error {
 	srv.syncMu.Lock()
 	defer srv.syncMu.Unlock()
 	if !od.opened {
 		return nil
 	}
+	if err := m.ensureOpenedLocked(sess, od); err != nil {
+		return err
+	}
+	ver := snap.Version()
 	if ver <= od.syncedVersion {
 		return nil
 	}
-	if err := sess.ChangeDocument(od.uri, text); err != nil {
+
+	var incEvents []lsp.ContentChangeEvent
+	useInc := false
+	od.deltaMu.Lock()
+	if od.incremental && !od.forceFull && od.deltaBaseVer == od.syncedVersion && od.deltaHeadVer == ver {
+		incEvents = od.pending
+		od.pending = nil
+		od.pendingBytes = 0
+		od.deltaBaseVer = ver
+		useInc = true
+	} else {
+		od.pending = nil
+		od.pendingBytes = 0
+		if od.deltaHeadVer == ver {
+			od.forceFull = false
+			od.deltaBaseVer = ver
+		} else {
+			// Another edit landed after snap; force full resync on next flush.
+			od.forceFull = true
+		}
+	}
+	od.deltaMu.Unlock()
+
+	if useInc {
+		if len(incEvents) == 0 {
+			od.syncedVersion = ver
+			return nil
+		}
+		if err := sess.ChangeDocumentIncremental(od.uri, incEvents); err != nil {
+			od.deltaMu.Lock()
+			od.forceFull = true
+			od.pending = nil
+			od.pendingBytes = 0
+			od.deltaMu.Unlock()
+			return err
+		}
+		od.syncedVersion = ver
+		return nil
+	}
+
+	if err := sess.ChangeDocument(od.uri, snap.String()); err != nil {
 		return err
 	}
 	od.syncedVersion = ver
@@ -1453,13 +1653,13 @@ func (m *lspManager) notifySaved(a *app, d *document) {
 	if !ok || !b.hasReadyServer() {
 		return
 	}
+	b.timerMu.Lock()
 	if b.changeTimer != nil {
 		b.changeTimer.Stop()
 		b.changeTimer = nil
 	}
+	b.timerMu.Unlock()
 	snap := d.buffer.Snapshot()
-	text := snap.String()
-	ver := snap.Version()
 	for _, srv := range b.allServers() {
 		if srv == nil || srv.session == nil || srv.state != lspStateReady {
 			continue
@@ -1473,11 +1673,12 @@ func (m *lspManager) notifySaved(a *app, d *document) {
 		includeText := srv.caps.SyncSaveIncludeText
 		sendSave := srv.caps.SyncSave
 		go func() {
-			_ = m.syncOpenDocLocked(srvCopy, sess, od, text, ver)
+			_ = m.syncOpenDocLocked(srvCopy, sess, od, snap)
 			if sendSave {
 				srvCopy.syncMu.Lock()
 				var savedText *string
 				if includeText {
+					text := snap.String()
 					savedText = &text
 				}
 				_ = sess.SaveDocument(od.uri, savedText)
@@ -1559,8 +1760,15 @@ func (m *lspManager) applyDiagnosticsToViews(a *app, uri string) {
 				merged = append(merged, lspDiagnostics(buf, diags, srv.caps.PositionEncoding)...)
 			}
 		}
-		d.edit.SetDiagnostics(buf.Version(), merged)
+		applyEditorDiagnostics(d, merged)
 	}
+}
+
+func applyEditorDiagnostics(d *document, diags []editor.Diagnostic) {
+	if d == nil || d.edit == nil || d.edit.Buffer == nil {
+		return
+	}
+	d.edit.SetDiagnostics(d.edit.Buffer.Version(), diags)
 }
 
 // tryFallbackAfterFailure marks a failed auto-selected server binary and
@@ -1674,7 +1882,7 @@ func (m *lspManager) restartServer(a *app, srv *lspManagedServer) {
 		for _, b := range affected {
 			for d := range a.tabs.views {
 				if d.textModel == b.model && d.edit != nil {
-					d.edit.SetDiagnostics(d.edit.Buffer.Version(), nil)
+					applyEditorDiagnostics(d, nil)
 				}
 			}
 			m.probeBinding(a, b)

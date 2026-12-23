@@ -73,7 +73,7 @@ func (a *app) sessionView() {
 			if !a.sessionEnabled() || s.working || s.blocked {
 				return
 			}
-			if snap := a.captureSession(false); snap != nil {
+			if snap := a.captureSession(false); snap != nil && !snap.exceedsLimit() {
 				a.writeSession(snap, nil)
 			}
 		})

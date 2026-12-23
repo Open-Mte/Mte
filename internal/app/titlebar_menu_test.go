@@ -131,11 +131,16 @@ func TestTitlebarMenuActionsMnemonicsAndHoverSwitch(t *testing.T) {
 		t.Fatalf("Selection > Select All did not select full buffer: %+v", sel)
 	}
 
-	click(t, tt, loc.CmdEdit()+"(E)")
-	if !tt.HasExactText(loc.CmdUndo()) || !tt.HasExactText(loc.FindInFiles()) {
-		t.Fatalf("Edit menu missing expected items: %q", tt.Texts())
+	undoStep := a.current().edit.Buffer.UndoName()
+	wantUndo := loc.CmdUndo()
+	if undoStep != "" {
+		wantUndo = loc.CmdUndoNamed(undoStep)
 	}
-	click(t, tt, loc.CmdUndo())
+	click(t, tt, loc.CmdEdit()+"(E)")
+	if !tt.HasExactText(wantUndo) || !tt.HasExactText(loc.FindInFiles()) {
+		t.Fatalf("Edit menu missing expected items (%q): %q", wantUndo, tt.Texts())
+	}
+	click(t, tt, wantUndo)
 	if a.current().edit.Buffer.String() != "" {
 		t.Fatalf("Edit > Undo did not undo edit, got %q", a.current().edit.Buffer.String())
 	}
