@@ -181,35 +181,45 @@ void main () {
 
 const canvasDimensionLimits = new WeakMap();
 
-function getCanvasPixelRatio(element, context, maxDpr = 1.25) {
-  const scale = window.visualViewport?.scale || 1;
-  const requested = Math.min(window.devicePixelRatio || 1, maxDpr) * scale;
-  const width = Math.max(element.clientWidth, 1);
-  const height = Math.max(element.clientHeight, 1);
-  let maxDimension = 8192;
-  if (context) {
-    let limit = canvasDimensionLimits.get(context);
-    if (limit === undefined) {
-      limit = Math.min(
-        maxDimension,
-        context.getParameter(context.MAX_TEXTURE_SIZE),
-        context.getParameter(context.MAX_RENDERBUFFER_SIZE),
-      );
-      canvasDimensionLimits.set(context, limit);
-    }
-    maxDimension = limit;
+function getMaxCanvasDimension(context) {
+  if (!context) return 16384;
+  let limit = canvasDimensionLimits.get(context);
+  if (limit === undefined) {
+    limit = Math.min(
+      context.getParameter(context.MAX_TEXTURE_SIZE),
+      context.getParameter(context.MAX_RENDERBUFFER_SIZE),
+    );
+    canvasDimensionLimits.set(context, limit);
   }
-  return Math.min(
-    requested,
-    maxDimension / Math.max(width, height),
-    Math.sqrt(10_000_000 / (width * height)),
-  );
+  return limit;
+}
+
+function getNativeCanvasSize(element, context, deviceBoxes) {
+  const box = deviceBoxes?.get(element);
+  const scale = window.visualViewport?.scale || 1;
+  const dpr = (window.devicePixelRatio || 1) * scale;
+  let width = box ? Math.round(box.width * scale) : Math.round(Math.max(element.clientWidth, 1) * dpr);
+  let height = box ? Math.round(box.height * scale) : Math.round(Math.max(element.clientHeight, 1) * dpr);
+  width = Math.max(1, width);
+  height = Math.max(1, height);
+
+  const maxDimension = getMaxCanvasDimension(context);
+  const longest = Math.max(width, height);
+  if (longest > maxDimension) {
+    const ratio = maxDimension / longest;
+    width = Math.max(1, Math.floor(width * ratio));
+    height = Math.max(1, Math.floor(height * ratio));
+  }
+  return { width, height };
 }
 
 function createCanvasResizeObserver(onResize) {
   const viewport = window.visualViewport;
+  const deviceBoxes = new WeakMap();
   let frame = 0;
   let disconnected = false;
+  let dprMedia = null;
+
   const schedule = () => {
     if (frame || disconnected) return;
     frame = requestAnimationFrame(() => {
@@ -217,12 +227,48 @@ function createCanvasResizeObserver(onResize) {
       onResize();
     });
   };
-  const observer = new ResizeObserver(schedule);
+
+  function watchDpr() {
+    if (disconnected || typeof window.matchMedia !== 'function') return;
+    if (dprMedia) {
+      dprMedia.removeEventListener('change', onDprChange);
+      dprMedia = null;
+    }
+    dprMedia = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+    dprMedia.addEventListener('change', onDprChange, { once: true });
+  }
+
+  function onDprChange() {
+    if (disconnected) return;
+    watchDpr();
+    schedule();
+  }
+
+  const observer = new ResizeObserver((entries) => {
+    for (const entry of entries) {
+      const dpBox = entry.devicePixelContentBoxSize?.[0];
+      if (dpBox && dpBox.inlineSize > 0 && dpBox.blockSize > 0) {
+        deviceBoxes.set(entry.target, { width: dpBox.inlineSize, height: dpBox.blockSize });
+      }
+    }
+    schedule();
+  });
+
   window.addEventListener('resize', schedule, { passive: true });
   viewport?.addEventListener('resize', schedule, { passive: true });
+  watchDpr();
+
   return {
+    deviceBoxes,
     observe(element, options) {
       observer.observe(element, options);
+    },
+    observeDeviceBox(element) {
+      try {
+        observer.observe(element, { box: 'device-pixel-content-box' });
+      } catch {
+        observer.observe(element);
+      }
     },
     disconnect() {
       disconnected = true;
@@ -230,6 +276,10 @@ function createCanvasResizeObserver(onResize) {
       cancelAnimationFrame(frame);
       window.removeEventListener('resize', schedule);
       viewport?.removeEventListener('resize', schedule);
+      if (dprMedia) {
+        dprMedia.removeEventListener('change', onDprChange);
+        dprMedia = null;
+      }
     },
   };
 }
@@ -405,8 +455,9 @@ function createStickyHtmlInCanvas(elements, options = {}, callbacks = {}) {
   function applyLocalScroll(sy) {
     const stageH = Math.max(1, output.clientHeight || window.innerHeight);
     const maxLocal = Math.max(0, flowHeight - stageH);
-    const local = Math.max(0, Math.min(maxLocal, sy - postTop));
-    if (Math.abs(local - lastAppliedLocal) > 0.05) {
+    const pxScale = Math.max(1, window.devicePixelRatio || 1);
+    const local = Math.round(Math.max(0, Math.min(maxLocal, sy - postTop)) * pxScale) / pxScale;
+    if (local !== lastAppliedLocal) {
       lastAppliedLocal = local;
       flow.style.transform = `translate3d(0, ${-local}px, 0)`;
     }
@@ -438,21 +489,20 @@ function createStickyHtmlInCanvas(elements, options = {}, callbacks = {}) {
     bg = [0, 0, 0];
   }
 
+  let observer = null;
+
   function syncCanvasSize() {
     syncFlowMetrics();
-    const dpr = getCanvasPixelRatio(output, gl, 1.25);
-    const width = Math.max(1, Math.round(output.clientWidth * dpr));
-    const height = Math.max(1, Math.round(output.clientHeight * dpr));
-    if (output.width !== width || output.height !== height) {
-      output.width = width;
-      output.height = height;
+    const outSize = getNativeCanvasSize(output, gl, observer?.deviceBoxes);
+    if (output.width !== outSize.width || output.height !== outSize.height) {
+      output.width = outSize.width;
+      output.height = outSize.height;
     }
     contentMaxX = Math.min(1, Math.max(0.05, content.clientWidth / Math.max(output.clientWidth, 1)));
-    const sourceWidth = Math.max(1, Math.round(source.clientWidth * dpr));
-    const sourceHeight = Math.max(1, Math.round(source.clientHeight * dpr));
-    if (source.width !== sourceWidth || source.height !== sourceHeight) {
-      source.width = sourceWidth;
-      source.height = sourceHeight;
+    const srcSize = getNativeCanvasSize(source, gl, observer?.deviceBoxes);
+    if (source.width !== srcSize.width || source.height !== srcSize.height) {
+      source.width = srcSize.width;
+      source.height = srcSize.height;
       contentTexW = 0;
       contentTexH = 0;
     }
@@ -701,11 +751,12 @@ function createStickyHtmlInCanvas(elements, options = {}, callbacks = {}) {
   }
   motionQuery.addEventListener('change', onMotionChange);
 
-  const observer = createCanvasResizeObserver(() => {
+  observer = createCanvasResizeObserver(() => {
     syncCanvasSize();
     start();
   });
-  observer.observe(output);
+  observer.observeDeviceBox(output);
+  observer.observeDeviceBox(source);
   observer.observe(flow);
 
   let intersecting = true;
@@ -1100,20 +1151,23 @@ function createWebGLFallback() {
   const offCtx = offCanvas.getContext('2d', { willReadFrequently: true });
 
   // Only post-Hero sections enter the particle effect
-  const targets = Array.from(
-    document.querySelectorAll('.section-head, .feat-spotlight, .feat-spec-item, .theme-toolbar, .theme-option, #appearance-preview, .code-card, .abilities li, .dl-panel'),
-  ).filter((el) => !el.closest('.hero'));
-
+  const TARGET_SELECTOR = '.section-head, .feat-spotlight, .feat-spec-item, .bench-kpis, .bench-window, .bench-spec-item, .theme-toolbar, .theme-option, #appearance-preview, .code-card, .abilities li, .dl-panel';
+  let targets = [];
   document.documentElement.classList.add('has-particle-fallback');
-  targets.forEach((el) => {
-    el.classList.add('ps-target');
-    if (el.getBoundingClientRect().top > (window.innerHeight || 900) * 0.86) {
-      el.style.opacity = '0';
-      el.style.pointerEvents = 'none';
-    } else {
-      el.style.opacity = '1';
-    }
-  });
+  function syncTargets() {
+    targets = Array.from(document.querySelectorAll(TARGET_SELECTOR)).filter((el) => !el.closest('.hero'));
+    targets.forEach((el) => {
+      if (el.classList.contains('ps-target')) return;
+      el.classList.add('ps-target');
+      if (el.getBoundingClientRect().top > (window.innerHeight || 900) * 0.86) {
+        el.style.opacity = '0';
+        el.style.pointerEvents = 'none';
+      } else {
+        el.style.opacity = '1';
+      }
+    });
+  }
+  syncTargets();
 
   let heroBottom = 0;
   function syncHeroBottom() {
@@ -1234,6 +1288,7 @@ function createWebGLFallback() {
   function rebuildAsync() {
     const jobId = ++rebuildJobId;
     syncHeroBottom();
+    syncTargets();
     const prevMap = new Map(batches.map((b) => [b.el, b]));
     const step = window.innerWidth < 720 ? 3 : 2;
     const rawBatches = [];

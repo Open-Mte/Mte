@@ -2939,6 +2939,545 @@ html[lang="en"] .section-head .sh-lead {
 }
 
 /* ==========================================================================
+   Performance Benchmarks (Testbed Strip + Native MTE Monitor + Hairline Grid)
+   ========================================================================== */
+.bench-stage {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(28px, 3.8vw, 40px);
+}
+
+.bench-status {
+  padding: 28px 20px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+.bench-status.is-error {
+  color: var(--c-red);
+}
+
+/* Inline Small Testbed Metadata Text under Section Heading */
+.bench-meta {
+  max-width: 72em;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 7px;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 1.75;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.bench-meta-seg,
+.bench-meta-link {
+  white-space: nowrap;
+}
+
+.bench-meta-sep {
+  opacity: 0.45;
+  user-select: none;
+}
+
+.bench-meta-link {
+  color: var(--accent);
+  transition: opacity 0.18s;
+}
+
+.bench-meta-link:hover {
+  opacity: 0.78;
+}
+
+/* Open Borderless KPI Strip (Zero Boxes, Clean Hairline Dividers) */
+.bench-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.bench-kpi {
+  padding: 22px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-right: 1px solid var(--line);
+}
+
+.bench-kpi:first-child {
+  padding-left: 4px;
+}
+
+.bench-kpi:last-child {
+  border-right: none;
+  padding-right: 4px;
+}
+
+.bench-kpi-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+.bench-kpi-val {
+  font-family: var(--display);
+  font-size: clamp(28px, 3vw, 38px);
+  font-weight: 800;
+  letter-spacing: -0.032em;
+  line-height: 1.12;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.bench-kpi.is-accent .bench-kpi-val {
+  color: var(--accent);
+}
+
+.bench-kpi-sub {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Two-Pane Native MTE Memory Monitor Window */
+.bench-window {
+  font-family: var(--sans);
+}
+
+.bench-win-head {
+  font-family: var(--mono);
+}
+
+.bench-win-title {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.bench-win-spacer {
+  width: 48px;
+}
+
+.bench-monitor-body {
+  display: grid;
+  grid-template-columns: 276px minmax(0, 1fr);
+  min-height: 310px;
+}
+
+/* Left Sidebar: mirrors MTE's .mte-sidebar */
+.bench-monitor-side {
+  background: var(--mte-side);
+  border-right: 1px solid var(--line);
+  padding: 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bench-side-title {
+  padding: 2px 8px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-3);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.bench-scene-btn {
+  width: 100%;
+  text-align: left;
+  padding: 11px 12px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  transition: background-color 0.18s var(--ease), border-color 0.18s var(--ease);
+}
+
+.bench-scene-btn:hover {
+  background: var(--hover);
+}
+
+.bench-scene-btn.is-active {
+  background: var(--mte-bg);
+  border-color: color-mix(in srgb, var(--scene-color, var(--accent)) 42%, var(--line));
+  box-shadow: 0 4px 14px -8px var(--shadow);
+}
+
+.bench-scene-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bench-scene-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.bench-scene-val {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.bench-scene-btn.is-active .bench-scene-val {
+  color: var(--scene-color, var(--accent));
+}
+
+.bench-scene-track {
+  height: 4px;
+  border-radius: 99px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.bench-scene-fill {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--ink-3) 55%, transparent);
+  transition: background-color 0.2s;
+}
+
+.bench-scene-btn.is-active .bench-scene-fill {
+  background: linear-gradient(90deg, var(--scene-color, var(--accent)), var(--scene-glow, var(--accent-2)));
+}
+
+.bench-scene-bot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--ink-3);
+}
+
+.bench-scene-bot em {
+  font-style: normal;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--ink-2);
+}
+
+.bench-scene-btn.is-active .bench-scene-bot em {
+  color: var(--scene-color, var(--accent));
+}
+
+/* Right Main Chart Pane (Inline Fixed Readout + Rounded Bars & Spline) */
+.bench-monitor-main {
+  background: var(--mte-bg);
+  padding: 18px 22px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.bench-readout-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.bench-readout-val {
+  font-family: var(--display);
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.bench-svg-wrap {
+  width: 100%;
+  flex: 1;
+}
+
+.bench-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.bench-grid-line {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.bench-axis-line {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.bench-axis-text {
+  fill: var(--ink-3);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bench-axis-text.is-active {
+  fill: var(--scene-color, var(--accent));
+  font-weight: 700;
+}
+
+.bench-unit-text {
+  fill: var(--ink-3);
+  font-family: var(--mono);
+  font-size: 10px;
+  opacity: 0.78;
+}
+
+.bench-peak-line {
+  stroke: color-mix(in srgb, var(--scene-color, var(--accent)) 42%, var(--line-strong));
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+  pointer-events: none;
+}
+
+.bench-peak-text {
+  fill: var(--ink-3);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  pointer-events: none;
+}
+
+.bench-area {
+  pointer-events: none;
+}
+
+.bench-guide-line {
+  stroke: color-mix(in srgb, var(--scene-color, var(--accent)) 45%, var(--line-strong));
+  stroke-width: 1.25;
+  stroke-dasharray: 3 3;
+  pointer-events: none;
+}
+
+.bench-spline {
+  fill: none;
+  stroke: var(--scene-color, var(--accent));
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.bench-pt-halo {
+  fill: var(--scene-color, var(--accent));
+  opacity: 0.16;
+  pointer-events: none;
+}
+
+.bench-pt-dot {
+  fill: var(--scene-color, var(--accent));
+  stroke: var(--mte-bg);
+  stroke-width: 1.6;
+  pointer-events: none;
+}
+
+.bench-pt-dot.is-active {
+  stroke-width: 2.2;
+}
+
+.bench-trace-glow {
+  fill: var(--scene-glow, var(--accent-2));
+  opacity: 0.22;
+  pointer-events: none;
+}
+
+.bench-trace-ring {
+  fill: none;
+  stroke: var(--scene-glow, var(--accent-2));
+  stroke-width: 1.5;
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+.bench-trace-dot {
+  fill: var(--scene-glow, var(--accent-2));
+  stroke: var(--mte-bg);
+  stroke-width: 1.8;
+  pointer-events: none;
+}
+
+.bench-bar-val {
+  fill: var(--ink);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.bench-hit-col {
+  cursor: pointer;
+}
+
+.bench-axis-foot {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-3);
+  text-align: right;
+}
+
+/* Open Borderless 3-Column Breakdown Grid (matches .feat-spec-grid.cols-3) */
+.bench-spec-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px 42px;
+  padding-top: 30px;
+  border-top: 1px solid var(--line);
+}
+
+.bench-spec-item {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bench-spec-item h4 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 15.5px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+
+.bench-spec-sub {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  color: var(--ink);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.bench-mini-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.bench-mini-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.bench-mini-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bench-mini-top span {
+  color: var(--ink-2);
+}
+
+.bench-mini-top strong {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.bench-bar-track {
+  position: relative;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--paper-2);
+  overflow: hidden;
+}
+
+.bench-bar-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  border-radius: 99px;
+}
+
+.bench-bar-fill.is-green {
+  background: linear-gradient(90deg, var(--c-green), var(--c-teal));
+}
+
+.bench-mini-meta {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.bench-stack-bar {
+  display: flex;
+  height: 8px;
+  border-radius: 99px;
+  overflow: hidden;
+  gap: 2px;
+  background: var(--paper-2);
+}
+
+.bench-stack-seg {
+  display: block;
+  height: 100%;
+  min-width: 4px;
+}
+
+.bench-stack-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+
+.bench-stack-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.bench-stack-chip strong {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.bench-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+/* ==========================================================================
    Interactive Appearance Split-Comparison Stage (Draggable Dark / Light)
    ========================================================================== */
 .theme-stage {
@@ -3591,8 +4130,28 @@ html[lang="en"] .section-head .sh-lead {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .theme-cards,
-  .release-split {
+  .release-split,
+  .bench-spec-grid,
+  .bench-monitor-body {
     grid-template-columns: 1fr;
+  }
+  .bench-monitor-side {
+    border-right: none;
+    border-bottom: 1px solid var(--line);
+  }
+  .bench-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bench-kpi {
+    padding: 18px 16px;
+    border-right: none;
+    border-bottom: 1px solid var(--line);
+  }
+  .bench-kpi:first-child {
+    padding-left: 16px;
+  }
+  .bench-kpi:nth-last-child(-n+2) {
+    border-bottom: none;
   }
   .theme-toolbar {
     justify-content: center;
@@ -3621,8 +4180,15 @@ html[lang="en"] .section-head .sh-lead {
   .feat-spec-grid.cols-2,
   .feat-spec-grid.cols-3,
   .dl-platforms,
-  .md-split {
+  .md-split,
+  .bench-kpis {
     grid-template-columns: 1fr;
+  }
+  .bench-kpi:nth-last-child(-n+2) {
+    border-bottom: 1px solid var(--line);
+  }
+  .bench-kpi:last-child {
+    border-bottom: none;
   }
   .diff-split {
     grid-template-columns: 1fr;

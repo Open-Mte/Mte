@@ -6,6 +6,7 @@ export const I18N = {
     metaTitle: 'MTE — 轻量、响应迅速的原生代码编辑器',
     metaDesc: '一款轻量、响应迅速的原生代码编辑器，基于 Go 与 MyGo 构建，无需 Node.js 或 WebView，支持 macOS、Windows 和 Linux。',
     'nav.features': '功能',
+    'nav.benchmarks': '性能',
     'nav.appearance': '主题',
     'nav.releases': '日志',
     'nav.download': '下载',
@@ -99,6 +100,9 @@ export const I18N = {
     'feat.f13P3': '终端输出内容查找',
     'feat.f13P4': '路径点击跳转文件行列',
 
+    'bench.lead': '性能实测。',
+    'bench.title': '轻量常驻，大文件依然顺滑。',
+
     'theme.lead': '外观与配色。',
     'theme.title': '清晰克制，昼夜自如。',
     'theme.aside': '内置深浅两套原生语法配色，默认跟随系统外观实时切换。',
@@ -151,6 +155,7 @@ export const I18N = {
     metaTitle: 'MTE — A Lightweight, Responsive Native Code Editor',
     metaDesc: 'A lightweight, responsive native code editor built with Go and MyGo—no Node.js or WebView—for macOS, Windows, and Linux.',
     'nav.features': 'Features',
+    'nav.benchmarks': 'Benchmarks',
     'nav.appearance': 'Themes',
     'nav.releases': 'Changelog',
     'nav.download': 'Download',
@@ -243,6 +248,9 @@ export const I18N = {
     'feat.f13P2': 'Multi-session splits & resize',
     'feat.f13P3': 'Terminal output search',
     'feat.f13P4': 'Clickable file:line links',
+
+    'bench.lead': 'Benchmarks.',
+    'bench.title': 'Light at rest, fluid at scale.',
 
     'theme.lead': 'Appearance.',
     'theme.title': 'Crisp clarity, day and night.',

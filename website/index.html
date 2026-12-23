@@ -54,6 +54,7 @@
       <div class="nav-end">
         <nav class="nav-links" aria-label="Primary">
           <a href="#features" data-i18n="nav.features">功能</a>
+          <a href="#benchmarks" data-i18n="nav.benchmarks">性能</a>
           <a href="#appearance" data-i18n="nav.appearance">主题</a>
           <a href="#releases" data-i18n="nav.releases">日志</a>
           <a href="#download" data-i18n="nav.download">下载</a>
@@ -1005,7 +1006,23 @@
 
     <div class="ribbon-seam" aria-hidden="true"></div>
 
-    <!-- Section 3: Interactive Draggable Appearance Comparison -->
+    <!-- Section 3: Native Performance Benchmarks (Data-Driven from assets/benchmarks.json) -->
+    <section class="section" id="benchmarks">
+      <div class="container">
+        <div class="section-head" data-reveal>
+          <h2><span class="sh-lead" data-i18n="bench.lead">性能实测。</span><span class="sh-muted" data-i18n="bench.title">轻量常驻，大文件依然顺滑。</span></h2>
+          <p class="section-aside bench-meta" id="benchmarks-meta">正在加载测试环境信息…</p>
+        </div>
+
+        <div class="bench-stage" id="benchmarks-root" data-reveal aria-live="polite">
+          <div class="bench-status">正在加载最新基准测试数据…</div>
+        </div>
+      </div>
+    </section>
+
+    <div class="ribbon-seam" aria-hidden="true"></div>
+
+    <!-- Section 4: Interactive Draggable Appearance Comparison -->
     <section class="section" id="appearance">
       <div class="container">
         <div class="section-head" data-reveal>
