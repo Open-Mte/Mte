@@ -427,4 +427,130 @@ func TestLimnTokenCacheEvictionAndRescan(t *testing.T) {
 	if h.cachedLines > maxLimnCachedLines {
 		t.Fatalf("cachedLines after rescan = %d, exceeded maxLimnCachedLines (%d)", h.cachedLines, maxLimnCachedLines)
 	}
+	if len(h.checkpoints) > snap.LineCount()/limnCheckpointStride+16 {
+		t.Fatalf("checkpoints = %d, expected sparse stride (~%d)", len(h.checkpoints), snap.LineCount()/limnCheckpointStride)
+	}
+}
+
+func TestLimnLargeJumpWindowCapAndGiantMultilineToken(t *testing.T) {
+	reg := Default()
+	goLang := reg.For("main.go")
+	hlFunc := goLang.Tokenizer.(editor.HighlighterFunc)
+
+	// Build a file > 3*maxLimnWindowBytes so jumping straight to the end must
+	// cap each ScanFrom window to maxLimnWindowBytes instead of copying the tail.
+	line := "var counter = 1234567890 // padding to grow file beyond window cap\n"
+	repeats := (3*maxLimnWindowBytes)/len(line) + 200
+	var sb strings.Builder
+	sb.WriteString("package main\n")
+	for range repeats {
+		sb.WriteString(line)
+	}
+	buf := editor.NewBuffer(sb.String())
+	snap := buf.Snapshot()
+	h := hlFunc(snap, func() {}).(*limnHighlighter)
+
+	lastLine := snap.LineCount() - 1
+	endLine := h.pickWindowEnd(0, 0, lastLine, lastLine, 0)
+	if gotBytes := snap.LineEnd(endLine); gotBytes > maxLimnWindowBytes {
+		t.Fatalf("pickWindowEnd returned %d bytes, want <= %d", gotBytes, maxLimnWindowBytes)
+	}
+	if endLine <= 0 || endLine >= lastLine {
+		t.Fatalf("pickWindowEnd = %d, want strictly inside (0, %d)", endLine, lastLine)
+	}
+
+	// Highlighting incrementally with a small budget must finish across passes
+	// and produce valid tokens at both the end and rescanned beginning.
+	for range 200 {
+		if h.Highlight(lastLine, 20*time.Millisecond) {
+			break
+		}
+	}
+	if h.frontier <= lastLine {
+		t.Fatalf("frontier = %d, want > %d", h.frontier, lastLine)
+	}
+	endToks, ok := h.Tokens(lastLine-1, snap.Line(lastLine-1), nil)
+	if !ok || !hasTokenKind([][]editor.Token{endToks}, editor.TokenKeyword) {
+		t.Fatalf("expected keyword token near EOF, got ok=%v toks=%+v", ok, endToks)
+	}
+	startToks, ok := h.Tokens(1, snap.Line(1), nil)
+	if !ok || !hasTokenKind([][]editor.Token{startToks}, editor.TokenKeyword) {
+		t.Fatalf("expected rescanned keyword token near top, got ok=%v toks=%+v", ok, startToks)
+	}
+
+	// Giant block comment spanning more than maxLimnWindowBytes must advance
+	// cleanly across backtracked windows without stalling.
+	var commentBuf strings.Builder
+	commentBuf.WriteString("package main\n/*\n")
+	commentLine := strings.Repeat("comment text ", 10) + "\n"
+	commentLines := (maxLimnWindowBytes*3/2)/len(commentLine) + 50
+	for range commentLines {
+		commentBuf.WriteString(commentLine)
+	}
+	commentBuf.WriteString("*/\nvar after = 42\n")
+	cbuf := editor.NewBuffer(commentBuf.String())
+	csnap := cbuf.Snapshot()
+	ch := hlFunc(csnap, func() {}).(*limnHighlighter)
+	cLast := csnap.LineCount() - 1
+	if !ch.Highlight(cLast, 5*time.Second) {
+		t.Fatal("giant multi-line comment highlight did not finish")
+	}
+	midLine := commentLines / 2
+	midToks, ok := ch.Tokens(midLine, csnap.Line(midLine), nil)
+	if !ok || !hasTokenKind([][]editor.Token{midToks}, editor.TokenComment) {
+		t.Fatalf("expected comment token inside giant block comment, got ok=%v toks=%+v", ok, midToks)
+	}
+	afterLine := cLast - 1
+	afterToks, ok := ch.Tokens(afterLine, csnap.Line(afterLine), nil)
+	if !ok || !hasTokenKind([][]editor.Token{afterToks}, editor.TokenKeyword) || !hasTokenKind([][]editor.Token{afterToks}, editor.TokenNumber) {
+		t.Fatalf("expected keyword+number after giant block comment, got ok=%v toks=%+v", ok, afterToks)
+	}
+}
+
+func TestLimnSparseCheckpointsLineInsertDelete(t *testing.T) {
+	reg := Default()
+	goLang := reg.For("main.go")
+	hlFunc := goLang.Tokenizer.(editor.HighlighterFunc)
+
+	var sb strings.Builder
+	sb.WriteString("package main\n")
+	for range 300 {
+		sb.WriteString("var x = 1\n")
+	}
+	buf := editor.NewBuffer(sb.String())
+	snap0 := buf.Snapshot()
+	h := hlFunc(snap0, func() {}).(*limnHighlighter)
+	if !h.Highlight(snap0.LineCount()-1, time.Second) {
+		t.Fatal("initial Highlight did not finish")
+	}
+
+	// Insert multiple lines near the top and verify downstream tokens and convergence.
+	insertAt := snap0.LineStart(5)
+	buf.Edit(editor.Edit{Start: insertAt, End: insertAt, Text: "/*\nblock\n*/\n"})
+	snap1 := buf.Snapshot()
+	h.Edit(snap0, snap1, []editor.Change{{OldStart: insertAt, OldEnd: insertAt, NewStart: insertAt, NewEnd: insertAt + len("/*\nblock\n*/\n")}})
+	if !h.Highlight(snap1.LineCount()-1, time.Second) {
+		t.Fatal("post-insert Highlight did not finish")
+	}
+	toksComment, ok := h.Tokens(6, snap1.Line(6), nil)
+	if !ok || !hasTokenKind([][]editor.Token{toksComment}, editor.TokenComment) {
+		t.Fatalf("expected inserted line 6 to be comment, got ok=%v toks=%+v", ok, toksComment)
+	}
+	toksDownstream, ok := h.Tokens(250, snap1.Line(250), nil)
+	if !ok || !hasTokenKind([][]editor.Token{toksDownstream}, editor.TokenKeyword) {
+		t.Fatalf("expected shifted line 250 to remain keyword, got ok=%v toks=%+v", ok, toksDownstream)
+	}
+
+	// Delete the inserted block comment and verify tokens recover.
+	delEnd := snap1.LineStart(8)
+	buf.Edit(editor.Edit{Start: insertAt, End: delEnd, Text: ""})
+	snap2 := buf.Snapshot()
+	h.Edit(snap1, snap2, []editor.Change{{OldStart: insertAt, OldEnd: delEnd, NewStart: insertAt, NewEnd: insertAt}})
+	if !h.Highlight(snap2.LineCount()-1, time.Second) {
+		t.Fatal("post-delete Highlight did not finish")
+	}
+	toksRecovered, ok := h.Tokens(5, snap2.Line(5), nil)
+	if !ok || !hasTokenKind([][]editor.Token{toksRecovered}, editor.TokenKeyword) {
+		t.Fatalf("expected line 5 to recover as keyword, got ok=%v toks=%+v", ok, toksRecovered)
+	}
 }

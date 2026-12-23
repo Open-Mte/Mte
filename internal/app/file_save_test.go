@@ -213,14 +213,15 @@ func TestOpenAndSaveFileAbove8MiB(t *testing.T) {
 }
 
 func TestLargeFileAutoDegradationAndPreviewGuard(t *testing.T) {
-	// Over largeFileOptimizeLines triggers automatic degradation for heavy features.
+	// Over largeFileOptimizeLines keeps incremental syntax highlighting while
+	// disabling expensive per-line editor features (bracket colors, soft wrap).
 	body := strings.Repeat("var x = 1\n", largeFileOptimizeLines+10)
 	a := newApp(t.TempDir())
 	a.prefs.layers[userScope].Set(settings.Values{wordWrap: "true"})
 	d := a.textDocument(filepath.Join(a.root.Peek(), "huge.go"), body, textfile.Untitled(textfile.UTF8))
 	a.initTextDocument(d, nil)
-	if d.edit.Buffer.Language() != nil {
-		t.Fatalf("large file should open as plain text, got %q", d.edit.Buffer.Language().Name)
+	if d.edit.Buffer.Language() == nil || d.edit.Buffer.Language().Name != "Go" {
+		t.Fatalf("large file should keep syntax highlighting, got %v", d.edit.Buffer.Language())
 	}
 	if d.edit.BracketColors {
 		t.Fatal("large file should disable bracket colors")
@@ -229,8 +230,8 @@ func TestLargeFileAutoDegradationAndPreviewGuard(t *testing.T) {
 		t.Fatal("large file should disable default soft wrap")
 	}
 
-	// Markdown preview > maxPreviewBytes shows the paused hint instead of rendering.
-	bigMD := strings.Repeat("# heading\n", maxPreviewBytes/10+10)
+	// Markdown preview > maxMarkdownPreviewBytes (16 MiB) shows the paused hint instead of rendering.
+	bigMD := strings.Repeat("# heading\n", maxMarkdownPreviewBytes/10+10)
 	mdDoc := a.textDocument(filepath.Join(a.root.Peek(), "big.md"), bigMD, textfile.Untitled(textfile.UTF8))
 	a.initTextDocument(mdDoc, nil)
 	tt := ui.NewTester(func() {
@@ -238,7 +239,19 @@ func TestLargeFileAutoDegradationAndPreviewGuard(t *testing.T) {
 	}, 640, 400)
 	tt.Frame()
 	if !tt.HasText(loc.FilesPreviewTooLarge()) {
-		t.Fatalf("expected large preview guard hint, got %q", tt.Texts())
+		t.Fatalf("expected large markdown preview guard hint, got %q", tt.Texts())
+	}
+
+	// SVG preview is not restricted by maxMarkdownPreviewBytes.
+	bigSVG := `<svg viewBox="0 0 10 10">` + strings.Repeat("<!--pad-->", (maxMarkdownPreviewBytes/10)+10) + `<rect width="10" height="10"/></svg>`
+	svgDoc := a.textDocument(filepath.Join(a.root.Peek(), "big.svg"), bigSVG, textfile.Untitled(textfile.UTF8))
+	a.initTextDocument(svgDoc, nil)
+	svgTT := ui.NewTester(func() {
+		a.previewPage(svgDoc)
+	}, 640, 400)
+	svgTT.Frame()
+	if svgTT.HasText(loc.FilesPreviewTooLarge()) {
+		t.Fatalf("large SVG preview should not be paused, got %q", svgTT.Texts())
 	}
 }
 

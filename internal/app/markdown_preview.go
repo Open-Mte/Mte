@@ -29,7 +29,6 @@ import (
 )
 
 const (
-	maxRemoteImageBytes   = 8 << 20
 	remoteImageTimeout    = 10 * time.Second
 	maxMarkdownImageDim   = 1e5
 	maxHTMLNestDepth      = 4
@@ -172,11 +171,11 @@ func (c *markdownImageCache) fetchRemote(dest string) (ui.ImageSource, error) {
 	if resp.StatusCode != http.StatusOK {
 		return nil, os.ErrNotExist
 	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, maxRemoteImageBytes+1))
+	data, err := io.ReadAll(resp.Body)
 	if err != nil {
 		return nil, err
 	}
-	if len(data) == 0 || len(data) > maxRemoteImageBytes {
+	if len(data) == 0 {
 		return nil, os.ErrNotExist
 	}
 	u, _ := url.Parse(dest)
@@ -205,16 +204,13 @@ func decodeDataURIImage(uri string) (ui.ImageSource, error) {
 		err  error
 	)
 	if strings.HasSuffix(lowerMeta, ";base64") {
-		if base64.StdEncoding.DecodedLen(len(payload)) > maxRemoteImageBytes {
-			return nil, os.ErrNotExist
-		}
 		data, err = base64.StdEncoding.DecodeString(payload)
 	} else {
 		var unescaped string
 		unescaped, err = url.PathUnescape(payload)
 		data = []byte(unescaped)
 	}
-	if err != nil || len(data) == 0 || len(data) > maxRemoteImageBytes {
+	if err != nil || len(data) == 0 {
 		return nil, os.ErrNotExist
 	}
 	contentType, _, _ := strings.Cut(meta, ";")

@@ -1,9 +1,7 @@
 package app
 
 import (
-	"bytes"
 	"crypto/sha256"
-	"image"
 	"path/filepath"
 	"strings"
 
@@ -40,7 +38,7 @@ func isNonTextPreviewable(path string) bool {
 }
 
 func readImage(path string) (*imagePreview, error) {
-	data, err := textfile.ReadBytes(path)
+	data, err := textfile.ReadAllBytes(path)
 	if err != nil {
 		return nil, err
 	}
@@ -74,16 +72,6 @@ func decodeImagePreview(path string, data []byte) (*imagePreview, error) {
 		return &imagePreview{svg, len(data), max(1, int(w+0.5)), max(1, int(h+0.5)), sum}, nil
 	}
 
-	// Even a small compressed file can expand to a huge bitmap. Limit the
-	// RGBA preview to 128 MiB before asking MyGo to decode the pixels.
-	const maxPixels = 32 << 20
-	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
-	if err != nil || cfg.Width <= 0 || cfg.Height <= 0 {
-		return nil, loc.Error(loc.FilesInvalidImage)
-	}
-	if cfg.Width > maxPixels/cfg.Height {
-		return nil, loc.Error(loc.FilesImageTooLarge)
-	}
 	bitmap, err := ui.DecodeBitmap(data)
 	if err != nil {
 		return nil, loc.Error(loc.FilesInvalidImage)

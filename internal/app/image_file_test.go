@@ -8,7 +8,6 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -62,25 +61,33 @@ func TestReadImageFormats(t *testing.T) {
 	}
 }
 
-func TestImagePreviewRejectsInvalidAndOversizedFiles(t *testing.T) {
+func TestImagePreviewRejectsInvalidAndAllowsLargeFiles(t *testing.T) {
 	for _, tc := range []struct{ name, data, want string }{
 		{"invalid.png", "not a PNG", loc.FilesInvalidImage()},
 		{"invalid.svg", "<svg>", loc.FilesInvalidImage()},
 		{"incomplete.gif", "GIF89a\x01\x00\x01\x00\x00\x00\x00", loc.FilesInvalidImage()},
-		{"oversized.gif", "GIF89a\xff\xff\xff\xff\x00\x00\x00", loc.FilesImageTooLarge()},
 	} {
 		if got, err := decodeImagePreview(tc.name, []byte(tc.data)); got != nil || err == nil || err.Error() != tc.want {
 			t.Errorf("%s: got %v, %v, want %q", tc.name, got, err, tc.want)
 		}
 	}
-	path := filepath.Join(t.TempDir(), "huge.png")
-	if err := os.WriteFile(path, nil, 0600); err != nil {
+
+	// Images larger than 8 MiB are allowed without a file size cap.
+	var data bytes.Buffer
+	img := image.NewRGBA(image.Rect(0, 0, 3, 2))
+	if err := png.Encode(&data, img); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Truncate(path, 8<<20+1); err != nil {
+	data.Write(make([]byte, 8<<20+1024))
+	path := filepath.Join(t.TempDir(), "large.png")
+	if err := os.WriteFile(path, data.Bytes(), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := readImage(path); err == nil || !strings.Contains(err.Error(), loc.FilesTooLarge()) {
-		t.Errorf("oversized file error = %v", err)
+	got, err := readImage(path)
+	if err != nil {
+		t.Fatalf("large image preview failed: %v", err)
+	}
+	if got.width != 3 || got.height != 2 || got.size != data.Len() {
+		t.Fatalf("large image preview = %+v", got)
 	}
 }
