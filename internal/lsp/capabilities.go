@@ -146,7 +146,10 @@ func DefaultClientCapabilities() map[string]any {
 				"dynamicRegistration": false,
 			},
 			"publishDiagnostics": map[string]any{
-				"versionSupport": true,
+				"relatedInformation":     true,
+				"versionSupport":         true,
+				"codeDescriptionSupport": true,
+				"dataSupport":            true,
 			},
 			"documentHighlight": map[string]any{
 				"dynamicRegistration": false,

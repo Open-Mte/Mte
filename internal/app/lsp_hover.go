@@ -20,13 +20,14 @@ import (
 )
 
 var (
-	hoverCardBG        = themed("#f3f3f3", "#252526")
-	hoverCardFooter    = themed("#ececec", "#202021")
+	hoverCardBG        = themed("#f3f3f3", "#222224")
+	hoverCardFooter    = themed("#ececec", "#202022")
 	hoverCardBorder    = themed("#c8c8c8", "#454545")
+	hoverCardDivider   = themed("#d8d8d8", "#3c3c3f")
 	hoverCopyBG        = themed("#e8e8e8", "#2f2f32")
 	hoverCopyHoverBG   = themed("#dcdcdc", "#3c3c40")
 	hoverCopyPressedBG = themed("#d0d0d0", "#46464b")
-	hoverCopyBorder    = themed("#d4d4d4", "#3d3d40")
+	hoverCopyBorder    = themed("#d4d4d4", "#454548")
 )
 
 func diagnosticSeverityIcon(sev editor.Severity, size float32) ui.Element {
@@ -351,10 +352,19 @@ func (a *app) showProblemInPanel(target lspProblem) {
 	a.showBottomTab(bottomTabProblems)
 }
 
-func hoverActionButton(label string, run func()) ui.Element {
+func hoverActionButton(label string, shortcut func() string, run func()) ui.Element {
 	return ui.ButtonBase().KeepFocus().Label(label).
-		Style(action, s.Height(22), s.PaddingX(5), s.Radius(3), s.TextColor(link)).
+		Style(fixedRow, s.Justify(s.Center), s.Height(22), s.TextColor(link), s.Cursor(s.CursorPointer)).
 		OnClick(run).Children(func() {
+		if shortcut != nil {
+			ui.Text(func() string {
+				if key := shortcut(); key != "" {
+					return label + " (" + key + ")"
+				}
+				return label
+			}).Style(single, s.FontSize(12))
+			return
+		}
 		ui.Text(label).Style(single, s.FontSize(12))
 	})
 }
@@ -467,6 +477,7 @@ func (d *document) hideManagedHover() {
 	}
 	hc := d.hover
 	hc.cancelHide()
+	hc.cancelRearm()
 	if !hc.mounted {
 		return
 	}
@@ -662,8 +673,8 @@ func (a *app) renderEditorHover(d *document, panel ui.Element, h *editor.HoverCa
 	}
 
 	panel.Style(s.Padding(0), s.Gap(0), s.MaxWidth(620),
-		s.Background(hoverCardBG), s.BorderWidth(1), s.BorderColor(hoverCardBorder), s.Radius(6), s.Overflow(s.Clip),
-		s.Shadow(s.BoxShadow{Y: 4, Blur: 14, Color: s.RGBA(0, 0, 0, 0.24)}))
+		s.Background(hoverCardBG), s.BorderWidth(1), s.BorderColor(hoverCardBorder), s.Radius(5), s.Overflow(s.Clip),
+		s.Shadow(s.BoxShadow{Y: 4, Blur: 14, Color: s.RGBA(0, 0, 0, 0.28)}))
 
 	renderBody := func() {
 		diags := h.Diagnostics()
@@ -678,7 +689,7 @@ func (a *app) renderEditorHover(d *document, panel ui.Element, h *editor.HoverCa
 			}
 		}
 		if len(diags) == 0 {
-			ui.Column().Style(s.Width(s.Fill), s.Padding(8, 12), s.Gap(6), s.MaxWidth(600)).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Padding(6, 10), s.Gap(6), s.MaxWidth(600)).Children(func() {
 				if text := h.Text(); text != "" {
 					ui.Text(text).Style(s.Font(h.Font().Family), s.FontSize(h.Font().Size), s.TextColor(h.Theme().Text)).Selectable()
 				}
@@ -688,28 +699,60 @@ func (a *app) renderEditorHover(d *document, panel ui.Element, h *editor.HoverCa
 		}
 
 		problems := a.resolveHoverDiagnostics(d, diags)
+		diagStart, diagEnd := diags[0].Start, diags[0].End
+		for _, dg := range diags[1:] {
+			if dg.Start < diagStart {
+				diagStart = dg.Start
+			}
+			if dg.End > diagEnd {
+				diagEnd = dg.End
+			}
+		}
 		ui.Column().Style(s.Width(s.Fill), s.MinWidth(260), s.MaxWidth(620)).Children(func() {
 			ui.ScrollView().Style(s.Width(s.Fill), s.MaxHeight(320)).Children(func() {
 				ui.Column().Style(s.Width(s.Fill)).Children(func() {
 					for i, prob := range problems {
 						prob := prob
 						if i > 0 {
-							ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(line))
+							ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(hoverCardDivider))
 						}
-						ui.Row().Style(s.Width(s.Fill), s.Align(s.Start), s.Gap(8), s.Padding(8, 12)).
+						ui.Row().Style(s.Width(s.Fill), s.Align(s.Start), s.Gap(7), s.Padding(6, 10)).
 							ContextMenu(func(m *ui.Menu) {
 								a.problemContextMenu(m, []lspProblem{prob}, prob.CodeHref)
 							}).Children(func() {
-							diagnosticSeverityIcon(prob.Severity, 14).Style(s.MarginTop(2))
+							diagnosticSeverityIcon(prob.Severity, 14).Style(s.AlignSelf(s.Start), s.MarginTop(2))
 							ui.Column().Style(flex, s.MinWidth(0), s.Gap(4)).Children(func() {
-								spans := []ui.Span{{Text: prob.Message, Style: s.TextColor(ink)}}
-								if meta := formatDiagnosticSourceCode(prob.Source, prob.Code); meta != "" {
-									spans = append(spans, ui.Span{Text: "  " + meta, Style: s.TextColor(muted)})
-								}
-								ui.Spans(spans).Selectable().Style(s.Width(s.Fill), s.FontSize(12.5), s.LineHeight(1.45))
+								source := strings.TrimSpace(prob.Source)
+								code := strings.TrimSpace(prob.Code)
+								href := strings.TrimSpace(prob.CodeHref)
+								ui.RichText(func() {
+									ui.Text(prob.Message).Style(s.TextColor(ink))
+									switch {
+									case source != "" && code != "":
+										ui.Text("  " + source + "(").Style(s.TextColor(muted))
+										if href != "" {
+											ui.Text(code).Tooltip(href).
+												Style(s.TextColor(link), s.Underline(true), s.Cursor(s.CursorPointer)).
+												OnClick(func() { ui.Current().OpenURL(href) })
+										} else {
+											ui.Text(code).Style(s.TextColor(muted))
+										}
+										ui.Text(")").Style(s.TextColor(muted))
+									case code != "":
+										ui.Text("  ").Style(s.TextColor(muted))
+										if href != "" {
+											ui.Text(code).Tooltip(href).
+												Style(s.TextColor(link), s.Underline(true), s.Cursor(s.CursorPointer)).
+												OnClick(func() { ui.Current().OpenURL(href) })
+										} else {
+											ui.Text(code).Style(s.TextColor(muted))
+										}
+									case source != "":
+										ui.Text("  " + source).Style(s.TextColor(muted))
+									}
+								}).Selectable().Style(s.Width(s.Fill), s.FontSize(12.5), s.LineHeight(1.4))
 
-								if prob.CodeHref != "" {
-									href := prob.CodeHref
+								if href != "" && code == "" {
 									ui.Row().Style(fixedRow, s.Width(s.Fill)).Children(func() {
 										ui.ButtonBase().KeepFocus().Label(href).Tooltip(href).
 											Style(action, s.Height(20), s.PaddingX(3), s.Radius(3), s.TextColor(link)).
@@ -721,7 +764,7 @@ func (a *app) renderEditorHover(d *document, panel ui.Element, h *editor.HoverCa
 								}
 
 								if len(prob.Related) > 0 {
-									ui.Column().Style(s.Width(s.Fill), s.Gap(3), s.PaddingLeft(8), s.BorderWidth(0, 0, 0, 1), s.BorderColor(line)).Children(func() {
+									ui.Column().Style(s.Width(s.Fill), s.Gap(3), s.PaddingLeft(8), s.BorderWidth(0, 0, 0, 1), s.BorderColor(hoverCardDivider)).Children(func() {
 										for _, rel := range prob.Related {
 											rel := rel
 											relName := filepath.Base(rel.Path)
@@ -753,27 +796,9 @@ func (a *app) renderEditorHover(d *document, panel ui.Element, h *editor.HoverCa
 				})
 			})
 
-			ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(line))
-			ui.Row().Style(fixedRow, s.Width(s.Fill), s.Gap(6), s.Padding(4, 10), s.Background(hoverCardFooter)).Children(func() {
-				if _, srv, _ := a.lsp.readyServerWithCap(d, func(c lsp.ServerCapabilities) bool { return c.CodeAction }); srv != nil {
-					hoverActionButton(loc.LspQuickFix(), func() {
-						a.requestLSPCodeActions(d)
-					})
-				}
-				hoverActionButton(loc.LspViewProblem(), func() {
-					a.showProblemInPanel(problems[0])
-				})
-				hoverActionButton(loc.LspCopyMessage(), func() {
-					a.copyProblemMessages(problems)
-				})
-				hoverActionButton(loc.Copy(), func() {
-					a.copyProblems(problems)
-				})
-			})
-
 			if text := h.Text(); text != "" {
-				ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(line))
-				ui.Box().Style(s.Width(s.Fill), s.Padding(8, 12)).Children(func() {
+				ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(hoverCardDivider))
+				ui.Box().Style(s.Width(s.Fill), s.Padding(6, 10)).Children(func() {
 					ui.Text(text).Style(s.Font(h.Font().Family), s.FontSize(h.Font().Size), s.TextColor(h.Theme().Text)).Selectable()
 				})
 			}
@@ -781,6 +806,26 @@ func (a *app) renderEditorHover(d *document, panel ui.Element, h *editor.HoverCa
 			a.lsp.hoverInDiagCard = true
 			h.Content()
 			a.lsp.hoverInDiagCard = prevInDiag
+
+			ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(hoverCardDivider))
+			ui.Row().Style(fixedRow, s.Width(s.Fill), s.Gap(12), s.Padding(3, 10), s.Background(hoverCardFooter)).Children(func() {
+				hoverActionButton(loc.LspViewProblem(), nil, func() {
+					a.showProblemInPanel(problems[0])
+				})
+				if d != nil && d.edit != nil && !d.edit.ReadOnly {
+					if _, srv, _ := a.lsp.readyServerWithCap(d, func(c lsp.ServerCapabilities) bool { return c.CodeAction }); srv != nil {
+						hoverActionButton(loc.LspQuickFix(), func() string { return a.keys.text("workbench.lsp.codeActions") }, func() {
+							a.requestLSPCodeActionsAt(d, diagStart, diagEnd, []string{"quickfix"})
+						})
+					}
+				}
+				hoverActionButton(loc.LspCopyMessage(), nil, func() {
+					a.copyProblemMessages(problems)
+				})
+				hoverActionButton(loc.Copy(), nil, func() {
+					a.copyProblems(problems)
+				})
+			})
 		})
 	}
 

@@ -250,12 +250,12 @@ func hoverCodeCopyButton(b *markdown.CodeBlockView) ui.Element {
 		}
 	})
 	return ui.ButtonBase().KeepFocus().Label(loc.Copy()).Tooltip(loc.Copy()).Style(
-		s.Width(24), s.Height(24), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center),
-		s.Radius(5), s.Cursor(s.CursorPointer),
-		s.Background(hoverCopyBG), s.BorderWidth(1), s.BorderColor(hoverCopyBorder),
+		s.Width(20), s.Height(20), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center),
+		s.Radius(4), s.Cursor(s.CursorPointer),
+		s.Background(s.Transparent), s.BorderWidth(1), s.BorderColor(s.Transparent),
 		s.TextColor(muted),
-		s.Hover(s.Background(hoverCopyHoverBG), s.TextColor(bright)),
-		s.Pressed(s.Background(hoverCopyPressedBG), s.TextColor(bright)),
+		s.Hover(s.Background(hoverCopyHoverBG), s.BorderColor(hoverCopyBorder), s.TextColor(bright)),
+		s.Pressed(s.Background(hoverCopyPressedBG), s.BorderColor(hoverCopyBorder), s.TextColor(bright)),
 	).OnClick(func() {
 		code := strings.TrimRight(b.Code(), "\r\n")
 		if code == "" {
@@ -272,9 +272,9 @@ func hoverCodeCopyButton(b *markdown.CodeBlockView) ui.Element {
 		})
 	}).Children(func() {
 		ui.Show(copied, func() {
-			icon(hoverCheckIcon, 13).Style(s.TextColor(green))
+			icon(hoverCheckIcon, 12).Style(s.TextColor(green))
 		}, func() {
-			icon(hoverCopyIcon, 13)
+			icon(hoverCopyIcon, 12)
 		})
 	})
 }
@@ -434,8 +434,8 @@ func (a *app) renderLSPHoverMarkdownOptions(content string, allowCodeCopy bool) 
 	theme := &markdown.Theme{
 		FontSize:            13,
 		CodeFont:            codeFont.Family,
-		LineHeight:          1.45,
-		CodeLineHeight:      1.45,
+		LineHeight:          1.38,
+		CodeLineHeight:      1.38,
 		CodeSize:            1.0,
 		InlineCodeSize:      0.94,
 		Text:                ink,
@@ -444,8 +444,8 @@ func (a *app) renderLSPHoverMarkdownOptions(content string, allowCodeCopy bool) 
 		Strong:              bright,
 		Code:                bright,
 		CodeBackground:      themed("#e6e6e6", "#313134"),
-		Rule:                line,
-		BlockSpacing:        0.65,
+		Rule:                hoverCardDivider,
+		BlockSpacing:        0.35,
 		Headings:            headings,
 		CodeBlockBackground: hoverCardBG,
 		CodeBlockBorder:     s.RGBA(0, 0, 0, 0),
@@ -461,7 +461,7 @@ func (a *app) renderLSPHoverMarkdownOptions(content string, allowCodeCopy bool) 
 				b.Body().Style(s.Width(s.Fill))
 				return
 			}
-			ui.Row().Style(s.Width(s.Fill), s.Align(s.Start), s.Gap(10)).Children(func() {
+			ui.Row().Style(s.Width(s.Fill), s.Align(s.Start), s.Gap(8)).Children(func() {
 				b.Body().Style(flex, s.MinWidth(0))
 				hoverCodeCopyButton(b)
 			})
@@ -492,11 +492,11 @@ func (a *app) renderLSPHoverPlaintext(content string) {
 
 func (a *app) renderLSPHoverContainer(body func()) {
 	if a.lsp.hoverInDiagCard {
-		ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(line))
-		ui.Box().Style(s.Width(s.Fill), s.Padding(8, 12), s.MaxWidth(596), s.MaxHeight(360), s.Overflow(s.Scroll)).Children(body)
+		ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(hoverCardDivider))
+		ui.Box().Style(s.Width(s.Fill), s.Padding(6, 10), s.MaxWidth(600), s.MaxHeight(360), s.Overflow(s.Scroll)).Children(body)
 		return
 	}
-	ui.Box().Style(s.Width(s.Fill), s.MaxWidth(576), s.MaxHeight(360), s.Overflow(s.Scroll)).Children(body)
+	ui.Box().Style(s.Width(s.Fill), s.MaxWidth(580), s.MaxHeight(360), s.Overflow(s.Scroll)).Children(body)
 }
 
 func (a *app) openHoverLink(dest string) {
