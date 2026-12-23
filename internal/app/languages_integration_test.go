@@ -62,7 +62,7 @@ func TestExtendedAndUserOverrideLanguagesInApp(t *testing.T) {
 		t.Fatalf("expected defaultLanguage CustomConf on untitled.txt, got %+v", txtDoc.language.Peek())
 	}
 
-	// Status bar language picker can switch to a gotreesitter-backed language.
+	// Status bar language picker can switch to a limn-backed language.
 	click(t, tt, "CustomConf")
 	tt.Type("Elixir")
 	tt.Key(0, ui.KeyEnter)

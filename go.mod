@@ -5,8 +5,8 @@ go 1.27.3
 tool github.com/egoist/mygo/cmd/mygo
 
 require (
+	ekesti.dev/limn v0.10.2
 	github.com/egoist/mygo v1.0.0-beta.14
-	github.com/odvcencio/gotreesitter v0.59.0
 	golang.org/x/image v0.46.0
 	golang.org/x/net v0.59.0
 	golang.org/x/sys v0.50.0

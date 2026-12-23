@@ -3,7 +3,7 @@
 //
 // Resolution strictly follows this priority order (highest to lowest):
 //
-//	User custom overrides > MTE explicit overrides/extensions > gotreesitter > MyGo built-ins
+//	User custom overrides > MTE explicit overrides/extensions > limn > MyGo built-ins
 package languages
 
 import (
@@ -15,8 +15,9 @@ import (
 	"strings"
 	"sync"
 
+	"ekesti.dev/limn"
+	limnlang "ekesti.dev/limn/lang"
 	"github.com/egoist/mygo/ui/editor"
-	"github.com/odvcencio/gotreesitter/grammars"
 )
 
 // Source identifies which tier supplied a registered language.
@@ -24,7 +25,7 @@ type Source int
 
 const (
 	SourceMyGo Source = iota
-	SourceTreeSitter
+	SourceLimn
 	SourceMTE
 	SourceUser
 )
@@ -35,17 +36,12 @@ func (s Source) String() string {
 		return "user"
 	case SourceMTE:
 		return "mte"
-	case SourceTreeSitter:
-		return "gotreesitter"
+	case SourceLimn:
+		return "limn"
 	default:
 		return "mygo"
 	}
 }
-
-var (
-	errMissingGrammar  = errors.New("languages: missing tree-sitter grammar")
-	errTreeSitterPanic = errors.New("languages: tree-sitter highlighter panic")
-)
 
 type entry struct {
 	lang          *editor.Language
@@ -57,26 +53,29 @@ type entry struct {
 
 // Registry resolves filenames, shebangs and language names across all four tiers.
 type Registry struct {
-	layers    [4][]*entry // indexed by Source; lookup checks User -> MTE -> TreeSitter -> MyGo
-	all       []*editor.Language
-	byPtr     map[*editor.Language]*entry
-	loadErrs  []error
+	limnReg  *limn.Registry
+	layers   [4][]*entry // indexed by Source; lookup checks User -> MTE -> Limn -> MyGo
+	all      []*editor.Language
+	byPtr    map[*editor.Language]*entry
+	loadErrs []error
 }
 
 var (
 	defaultOnce sync.Once
 	defaultReg  *Registry
 
-	cacheLimitOnce sync.Once
+	sharedLimnOnce sync.Once
+	sharedLimnReg  *limn.Registry
 )
 
-func initGrammarCache() {
-	cacheLimitOnce.Do(func() {
-		grammars.SetEmbeddedLanguageCacheLimit(16)
+func sharedLimn() *limn.Registry {
+	sharedLimnOnce.Do(func() {
+		sharedLimnReg = limnlang.All()
 	})
+	return sharedLimnReg
 }
 
-// Default returns the shared registry containing MTE overrides, gotreesitter
+// Default returns the shared registry containing MTE overrides, limn
 // languages, and MyGo built-ins (without reading any user config directory).
 func Default() *Registry {
 	defaultOnce.Do(func() {
@@ -89,9 +88,10 @@ func Default() *Registry {
 // configDir (languages.json and languages/*.json). Any non-fatal user config
 // errors are returned alongside the usable registry.
 func New(configDir string) (*Registry, []error) {
-	initGrammarCache()
+	limnReg := sharedLimn()
 	r := &Registry{
-		byPtr: make(map[*editor.Language]*entry),
+		limnReg: limnReg,
+		byPtr:   make(map[*editor.Language]*entry),
 	}
 
 	// Tier 4: MyGo built-ins.
@@ -105,29 +105,27 @@ func New(configDir string) (*Registry, []error) {
 		})
 	}
 
-	// Tier 3: gotreesitter grammars (metadata-only enumeration; blobs decode lazily).
-	tsByGrammar := make(map[string]grammars.LangEntry)
-	for _, ge := range grammars.AllLanguages() {
-		if ge.Language == nil || strings.TrimSpace(ge.HighlightQuery) == "" {
+	// Tier 3: limn built-in grammars (bytecode VM compiled lazily per grammar).
+	for _, name := range limnReg.Names() {
+		if name == "plain" {
 			continue
 		}
-		if isHelperGrammar(ge.Name) {
+		g := limnReg.Lookup(name)
+		if g == nil {
 			continue
 		}
-		tsByGrammar[ge.Name] = ge
-		canonical := grammars.DisplayName(&ge)
+		canonical := limnDisplayName(name)
 		var base *editor.Language
-		if mapped, ok := grammarToMyGoName[ge.Name]; ok {
+		if mapped, ok := limnToMyGoName[name]; ok {
 			canonical = mapped
 			base = mygoByName[mapped]
 		}
-		e := buildTreeSitterEntry(ge, canonical, base)
-		r.addEntry(e)
+		r.addEntry(buildLimnEntry(limnReg, g, canonical, base))
 	}
 
 	// Tier 2: MTE explicit overrides and extensions.
 	for _, spec := range mteOverrideSpecs() {
-		e, err := buildMTEEntry(spec, tsByGrammar, mygoByName)
+		e, err := buildMTEEntry(spec, limnReg, mygoByName)
 		if err != nil {
 			r.loadErrs = append(r.loadErrs, err)
 			continue
@@ -142,7 +140,7 @@ func New(configDir string) (*Registry, []error) {
 		if cfg.Disabled {
 			continue
 		}
-		e, err := r.buildUserEntry(cfg, tsByGrammar, mygoByName)
+		e, err := r.buildUserEntry(cfg, limnReg, mygoByName)
 		if err != nil {
 			r.loadErrs = append(r.loadErrs, err)
 			continue
@@ -209,8 +207,8 @@ func (r *Registry) SourceOf(lang *editor.Language) Source {
 }
 
 // LineTokenizer returns a line-by-line editor.Tokenizer suitable for lexical
-// scanning (such as symbol masking). For Tree-sitter languages whose Tokenizer
-// is an editor.HighlighterFunc, it returns the paired fallback line tokenizer.
+// scanning (such as symbol masking). For limn languages whose Tokenizer is an
+// editor.HighlighterFunc, it returns the paired fallback line tokenizer.
 func (r *Registry) LineTokenizer(lang *editor.Language) editor.Tokenizer {
 	if lang == nil {
 		return nil
@@ -250,7 +248,18 @@ func (r *Registry) For(filename string) *editor.Language {
 		}
 	}
 
-	// Second pass: file extension in strict tier order.
+	// Second pass: compound multi-dot extensions (e.g. .blade.php, .component.html)
+	// in strict tier order before falling back to single-dot extensions.
+	lowerBase := strings.ToLower(base)
+	for src := SourceUser; src >= SourceMyGo; src-- {
+		for _, e := range r.layers[src] {
+			if matchCompoundExt(e.lang.Extensions, lowerBase) {
+				return e.lang
+			}
+		}
+	}
+
+	// Third pass: file extension in strict tier order.
 	if ext != "" {
 		for src := SourceUser; src >= SourceMyGo; src-- {
 			for _, e := range r.layers[src] {
@@ -315,18 +324,20 @@ func (r *Registry) Named(name string) *editor.Language {
 		}
 		return mygoLang
 	}
-	// Support gotreesitter linguist aliases (e.g., "c++", "csharp", "shellscript").
-	if ge := grammars.DetectLanguageByName(key); ge != nil {
-		if mapped, ok := grammarToMyGoName[ge.Name]; ok {
-			if lang := r.lookupName(strings.ToLower(mapped)); lang != nil {
+	// Support limn aliases (e.g., "c++", "csharp", "shell", "latex", "verilog").
+	if r.limnReg != nil {
+		if g := r.limnReg.Lookup(key); g != nil && g.Name() != "plain" {
+			if mapped, ok := limnToMyGoName[g.Name()]; ok {
+				if lang := r.lookupName(strings.ToLower(mapped)); lang != nil {
+					return lang
+				}
+			}
+			if lang := r.lookupName(strings.ToLower(g.Name())); lang != nil {
 				return lang
 			}
-		}
-		if lang := r.lookupName(strings.ToLower(ge.Name)); lang != nil {
-			return lang
-		}
-		if lang := r.lookupName(strings.ToLower(grammars.DisplayName(ge))); lang != nil {
-			return lang
+			if lang := r.lookupName(strings.ToLower(limnDisplayName(g.Name()))); lang != nil {
+				return lang
+			}
 		}
 	}
 	return nil
@@ -360,13 +371,13 @@ func (r *Registry) lookupName(key string) *editor.Language {
 	return nil
 }
 
-func isHelperGrammar(name string) bool {
-	switch name {
-	case "comment", "doxygen", "jsdoc", "markdown_inline":
-		return true
-	default:
-		return false
+func matchCompoundExt(exts []string, lowerBase string) bool {
+	for _, ext := range exts {
+		if strings.Count(ext, ".") >= 2 && len(lowerBase) > len(ext) && strings.HasSuffix(lowerBase, ext) {
+			return true
+		}
 	}
+	return false
 }
 
 func matchFilename(e *entry, base string) bool {
@@ -381,7 +392,7 @@ func matchFilename(e *entry, base string) bool {
 	return false
 }
 
-func buildTreeSitterEntry(ge grammars.LangEntry, canonical string, base *editor.Language) *entry {
+func buildLimnEntry(limnReg *limn.Registry, g *limn.Grammar, canonical string, base *editor.Language) *entry {
 	lang := &editor.Language{
 		Name:      canonical,
 		Brackets:  stdBrackets,
@@ -391,61 +402,49 @@ func buildTreeSitterEntry(ge grammars.LangEntry, canonical string, base *editor.
 	if base != nil {
 		copied := *base
 		copied.Name = canonical
-		copied.Extensions = slices.Clone(base.Extensions)
-		copied.Filenames = slices.Clone(base.Filenames)
+		copied.Extensions = filterShadowedMyGoExts(g.Name(), base.Extensions)
+		copied.Filenames = filterShadowedMyGoFiles(g.Name(), base.Filenames)
 		copied.Interpreters = slices.Clone(base.Interpreters)
 		lang = &copied
 		fallback = base.Tokenizer
 	}
 
-	// Merge gotreesitter extensions and filenames onto the entry.
-	for _, raw := range ge.Extensions {
-		if raw == "" {
-			continue
-		}
-		if strings.HasPrefix(raw, ".") {
-			ext := strings.ToLower(raw)
+	if meta, ok := limnCatalog[g.Name()]; ok {
+		for _, ext := range normalizeExtensions(meta.Extensions) {
 			if !slices.Contains(lang.Extensions, ext) {
 				lang.Extensions = append(lang.Extensions, ext)
 			}
-		} else {
-			if !slices.Contains(lang.Filenames, raw) {
-				lang.Filenames = append(lang.Filenames, raw)
+		}
+		for _, fn := range meta.Filenames {
+			if fn != "" && !slices.Contains(lang.Filenames, fn) {
+				lang.Filenames = append(lang.Filenames, fn)
 			}
 		}
-	}
-	// Keep .tsx owned by TSX (Tier-2) and .vue owned by Vue (Tier-2), while
-	// still allowing TypeScript/HTML to hold their primary extensions cleanly.
-	for _, sb := range ge.Shebangs {
-		if interp := shebangInterpreter(sb); interp != "" && !slices.Contains(lang.Interpreters, interp) {
-			lang.Interpreters = append(lang.Interpreters, interp)
+		for _, interp := range normalizeLower(meta.Interpreters) {
+			if !slices.Contains(lang.Interpreters, interp) {
+				lang.Interpreters = append(lang.Interpreters, interp)
+			}
+		}
+		if lang.LineComment == "" && meta.LineComment != "" {
+			lang.LineComment = meta.LineComment
+		}
+		if lang.BlockComment == ([2]string{}) && meta.BlockComment != ([2]string{}) {
+			lang.BlockComment = meta.BlockComment
 		}
 	}
 
-	var fallbackQuery string
-	if ge.Name == "go" {
-		// gotreesitter uses Neovim last-pattern-wins resolution while its
-		// shipped Go query places (identifier) @variable after function rules.
-		// Re-emitting function/method captures at the end restores function colors.
-		fallbackQuery = ge.HighlightQuery + "\n" +
-			"(function_declaration name: (identifier) @function)\n" +
-			"(method_declaration name: (field_identifier) @function.method)\n" +
-			"(call_expression function: (identifier) @function)\n" +
-			"(call_expression function: (selector_expression field: (field_identifier) @function.method))\n"
-	}
-	lang.Tokenizer = newTreeSitterTokenizer(tsHighlighterSpec{
-		entry:       ge,
-		customQuery: fallbackQuery,
-		fallback:    fallback,
-	})
+	lang.Tokenizer = newLimnTokenizer(limnReg, g)
 
-	aliases := []string{ge.Name}
-	if dn := grammars.DisplayName(&ge); dn != "" && !strings.EqualFold(dn, canonical) {
-		aliases = append(aliases, dn)
+	aliases := make([]string, 0, 1+len(g.Aliases()))
+	aliases = append(aliases, g.Name())
+	for _, a := range g.Aliases() {
+		if a != "" && !slices.Contains(aliases, a) {
+			aliases = append(aliases, a)
+		}
 	}
 	return &entry{
 		lang:          lang,
-		source:        SourceTreeSitter,
+		source:        SourceLimn,
 		aliases:       aliases,
 		lineTokenizer: fallback,
 	}
@@ -453,7 +452,7 @@ func buildTreeSitterEntry(ge grammars.LangEntry, canonical string, base *editor.
 
 func buildMTEEntry(
 	spec mteOverrideSpec,
-	tsByGrammar map[string]grammars.LangEntry,
+	limnReg *limn.Registry,
 	mygoByName map[string]*editor.Language,
 ) (*entry, error) {
 	lang := &editor.Language{
@@ -491,25 +490,17 @@ func buildMTEEntry(
 
 	var lineTok editor.Tokenizer
 	switch {
-	case spec.TreeSitter != "":
-		ge, ok := tsByGrammar[spec.TreeSitter]
-		if !ok {
+	case spec.Limn != "":
+		g := limnReg.Lookup(spec.Limn)
+		if g == nil || g.Name() == "plain" {
 			if fallback != nil {
 				lang.Tokenizer = fallback
 				lineTok = fallback
 			} else {
-				return nil, fmt.Errorf("mte override %q: gotreesitter grammar %q unavailable", spec.Name, spec.TreeSitter)
+				return nil, fmt.Errorf("mte override %q: limn grammar %q unavailable", spec.Name, spec.Limn)
 			}
 		} else {
-			customQuery := ""
-			if spec.AppendHighlightQuery != "" {
-				customQuery = ge.HighlightQuery + "\n" + spec.AppendHighlightQuery
-			}
-			lang.Tokenizer = newTreeSitterTokenizer(tsHighlighterSpec{
-				entry:       ge,
-				customQuery: customQuery,
-				fallback:    fallback,
-			})
+			lang.Tokenizer = newLimnTokenizer(limnReg, g)
 			lineTok = fallback
 		}
 	case spec.Rules != nil:
@@ -535,7 +526,7 @@ func buildMTEEntry(
 
 func (r *Registry) buildUserEntry(
 	cfg UserLanguageConfig,
-	tsByGrammar map[string]grammars.LangEntry,
+	limnReg *limn.Registry,
 	mygoByName map[string]*editor.Language,
 ) (*entry, error) {
 	name := strings.TrimSpace(cfg.Name)
@@ -644,10 +635,10 @@ func (r *Registry) buildUserEntry(
 		}
 		lang.Tokenizer = tok
 		lineTok = tok
-	case strings.TrimSpace(cfg.TreeSitter) != "":
-		ge, ok := tsByGrammar[strings.ToLower(strings.TrimSpace(cfg.TreeSitter))]
-		if !ok {
-			return nil, fmt.Errorf("user language %q: unknown treeSitter grammar %q", name, cfg.TreeSitter)
+	case strings.TrimSpace(cfg.Limn) != "":
+		g := limnReg.Lookup(strings.ToLower(strings.TrimSpace(cfg.Limn)))
+		if g == nil || g.Name() == "plain" {
+			return nil, fmt.Errorf("user language %q: unknown limn grammar %q", name, cfg.Limn)
 		}
 		fallback := lineTok
 		if fallback == nil {
@@ -655,11 +646,7 @@ func (r *Registry) buildUserEntry(
 				fallback = mygoLang.Tokenizer
 			}
 		}
-		lang.Tokenizer = newTreeSitterTokenizer(tsHighlighterSpec{
-			entry:       ge,
-			customQuery: cfg.HighlightQuery,
-			fallback:    fallback,
-		})
+		lang.Tokenizer = newLimnTokenizer(limnReg, g)
 		lineTok = fallback
 	}
 
