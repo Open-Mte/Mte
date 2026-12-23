@@ -1,0 +1,28 @@
+{
+  "version": "0.1.1",
+  "date": "2026-12-22",
+  "goVersion": "1.27.3",
+  "mygoVersion": "v1.0.0-beta.14",
+  "repo": "Open-Mte/Mte",
+  "changelogUrl": "https://github.com/Open-Mte/Mte/blob/main/CHANGELOG.md",
+  "releaseUrl": "https://github.com/Open-Mte/Mte/releases/tag/v0.1.1",
+  "totalItems": 8,
+  "items": [
+    {
+      "category": "新增",
+      "text": "LSP 诊断详情与复制：对齐 VS Code 的编辑器诊断悬停卡片与「问题」面板，完整展示多行消息、诊断来源与错误码、文档链接及关联位置；支持悬停文本框选复制、底部操作栏「查看问题 / 复制消息 / 复制」、问题面板折叠与 `⌘C` / `Ctrl+C` 及右键「复制 / 复制消息」。"
+    },
+    {
+      "category": "新增",
+      "text": "集成终端配置文件与交互：支持新建或拆分终端时选择 Shell 配置文件及配置默认终端；终端会话列表支持拖拽调宽与悬停显示分屏、关闭操作按钮。"
+    },
+    {
+      "category": "新增",
+      "text": "Git Blame 与源代码管理：支持在编辑器光标行尾、状态栏及悬停卡片展示 Git Blame 提交信息并一键查看提交差异；支持工作区多仓库自动识别、多仓库快捷操作、变更排序视图及更多源代码管理菜单操作。"
+    },
+    {
+      "category": "新增",
+      "text": "工作区文件监听：实时监听工作区文件变动并自动刷新资源管理器。"
+    }
+  ]
+}
