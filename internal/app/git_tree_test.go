@@ -1,8 +1,13 @@
 package app
 
 import (
+	"image/color"
 	"path/filepath"
 	"testing"
+
+	"github.com/egoist/mygo/ui"
+
+	"mte/internal/loc"
 )
 
 func TestGitChangesViewSwitchAndStage(t *testing.T) {
@@ -129,4 +134,38 @@ func TestChangesSectionMoreMenuViewAndSort(t *testing.T) {
 	until(t, tt, func() bool {
 		return a.terminals.visible.Peek() && a.terminals.tab.Peek() == bottomTabOutput && a.output.selected.Peek() == outputChannelGit
 	})
+}
+
+func TestGitChangesTreeSelectionStyle(t *testing.T) {
+	root, _ := gitWorkspace(t)
+	write(t, root, "a.txt", "new")
+	_, tt := sourceApp(t, root)
+	until(t, tt, func() bool { return tt.HasExactText("a.txt") })
+
+	// Locate the Changes tree and click its first row (the Changes group header).
+	treeRect, ok := tt.Find(loc.GitChangesTree())
+	if !ok || treeRect.H < 24 {
+		t.Fatalf("missing changes tree: %v", treeRect)
+	}
+	rowY := treeRect.Y + 12
+	tt.ClickAt(ui.Point{X: treeRect.X + treeRect.W/2, Y: rowY})
+	tt.MoveTo(ui.Point{X: treeRect.X + treeRect.W + 40, Y: rowY})
+
+	for _, tc := range []struct {
+		dark bool
+		want color.RGBA
+	}{
+		{true, color.RGBA{0x37, 0x37, 0x3d, 0xff}},
+		{false, color.RGBA{0xe4, 0xe8, 0xf2, 0xff}},
+	} {
+		tt.SetDark(tc.dark)
+		img := tt.Image()
+		got := img.RGBAAt(int(treeRect.X+treeRect.W/2), int(rowY))
+		if got != tc.want {
+			t.Fatalf("dark=%v: selected changes row background = %#v, want %#v", tc.dark, got, tc.want)
+		}
+	}
+	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
+		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
+	}
 }

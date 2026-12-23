@@ -293,7 +293,8 @@ func (a *app) changeTree(status *ui.Memo[*gitview.Status]) {
 			})
 		})
 	})
-	tree.RowStyle(s.Of(s.Radius(0), s.Gap(5), s.Padding(0, 10, 0, 9), s.Hover(s.Background(hover))))
+	tree.SelectionColor(themed("#e4e8f2", "#37373d")).SelectionTextColor(ink).
+		RowStyle(s.Of(s.Radius(0), s.Gap(5), s.Padding(0, 10, 0, 9), s.Hover(s.Background(hover))))
 	tree.OnShortcut(0, ui.KeyEnter, func() { open(selected.Peek()) })
 }
 
