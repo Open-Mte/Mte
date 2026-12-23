@@ -159,8 +159,7 @@ func (c *lspPeekBufferCache) touchLocked(key string) {
 }
 
 // fastLanguage returns a lightweight line-lexer Language derived from base so
-// inline peek previews highlight incrementally per viewport instead of running
-// a full-file Tree-sitter AST parse on large declaration files like lib.es5.d.ts.
+// inline peek previews highlight incrementally per viewport.
 func (c *lspPeekBufferCache) fastLanguage(reg *languages.Registry, path, text string) *editor.Language {
 	if reg == nil {
 		return editor.LanguageForText(path, text)

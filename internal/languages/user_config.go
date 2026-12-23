@@ -37,8 +37,7 @@ type UserLanguageConfig struct {
 	WordChars      string               `json:"wordChars,omitempty"`
 	TabSize        int                  `json:"tabSize,omitempty"`
 	HardTabs       *bool                `json:"hardTabs,omitempty"`
-	TreeSitter     string               `json:"treeSitter,omitempty"`
-	HighlightQuery string               `json:"highlightQuery,omitempty"`
+	Limn           string               `json:"limn,omitempty"`
 	Rules          *UserLexerRules      `json:"rules,omitempty"`
 }
 

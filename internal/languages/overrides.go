@@ -6,51 +6,8 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 )
 
-// grammarToMyGoName aligns gotreesitter grammar names with MyGo's canonical
-// language names so built-in editor metadata, keyword completion, snippets and
-// symbol scanners stay unified without duplicate entries.
-var grammarToMyGoName = map[string]string{
-	"go":         "Go",
-	"javascript": "JavaScript",
-	"typescript": "TypeScript",
-	"json":       "JSON",
-	"python":     "Python",
-	"rust":       "Rust",
-	"c":          "C",
-	"cpp":        "C++",
-	"java":       "Java",
-	"kotlin":     "Kotlin",
-	"scala":      "Scala",
-	"swift":      "Swift",
-	"dart":       "Dart",
-	"c_sharp":    "C#",
-	"bash":       "Shell",
-	"yaml":       "YAML",
-	"toml":       "TOML",
-	"sql":        "SQL",
-	"r":          "R",
-	"ruby":       "Ruby",
-	"lua":        "Lua",
-	"php":        "PHP",
-	"css":        "CSS",
-	"html":       "HTML",
-	"xml":        "XML",
-	"markdown":   "Markdown",
-	"diff":       "Diff",
-	"dockerfile": "Dockerfile",
-	"make":       "Makefile",
-	"proto":      "Protobuf",
-	"graphql":    "GraphQL",
-	"zig":        "Zig",
-	"nix":               "Nix",
-	"hcl":               "HCL",
-	"jinja":             "Jinja",
-	"embedded_template": "ERB",
-	"svelte":            "Svelte",
-}
-
 // mteOverrideSpec defines a Tier-2 MTE explicit override or extension language.
-// It takes precedence over third-party gotreesitter entries and MyGo built-ins,
+// It takes precedence over third-party limn entries and MyGo built-ins,
 // while remaining overridable by Tier-1 user configuration.
 type mteOverrideSpec struct {
 	Name           string
@@ -70,12 +27,11 @@ type mteOverrideSpec struct {
 	TabSize        int
 	HardTabs       bool
 
-	// Exactly one highlighting source: TreeSitter grammar name, Rules for
-	// editor.NewLexer, or FallbackMyGo name to inherit metadata/fallback lexer.
-	TreeSitter           string
-	AppendHighlightQuery string
-	Rules                *editor.LexerRules
-	FallbackMyGo         string
+	// Highlighting source: Limn grammar name, Rules for editor.NewLexer, or
+	// FallbackMyGo name to inherit metadata/fallback line tokenizer.
+	Limn         string
+	Rules        *editor.LexerRules
+	FallbackMyGo string
 }
 
 var (
@@ -96,7 +52,7 @@ func stdAutoClose(quotes ...string) []editor.BracketPair {
 func mteOverrideSpecs() []mteOverrideSpec {
 	return []mteOverrideSpec{
 		// Vue: MyGo's HTML built-in claims .vue; MTE explicitly elevates Vue to
-		// its own Tree-sitter language with HTML/Vue comment & bracket metadata.
+		// its own limn SFC language with HTML/Vue comment & bracket metadata.
 		{
 			Name:         "Vue",
 			Aliases:      []string{"vue", "vuejs"},
@@ -105,7 +61,7 @@ func mteOverrideSpecs() []mteOverrideSpec {
 			Brackets:     angleBrackets,
 			AutoClose:    stdAutoClose(`"`, `'`, "`"),
 			TabSize:      2,
-			TreeSitter:   "vue",
+			Limn:         "vue",
 			FallbackMyGo: "HTML",
 		},
 		{
@@ -116,7 +72,7 @@ func mteOverrideSpecs() []mteOverrideSpec {
 			Brackets:     angleBrackets,
 			AutoClose:    stdAutoClose(`"`, `'`, "`"),
 			TabSize:      2,
-			TreeSitter:   "astro",
+			Limn:         "astro",
 			FallbackMyGo: "HTML",
 		},
 		{
@@ -128,16 +84,7 @@ func mteOverrideSpecs() []mteOverrideSpec {
 			Brackets:     stdBrackets,
 			AutoClose:    stdAutoClose(`"`, `'`, "`"),
 			TabSize:      2,
-			TreeSitter:   "tsx",
-			AppendHighlightQuery: `
-(jsx_opening_element name: (identifier) @tag)
-(jsx_closing_element name: (identifier) @tag)
-(jsx_self_closing_element name: (identifier) @tag)
-(jsx_opening_element name: (member_expression) @tag)
-(jsx_closing_element name: (member_expression) @tag)
-(jsx_self_closing_element name: (member_expression) @tag)
-(jsx_attribute (property_identifier) @tag.attribute)
-`,
+			Limn:         "tsx",
 			FallbackMyGo: "TypeScript",
 		},
 		{
@@ -150,19 +97,19 @@ func mteOverrideSpecs() []mteOverrideSpec {
 			AutoClose:    stdAutoClose(`"`, `'`),
 			WordChars:    "-",
 			TabSize:      2,
-			TreeSitter:   "scss",
+			Limn:         "scss",
 			FallbackMyGo: "CSS",
 		},
 		{
-			Name:         "CMake",
-			Aliases:      []string{"cmake"},
-			Extensions:   []string{".cmake"},
-			Filenames:    []string{"CMakeLists.txt"},
-			LineComment:  "#",
-			Brackets:     stdBrackets,
-			AutoClose:    stdAutoClose(`"`),
-			TabSize:      2,
-			TreeSitter:   "cmake",
+			Name:        "CMake",
+			Aliases:     []string{"cmake"},
+			Extensions:  []string{".cmake"},
+			Filenames:   []string{"CMakeLists.txt"},
+			LineComment: "#",
+			Brackets:    stdBrackets,
+			AutoClose:   stdAutoClose(`"`),
+			TabSize:     2,
+			Limn:        "cmake",
 		},
 		{
 			Name:        "Nginx",
@@ -173,7 +120,7 @@ func mteOverrideSpecs() []mteOverrideSpec {
 			Brackets:    stdBrackets,
 			AutoClose:   stdAutoClose(`"`, `'`),
 			TabSize:     4,
-			TreeSitter:  "nginx",
+			Limn:        "nginx",
 		},
 		{
 			Name:         "PowerShell",
@@ -185,7 +132,7 @@ func mteOverrideSpecs() []mteOverrideSpec {
 			Brackets:     stdBrackets,
 			AutoClose:    stdAutoClose(`"`, `'`),
 			TabSize:      4,
-			TreeSitter:   "powershell",
+			Limn:         "powershell",
 		},
 		{
 			Name:         "Prisma",
@@ -196,7 +143,7 @@ func mteOverrideSpecs() []mteOverrideSpec {
 			Brackets:     stdBrackets,
 			AutoClose:    stdAutoClose(`"`),
 			TabSize:      2,
-			TreeSitter:   "prisma",
+			Limn:         "prisma",
 		},
 		{
 			Name:         "Solidity",
@@ -207,7 +154,7 @@ func mteOverrideSpecs() []mteOverrideSpec {
 			Brackets:     stdBrackets,
 			AutoClose:    stdAutoClose(`"`, `'`),
 			TabSize:      4,
-			TreeSitter:   "solidity",
+			Limn:         "solidity",
 		},
 		{
 			Name:         "Elixir",
@@ -218,7 +165,7 @@ func mteOverrideSpecs() []mteOverrideSpec {
 			Brackets:     stdBrackets,
 			AutoClose:    stdAutoClose(`"`, `'`),
 			TabSize:      2,
-			TreeSitter:   "elixir",
+			Limn:         "elixir",
 		},
 		{
 			Name:         "Haskell",
@@ -229,7 +176,7 @@ func mteOverrideSpecs() []mteOverrideSpec {
 			Brackets:     stdBrackets,
 			AutoClose:    stdAutoClose(`"`),
 			TabSize:      2,
-			TreeSitter:   "haskell",
+			Limn:         "haskell",
 		},
 		{
 			Name:         "OCaml",
@@ -239,7 +186,7 @@ func mteOverrideSpecs() []mteOverrideSpec {
 			Brackets:     stdBrackets,
 			AutoClose:    stdAutoClose(`"`),
 			TabSize:      2,
-			TreeSitter:   "ocaml",
+			Limn:         "ocaml",
 		},
 		{
 			Name:         "Perl",
@@ -250,7 +197,7 @@ func mteOverrideSpecs() []mteOverrideSpec {
 			Brackets:     stdBrackets,
 			AutoClose:    stdAutoClose(`"`, `'`),
 			TabSize:      4,
-			TreeSitter:   "perl",
+			Limn:         "perl",
 		},
 		{
 			Name:         "Groovy",
@@ -262,7 +209,7 @@ func mteOverrideSpecs() []mteOverrideSpec {
 			Brackets:     stdBrackets,
 			AutoClose:    stdAutoClose(`"`, `'`),
 			TabSize:      4,
-			TreeSitter:   "groovy",
+			Limn:         "groovy",
 		},
 		{
 			Name:        "LaTeX",
@@ -272,15 +219,7 @@ func mteOverrideSpecs() []mteOverrideSpec {
 			Brackets:    stdBrackets,
 			AutoClose:   stdAutoClose(`"`),
 			TabSize:     2,
-			Rules: &editor.LexerRules{
-				LineComments: []string{"%"},
-				Strings: []editor.StringRule{
-					{Open: "$$", Close: "$$", Multiline: true, Kind: editor.TokenNumber},
-					{Open: "$", Close: "$", Kind: editor.TokenNumber},
-				},
-				Decorator: '\\',
-				Operators: "=+-*/^_&~",
-			},
+			Limn:        "tex",
 		},
 		{
 			Name:         "Typst",
@@ -291,7 +230,7 @@ func mteOverrideSpecs() []mteOverrideSpec {
 			Brackets:     stdBrackets,
 			AutoClose:    stdAutoClose(`"`),
 			TabSize:      2,
-			TreeSitter:   "typst",
+			Limn:         "typst",
 		},
 		{
 			Name:         "GLSL",
@@ -302,7 +241,7 @@ func mteOverrideSpecs() []mteOverrideSpec {
 			Brackets:     stdBrackets,
 			AutoClose:    stdAutoClose(`"`),
 			TabSize:      4,
-			TreeSitter:   "glsl",
+			Limn:         "glsl",
 		},
 		{
 			Name:         "WGSL",
@@ -313,7 +252,7 @@ func mteOverrideSpecs() []mteOverrideSpec {
 			Brackets:     stdBrackets,
 			AutoClose:    stdAutoClose(`"`),
 			TabSize:      4,
-			TreeSitter:   "wgsl",
+			Limn:         "wgsl",
 		},
 		{
 			Name:         "Fish",
@@ -324,7 +263,7 @@ func mteOverrideSpecs() []mteOverrideSpec {
 			Brackets:     stdBrackets,
 			AutoClose:    stdAutoClose(`"`, `'`),
 			TabSize:      4,
-			TreeSitter:   "fish",
+			Limn:         "fish",
 		},
 		{
 			Name:         "GDScript",
@@ -336,7 +275,7 @@ func mteOverrideSpecs() []mteOverrideSpec {
 			AutoClose:    stdAutoClose(`"`, `'`),
 			TabSize:      4,
 			HardTabs:     true,
-			TreeSitter:   "gdscript",
+			Limn:         "gdscript",
 		},
 		{
 			Name:        "Gleam",
@@ -346,7 +285,7 @@ func mteOverrideSpecs() []mteOverrideSpec {
 			Brackets:    stdBrackets,
 			AutoClose:   stdAutoClose(`"`),
 			TabSize:     2,
-			TreeSitter:  "gleam",
+			Limn:        "gleam",
 		},
 		{
 			Name:         "Odin",
@@ -358,7 +297,7 @@ func mteOverrideSpecs() []mteOverrideSpec {
 			AutoClose:    stdAutoClose(`"`, `'`, "`"),
 			TabSize:      4,
 			HardTabs:     true,
-			TreeSitter:   "odin",
+			Limn:         "odin",
 		},
 		{
 			Name:         "Nim",
@@ -370,7 +309,7 @@ func mteOverrideSpecs() []mteOverrideSpec {
 			Brackets:     stdBrackets,
 			AutoClose:    stdAutoClose(`"`),
 			TabSize:      2,
-			TreeSitter:   "nim",
+			Limn:         "nim",
 		},
 		{
 			Name:         "Julia",
@@ -382,7 +321,7 @@ func mteOverrideSpecs() []mteOverrideSpec {
 			Brackets:     stdBrackets,
 			AutoClose:    stdAutoClose(`"`),
 			TabSize:      4,
-			TreeSitter:   "julia",
+			Limn:         "julia",
 		},
 		{
 			Name:        "Clojure",
@@ -392,7 +331,7 @@ func mteOverrideSpecs() []mteOverrideSpec {
 			Brackets:    stdBrackets,
 			AutoClose:   stdAutoClose(`"`),
 			TabSize:     2,
-			TreeSitter:  "clojure",
+			Limn:        "clojure",
 		},
 		{
 			Name:        "Dotenv",
@@ -403,50 +342,14 @@ func mteOverrideSpecs() []mteOverrideSpec {
 			LineComment: "#",
 			AutoClose:   stdAutoClose(`"`, `'`),
 			TabSize:     2,
-			Rules: &editor.LexerRules{
-				LineComments: []string{"#"},
-				Strings: []editor.StringRule{
-					{Open: `"`, Close: `"`, Escape: '\\', Variables: true},
-					{Open: `'`, Close: `'`},
-				},
-				Words: map[string]editor.TokenKind{
-					"export": editor.TokenKeyword,
-					"true":   editor.TokenConstant,
-					"false":  editor.TokenConstant,
-				},
-				AssignKeys: true,
-				Variables:  true,
-				Operators:  "=",
-			},
+			Limn:        "dotenv",
 		},
 		{
 			Name:       "Log",
 			Aliases:    []string{"log"},
 			Extensions: []string{".log"},
 			TabSize:    4,
-			Rules: &editor.LexerRules{
-				Strings: []editor.StringRule{
-					{Open: `"`, Close: `"`, Escape: '\\'},
-				},
-				Words: map[string]editor.TokenKind{
-					"ERROR": editor.TokenInvalid,
-					"FATAL": editor.TokenInvalid,
-					"PANIC": editor.TokenInvalid,
-					"FAIL":  editor.TokenInvalid,
-					"WARN":  editor.TokenMeta,
-					"WARNING": editor.TokenMeta,
-					"INFO":  editor.TokenKeyword,
-					"DEBUG": editor.TokenComment,
-					"TRACE": editor.TokenComment,
-					"OK":    editor.TokenInserted,
-					"TRUE":  editor.TokenConstant,
-					"FALSE": editor.TokenConstant,
-					"NULL":  editor.TokenConstant,
-				},
-				FoldCase:   true,
-				AssignKeys: true,
-				Operators:  "=:->/",
-			},
+			Limn:       "log",
 		},
 	}
 }

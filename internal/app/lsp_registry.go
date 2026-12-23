@@ -357,6 +357,8 @@ func lspLanguageID(lang *editor.Language, path string) string {
 			return "typescriptreact"
 		}
 		return "typescript"
+	case "JSX":
+		return "javascriptreact"
 	case "JavaScript":
 		if ext == ".jsx" {
 			return "javascriptreact"
