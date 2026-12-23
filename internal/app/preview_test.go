@@ -30,8 +30,9 @@ func TestExplorerMarkdownPreview(t *testing.T) {
 		}
 		closeOpenMenu(tt)
 	}
-	if !slices.Contains(explorerMenu(t, tt, "guide.MD"), "预览") || a.current() != nil || a.loading.Peek() {
-		t.Fatal("expected the preview menu without opening the file")
+	menu := explorerMenu(t, tt, "guide.MD")
+	if len(menu) < 2 || menu[0] != loc.FilesPreview() || menu[1] != loc.FilesOpenToSide() || a.current() != nil || a.loading.Peek() {
+		t.Fatalf("expected preview above open to side without opening the file: %q", menu)
 	}
 	chooseExplorerItem(t, tt, "预览")
 	until(t, tt, func() bool { return tt.HasExactText("Markdown 预览") })

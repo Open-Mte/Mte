@@ -171,12 +171,12 @@ func (t *treeActions) menu(e workspace.Entry) func(*ui.Menu) {
 			m.Separator()
 			t.app.scopedMenuItem(m, revealLabel(), "explorer.reveal").OnClick(func() { t.reveal(e) })
 		} else {
-			t.app.scopedMenuItem(m, loc.FilesOpenToSide(), "explorer.openToSide").OnClick(func() { t.openToSide(e) })
 			if isMarkdown(e.Path) {
 				m.Item(loc.FilesPreview()).OnClick(func() {
 					t.app.showFile(full, fileOpen{render: true})
 				})
 			}
+			t.app.scopedMenuItem(m, loc.FilesOpenToSide(), "explorer.openToSide").OnClick(func() { t.openToSide(e) })
 			m.Separator()
 			t.app.scopedMenuItem(m, revealLabel(), "explorer.reveal").OnClick(func() { t.reveal(e) })
 			m.Item(loc.OpenInTerminal()).OnClick(func() { t.app.openTerminal(filepath.Dir(full), false) })
