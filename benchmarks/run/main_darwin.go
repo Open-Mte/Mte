@@ -30,8 +30,8 @@ const (
 	defaultFlingVel            = 8000.0 // gui-bench fling profile
 	defaultFlingTravel         = 3600.0
 	eventsPerFrame             = 4
-	defaultTimelineIntervalSec = 5
-	defaultTimelineSamples     = 12
+	defaultTimelineIntervalSec = 1
+	defaultTimelineSamples     = 60
 )
 
 func moduleRoot() (string, error) {
@@ -252,7 +252,8 @@ func run(ctx context.Context) error {
 	}
 
 	if scenes["timeline"] {
-		log.Printf("scene: 30s memory timeline (empty, workspace & %d MiB log)", *largeMB)
+		log.Printf("scene: %ds memory timeline (%ds interval, empty, workspace & %d MiB log)",
+			defaultTimelineIntervalSec*defaultTimelineSamples, defaultTimelineIntervalSec, *largeMB)
 		tl := &MemoryTimeline{}
 		if tl.Empty, err = runMemoryTimeline(ctx, binPath, dylib, "empty", []string{"-n"}, noFocus); err != nil {
 			return err

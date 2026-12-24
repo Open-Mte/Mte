@@ -26,7 +26,7 @@ go run ./benchmarks/run -focus
 | --- | --- | --- |
 | `startup` | `scenes.startup` | 空窗口冷启动首帧、稳定帧、空闲内存与 CPU |
 | `workspace` | `scenes.workspace` | 打开当前仓库与源码文件的常驻内存、峰值内存与空闲 CPU |
-| `timeline` | `memoryTimeline` | 空窗口、项目仓库、大日志文件每 5s 采样 1 次、共 12 次（5s ~ 60s）内存曲线 |
+| `timeline` | `memoryTimeline` | 空窗口、项目仓库、大日志文件每 1s 采样 1 次、共 60 次（1s ~ 60s）内存曲线 |
 | `open` | `scenes.mediumFileOpen` / `largeFileOpen` | 1 MiB 与默认 50 MiB `.log` 打开耗时及加载阶段拆解 |
 | `scroll` | `scenes.largeFileScroll` | 大日志文件 `glide`（480 DIP/s）与 `fling`（8000 DIP/s）滚动 FPS、帧间隔、CPU 与峰值内存 |
 

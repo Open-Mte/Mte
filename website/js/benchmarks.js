@@ -652,49 +652,65 @@ function renderTimelineWindow(data, copy, uiState, onMutate) {
     const splineEl = svgEl('path', { d: lineD, class: 'bench-spline' });
     traceLayer.appendChild(splineEl);
 
-    coords.forEach((c, idx) => {
-      const isAct = showStaticActive && idx === activeIdx;
-      if (isAct) {
-        traceLayer.appendChild(
-          svgEl('circle', {
-            cx: c.x.toFixed(1),
-            cy: c.y.toFixed(1),
-            r: 7.5,
-            class: 'bench-pt-halo',
-          })
-        );
-      }
+    const dense = coords.length > 16;
+
+    if (showStaticActive && actCoord) {
       traceLayer.appendChild(
         svgEl('circle', {
-          cx: c.x.toFixed(1),
-          cy: c.y.toFixed(1),
-          r: isAct ? 4.2 : 2.6,
-          class: `bench-pt-dot${isAct ? ' is-active' : ''}`,
+          cx: actCoord.x.toFixed(1),
+          cy: actCoord.y.toFixed(1),
+          r: 7.5,
+          class: 'bench-pt-halo',
         })
       );
-    });
+      traceLayer.appendChild(
+        svgEl('circle', {
+          cx: actCoord.x.toFixed(1),
+          cy: actCoord.y.toFixed(1),
+          r: 4.2,
+          class: 'bench-pt-dot is-active',
+        })
+      );
+    }
     svg.appendChild(traceLayer);
 
-    // X-axis labels & settled active value tag
+    // Sparse X-axis labels (e.g. 1s, 15s, 30s, 45s, 60s) & active value tag
+    const firstSec = coords[0]?.sec ?? 0;
+    const lastSec = coords[coords.length - 1]?.sec ?? 0;
+    const tickStepSec = lastSec >= 50 ? 15 : lastSec >= 25 ? 10 : 5;
     const xLabelEls = coords.map((c, idx) => {
       const isAct = showStaticActive && idx === activeIdx;
-      const t = svgEl('text', {
-        x: c.x.toFixed(1),
-        y: H - 8,
-        'text-anchor': 'middle',
-        class: `bench-axis-text${isAct ? ' is-active' : ''}`,
-      });
-      t.textContent = `${c.sec}s`;
-      svg.appendChild(t);
+      const showTick =
+        coords.length <= 8 ||
+        idx === 0 ||
+        idx === coords.length - 1 ||
+        (c.sec % tickStepSec === 0 && c.sec > firstSec + tickStepSec * 0.4 && c.sec < lastSec - tickStepSec * 0.4);
+      let t = null;
+      if (showTick) {
+        t = svgEl('text', {
+          x: c.x.toFixed(1),
+          y: H - 8,
+          'text-anchor': 'middle',
+          class: `bench-axis-text${isAct ? ' is-active' : ''}`,
+        });
+        t.textContent = `${c.sec}s`;
+        svg.appendChild(t);
+      }
 
       if (isAct) {
+        const anchor =
+          idx === 0 || (dense && c.x < padL + 56)
+            ? 'start'
+            : idx === coords.length - 1 || (dense && c.x > W - padR - 56)
+              ? 'end'
+              : 'middle';
         const valLbl = svgEl('text', {
           x: c.x.toFixed(1),
           y: Math.max(padT + 10, c.y - 11).toFixed(1),
-          'text-anchor': idx === 0 ? 'start' : idx === coords.length - 1 ? 'end' : 'middle',
+          'text-anchor': anchor,
           class: 'bench-bar-val',
         });
-        valLbl.textContent = fmtBytes(c.val);
+        valLbl.textContent = dense ? `${c.sec}s · ${fmtBytes(c.val)}` : fmtBytes(c.val);
         svg.appendChild(valLbl);
       }
       return t;
@@ -725,7 +741,7 @@ function renderTimelineWindow(data, copy, uiState, onMutate) {
       const hit = svgEl('rect', {
         x: left.toFixed(1),
         y: padT,
-        width: Math.max(12, width).toFixed(1),
+        width: Math.max(dense ? 4 : 12, width).toFixed(1),
         height: plotH + padB,
         fill: 'transparent',
         class: 'bench-hit-col',
