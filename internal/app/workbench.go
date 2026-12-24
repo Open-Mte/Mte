@@ -217,6 +217,7 @@ func (a *app) layoutButtons() {
 const activityBarWidth = 48
 
 func (a *app) activityBar() {
+	tipRight := ui.Placement{Side: ui.SideRight, Align: s.Center, Offset: 6}
 	ui.Column().Style(s.Width(activityBarWidth), s.NoShrink(true), s.BorderWidth(0, 1, 0, 0), s.BorderColor(line)).Children(func() {
 		for _, it := range []struct {
 			p     panel
@@ -227,7 +228,7 @@ func (a *app) activityBar() {
 			{explorer, loc.Explorer(), filesIcon, "workbench.explorer"}, {search, loc.Search(), searchIcon, "workbench.find"}, {source, loc.SourceControl(), gitIcon, "workbench.git"},
 		} {
 			on := func() bool { return !a.hidden.Get() && a.panel.Get() == it.p }
-			btn := ui.ButtonBase().Label(it.label).Tooltip(a.keys.hint(it.label, it.id)).
+			btn := ui.ButtonBase().Label(it.label).Tooltip(a.keys.hint(it.label, it.id)).TooltipPlacement(tipRight).
 				Style(fixedRow, s.Width(s.Fill), s.Height(48), s.Justify(s.Center), s.TextColor(muted),
 					s.BorderWidth(0, 0, 0, 2), s.BorderColor(s.Transparent), s.PaddingRight(2), s.Hover(s.TextColor(bright)),
 					s.When(on, s.BorderColor(blue), s.TextColor(bright))).
@@ -273,7 +274,7 @@ func (a *app) activityBar() {
 				return loc.UpdateAvailable(ver)
 			}
 			return loc.Manage()
-		}).KeepFocus().
+		}).TooltipPlacement(tipRight).KeepFocus().
 			Style(fixedRow, s.Width(s.Fill), s.Height(48), s.Justify(s.Center), s.TextColor(muted), s.Hover(s.TextColor(bright))).
 			PopoverMenuButton(func(m *ui.Menu) {
 				m.Item(loc.AppSettings()).Trailing(a.keys.text("workbench.settings")).OnClick(a.openSettings)

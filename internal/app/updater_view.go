@@ -299,18 +299,8 @@ func (w *nativeUpdateWindow) close() {
 
 func updateDialogView(m *updateDialogModel) {
 	c := ui.Current()
-	applyUpdateDialogTheme := func(mode mygo.ThemeSource) {
-		switch mode {
-		case mygo.ThemeLight:
-			c.SetTheme(lightUI)
-		case mygo.ThemeDark:
-			c.SetTheme(darkUI)
-		default:
-			c.SetThemes(lightUI, darkUI)
-		}
-	}
 	ui.Effect(func() {
-		applyUpdateDialogTheme(m.theme.Get())
+		applyContextTheme(c, m.theme.Get())
 	})
 
 	ui.Shortcut(0, ui.KeyEscape, func() {

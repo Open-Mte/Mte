@@ -2,6 +2,7 @@ package app
 
 import (
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -15,6 +16,14 @@ func checkSurface(t *testing.T, tt *ui.Tester, label string, dark bool) {
 	r, ok := tt.Find(label)
 	if !ok || r.W < 8 || r.H < 8 {
 		t.Fatalf("missing surface %q: %v", label, r)
+	}
+	checkRectSurface(t, tt, r, label, dark)
+}
+
+func checkRectSurface(t *testing.T, tt *ui.Tester, r ui.Rect, label string, dark bool) {
+	t.Helper()
+	if r.W < 8 || r.H < 8 {
+		t.Fatalf("invalid surface rect %q: %v", label, r)
 	}
 	img := tt.Image()
 	var count, dim int
@@ -134,6 +143,51 @@ func TestThemeWhilePickerAndGoToLineOpen(t *testing.T) {
 	tt.Key(ui.Cmd, ui.KeyZ)
 	if d.modified() || a.current() != d {
 		t.Fatal("lost edit history across theme changes")
+	}
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Fatal(u)
+	}
+	if u := tt.StaticEffects(); len(u) > 0 {
+		t.Fatal(u)
+	}
+}
+
+func TestTooltipMatchesTheme(t *testing.T) {
+	root := t.TempDir()
+	store := settings.Store{Dir: t.TempDir()}
+	a, tt, _ := preferenceApp(t, root, store)
+
+	btn, ok := tt.Find("管理")
+	if !ok {
+		t.Fatal("missing 管理 button")
+	}
+	center := ui.Point{X: btn.X + btn.W/2, Y: btn.Y + btn.H/2}
+	for _, dark := range []bool{false, true} {
+		tt.SetDark(dark)
+		tt.MoveTo(ui.Point{X: 1, Y: 1})
+		tt.MoveTo(center)
+		tt.Advance(700 * time.Millisecond)
+		tip, ok := tt.AccessByRole(ui.RoleTooltip, "管理")
+		if !ok {
+			t.Fatalf("tooltip did not show for dark=%v; texts=%q", dark, tt.Texts())
+		}
+		if tip.Bounds.X < btn.X+btn.W {
+			t.Fatalf("expected 管理 tooltip on right of activity bar: tip=%v btn=%v", tip.Bounds, btn)
+		}
+		checkRectSurface(t, tt, tip.Bounds, "tooltip(管理)", dark)
+	}
+	gitBtn, ok := tt.Find("源代码管理")
+	if !ok {
+		t.Fatal("missing 源代码管理 button")
+	}
+	tt.MoveTo(ui.Point{X: gitBtn.X + gitBtn.W/2, Y: gitBtn.Y + gitBtn.H/2})
+	tt.Advance(700 * time.Millisecond)
+	gitTip, ok := tt.AccessByRole(ui.RoleTooltip, a.keys.hint("源代码管理", "workbench.git")())
+	if !ok {
+		t.Fatalf("源代码管理 tooltip did not show; texts=%q", tt.Texts())
+	}
+	if gitTip.Bounds.X < gitBtn.X+gitBtn.W {
+		t.Fatalf("expected 源代码管理 tooltip on right of activity bar: tip=%v btn=%v", gitTip.Bounds, gitBtn)
 	}
 	if u := tt.Untracked(); len(u) > 0 {
 		t.Fatal(u)

@@ -28,6 +28,15 @@ var (
 	amber           = themed("#855600", "#e2c08d")
 	lspInlayColor   = themed("#5c6b7a", "#7f8c98")
 	blameInlayColor = themed("#8a8a8a", "#6e6e6e")
+	tooltipBG       = themed("#f3f3f3", "#252526")
+	tooltipBorder   = themed("#c8c8c8", "#454545")
+	tooltipStyle    = s.Of(
+		s.Background(tooltipBG),
+		s.TextColor(ink),
+		s.BorderWidth(1),
+		s.BorderColor(tooltipBorder),
+		s.Shadow(s.BoxShadow{Y: 2, Blur: 8, Color: themed("#00000024", "#0000005c")}),
+	)
 
 	lightUI = workbenchTheme(ui.LightTheme())
 	darkUI  = workbenchTheme(ui.DarkTheme())
@@ -53,10 +62,23 @@ func workbenchTheme(t *ui.Theme) *ui.Theme {
 	t.SurfaceHover = t.Resolve(themed("#ededed", "#3a3a3c"))
 	t.SurfacePressed = t.Resolve(themed("#dfdfdf", "#454545"))
 	t.Border = t.Resolve(themed("#cecece", "#414141"))
+	t.Inverse, t.InverseText = t.Resolve(tooltipBG), t.Resolve(ink)
 	t.Selection = t.Resolve(themed("#add6ff", "#264f78"))
 	t.Focus = t.Resolve(themed("#005fb8", "#007fd4"))
 	t.FontSize, t.Radius, t.FocusRingWidth, t.FocusRingOffset = 13, 4, 1, -1
 	return t
+}
+
+func applyContextTheme(c *ui.Context, mode mygo.ThemeSource) {
+	switch mode {
+	case mygo.ThemeLight:
+		c.SetTheme(lightUI)
+	case mygo.ThemeDark:
+		c.SetTheme(darkUI)
+	default:
+		c.SetThemes(lightUI, darkUI)
+	}
+	c.SetTooltipStyle(tooltipStyle)
 }
 
 func (a *app) applyTheme() {
@@ -68,15 +90,7 @@ func (a *app) applyTheme() {
 	} else if a.win != nil && mygo.Theme.Source() != mode {
 		mygo.Theme.SetSource(mode)
 	}
-	c := ui.Current()
-	switch mode {
-	case mygo.ThemeLight:
-		c.SetTheme(lightUI)
-	case mygo.ThemeDark:
-		c.SetTheme(darkUI)
-	default:
-		c.SetThemes(lightUI, darkUI)
-	}
+	applyContextTheme(ui.Current(), mode)
 }
 
 func makeCodeTheme() *editor.Theme {
