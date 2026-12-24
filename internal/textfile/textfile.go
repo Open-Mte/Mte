@@ -17,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"mte/internal/loc"
+	"mte/internal/osutil"
 	"mte/internal/workspace"
 )
 
@@ -596,7 +597,7 @@ func (f *File) replace(enc Encoding, create bool, history *HistoryCapture, write
 			err = os.Link(tmp.Name(), f.path)
 		}
 	} else {
-		err = os.Rename(tmp.Name(), f.path)
+		err = osutil.ReplaceFile(tmp.Name(), f.path)
 	}
 	if err != nil {
 		return fmt.Errorf("%s%w", loc.FilesReplaceFailed(), err)

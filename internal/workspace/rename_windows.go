@@ -1,9 +1,11 @@
 package workspace
 
 import (
+	"errors"
 	"os"
 	"strings"
 	"structs"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -43,19 +45,41 @@ func renameAt(from *os.File, src string, to *os.File, dst string) error {
 
 	attrs := windows.OBJECT_ATTRIBUTES{RootDirectory: windows.Handle(from.Fd()), ObjectName: name}
 	attrs.Length = uint32(unsafe.Sizeof(attrs))
+	// Antivirus, indexer, or short-lived reader handles on Windows can briefly
+	// block NtCreateFile(DELETE) or FileRenameInformation.
+	for attempt := range 10 {
+		err = renameAtOnce(&attrs, &info)
+		if !isTransientWindowsRenameErr(err) || attempt == 9 {
+			return err
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+	return err
+}
+
+func renameAtOnce(attrs *windows.OBJECT_ATTRIBUTES, info *fileRenameInformation) error {
 	var h windows.Handle
 	var status windows.IO_STATUS_BLOCK
-	err = windows.NtCreateFile(&h, windows.DELETE|windows.SYNCHRONIZE, &attrs, &status, nil, 0,
+	err := windows.NtCreateFile(&h, windows.DELETE|windows.SYNCHRONIZE, attrs, &status, nil, 0,
 		windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE, windows.FILE_OPEN,
 		windows.FILE_OPEN_REPARSE_POINT|windows.FILE_OPEN_FOR_BACKUP_INTENT|windows.FILE_SYNCHRONOUS_IO_NONALERT, 0, 0)
 	if err != nil {
+		if code, ok := err.(windows.NTStatus); ok {
+			return code.Errno()
+		}
 		return err
 	}
 	defer windows.CloseHandle(h)
-	err = windows.NtSetInformationFile(h, &status, (*byte)(unsafe.Pointer(&info)),
-		uint32(unsafe.Sizeof(info)), windows.FileRenameInformation)
+	err = windows.NtSetInformationFile(h, &status, (*byte)(unsafe.Pointer(info)),
+		uint32(unsafe.Sizeof(*info)), windows.FileRenameInformation)
 	if code, ok := err.(windows.NTStatus); ok {
 		return code.Errno() // Map name collisions to fs.ErrExist.
 	}
 	return err
+}
+
+func isTransientWindowsRenameErr(err error) bool {
+	return errors.Is(err, windows.ERROR_SHARING_VIOLATION) ||
+		errors.Is(err, windows.ERROR_ACCESS_DENIED) ||
+		errors.Is(err, windows.ERROR_LOCK_VIOLATION)
 }

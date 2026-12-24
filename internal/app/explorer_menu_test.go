@@ -428,9 +428,15 @@ func TestExplorerFailedOperations(t *testing.T) {
 	tt.Type("edit ")
 	explorerMenu(t, tt, "a.txt")
 	chooseExplorerItem(t, tt, "重命名…")
+	if !tt.Focused(loc.FilesRename("a.txt")) {
+		t.Fatalf("rename input not focused: %q", tt.Texts())
+	}
 	tt.Type("b")
 	tt.Key(0, ui.KeyEnter)
-	until(t, tt, func() bool { return tt.HasText("已存在同名") })
+	until(t, tt, func() bool { return !a.files.busy })
+	if !tt.HasText("已存在同名") {
+		t.Fatalf("missing duplicate rename error: %q", tt.Texts())
+	}
 	a.files.trash = func(string) error { return os.ErrPermission }
 	explorerMenu(t, tt, "a.txt")
 	chooseExplorerItem(t, tt, "删除")

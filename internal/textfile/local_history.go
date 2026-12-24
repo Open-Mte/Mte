@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"mte/internal/loc"
+	"mte/internal/osutil"
 	"mte/internal/workspace"
 )
 
@@ -301,7 +302,7 @@ func (v Version) publish(dir, kind string, at time.Time) error {
 	if err != nil {
 		return err
 	}
-	return os.Rename(tmp.Name(), filepath.Join(dir, name))
+	return osutil.ReplaceFile(tmp.Name(), filepath.Join(dir, name))
 }
 
 // RestoreDeleted uses only the verified path encoded with this version.

@@ -13,6 +13,7 @@ import (
 
 	"github.com/egoist/mygo/ui/editor"
 
+	"mte/internal/osutil"
 	"mte/internal/settings"
 	"mte/internal/textfile"
 )
@@ -130,7 +131,7 @@ func (s *workspaceSession) write(store settings.Store) error {
 	if err != nil {
 		return err
 	}
-	return os.Rename(out.Name(), path)
+	return osutil.ReplaceFile(out.Name(), path)
 }
 
 func readSession(store settings.Store, root string) (*workspaceSession, error) {

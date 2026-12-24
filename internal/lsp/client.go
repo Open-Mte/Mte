@@ -15,6 +15,8 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+
+	"mte/internal/osutil"
 )
 
 var (
@@ -105,6 +107,7 @@ func Start(ctx context.Context, options Options) (*Client, error) {
 	if options.Env != nil {
 		cmd.Env = options.Env
 	}
+	osutil.HideWindow(cmd)
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, fmt.Errorf("lsp stdin: %w", err)

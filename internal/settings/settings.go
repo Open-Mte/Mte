@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"mte/internal/loc"
+	"mte/internal/osutil"
 	"mte/internal/pathutil"
 )
 
@@ -223,5 +224,5 @@ func writeJSON(path string, value any) error {
 	if err != nil {
 		return err
 	}
-	return os.Rename(tmp.Name(), path)
+	return osutil.ReplaceFile(tmp.Name(), path)
 }

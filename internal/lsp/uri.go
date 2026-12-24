@@ -12,9 +12,31 @@ func FileURI(path string) string {
 	if path == "" {
 		return ""
 	}
-	abs, err := filepath.Abs(path)
-	if err == nil {
+	if abs, err := filepath.Abs(path); err == nil {
 		path = abs
+	}
+	return fileURIForOS(path, runtime.GOOS)
+}
+
+func fileURIForOS(path, goos string) string {
+	if path == "" {
+		return ""
+	}
+	if goos == "windows" {
+		slashed := strings.ReplaceAll(path, `\`, "/")
+		// Windows UNC paths (\\server\share\dir\file) use the server as the URI host.
+		if strings.HasPrefix(slashed, "//") {
+			rest := strings.TrimPrefix(slashed, "//")
+			if host, sharePath, ok := strings.Cut(rest, "/"); ok && host != "" {
+				u := url.URL{Scheme: "file", Host: host, Path: "/" + sharePath}
+				return u.String()
+			}
+		}
+		if !strings.HasPrefix(slashed, "/") {
+			slashed = "/" + slashed
+		}
+		u := url.URL{Scheme: "file", Path: slashed}
+		return u.String()
 	}
 	slashed := filepath.ToSlash(filepath.Clean(path))
 	if !strings.HasPrefix(slashed, "/") {

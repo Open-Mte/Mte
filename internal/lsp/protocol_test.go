@@ -22,6 +22,22 @@ func TestFileURIRoundTrip(t *testing.T) {
 	}
 }
 
+func TestFileURIWindowsPaths(t *testing.T) {
+	cases := []struct {
+		path string
+		want string
+	}{
+		{`C:\Users\dev\hello world\main.go`, "file:///C:/Users/dev/hello%20world/main.go"},
+		{`\\fileserver\repo\src\main.go`, "file://fileserver/repo/src/main.go"},
+		{`\\fileserver\share\hello world\a.go`, "file://fileserver/share/hello%20world/a.go"},
+	}
+	for _, tc := range cases {
+		if got := fileURIForOS(tc.path, "windows"); got != tc.want {
+			t.Errorf("fileURIForOS(%q, windows) = %q, want %q", tc.path, got, tc.want)
+		}
+	}
+}
+
 func TestParseServerCapabilities(t *testing.T) {
 	caps := ParseServerCapabilities(json.RawMessage(`{
 		"positionEncoding": "utf-8",

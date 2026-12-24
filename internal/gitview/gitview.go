@@ -17,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"mte/internal/loc"
+	"mte/internal/osutil"
 )
 
 var ErrNotRepository = loc.Error(loc.GitNotRepository)
@@ -49,7 +50,7 @@ func command(ctx context.Context, root string, args ...string) *exec.Cmd {
 	flags := []string{"--no-pager", "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=" + os.DevNull}
 	cmd := exec.CommandContext(ctx, "git", append(flags, args...)...)
 	cmd.Dir = root
-	configureGitProcess(cmd)
+	osutil.HideWindow(cmd)
 	// The chosen workspace owns the index even when MTE was launched from
 	// a Git subprocess with an alternate working tree or temporary index.
 	cmd.Env = slices.DeleteFunc(cmd.Environ(), func(pair string) bool {
