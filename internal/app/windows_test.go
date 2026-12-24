@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	"mte/internal/languages"
 	"mte/internal/loc"
 	"mte/internal/settings"
 )
@@ -470,5 +471,35 @@ func TestDockAndTaskbarNewWindowMenu(t *testing.T) {
 	thWin.mgr.handleSecondInstance(tasks[0].Args, "")
 	if len(thWin.mgr.windows) != 1 || thWin.mgr.windows[0].root.Peek() != "" {
 		t.Fatalf("Windows JumpList task did not open a new window: %d", len(thWin.mgr.windows))
+	}
+}
+
+func TestStartupMenuDedupAndBootLanguagesReuse(t *testing.T) {
+	store := settings.Store{Dir: t.TempDir()}
+	th := newTestWindowHarness(t, store, "darwin")
+	bootLangs, bootErrs := languages.New(store.Dir)
+	th.mgr.bootLangs, th.mgr.bootLangErrs = bootLangs, bootErrs
+
+	first := th.mgr.open("", nil, false)
+	if first.langs != bootLangs {
+		t.Fatal("expected initial window to reuse boot language registry")
+	}
+	if th.mgr.bootLangs != nil {
+		t.Fatal("expected boot language registry to be consumed once")
+	}
+	beforeFocus := th.appMenuSet
+	th.mgr.onFocus(first)
+	if th.appMenuSet != beforeFocus {
+		t.Fatalf("re-focusing already-active window rebuilt macOS menu (%d -> %d)", beforeFocus, th.appMenuSet)
+	}
+
+	second := th.mgr.open("", nil, false)
+	if second.langs == bootLangs {
+		t.Fatal("expected subsequent window to load fresh language registry")
+	}
+	beforeSwitch := th.appMenuSet
+	th.mgr.onFocus(first)
+	if th.appMenuSet <= beforeSwitch {
+		t.Fatal("focusing another window did not refresh macOS menu")
 	}
 }

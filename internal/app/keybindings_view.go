@@ -12,9 +12,6 @@ import (
 )
 
 var (
-	keyboardIcon   = glyph(`<rect x="1.5" y="4.5" width="21" height="15" rx="2"/><path d="M5 9h.4m3 0h.4m3 0h.4m3 0h.4m3 0h.4M5 12.25h.4m3 0h.4m3 0h.4m3 0h.4m3 0h.4M8 15.5h8"/>`)
-	keyResetIcon   = glyph(`<path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/>`)
-	keyRecordIcon  = glyph(`<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/>`)
 	keyWhenCell    = s.Of(single, s.Width(s.Percent(18)), s.PaddingRight(8))
 	keyBindingCell = s.Of(single, s.Width(s.Percent(28)), s.PaddingRight(8))
 	keySourceCell  = s.Of(single, s.Width(60))

@@ -18,6 +18,7 @@ import (
 	"mte/internal/loc"
 	"mte/internal/pathutil"
 	"mte/internal/settings"
+	"mte/internal/textfile"
 )
 
 type panel int
@@ -95,8 +96,14 @@ func newConfiguredApp(root string, store settings.Store) *app {
 }
 
 func newWorkbench(root string, history *openHistory) *app {
+	return newWorkbenchWithLanguages(root, history, nil, nil)
+}
+
+func newWorkbenchWithLanguages(root string, history *openHistory, langs *languages.Registry, langErrs []error) *app {
 	output := newOutputManager()
-	langs, langErrs := languages.New(history.store.Dir)
+	if langs == nil {
+		langs, langErrs = languages.New(history.store.Dir)
+	}
 	for _, err := range langErrs {
 		log.Printf("language override: %v", err)
 		output.log(outputChannelApp, outputLevelWarning, "language override: "+err.Error())
@@ -483,9 +490,17 @@ func Run() {
 	}
 	history := newHistory(store)
 	mgr := newWindowManager(store, history)
-	bootLangs, _ := languages.New(store.Dir)
-	bootPrefs := newPreferences(store, "", bootLangs)
-	mygo.Theme.SetSource(mygo.ThemeSource(bootPrefs.value(colorTheme, userScope)))
+	mgr.preloadBootLanguages(store.Dir)
+	bootPrefs := newPreferences(store, "", nil)
+	bootPreferredEnc := textfile.Encoding(bootPrefs.value(fileEncoding, userScope))
+	if bootPreferredEnc == "auto" {
+		bootPreferredEnc = ""
+	}
+	mgr.bootPreload = startBootPreload(store, os.Args[1:], bootPreferredEnc)
+	bootTheme := mygo.ThemeSource(bootPrefs.value(colorTheme, userScope))
+	mgr.themeSource = bootTheme
+	mgr.themeSourceSet = true
+	mygo.Theme.SetSource(bootTheme)
 	// The registered catalogs declare the supported languages. Respect the
 	// system's per-app choice until the user selects a language in MTE.
 	if lang := bootPrefs.layers[userScope].Peek()[displayLanguage]; lang != "" {
@@ -500,7 +515,9 @@ func Run() {
 	mygo.App.OnQuitCanceled(mgr.onQuitCanceled)
 	mygo.App.OnQuit(mgr.onQuit)
 	mygo.App.OnLocaleChanged(func(string) {
-		mgr.syncMenu()
+		if len(mgr.windows) == 0 {
+			mgr.syncMenu()
+		}
 		mgr.syncTaskbarMenu()
 		if mgr.updater != nil {
 			mgr.updater.syncTitle(loc.UpdateDialogTitle())
@@ -526,7 +543,9 @@ func Run() {
 			}
 			history.dock.sync(history.recent.Peek(), false)
 		}
-		mgr.syncMenu()
+		if len(mgr.windows) == 0 {
+			mgr.syncMenu()
+		}
 		mgr.syncTaskbarMenu()
 	})
 	if err := mygo.App.Run(); err != nil {

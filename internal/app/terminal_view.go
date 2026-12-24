@@ -7,11 +7,6 @@ import (
 	"mte/internal/loc"
 )
 
-var (
-	terminalIcon     = glyph(`<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m6 9 3 3-3 3m6 0h5"/>`)
-	killTerminalIcon = glyph(`<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>`)
-)
-
 func (a *app) editorArea() {
 	p := &a.terminals
 	// Only the bottom panel view moves for maximization. Keep the editor

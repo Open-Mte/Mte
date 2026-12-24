@@ -23,14 +23,6 @@ const (
 	bottomTabOutput
 )
 
-var (
-	diagErrorIcon   = glyph(`<circle cx="12" cy="12" r="9"/><path d="m15 9-6 6m0-6 6 6"/>`)
-	diagWarningIcon = glyph(`<path d="M10.3 3.9 1.8 18.4A2 2 0 0 0 3.5 21h17a2 2 0 0 0 1.7-2.6L13.7 3.9a2 2 0 0 0-3.4 0ZM12 9v4m0 4h.01"/>`)
-	diagInfoIcon    = glyph(`<circle cx="12" cy="12" r="9"/><path d="M12 16v-4m0-4h.01"/>`)
-	diagUpIcon      = glyph(`<path d="M5 15l7-7 7 7"/>`)
-	lspStatusIcon   = glyph(`<path d="M13 2 3 14h7l-1 8 10-12h-7l1-8Z"/>`)
-)
-
 func (a *app) showBottomTab(tab bottomPanelTab) {
 	a.revealView(viewForBottomTab(tab))
 }

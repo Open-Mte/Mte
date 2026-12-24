@@ -40,12 +40,6 @@ func changeGroupLabel(group string) string {
 	return loc.GitChanges()
 }
 
-var (
-	stageIcon   = glyph(`<path d="M4 12h16M12 4v16"/>`)
-	unstageIcon = glyph(`<path d="M4 12h16"/>`)
-	discardIcon = glyph(`<path d="M9 4 3 10l6 6M3 10h11a6 6 0 0 1 0 12h-3"/>`)
-)
-
 func groupChanges(g *gitview.Status) map[string][]gitview.Change {
 	groups := make(map[string][]gitview.Change)
 	if g != nil {
@@ -61,11 +55,6 @@ func groupChanges(g *gitview.Status) map[string][]gitview.Change {
 	}
 	return groups
 }
-
-var (
-	gitTreeIcon = glyph(`<path d="M3 4h18M6 4v16h15M6 12h15"/>`)
-	gitListIcon = glyph(`<path d="M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12"/>`)
-)
 
 func (a *app) changeViewButton() {
 	tree := a.scm.treeView
@@ -361,8 +350,8 @@ func (a *app) changeFileRow(row ui.Element, ch gitview.Change, hovered *ui.Signa
 	ui.Text(badge).Style(s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(color), s.Width(18), s.TextAlign(s.Center), s.NoShrink(true))
 }
 
-func (a *app) changeButton(svg *ui.SVG, title string, run func()) ui.Element {
-	return iconButton(svg, title, run).TabStop(false).Style(s.Width(21), s.Height(21)).Disabled(a.scm.busy)
+func (a *app) changeButton(id uiIcon, title string, run func()) ui.Element {
+	return iconButton(id, title, run).TabStop(false).Style(s.Width(21), s.Height(21)).Disabled(a.scm.busy)
 }
 
 func (a *app) openChangeFile(ch gitview.Change) {

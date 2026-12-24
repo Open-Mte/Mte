@@ -15,8 +15,6 @@ import (
 
 const maxMarkdownPreviewBytes = 16 << 20
 
-var previewIcon = glyph(`<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>`)
-
 func isMarkdown(path string) bool {
 	ext := filepath.Ext(path)
 	return strings.EqualFold(ext, ".md") || strings.EqualFold(ext, ".markdown")

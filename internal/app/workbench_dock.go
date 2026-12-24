@@ -201,7 +201,7 @@ func dockViewTitle(id workbenchViewID) string {
 	}
 }
 
-func dockViewIcon(id workbenchViewID) *ui.SVG {
+func dockViewIcon(id workbenchViewID) uiIcon {
 	switch id {
 	case viewExplorer:
 		return filesIcon

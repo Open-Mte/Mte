@@ -188,15 +188,11 @@ func (a *app) symbolInput(query *ui.Signal[string], input *ui.TextInputElement) 
 
 type symbolStyle struct {
 	label func() string
-	icon  *ui.SVG
+	icon  uiIcon
 	color s.Color
 }
 
 var (
-	methodIcon   = glyph(`<path d="M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5m-9 5v10"/>`)
-	typeIcon     = glyph(`<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><path d="M6.5 10v7.5H14M14 3h7v7h-7z"/>`)
-	fieldIcon    = glyph(`<path d="M7 5H4v14h3M17 5h3v14h-3"/><circle cx="12" cy="12" r="3"/>`)
-	headingIcon  = glyph(`<path d="M10 3L6 21M18 3l-4 18M4 9h17M3 15h17"/>`)
 	purple       = themed("#7b36a8", "#c586c0")
 	symbolStyles = map[string]symbolStyle{
 		"function": {loc.QuickFunction, methodIcon, purple}, "method": {loc.QuickMethod, methodIcon, purple},

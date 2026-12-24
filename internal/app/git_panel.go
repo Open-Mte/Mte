@@ -16,14 +16,7 @@ import (
 	"mte/internal/loc"
 )
 
-var (
-	commitIcon  = glyph(`<path d="m4 12 5 5L20 6"/>`)
-	moreGitIcon = glyph(`<circle cx="4" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="20" cy="12" r="1"/>`)
-	syncGitIcon = glyph(`<path d="M21 4v6h-6M3 20v-6h6M20 10a8 8 0 0 0-15-2m-1 6a8 8 0 0 0 15 2"/>`)
-	publishIcon = glyph(`<path d="M8 18H7a4 4 0 0 1-.8-7.9A7 7 0 0 1 19.6 9a4.5 4.5 0 0 1-1.6 9h-2M12 20v-9m-3 3 3-3 3 3"/>`)
-)
-
-func spinningIcon(svg *ui.SVG, size float32, spinning func() bool, color s.Color) ui.Element {
+func spinningIcon(id uiIcon, size float32, spinning func() bool, color s.Color) ui.Element {
 	return ui.Box().Style(s.Width(size), s.Height(size), s.NoShrink(true)).Children(func() {
 		ui.Show(spinning, func() {
 			ui.Box().Style(s.Width(size), s.Height(size)).Draw(func(p *ui.Painter, b ui.Rect) {
@@ -40,10 +33,10 @@ func spinningIcon(svg *ui.SVG, size float32, spinning func() bool, color s.Color
 					X: cx - cos*cx + sin*cy,
 					Y: cy - sin*cx - cos*cy,
 				}
-				p.Transform(m, func() { p.Icon(svg, b, color) })
+				p.Transform(m, func() { p.Icon(id.svg(), b, color) })
 			})
 		}, func() {
-			icon(svg, size)
+			icon(id, size)
 		})
 	})
 }

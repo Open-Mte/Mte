@@ -281,9 +281,9 @@ func (a *app) dockModeToggleButton(z dockZone) {
 		OnClick(func() { a.toggleZoneMode(z) }).Children(func() {
 		ui.Icon(func() *ui.SVG {
 			if isTabs() {
-				return dockStackIcon
+				return dockStackIcon.svg()
 			}
-			return dockTabsIcon
+			return dockTabsIcon.svg()
 		}).Style(s.Width(15), s.Height(15), s.NoShrink(true))
 	})
 }

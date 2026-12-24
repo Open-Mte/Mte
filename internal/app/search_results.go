@@ -182,7 +182,7 @@ func (v *searchView) resultRow(m workspace.ContentMatch, row ui.TreeRow) {
 	v.replaceButton(loc.SearchReplaceOne(), replaceHitIcon, func() []workspace.ContentMatch { return []workspace.ContentMatch{m} }).Disabled(func() bool { return v.controls.busy.Get() || v.unchanged([]workspace.ContentMatch{m}) })
 }
 
-func (v *searchView) replaceButton(label string, svg *ui.SVG, hits func() []workspace.ContentMatch) ui.Element {
-	return iconButton(svg, label, func() { v.replaceMatches(hits()) }).Style(s.Width(20), s.Height(20)).TabStop(false).
+func (v *searchView) replaceButton(label string, id uiIcon, hits func() []workspace.ContentMatch) ui.Element {
+	return iconButton(id, label, func() { v.replaceMatches(hits()) }).Style(s.Width(20), s.Height(20)).TabStop(false).
 		Hidden(func() bool { return !v.controls.replacing.Get() })
 }

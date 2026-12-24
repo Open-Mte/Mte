@@ -10,10 +10,7 @@ import (
 	"mte/internal/loc"
 )
 
-var (
-	exclusionEditIcon = glyph(`<path d="M4 16 16 4a2.8 2.8 0 0 1 4 4L8 20l-5 1 1-5Zm10-10 4 4"/>`)
-	exclusionTool     = s.Of(s.Width(23), s.Height(22), s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1)))
-)
+var exclusionTool = s.Of(s.Width(23), s.Height(22), s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1)))
 
 func (a *app) exclusionEditor(scope int, key string) {
 	rules := a.prefs.patternsFor(scope, key)

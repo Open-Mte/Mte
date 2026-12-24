@@ -9,11 +9,6 @@ import (
 	"mte/internal/loc"
 )
 
-var (
-	outputFilterIcon = glyph(`<path d="M3 5h18l-7 8v5l-4 2v-7L3 5z"/>`)
-	clearOutputIcon  = glyph(`<path d="M4 6h16M4 12h11M4 18h7m5-4 4 4m0-4-4 4"/>`)
-)
-
 func (a *app) outputToolbar() {
 	m := a.output
 	ui.Row().Style(fixedRow, s.Gap(4)).Children(func() {

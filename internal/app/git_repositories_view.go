@@ -13,13 +13,6 @@ import (
 	"mte/internal/loc"
 )
 
-var (
-	worktreeIcon = glyph(`<path d="M3 3h7v6H3zM14 15h7v6h-7zM6 9v7a2 2 0 0 0 2 2h6M14 5h4v6"/>`)
-	subRepoIcon  = glyph(`<path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4"/>`)
-	repoTagIcon  = glyph(`<path d="M3 13 13 3h8v8L11 21z"/><circle cx="17" cy="7" r="1"/>`)
-	gitDirtyIcon = glyph(`<circle cx="6" cy="5" r="2.5"/><circle cx="18" cy="7" r="2.5"/><circle cx="6" cy="19" r="2.5"/><path d="M6 8v8m12-6c0 5-7 2.5-10.5 4.8"/><path d="M18 14.7v5.6M15.6 16.1l4.8 2.8M20.4 16.1l-4.8 2.8"/>`)
-)
-
 func (a *app) hasMultipleRepositories() bool {
 	return len(a.scm.repos.Get()) > 1
 }

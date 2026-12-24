@@ -11,13 +11,6 @@ import (
 )
 
 var (
-	clearResultsIcon    = glyph(`<path d="M3 5h18M3 11h10M3 17h7m5-3 6 6m0-6-6 6"/>`)
-	collapseResultsIcon = glyph(`<path d="M7 5V3h14v14h-2"/><rect x="3" y="7" width="14" height="14" rx="1"/><path d="M6 14h8"/>`)
-	expandResultsIcon   = glyph(`<path d="M7 5V3h14v14h-2"/><rect x="3" y="7" width="14" height="14" rx="1"/><path d="M6 14h8m-4-4v8"/>`)
-	searchMoreIcon      = glyph(`<g fill="currentColor" stroke="none"><circle cx="6" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="18" cy="12" r="1.5"/></g>`)
-	replaceAllIcon      = glyph(`<path d="M2 5h8M2 10h8M2 15h8M14 4h2a4 4 0 0 1 4 4v5a4 4 0 0 1-4 4h-3m3-3-3 3 3 3"/>`)
-	replaceHitIcon      = glyph(`<path d="M4 6h12a4 4 0 0 1 4 4v2a4 4 0 0 1-4 4H4m5-5-5 5 5 5"/>`)
-	regexSearchIcon     = glyph(`<path d="M15 2v12M10 5l10 6m-10 0 10-6"/><circle cx="6" cy="18" r="1.5"/>`)
 	searchToolStyle     = s.Of(s.Width(22), s.Height(22), s.Radius(3))
 	searchFieldStyle    = s.Of(fixedRow, s.Width(s.Fill), s.Height(26), s.PaddingX(2), s.Radius(3),
 		s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border),

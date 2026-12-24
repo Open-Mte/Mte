@@ -202,7 +202,7 @@ var preferences = []preference{
 	{autoSaveDelay, sectionFilesSaving, false, loc.Messages.AutoSaveDelay, loc.AutoSaveDelayDescription, "1000", []string{"100", "250", "500", "750", "1000", "1500", "2000", "3000", "5000", "10000"}},
 	{fileEncoding, sectionFilesSaving, true, loc.Messages.Encoding, loc.EncodingDescription, "auto", encodingOptions()},
 	{fileEOL, sectionFilesSaving, true, loc.Messages.EndOfLine, loc.EndOfLineDescription, "auto", []string{"auto", "LF", "CRLF", "CR"}},
-	{defaultLanguage, sectionFilesSaving, true, loc.Messages.DefaultLanguage, loc.DefaultLanguageDescription, "plain", languageOptions(languages.Default())},
+	{defaultLanguage, sectionFilesSaving, true, loc.Messages.DefaultLanguage, loc.DefaultLanguageDescription, "plain", []string{"plain"}},
 	{confirmDelete, sectionFilesExplorer, true, loc.Messages.ConfirmDelete, loc.ConfirmDeleteDescription, "true", nil},
 	{filesExclude, sectionFilesExplorer, false, loc.Messages.FilesExclude, loc.FilesExcludeDescription, "", nil},
 	{localHistoryEnabled, sectionFilesLocalHistory, false, loc.Messages.LocalHistoryEnabled, loc.LocalHistoryEnabledDescription, "true", nil},
@@ -416,7 +416,7 @@ func (p *preferenceState) load(scope int, root string) {
 		if x, ok := v[def.key]; ok {
 			valid := slices.Contains(def.options, x)
 			if def.key == defaultLanguage {
-				valid = x == "plain" || p.langs.Named(x) != nil
+				valid = x == "plain" || (p.langs != nil && p.langs.Named(x) != nil)
 			} else if def.key == terminalDefaultProfile {
 				valid = x == "auto" || isKnownTerminalProfileID(x)
 			} else if lo, hi, number := historyBounds(def.key); number {

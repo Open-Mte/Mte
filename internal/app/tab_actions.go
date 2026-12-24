@@ -11,12 +11,6 @@ import (
 	"mte/internal/loc"
 )
 
-var (
-	pinnedIcon     = glyph(`<path d="M8 3h8v2l-1 1v5l3 3v1H6v-1l3-3V6L8 5zM12 15v7"/>`)
-	navBackIcon    = glyph(`<path d="M20 12H4m7-7-7 7 7 7"/>`)
-	navForwardIcon = glyph(`<path d="M4 12h16m-7-7 7 7-7 7"/>`)
-)
-
 func (a *app) navigationButtons() {
 	iconButton(navBackIcon, loc.GoBack(), a.goBack).Tooltip(a.keys.hint(loc.GoBack(), "workbench.goBack")).
 		Disabled(func() bool { return !a.canGoBack() }).Style(s.Disabled(s.TextColor(muted.Alpha(.45))))

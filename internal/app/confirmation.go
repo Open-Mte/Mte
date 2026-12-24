@@ -11,15 +11,6 @@ import (
 	"mte/internal/loc"
 )
 
-// SVG geometry adapted to our 24-unit grid from Microsoft Codicons (CC BY 4.0).
-// https://github.com/microsoft/vscode-codicons · https://creativecommons.org/licenses/by/4.0/
-var (
-	confirmCheckIcon   = glyph(`<path d="M3 12l5.25 5.25L21 5.25" stroke-width="1.5"/>`)
-	confirmCloseIcon   = glyph(`<path d="M3.75 3.75l16.5 16.5M20.25 3.75l-16.5 16.5" stroke-width="1.5"/>`)
-	confirmInfoIcon    = glyph(`<circle cx="12" cy="12" r="9.75" stroke-width="1.5"/><circle cx="12" cy="8.25" r="1.125" stroke="none" fill="currentColor"/><path d="M12 11.25v4.5" stroke-width="1.5"/>`)
-	confirmWarningIcon = glyph(`<path d="M10.82 2.92a1.35 1.35 0 0 1 2.36 0l8.4 15.36a1.35 1.35 0 0 1-1.18 1.97H3.6a1.35 1.35 0 0 1-1.18-1.97ZM12 8.25v5.25" stroke-width="1.5"/><circle cx="12" cy="16.875" r="1.125" stroke="none" fill="currentColor"/>`)
-)
-
 type confirmBody struct {
 	message, detail string
 	warning         bool

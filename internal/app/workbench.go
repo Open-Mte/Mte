@@ -192,14 +192,14 @@ func (a *app) titlebar() {
 }
 
 func (a *app) layoutButtons() {
-	toggle := func(label, keyID string, on func() bool, onIcon, offIcon *ui.SVG, run func(), dropZone func() dockZone) {
+	toggle := func(label, keyID string, on func() bool, onIcon, offIcon uiIcon, run func(), dropZone func() dockZone) {
 		btn := ui.ButtonBase().Style(tool).KeepFocus().Label(label).Tooltip(a.keys.hint(label, keyID)).
 			OnClick(run).Children(func() {
 			ui.Icon(func() *ui.SVG {
 				if on() {
-					return onIcon
+					return onIcon.svg()
 				}
-				return offIcon
+				return offIcon.svg()
 			}).Style(s.Width(16), s.Height(16), s.NoShrink(true))
 		})
 		if dropZone != nil {
@@ -216,14 +216,12 @@ func (a *app) layoutButtons() {
 
 const activityBarWidth = 48
 
-var manageIcon = glyph(`<path d="M9.5 4.1 10 2h4l.5 2.1 1.9.8 1.9-1.1 2.8 2.8-1.1 1.9.8 1.9L23 11v3l-2.2.6-.8 1.9 1.1 1.9-2.8 2.8-1.9-1.1-1.9.8L14 23h-4l-.5-2.1-1.9-.8-1.9 1.1-2.8-2.8L4 16.5l-.8-1.9L1 14v-3l2.2-.6L4 8.5 2.9 6.6l2.8-2.8 1.9 1.1Z"/><circle cx="12" cy="12.5" r="3.6"/>`)
-
 func (a *app) activityBar() {
 	ui.Column().Style(s.Width(activityBarWidth), s.NoShrink(true), s.BorderWidth(0, 1, 0, 0), s.BorderColor(line)).Children(func() {
 		for _, it := range []struct {
 			p     panel
 			label string
-			svg   *ui.SVG
+			svg   uiIcon
 			id    string
 		}{
 			{explorer, loc.Explorer(), filesIcon, "workbench.explorer"}, {search, loc.Search(), searchIcon, "workbench.find"}, {source, loc.SourceControl(), gitIcon, "workbench.git"},
@@ -589,9 +587,9 @@ func (a *app) splitEditorButton(g *editorGroup) {
 	}).OnClick(func() { a.splitEditor(g) }).Children(func() {
 		ui.Icon(func() *ui.SVG {
 			if down() {
-				return splitDownIcon
+				return splitDownIcon.svg()
 			}
-			return splitRightIcon
+			return splitRightIcon.svg()
 		}).Style(s.Width(16), s.Height(16), s.NoShrink(true))
 	})
 }
@@ -600,10 +598,16 @@ func (a *app) welcome() {
 	page := ui.Column().Style(fill, s.Justify(s.Center), s.Align(s.Center), s.PaddingX(16))
 	a.welcomeDropTarget(page)
 	size := page.Size()
-	compact := func() bool { return size.Get().Width < 570 }
+	compact := func() bool {
+		w := size.Get().Width
+		return w > 0 && w < 570
+	}
 	page.Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.MaxWidth(760), s.Height(316), s.Justify(s.Center), s.Align(s.Start),
-			s.Gap(72), s.When(func() bool { return size.Get().Width < 700 }, s.Gap(20))).Children(func() {
+			s.Gap(72), s.When(func() bool {
+				w := size.Get().Width
+				return w > 0 && w < 700
+			}, s.Gap(20))).Children(func() {
 			a.welcomeActions(compact)
 			a.recentPaths()
 		})
@@ -619,7 +623,7 @@ func (a *app) welcomeActions(compact func() bool) {
 		ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
 			for _, item := range []struct {
 				label string
-				svg   *ui.SVG
+				svg   uiIcon
 				id    string
 				fn    func()
 			}{
