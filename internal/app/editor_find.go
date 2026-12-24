@@ -11,12 +11,7 @@ import (
 	"mte/internal/loc"
 )
 
-var (
-	findPreviousIcon  = glyph(`<path d="M12 20V4m-7 7 7-7 7 7"/>`)
-	findNextIcon      = glyph(`<path d="M12 4v16m-7-7 7 7 7-7"/>`)
-	findSelectionIcon = glyph(`<path d="M3 5h18M3 12h2M3 19h12M8 9h13v6H8z"/>`)
-	findButtonStyle   = s.Of(s.Width(22), s.Height(22), s.Disabled(s.Opacity(.45)))
-)
+var findButtonStyle = s.Of(s.Width(22), s.Height(22), s.Disabled(s.Opacity(.45)))
 
 type findStatus struct {
 	label string

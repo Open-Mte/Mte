@@ -10,12 +10,6 @@ import (
 
 const automaticDiffLayout = -1
 
-var (
-	diffArrowIcon = glyph(`<path d="M12 20V4M4 12l8-8 8 8"/>`)
-	diffSpaceIcon = glyph(`<path d="M4 10v5h16v-5"/>`)
-	diffFoldIcon  = glyph(`<path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16"/>`)
-)
-
 // Search and local history share the active editor group without adding
 // a document to the list of files to save or restore in the next session.
 type comparisonEditor interface {

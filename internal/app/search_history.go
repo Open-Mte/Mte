@@ -146,8 +146,6 @@ func (v *searchView) recallSearch(which searchInput, step int) {
 	}
 }
 
-var searchHistoryIcon = glyph(`<path d="M3 12a9 9 0 1 1 3 6.7M3 5v7h7m2-5v5l4 2"/>`)
-
 func (v *searchView) historyButton() {
 	h := &v.controls.history
 	enabled := func() bool { return v.a.prefs.get(searchHistoryEnabled, workspaceScope) == "true" }

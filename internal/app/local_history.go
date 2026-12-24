@@ -191,8 +191,6 @@ func (p *historyComparison) editor() {
 	})
 }
 
-var historyRestoreIcon = glyph(`<path d="M3 5v6h6M3 11a9 9 0 1 1 2 7M12 7v5l3 2"/>`)
-
 func (p *historyComparison) actions(compact func() bool) {
 	p.a.diffActions(p.diff.Get, compact, func() {
 		iconButton(historyRestoreIcon, loc.LocalHistoryRestore(), p.requestRestore).

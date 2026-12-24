@@ -15,8 +15,6 @@ import (
 	"mte/internal/textfile"
 )
 
-var localSaveIcon = glyph(`<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>`)
-
 // The Explorer follows the active file. The repository-wide graph remains
 // independent, and a collapsed timeline performs no file or Git reads.
 func (a *app) fileTimelineSection(folded *ui.Signal[bool]) {
@@ -55,11 +53,11 @@ func (a *app) fileTimelineSectionIn(folded *ui.Signal[bool], els map[workbenchVi
 }
 
 func (a *app) fileTimelineActions(local, git *ui.Signal[bool]) {
-	button := func(iconSVG *ui.SVG, title string, menu func(*ui.Menu)) {
+	button := func(id uiIcon, title string, menu func(*ui.Menu)) {
 		ui.ButtonBase().Style(tool, s.Width(23), s.Height(23)).Label(title).Tooltip(title).Menu(func(m *ui.Menu) {
 			a.stylePopupMenu(m)
 			menu(m)
-		}).Children(func() { icon(iconSVG, 15) })
+		}).Children(func() { icon(id, 15) })
 	}
 	button(filterIcon, loc.HistoryFilter(), func(m *ui.Menu) {
 		m.Item(loc.HistoryGitSource()).Checked(git.Peek()).OnClick(func() { git.Set(!git.Peek()) })

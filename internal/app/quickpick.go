@@ -13,7 +13,7 @@ import (
 type pickItem struct {
 	ID, Title, Detail, Subtitle, Keywords string
 	Group, Hint, IconPath                 string
-	Icon                                  *ui.SVG
+	Icon                                  uiIcon
 }
 
 type statusPicker struct {
@@ -167,7 +167,7 @@ func (p *statusPicker) content(choose func(string)) {
 			})
 		}
 		renderTitle := func() {
-			if it.Icon != nil {
+			if it.Icon != "" {
 				icon(it.Icon, 14).Style(s.NoShrink(true), s.TextColor(pickMuted), s.When(row.Selected, s.TextColor(pickStrong)))
 			} else if it.IconPath != "" {
 				fileMark(it.IconPath)

@@ -264,13 +264,22 @@ func (a *app) shortcuts() {
 			actions             desktopActionState
 			historyVersion      int
 		}
+		initialized := false
 		ui.Watch(func() menuState {
 			histVer := 0
 			if a.history != nil && a.history.version != nil {
 				histVer = a.history.version.Get()
 			}
 			return menuState{subscription{k.version.Get(), k.prefix.Get()}, a.terminalFocused(), k.recording.Get(), a.desktopActions(), histVer}
-		}, func(_, _ menuState) { a.refreshMenu() })
+		}, func(_, _ menuState) {
+			if !initialized {
+				initialized = true
+				if a.manager != nil {
+					return
+				}
+			}
+			a.refreshMenu()
+		})
 	}
 }
 

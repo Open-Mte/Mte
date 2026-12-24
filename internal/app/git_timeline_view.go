@@ -11,15 +11,6 @@ import (
 	"mte/internal/loc"
 )
 
-var (
-	repoIcon   = glyph(`<path d="M6 3h13v15H6a2 2 0 1 0 0 4h13M4 20V5a2 2 0 0 1 2-2M8 16v6l2-1 2 1v-6"/>`)
-	headIcon   = glyph(`<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>`)
-	remoteIcon = glyph(`<path d="M7 18h11a4.5 4.5 0 0 0 .6-9 7 7 0 0 0-13.4 1.3A4 4 0 0 0 7 18Z"/>`)
-	fetchIcon  = glyph(`<path d="M12 2v2m0 3v2m0 3v2M7 9l5 5 5-5M2 19h7m6 0h7"/><circle cx="12" cy="19" r="3"/>`)
-	pullIcon   = glyph(`<path d="M12 2v12M7 9l5 5 5-5M2 19h7m6 0h7"/><circle cx="12" cy="19" r="3"/>`)
-	pushIcon   = glyph(`<path d="M12 14V2M7 7l5-5 5 5M2 19h7m6 0h7"/><circle cx="12" cy="19" r="3"/>`)
-)
-
 func (a *app) showGitHistory() {
 	a.scm.hideTimeline.Set(false)
 	a.revealView(viewGitTimeline)

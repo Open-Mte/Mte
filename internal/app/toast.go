@@ -26,10 +26,9 @@ var (
 		s.BoxShadow{Y: 4, Blur: 16, Color: themed("#00000024", "#00000066")},
 		s.BoxShadow{Y: 1, Blur: 4, Color: themed("#00000014", "#00000040")},
 	)
-	toastSuccessIcon = glyph(`<circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.8-5.2"/>`)
 )
 
-func toastSeverity(kind string) (*ui.SVG, s.Color) {
+func toastSeverity(kind string) (uiIcon, s.Color) {
 	switch kind {
 	case "error":
 		return diagErrorIcon, toastErrorColor

@@ -22,8 +22,9 @@ import (
 )
 
 const (
-	maxBytes        = 8 << 20
-	streamChunkSize = 64 << 10
+	maxBytes            = 8 << 20
+	streamChunkSize     = 64 << 10
+	asyncDigestMinBytes = 1 << 20
 )
 
 var (
@@ -33,10 +34,22 @@ var (
 )
 
 type File struct {
-	path string
-	sum  [sha256.Size]byte
-	enc  atomic.Pointer[Encoding]
-	size int64
+	path     string
+	sum      [sha256.Size]byte
+	sumReady chan struct{}
+	enc      atomic.Pointer[Encoding]
+	size     int64
+}
+
+func (f *File) waitDigest() {
+	if f.sumReady != nil {
+		<-f.sumReady
+	}
+}
+
+func (f *File) digest() [sha256.Size]byte {
+	f.waitDigest()
+	return f.sum
 }
 
 // Encoding can be read by the status bar during a background save.
@@ -46,7 +59,7 @@ func (f *File) HasBOM() bool { return formats[f.Encoding()].prefix != "" }
 
 // SameContent compares the last bytes read or saved, including the BOM and
 // line endings. The caller must exclude concurrent saves.
-func (f *File) SameContent(other *File) bool { return f.sum == other.sum }
+func (f *File) SameContent(other *File) bool { return f.digest() == other.digest() }
 
 // Relocate follows a successful move without losing the last saved checksum.
 // The caller must exclude concurrent saves.
@@ -265,7 +278,16 @@ func OpenPreferred(path string, enc, preferred Encoding) (string, *File, error) 
 		return "", nil, ErrEncoding
 	}
 
-	hasher := sha256.New()
+	asyncHash := current.Size() >= asyncDigestMinBytes
+	var hasher io.Writer
+	var shaHash interface {
+		io.Writer
+		Sum([]byte) []byte
+	}
+	if !asyncHash {
+		shaHash = sha256.New()
+		hasher = shaHash
+	}
 	var total int64
 
 	if format.codec == nil {
@@ -274,10 +296,13 @@ func OpenPreferred(path string, enc, preferred Encoding) (string, *File, error) 
 		pendLen := 0
 		grown := false
 		firstChunk := true
+		hadBOM := false
 		for {
 			chunk := chunkBuf[:n]
 			if len(chunk) > 0 {
-				hasher.Write(chunk)
+				if hasher != nil {
+					hasher.Write(chunk)
+				}
 				total += int64(len(chunk))
 				data := chunk
 				trimmed := 0
@@ -286,6 +311,7 @@ func OpenPreferred(path string, enc, preferred Encoding) (string, *File, error) 
 					if bytes.HasPrefix(data, []byte(bom)) {
 						data = data[len(bom):]
 						trimmed = len(bom)
+						hadBOM = true
 					}
 				}
 				if bytes.IndexByte(data, 0) >= 0 {
@@ -349,11 +375,27 @@ func OpenPreferred(path string, enc, preferred Encoding) (string, *File, error) 
 		if pendLen > 0 {
 			return "", nil, ErrEncoding
 		}
+		content := out.String()
+		if asyncHash {
+			done := make(chan struct{})
+			f := &File{path: path, size: total, sumReady: done}
+			f.enc.Store(&enc)
+			go func() {
+				defer close(done)
+				h := sha256.New()
+				if hadBOM {
+					io.WriteString(h, bom)
+				}
+				io.WriteString(h, content)
+				copy(f.sum[:], h.Sum(nil))
+			}()
+			return content, f, nil
+		}
 		var sum [sha256.Size]byte
-		copy(sum[:], hasher.Sum(nil))
+		copy(sum[:], shaHash.Sum(nil))
 		f := &File{path: path, sum: sum, size: total}
 		f.enc.Store(&enc)
-		return out.String(), f, nil
+		return content, f, nil
 	}
 
 	isUTF16 := enc == UTF16LE || enc == UTF16BE
@@ -370,7 +412,9 @@ func OpenPreferred(path string, enc, preferred Encoding) (string, *File, error) 
 	for {
 		chunk := chunkBuf[:n]
 		if len(chunk) > 0 {
-			hasher.Write(chunk)
+			if hasher != nil {
+				hasher.Write(chunk)
+			}
 			total += int64(len(chunk))
 			check := chunk
 			if firstChunk {
@@ -410,8 +454,18 @@ func OpenPreferred(path string, enc, preferred Encoding) (string, *File, error) 
 	if err != nil {
 		return "", nil, err
 	}
+	if asyncHash {
+		done := make(chan struct{})
+		f := &File{path: path, size: total, sumReady: done}
+		f.enc.Store(&enc)
+		go func() {
+			defer close(done)
+			f.sum = sha256.Sum256(raw)
+		}()
+		return content, f, nil
+	}
 	var sum [sha256.Size]byte
-	copy(sum[:], hasher.Sum(nil))
+	copy(sum[:], shaHash.Sum(nil))
 	f := &File{path: path, sum: sum, size: total}
 	f.enc.Store(&enc)
 	return content, f, nil
@@ -468,7 +522,7 @@ func (f *File) SaveWithHistory(path string, src io.WriterTo, enc Encoding, histo
 	case err != nil:
 		return nil, err
 	case path == f.path:
-		dst.sum, dst.size = f.sum, f.size
+		dst.sum, dst.size = f.digest(), f.size
 		dst.enc.Store(f.enc.Load())
 	default:
 		oldSum, oldSize, _, _, err := hashFile(path, -1)
@@ -562,12 +616,13 @@ func (f *File) replace(enc Encoding, create bool, history *HistoryCapture, write
 		saved = Version{path: f.path, encoding: enc, data: capSaved.data}
 	}
 	if !create {
+		curSum := f.digest()
 		priorLimit := -1
-		if history != nil && sum != f.sum {
+		if history != nil && sum != curSum {
 			priorLimit = history.MaxSize
 		}
 		oldSum, _, mode, oldData, err := hashFile(f.path, priorLimit)
-		if err != nil || oldSum != f.sum {
+		if err != nil || oldSum != curSum {
 			return ErrChanged
 		}
 		if mode&0222 == 0 {
@@ -576,7 +631,7 @@ func (f *File) replace(enc Encoding, create bool, history *HistoryCapture, write
 		if err := tmp.Chmod(mode); err != nil {
 			return fmt.Errorf("%s%w", loc.FilesPermissionsFailed(), err)
 		}
-		if history != nil && sum != f.sum && oldData != nil {
+		if history != nil && sum != curSum && oldData != nil {
 			format := detect(oldData)
 			if known := f.enc.Load(); known != nil {
 				format = *known
@@ -605,7 +660,8 @@ func (f *File) replace(enc Encoding, create bool, history *HistoryCapture, write
 	if history != nil {
 		history.before, history.after = prior, saved
 	}
-	f.sum, f.size = sum, sw.written
+	f.waitDigest()
+	f.sum, f.sumReady, f.size = sum, nil, sw.written
 	f.enc.Store(&enc)
 	return nil
 }

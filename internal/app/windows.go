@@ -13,9 +13,11 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	"mte/internal/languages"
 	"mte/internal/loc"
 	"mte/internal/pathutil"
 	"mte/internal/settings"
+	"mte/internal/textfile"
 )
 
 type windowLaunch struct {
@@ -35,6 +37,13 @@ type windowManager struct {
 	goos              string
 	availableUpdate   string
 	updater           *updateService
+	bootLangs         *languages.Registry
+	bootLangErrs      []error
+	bootLangsDone     chan struct{}
+	bootPreload       *bootPreload
+	themeSource       mygo.ThemeSource
+	themeSourceSet    bool
+	appMenuSynced     bool
 
 	setLocale       func(string)
 	setAppMenu      func(*mygo.Menu)
@@ -95,9 +104,11 @@ func newWindowManager(store settings.Store, history *openHistory) *windowManager
 		a.win.OnClosed(func() { m.onClosed(a) })
 		m.syncTheme(a)
 		m.syncMenuFor(a)
-		a.win.Update(func() {
-			a.startInitialFiles(restoreSession, files)
-		})
+		if restoreSession || len(files) > 0 {
+			a.win.Update(func() {
+				a.startInitialFiles(restoreSession, files)
+			})
+		}
 	}
 	m.focusWindow = func(a *app) {
 		if a == nil || a.win == nil || a.win.IsDestroyed() {
@@ -124,6 +135,12 @@ func newWindowManager(store settings.Store, history *openHistory) *windowManager
 		}
 	}
 	m.setWinTheme = func(a *app, mode mygo.ThemeSource) {
+		// On macOS, SetWindowButtonsTheme is a no-op in MyGo's darwin backend,
+		// but calling it enters w.do -> w.settleShow and prematurely shows the
+		// window before the first Metal frame is rendered.
+		if runtime.GOOS == "darwin" {
+			return
+		}
 		if a != nil && a.win != nil && !a.win.IsDestroyed() {
 			a.win.SetWindowButtonsTheme(mode)
 		}
@@ -352,7 +369,8 @@ func (m *windowManager) open(root string, files []string, restoreSession bool) *
 
 	m.waitConfig()
 	opts := m.windowOptions(root)
-	a := newWorkbench(root, m.history)
+	langs, langErrs := m.takeBootLanguages()
+	a := newWorkbenchWithLanguages(root, m.history, langs, langErrs)
 	a.manager = m
 	a.setLocale = m.setLocale
 	if m.availableUpdate != "" {
@@ -366,8 +384,78 @@ func (m *windowManager) open(root string, files []string, restoreSession bool) *
 	}
 	m.windows = append(m.windows, a)
 	m.active = a
+	if root != "" || len(files) > 0 || len(m.history.recent.Peek()) > 0 {
+		go material()
+	}
+	restoreSession, files = m.applyReadyBootPreload(a, root, restoreSession, files)
 	m.openWindow(a, opts, restoreSession, files)
 	return a
+}
+
+// applyReadyBootPreload consumes already-finished boot session/file preloads
+// before window mount so the very first rendered frame displays the target
+// file directly without flashing the welcome screen or an "Opening..." dialog.
+func (m *windowManager) applyReadyBootPreload(a *app, root string, restoreSession bool, files []string) (bool, []string) {
+	if m.bootPreload == nil {
+		return restoreSession, files
+	}
+	if restoreSession && a.sessionEnabled() && a.session.pending == nil {
+		bs, ok := m.bootPreload.tryTakeReadySession(root)
+		if !ok || bs.err != nil || bs.snapshot != nil {
+			return restoreSession, files
+		}
+		if root == a.gitRoot() && a.git.Peek() == nil && a.gitError.Peek() == nil {
+			a.gitHint = bs.maybeGit
+		}
+		restoreSession = false
+	}
+	if restoreSession || len(files) != 1 {
+		return restoreSession, files
+	}
+	pre := m.bootPreload.takeFile(files[0], a.preferredEncoding(), true)
+	if pre == nil || pre.err != nil || pre.buffer == nil || pre.file == nil {
+		return restoreSession, files
+	}
+	if a.isStandaloneFile(pre.path) {
+		a.history.remember(pre.path, false)
+	}
+	pre.buffer.SetLanguage(a.languageForText(pre.path, pre.text))
+	pre.text = ""
+	doc := &document{
+		path:      pre.path,
+		textModel: &textModel{file: pre.file, buffer: pre.buffer},
+		edit:      a.textEditor(pre.path, pre.buffer),
+	}
+	a.initTextDocument(doc, nil)
+	doc.rendered.Set(isSVG(pre.path))
+	a.addTab(doc, 0, 0, false, nil)
+	return false, nil
+}
+
+func (m *windowManager) takeBootFile(path string, preferred textfile.Encoding) *bootFilePreload {
+	if m == nil || m.bootPreload == nil {
+		return nil
+	}
+	return m.bootPreload.takeFile(path, preferred, false)
+}
+
+func (m *windowManager) preloadBootLanguages(configDir string) {
+	done := make(chan struct{})
+	m.bootLangsDone = done
+	go func() {
+		defer close(done)
+		m.bootLangs, m.bootLangErrs = languages.New(configDir)
+	}()
+}
+
+func (m *windowManager) takeBootLanguages() (*languages.Registry, []error) {
+	if m.bootLangsDone != nil {
+		<-m.bootLangsDone
+		m.bootLangsDone = nil
+	}
+	langs, errs := m.bootLangs, m.bootLangErrs
+	m.bootLangs, m.bootLangErrs = nil, nil
+	return langs, errs
 }
 
 func (m *windowManager) openNewWindow() *app {
@@ -487,9 +575,10 @@ func (m *windowManager) onFocus(a *app) {
 	if !slices.Contains(m.windows, a) {
 		return
 	}
+	changed := m.active != a
 	m.active = a
 	m.syncTheme(a)
-	if m.goos == "darwin" {
+	if m.goos == "darwin" && (changed || !m.appMenuSynced) {
 		m.syncMenu()
 	}
 }
@@ -557,6 +646,14 @@ func (m *windowManager) onQuit() {
 	if m.updater != nil {
 		m.updater.shutdown()
 	}
+	if m.bootLangsDone != nil {
+		<-m.bootLangsDone
+		m.bootLangsDone = nil
+	}
+	if m.bootPreload != nil {
+		m.bootPreload.wait()
+		m.bootPreload = nil
+	}
 	m.waitConfig()
 	m.history.wait()
 	for _, w := range m.windows {
@@ -579,7 +676,9 @@ func (m *windowManager) syncTheme(a *app) {
 	}
 	mode := mygo.ThemeSource(a.pref(colorTheme))
 	m.setWinTheme(a, mode)
-	if a == m.active && m.setThemeSource != nil {
+	if a == m.active && m.setThemeSource != nil && (!m.themeSourceSet || m.themeSource != mode) {
+		m.themeSource = mode
+		m.themeSourceSet = true
 		m.setThemeSource(mode)
 	}
 	if a == m.active && m.updater != nil {
@@ -594,6 +693,7 @@ func (m *windowManager) syncMenuFor(a *app) {
 	if m.goos == "darwin" {
 		if a == m.active && m.setAppMenu != nil {
 			if menu := a.menu(m.goos); menu != nil {
+				m.appMenuSynced = true
 				m.setAppMenu(menu)
 			}
 		}
@@ -611,11 +711,13 @@ func (m *windowManager) syncMenu() {
 		}
 		if m.active != nil {
 			if menu := m.active.menu(m.goos); menu != nil {
+				m.appMenuSynced = true
 				m.setAppMenu(menu)
 			}
 			return
 		}
 		if menu := m.emptyMenu(m.goos); menu != nil {
+			m.appMenuSynced = true
 			m.setAppMenu(menu)
 		}
 		return

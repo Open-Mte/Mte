@@ -582,9 +582,29 @@ func (a *app) readDocument(path string, opt fileOpen, enc textfile.Encoding, old
 	if a.git.Peek() == nil && a.gitError.Peek() == nil {
 		gitRoot = a.gitRoot()
 	}
+	var preloaded *bootFilePreload
+	if old == nil && enc == "" && a.manager != nil {
+		preloaded = a.manager.takeBootFile(path, preferred)
+	}
 	a.load(func(ctx context.Context) (*document, error) {
 		if gitRoot != "" {
 			maybeGit = gitview.MaybeRepository(gitRoot)
+		}
+		if preloaded != nil {
+			<-preloaded.done
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			if preloaded.err != nil {
+				return nil, preloaded.err
+			}
+			preloaded.buffer.SetLanguage(a.languageForText(preloaded.path, preloaded.text))
+			preloaded.text = ""
+			return &document{
+				path:      preloaded.path,
+				textModel: &textModel{file: preloaded.file, buffer: preloaded.buffer},
+				edit:      a.textEditor(preloaded.path, preloaded.buffer),
+			}, nil
 		}
 		// Use the same spelling as the tree and search index for unsaved
 		// buffers, moves and saves, even when opened via a command-line alias.

@@ -68,11 +68,6 @@ type directoryRequest struct {
 	exclusions  *workspace.Exclusions
 }
 
-var (
-	newFileIcon   = glyph(`<path d="M11 21H4V2h10l5 5v4M14 2v6h5"/><circle cx="17" cy="17" r="5"/><path d="M14.5 17h5M17 14.5v5"/>`)
-	newFolderIcon = glyph(`<path d="M10 20H2V5h8l2 2h10v5"/><circle cx="17" cy="17" r="5"/><path d="M14.5 17h5M17 14.5v5"/>`)
-)
-
 func (t *treeActions) rootHeader(collapsed *ui.Signal[bool], menu func(*ui.Menu), els map[workbenchViewID]ui.Element) {
 	hovered := ui.NewSignal(false)
 	fullMenu := func(m *ui.Menu) {

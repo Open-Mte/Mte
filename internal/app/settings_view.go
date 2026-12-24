@@ -12,10 +12,6 @@ import (
 )
 
 var (
-	settingsIcon        = glyph(`<path d="M2 6h11m5 0h4M2 17h4m5 0h11"/><circle cx="15.5" cy="6" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/>`)
-	expandIcon          = glyph(`<path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/>`)
-	shrinkIcon          = glyph(`<path d="M3 9h6V3m6 0v6h6M3 15h6v6m6 0v-6h6"/>`)
-	filterIcon          = glyph(`<path d="M3 4h18v2l-7 8v6l-4 1v-7L3 6z"/>`)
 	settingsHover        = s.Hover(s.Background(s.Palette.SurfaceHover))
 	settingsRule         = s.Of(s.BorderWidth(0, 0, 1, 0), s.BorderColor(pickBorder))
 	settingsStickyBorder = s.LightDark(s.RGBA(0, 0, 0, 0.08), s.RGBA(0, 0, 0, 0.55))
@@ -56,9 +52,9 @@ func (a *app) openSettingsAt(key string) {
 	a.prefs.open.Set(true)
 }
 
-func settingsTool(svg *ui.SVG, name string, fn func()) ui.Element {
+func settingsTool(id uiIcon, name string, fn func()) ui.Element {
 	return ui.ButtonBase().Style(fixedRow, s.Width(26), s.Height(26), s.Radius(4), s.Justify(s.Center), settingsHover).
-		Label(name).Tooltip(name).OnClick(fn).Children(func() { icon(svg, 16) })
+		Label(name).Tooltip(name).OnClick(fn).Children(func() { icon(id, 16) })
 }
 
 func (a *app) settingsView() {
