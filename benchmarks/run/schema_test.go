@@ -107,14 +107,24 @@ func TestReadRepoVersions(t *testing.T) {
 }
 
 func TestTimelineMarks(t *testing.T) {
-	marks := timelineMarks(5, 12)
+	marks := timelineMarks(1, 60)
+	if len(marks) != 60 || marks[0] != 1 || marks[59] != 60 {
+		t.Fatalf("unexpected 1s timeline marks: len=%d first=%v last=%v", len(marks), marks[0], marks[len(marks)-1])
+	}
+	for i, got := range marks {
+		if got != i+1 {
+			t.Fatalf("marks[%d]=%d want %d", i, got, i+1)
+		}
+	}
+
+	coarse := timelineMarks(5, 12)
 	want := []int{5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60}
-	if len(marks) != len(want) {
-		t.Fatalf("len=%d want %d (%v)", len(marks), len(want), marks)
+	if len(coarse) != len(want) {
+		t.Fatalf("len=%d want %d (%v)", len(coarse), len(want), coarse)
 	}
 	for i := range want {
-		if marks[i] != want[i] {
-			t.Fatalf("marks[%d]=%d want %d", i, marks[i], want[i])
+		if coarse[i] != want[i] {
+			t.Fatalf("coarse[%d]=%d want %d", i, coarse[i], want[i])
 		}
 	}
 }

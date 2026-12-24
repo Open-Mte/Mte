@@ -218,7 +218,7 @@ func defaultMethodNotes() MethodNotes {
 		Startup:         "exec to max(first Metal GPUEndTime, window onScreen via CGWindowListCopyWindowInfo) with -_NS_4445425547 NO; idle measured for 5s starting 5s after first frame with readback disabled",
 		Workspace:       "open the current project repository and a representative source file with isolated HOME/XDG_RUNTIME_DIR; measure first frame, settled resident memory, peak memory, and 5s idle CPU",
 		Idle:            "whole-process CPU time (user+system), phys_footprint, and wakeups via proc_pid_rusage (rusage_info_v4) over a 5s settled window",
-		MemoryTimeline:  "phys_footprint and lifetime peak sampled every 5 seconds for 12 samples (5s to 60s) after window appears (empty window, current project workspace, and large log file), readback disabled",
+		MemoryTimeline:  "phys_footprint and lifetime peak sampled every 1 second for 60 samples (1s to 60s) after window appears (empty window, current project workspace, and large log file), readback disabled",
 		LargeFileOpen:   "exec with file path to first frame whose editor viewport ROI hash matches settled content (readback enabled); core breakdown times ReadFile, SHA-256, UTF-8 validation, and editor.NewBuffer",
 		LargeFileScroll: "touchpad glide (480 DIP/s, 1s warmup + 5s measured) and fling (8000 DIP/s decaying over 1s) posted via frames.m with readback disabled; FPS and P50/P99 from MTLDrawable.presentedTime, CPU/frame and peak memory from proc_pid_rusage",
 	}
