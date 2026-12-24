@@ -536,8 +536,8 @@ func (g *gitEditor) compareText(left, right string, layout editor.DiffLayout) *e
 	return g.a.newDiff(old, now, layout)
 }
 
-func gitTextButton(label string, run func()) ui.Element {
-	return ui.ButtonBase().KeepFocus().Label(label).Style(action, s.Height(22), s.PaddingX(5), s.TextColor(link),
+func (a *app) gitTextButton(label string, run func()) ui.Element {
+	return ui.ButtonBase().KeepFocus().Label(label).Style(action, s.Height(22), s.PaddingX(5), a.fg(tpLink),
 		s.Disabled(s.TextColor(muted))).OnClick(run).Children(func() {
 		ui.Text(label).Style(single, s.FontSize(12))
 	})
@@ -602,11 +602,11 @@ func (g *gitEditor) renderPeekBlock(el ui.Element, p *gitPeek, height float32, f
 	}
 	el.OnShortcut(0, ui.KeyEscape, func() { g.preview.Set(nil) }).Style(style)
 	ui.Row().Style(fixedRow, s.Height(30), s.Gap(4), s.PaddingX(8),
-		s.Background(themed("#eef5fc", "#1c2838")),
+		g.a.bg(tpLSPPeekHeaderBG),
 		s.BorderWidth(0, 0, 1, 0), s.BorderColor(blue.Alpha(0.45))).Children(func() {
-		icon(diffIcon, 15).Style(s.TextColor(link))
+		icon(diffIcon, 15).Style(g.a.fg(tpLink))
 		if name := filepath.Base(g.doc.path); name != "" && name != "." {
-			ui.Text(name).Style(single, s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(bright))
+			ui.Text(name).Style(single, s.FontSize(12), s.FontWeight(s.Semibold), g.a.fg(tpBright))
 		}
 		ui.Text(p.title).Style(small, single, flex)
 		if p.stage != nil {
@@ -649,7 +649,7 @@ func (a *app) diffStageActions(d *document) {
 	}
 	diff.HunkActions = true
 	diff.RenderHunkActions = func(_ ui.Element, target *editor.DiffHunkActions) {
-		gitTextButton(block, func() {
+		a.gitTextButton(block, func() {
 			if root == a.gitRoot() {
 				a.applyDiffLines(d, id, []editor.DiffHunk{target.Hunk})
 			}

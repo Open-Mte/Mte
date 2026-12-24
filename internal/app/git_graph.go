@@ -9,14 +9,7 @@ import (
 	"mte/internal/gitview"
 )
 
-var graphColors = [...]s.Color{
-	themed("#0065cc", "#49a7f6"),
-	themed("#dc207f", "#f06bad"),
-	themed("#df8800", "#ffba42"),
-	themed("#168448", "#67ce76"),
-	themed("#8240b4", "#ba92ff"),
-	themed("#00818f", "#49ccd5"),
-}
+const graphColorCount = 6
 
 // A lane tracks one edge until the commit at its other end appears.
 // Different lanes can be waiting for the same common ancestor.
@@ -66,7 +59,7 @@ func buildGitGraph(commits []gitview.Commit) []gitGraphRow {
 				return 0, 0
 			}
 			color := nextColor
-			nextColor = nextColor%(len(graphColors)-1) + 1
+			nextColor = nextColor%(graphColorCount-1) + 1
 			return col, color
 		}
 		if c.Head {
@@ -99,11 +92,12 @@ func graphX(column, count int) float32 {
 	return 8 + float32(column)*60/float32(max(5, count-1))
 }
 
-func (r gitGraphRow) draw(continuation bool) {
+func (r gitGraphRow) draw(a *app, continuation bool) {
 	n := max(len(r.in), len(r.out), r.column+1)
 	width := graphX(n-1, n) + 8
 	var path ui.Path
-	ui.Box().Style(s.Width(width), s.Height(26), s.NoShrink(true)).Draw(func(p *ui.Painter, b ui.Rect) {
+	box := ui.Box().Style(s.Width(width), s.Height(26), s.NoShrink(true)).Draw(func(p *ui.Painter, b ui.Rect) {
+		pal := a.palette()
 		x, y := b.X+graphX(r.column, n), b.Y+b.H/2
 		stroke := func(x1, y1, x2, y2, thickness float32, color int) {
 			path.Reset().Cap(ui.ButtCap).MoveTo(x1, y1)
@@ -118,7 +112,7 @@ func (r gitGraphRow) draw(continuation bool) {
 				mid := (y1 + y2) / 2
 				path.CubeTo(x1, mid, x2, mid, x2, y2)
 			}
-			p.StrokePath(&path, thickness, graphColors[color])
+			p.StrokePath(&path, thickness, pal.gitGraph[color%len(pal.gitGraph)])
 		}
 		for col, edge := range r.in {
 			if continuation || edge.target == "" {
@@ -152,18 +146,25 @@ func (r gitGraphRow) draw(continuation bool) {
 		dot := func(radius float32, color s.Color) {
 			p.Fill(ui.Rect{X: x - radius, Y: y - radius, W: 2 * radius, H: 2 * radius}, color, radius)
 		}
-		color := graphColors[r.color]
-		dot(6, panelBG)
+		color := pal.gitGraph[r.color%len(pal.gitGraph)]
+		dot(6, pal.panelBG)
 		switch {
 		case r.head:
 			dot(6, color)
-			dot(4, panelBG)
+			dot(4, pal.panelBG)
 		case r.merge:
 			dot(5.5, color)
-			dot(4.5, panelBG)
+			dot(4.5, pal.panelBG)
 			dot(2, color)
 		default:
 			dot(4.5, color)
 		}
 	})
+	if a != nil && a.theme != nil {
+		ui.Watch(a.theme.sig.Get, func(_, prev *themePalette) {
+			if prev != nil {
+				box.Repaint()
+			}
+		})
+	}
 }

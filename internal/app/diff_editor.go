@@ -37,7 +37,7 @@ func (a *app) dismissComparison() {
 func comparisonTab(title, path string, width func() float32, closeTab, focus func()) {
 	tab := ui.ButtonBase().Role(ui.RoleTab).Label(title).Tooltip(path).Checked(true).
 		Style(fixedRow, s.Height(s.Fill), s.Padding(0, 8, 0, 12), s.Gap(7), s.MaxWidth(width),
-			s.TextColor(bright), s.Background(canvas), s.BorderWidth(0, 1, 0, 0), s.BorderColor(line)).
+			s.TextColor(ink), s.Background(canvas), s.BorderWidth(0, 1, 0, 0), s.BorderColor(s.Palette.Border)).
 		OnClick(focus)
 	tab.Children(func() {
 		ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(1), s.Background(blue))
@@ -150,8 +150,8 @@ func (a *app) diffActions(current func() *editor.DiffState, compact func() bool,
 	toggleFold := func() { f.collapse.Set(!f.collapse.Peek()) }
 	iconButton(diffArrowIcon, loc.CmdPrevChange(), func() { a.moveDiff(current(), -1) }).Disabled(disabled)
 	iconButton(diffArrowIcon, loc.CmdNextChange(), func() { a.moveDiff(current(), 1) }).Disabled(disabled).Style(s.Rotate(180))
-	iconButton(diffSpaceIcon, loc.SearchPreviewSpaces(), toggleSpaces).Checked(f.ignoreWhitespace).Style(s.Checked(s.Background(chosen))).Hidden(compact).Disabled(disabled)
-	iconButton(diffFoldIcon, loc.SearchPreviewFold(), toggleFold).Checked(f.collapse).Style(s.Checked(s.Background(chosen))).Hidden(compact).Disabled(disabled)
+	iconButton(diffSpaceIcon, loc.SearchPreviewSpaces(), toggleSpaces).Checked(f.ignoreWhitespace).Style(s.Checked(s.Background(s.Palette.Selection))).Hidden(compact).Disabled(disabled)
+	iconButton(diffFoldIcon, loc.SearchPreviewFold(), toggleFold).Checked(f.collapse).Style(s.Checked(s.Background(s.Palette.Selection))).Hidden(compact).Disabled(disabled)
 	if extra != nil {
 		extra()
 	}

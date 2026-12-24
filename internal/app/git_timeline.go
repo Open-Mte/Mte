@@ -85,25 +85,187 @@ func commitTree(rev *timelineRevision, changes []gitview.Change) ([]*timelineNod
 	return rows, expand
 }
 
+type commitDetailKey struct {
+	root, hash, parent string
+}
+
+type timelineCommitDetail struct {
+	loaded  bool
+	ok      bool
+	details gitview.CommitDetails
+}
+
+type commitCardCache struct {
+	details       map[commitDetailKey]timelineCommitDetail
+	detailInFly   map[commitDetailKey]bool
+	detailWaiters map[commitDetailKey][]func(timelineCommitDetail)
+	remotes       map[string][]gitview.Remote
+	remoteInFly   map[string]bool
+	remoteWaiters map[string][]func([]gitview.Remote)
+}
+
+func (c *commitCardCache) detail(key commitDetailKey) timelineCommitDetail {
+	if c.details == nil {
+		return timelineCommitDetail{}
+	}
+	return c.details[key]
+}
+
+const (
+	commitDetailCacheMax = 64
+	commitRemoteCacheMax = 8
+	commitBodyCacheMax   = 4 << 10
+)
+
+func (c *commitCardCache) cacheDetail(key commitDetailKey, detail timelineCommitDetail) {
+	if c.details == nil {
+		c.details = make(map[commitDetailKey]timelineCommitDetail)
+	}
+	if len(c.details) >= commitDetailCacheMax {
+		clear(c.details)
+	}
+	if len(detail.details.Body) > commitBodyCacheMax {
+		cut := commitBodyCacheMax
+		for cut > 0 && (detail.details.Body[cut]&0xc0) == 0x80 {
+			cut--
+		}
+		detail.details.Body = detail.details.Body[:cut] + "…"
+	}
+	c.details[key] = detail
+}
+
+func (c *commitCardCache) finishDetail(key commitDetailKey, detail timelineCommitDetail) {
+	delete(c.detailInFly, key)
+	if detail.ok {
+		c.cacheDetail(key, detail)
+	}
+	waiters := c.detailWaiters[key]
+	delete(c.detailWaiters, key)
+	for _, fn := range waiters {
+		fn(detail)
+	}
+}
+
+func (c *commitCardCache) addDetailWaiter(key commitDetailKey, fn func(timelineCommitDetail)) {
+	if c.detailWaiters == nil {
+		c.detailWaiters = make(map[commitDetailKey][]func(timelineCommitDetail))
+	}
+	c.detailWaiters[key] = append(c.detailWaiters[key], fn)
+}
+
+func (c *commitCardCache) remotesFor(root string) ([]gitview.Remote, bool) {
+	if c.remotes == nil {
+		return nil, false
+	}
+	remotes, ok := c.remotes[root]
+	return remotes, ok
+}
+
+func (c *commitCardCache) cacheRemotes(root string, remotes []gitview.Remote) {
+	if c.remotes == nil {
+		c.remotes = make(map[string][]gitview.Remote)
+	}
+	if len(c.remotes) >= commitRemoteCacheMax {
+		clear(c.remotes)
+	}
+	c.remotes[root] = remotes
+}
+
+func (c *commitCardCache) finishRemotes(root string, remotes []gitview.Remote, ok bool) {
+	delete(c.remoteInFly, root)
+	if ok {
+		c.cacheRemotes(root, remotes)
+	}
+	waiters := c.remoteWaiters[root]
+	delete(c.remoteWaiters, root)
+	if ok {
+		for _, fn := range waiters {
+			fn(remotes)
+		}
+	}
+}
+
+func (c *commitCardCache) addRemoteWaiter(root string, fn func([]gitview.Remote)) {
+	if c.remoteWaiters == nil {
+		c.remoteWaiters = make(map[string][]func([]gitview.Remote))
+	}
+	c.remoteWaiters[root] = append(c.remoteWaiters[root], fn)
+}
+
+func (c *commitCardCache) invalidateRemotes(root string) {
+	if c.remotes == nil {
+		return
+	}
+	delete(c.remotes, root)
+}
+
+type timelineHoverTarget struct {
+	node       *timelineNode
+	el         ui.Element
+	place      ui.Placement
+	pointerX   float32
+	hasPointer bool
+}
+
 type gitTimeline struct {
-	app         *app
-	status      func() *gitview.Status
-	statusPeek  func() *gitview.Status
-	root        string
-	limit       *ui.Signal[int]
-	rows        *ui.Signal[[]*timelineNode]
-	selected    *ui.Signal[string]
-	message     *ui.Signal[func() string]
-	expanded    *ui.Set[string]
-	tree        *ui.TreeElement[*timelineNode, string]
-	more        bool
-	loadedLimit int
+	app               *app
+	status            func() *gitview.Status
+	statusPeek        func() *gitview.Status
+	root              string
+	limit             *ui.Signal[int]
+	rows              *ui.Signal[[]*timelineNode]
+	selected          *ui.Signal[string]
+	message           *ui.Signal[func() string]
+	expanded          *ui.Set[string]
+	tree              *ui.TreeElement[*timelineNode, string]
+	hoverPlace        *ui.Memo[ui.Placement]
+	hovered           *ui.Signal[timelineHoverTarget]
+	hoverRowNode      *timelineNode
+	hoverRowEl        ui.Element
+	hoverPointerX     float32
+	hoverPointerValid bool
+	hoverInCard       bool
+	hoverPrefetchStop func()
+	hoverOpenStop     func()
+	hoverCloseStop    func()
+	hoverFollowStop   func()
+	more              bool
+	loadedLimit       int
 }
 
 func (a *app) newTimeline() *gitTimeline {
 	return &gitTimeline{app: a, status: a.git.Get, statusPeek: a.git.Peek, root: a.gitRoot(), limit: ui.NewSignal(historyPage),
 		rows: ui.NewSignalFunc([]*timelineNode{}, nil), selected: ui.NewSignal(""), message: ui.NewSignalFunc[func() string](nil, nil),
-		expanded: ui.NewSet[string]()}
+		expanded: ui.NewSet[string](), hovered: ui.NewSignal(timelineHoverTarget{})}
+}
+
+func (t *gitTimeline) cancelHoverTimers() {
+	if t.hoverPrefetchStop != nil {
+		t.hoverPrefetchStop()
+		t.hoverPrefetchStop = nil
+	}
+	if t.hoverOpenStop != nil {
+		t.hoverOpenStop()
+		t.hoverOpenStop = nil
+	}
+	if t.hoverCloseStop != nil {
+		t.hoverCloseStop()
+		t.hoverCloseStop = nil
+	}
+	if t.hoverFollowStop != nil {
+		t.hoverFollowStop()
+		t.hoverFollowStop = nil
+	}
+}
+
+func (t *gitTimeline) closeHover() {
+	t.cancelHoverTimers()
+	t.hoverRowNode = nil
+	t.hoverRowEl = ui.Element{}
+	t.hoverInCard = false
+	if t.hovered != nil && t.hovered.Peek().node != nil {
+		t.hovered.Set(timelineHoverTarget{})
+	}
 }
 
 func (t *gitTimeline) watch() {
@@ -165,6 +327,9 @@ func (t *gitTimeline) watch() {
 				if switched {
 					t.expanded.Clear()
 					t.selected.Set("")
+					t.closeHover()
+					clear(t.app.commitCards.details)
+					t.app.commitCards.invalidateRemotes(q.root)
 				}
 				switch {
 				case err != nil:

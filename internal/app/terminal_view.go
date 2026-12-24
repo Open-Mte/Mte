@@ -19,7 +19,7 @@ func (a *app) editorArea() {
 			ui.Show(normal, a.bottomPanelView)
 		}).Second().Collapsed(func() bool { return !normal() }).Reset(terminalHeight).Gap(1).
 			Limits(ui.SplitLimits{FirstMin: 132, SecondMin: 108}).
-			Style(fill, s.Height(s.Fill), s.Background(line)).Hidden(p.maximized)
+			Style(fill, s.Height(s.Fill), a.bg(tpLine)).Hidden(p.maximized)
 		ui.Show(p.maximized, a.bottomPanelView)
 		a.bottomEdgeDropZone()
 	})
@@ -51,7 +51,7 @@ func (p *terminalPanel) panes(g *terminalGroup, i int) {
 		Reset(100/n).Gap(1).LimitsFunc(func(room float32) ui.SplitLimits {
 		minimum := min(140, (room-n+1)/n)
 		return ui.SplitLimits{FirstMin: minimum, SecondMin: (n - 1) * minimum}
-	}).Style(fill, s.Height(s.Fill), s.Background(line))
+	}).Style(fill, s.Height(s.Fill), s.Background(s.Palette.Border))
 }
 
 func (a *app) selectTerminalPane(pane *terminalPane) {
@@ -200,8 +200,8 @@ func (a *app) terminalSessionList() {
 				hovered := ui.NewSignal(false)
 				row := ui.Row().Style(fixedRow, s.Width(s.Fill), s.Height(26),
 					s.BorderWidth(0, 0, 0, 2), s.BorderColor(s.Transparent),
-					s.Hover(s.Background(hover)),
-					s.When(selected, s.BorderColor(blue), s.Background(chosen), s.TextColor(bright))).
+					a.themeStyle(tpHoverBG),
+					a.whenTheme(selected, tpSelectedTermRow)).
 					OnHover(hovered.Set).Children(func() {
 					ui.ButtonBase().KeepFocus().Label(pane.label).Tooltip(pane.tooltip).
 						Style(fixedRow, flex, s.Width(0), s.Height(s.Fill), s.Justify(s.Start), s.Gap(6), s.Padding(0, 4, 0, 7)).

@@ -72,7 +72,7 @@ func (a *app) repositorySection() {
 func (a *app) repositorySectionIn(els map[workbenchViewID]ui.Element) {
 	ui.Show(a.hasRepositorySection, func() {
 		fold := a.scm.hideRepos
-		hdr := ui.Row().Style(fixedRow, s.Height(26), s.PaddingRight(8), s.Gap(1), s.Hover(s.Background(hover))).
+		hdr := ui.Row().Style(fixedRow, s.Height(26), s.PaddingRight(8), s.Gap(1), a.themeStyle(tpHoverBG)).
 			ContextMenu(func(m *ui.Menu) {
 				a.stylePopupMenu(m)
 				a.viewMoveMenu(m, viewGitRepos)
@@ -146,9 +146,10 @@ func (a *app) repositoryTreeIn(capped bool) ui.Element {
 	tree := ui.Tree(roots, func(repo gitview.Repository) string { return repo.Path }, children,
 		func(repo gitview.Repository, row ui.TreeRow) {
 			a.repositoryRow(repo, row, workspace)
-		}).Expanded(expanded).Select(cursor).RowHeight(24).Indent(12).Label(loc.GitSelectRepository())
-	tree.SelectionColor(themed("#e4e8f2", "#37373d")).SelectionTextColor(ink).
-		RowStyle(s.Of(s.Padding(0, 8, 0, 6), s.Gap(4), s.Radius(0), s.Hover(s.Background(hover))))
+		}).Expanded(expanded).Select(cursor).RowHeight(24).Indent(12).
+		RowStyle(s.Of(s.Padding(0, 8, 0, 6), s.Gap(4), s.Radius(0))).
+		Label(loc.GitSelectRepository())
+	tree.SelectionColor(s.Transparent).SelectionTextColor(ink)
 	tree.OnShortcut(0, ui.KeyEnter, func() { a.selectRepositoryInteractive(cursor.Peek()) })
 	visible := ui.NewMemoFunc(func() []string {
 		var paths []string
@@ -240,7 +241,7 @@ func (a *app) repositoryRow(repo gitview.Repository, row ui.TreeRow, workspace s
 		}
 		m.Item(loc.CopyPath()).OnClick(func() { ui.Current().WriteClipboard(repo.Path) })
 	}
-	row.Element().Style(s.When(row.Selected, s.Hover())).Tooltip(tip).OnClick(selectRepo).ContextMenu(menu)
+	row.Element().Style(a.treeRowStyle(row.Selected)).Tooltip(tip).OnClick(selectRepo).ContextMenu(menu)
 	icon(mark, 15)
 	ui.Text(name).Style(single, flex, s.FontSize(13))
 	ui.Row().Style(fixedRow, s.Gap(2)).Children(func() {

@@ -186,7 +186,7 @@ func (a *app) quickOpenView() {
 					return loc.QuickSearchContent()
 				}
 				return loc.QuickSearchFiles()
-			}).Style(pickInput).FocusRing(false).Focus()
+			}).Style(a.themeStyle(tpPickInput)).FocusRing(false).Focus()
 			input.SetTextSelection(len(initial), len(initial))
 		})
 		checkedFiles := false
@@ -262,9 +262,11 @@ func (a *app) jumpInput(query *ui.Signal[string], input *ui.TextInputElement) {
 			hint.Set(message)
 		})
 	})
-	ui.ButtonBase().KeepFocus().OnClick(q.acceptJump).Style(fixedRow, s.Height(24), s.Width(s.Fill),
-		s.Justify(s.Start), s.PaddingX(10), s.Radius(0), s.Background(pickSelected), s.TextColor(pickStrong)).
-		Children(func() { ui.Text(hint).Role(ui.RoleStatus).Style(single) })
+	ui.Box().Style(s.Width(s.Fill), pickListPad, s.NoShrink(true)).Children(func() {
+		ui.ButtonBase().KeepFocus().OnClick(q.acceptJump).Style(fixedRow, s.Height(24), s.Width(s.Fill),
+			s.Justify(s.Start), s.PaddingX(8), s.Radius(3), s.FontSize(13), a.themeStyle(tpListActiveSel)).
+			Children(func() { ui.Text(hint).Role(ui.RoleStatus).Style(single) })
+	})
 }
 
 type fileChoice struct {
@@ -352,7 +354,7 @@ func (a *app) fileInput(query *ui.Signal[string], input *ui.TextInputElement) {
 		return false
 	})
 	list = ui.List(files, key, func(row fileChoice, r ui.ListRow) {
-		r.Element().Style(s.When(r.Selected, s.Hover())).OnClick(func() {
+		r.Element().Style(a.listRowStyle(r.Selected)).OnClick(func() {
 			if !pending {
 				accept(row.id)
 			}
@@ -383,22 +385,31 @@ func (a *app) fileInput(query *ui.Signal[string], input *ui.TextInputElement) {
 		if row.hint != "" {
 			ui.Text(row.hint).Style(s.FontSize(11), s.NoShrink(true))
 		}
-	}).Select(selected).KeepFocus().SelectionColor(pickSelected).SelectionTextColor(pickStrong).
-		RowHeight(24).RowStyle(s.Of(pickRow, s.Gap(6))).RowLabel(func(r fileChoice) string {
+	}).Select(selected).KeepFocus().SelectionColor(s.Transparent).SelectionTextColor(ink).
+		RowStyle(s.Of(pickRowLayout, s.Gap(6))).
+		RowHeight(24).RowLabel(func(r fileChoice) string {
 		if action, ok := quickActions[r.id]; ok {
 			return action.label()
 		}
 		return a.relative(r.id)
 	}).Label(loc.QuickResults())
-	size, bar := c.Size(), c.TitleBar()
-	list.ScrollbarStyle(pickScrollbar).Style(s.Width(s.Fill), s.PaddingBottom(4), s.Height(func() float32 {
-		n := len(files.Get())
-		if n == 0 {
-			return 0
-		}
-		return min(24*float32(min(16, n))+4, max(0, size.Get().Height-max(38, bar.Get().Height)-80))
-	}))
-	ui.Text(message).Role(ui.RoleStatus).Style(single, small, s.Padding(3, 10)).Hidden(func() bool { return message.Get() == "" })
+	size := c.Size()
+	list.ScrollbarStyle(pickScrollbar).Style(s.Width(s.Fill),
+		s.When(func() bool { return len(files.Get()) > 0 }, pickListPad),
+		s.Height(func() float32 {
+			n := len(files.Get())
+			if n == 0 {
+				return 0
+			}
+			return min(24*float32(min(16, n))+8, max(0, size.Get().Height-pickPanelTop-80))
+		}))
+	ui.Show(func() bool { return message.Get() != "" }, func() {
+		ui.Show(func() bool { return len(files.Get()) == 0 }, func() {
+			a.pickEmptyRow(message.Get)
+		}, func() {
+			ui.Text(message).Role(ui.RoleStatus).Style(single, small, s.Padding(3, 10))
+		})
+	})
 	showRows := func(rows []fileChoice) {
 		files.Set(rows)
 		// A refresh can promote a new exact match. Only keep a selection the

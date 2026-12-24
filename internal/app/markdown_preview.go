@@ -520,8 +520,8 @@ func (r *markdownHTMLRenderer) renderFrontmatter(lang, content string) {
 	open := ui.NewSignal(false)
 	nested := r.nestedOptions()
 	code := fencedMarkdownCode(lang, content)
-	ui.Column().Style(s.Width(s.Fill), s.Padding(6, 10), s.Radius(6), s.BorderWidth(1), s.BorderColor(line),
-		s.Background(themed("#fafafa", "#252526"))).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Padding(6, 10), s.Radius(6), s.BorderWidth(1), r.app.border(tpLine),
+		r.app.bg(tpElevatedBG)).Children(func() {
 		ui.Collapsible("Front Matter", open, func() {
 			if strings.TrimSpace(content) == "" {
 				return
@@ -719,7 +719,7 @@ func (r *markdownHTMLRenderer) renderBlockNode(n *xhtml.Node, inherited richtext
 			return
 		}
 	case atom.Hr:
-		ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(line))
+		ui.Box().Style(s.Width(s.Fill), s.Height(1), r.app.bg(tpLine))
 		return
 	}
 	if rows, ok := extractHTMLImageRows(childNodes(n)); ok {
@@ -756,8 +756,8 @@ func (r *markdownHTMLRenderer) renderDetails(n *xhtml.Node) {
 func (r *markdownHTMLRenderer) renderDetailsBlock(summary, bodySrc string, initiallyOpen bool) {
 	open := ui.NewSignal(initiallyOpen)
 	nested := r.nestedOptions()
-	ui.Column().Style(s.Width(s.Fill), s.Padding(6, 10), s.Radius(6), s.BorderWidth(1), s.BorderColor(line),
-		s.Background(themed("#fafafa", "#252526"))).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Padding(6, 10), s.Radius(6), s.BorderWidth(1), r.app.border(tpLine),
+		r.app.bg(tpElevatedBG)).Children(func() {
 		ui.Collapsible(summary, open, func() {
 			if bodySrc == "" {
 				return
@@ -910,8 +910,8 @@ func (r *markdownHTMLRenderer) renderImageItem(item markdownImageItem) {
 				label = "image"
 			}
 			pill := ui.Row().Role(ui.RoleImage).Label(item.alt).Style(
-				s.Padding(3, 8), s.Radius(4), s.Background(themed("#f0f0f0", "#2c2c2e")),
-				s.BorderWidth(1), s.BorderColor(line),
+				s.Padding(3, 8), s.Radius(4), r.app.bg(tpElevatedBG),
+				s.BorderWidth(1), r.app.border(tpLine),
 			)
 			pill.Children(func() {
 				ui.Text(label).Style(s.TextColor(muted), s.FontSize(12.5))

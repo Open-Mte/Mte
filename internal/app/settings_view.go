@@ -9,17 +9,15 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"mte/internal/loc"
+	"mte/internal/theme"
 )
 
 var (
-	settingsHover        = s.Hover(s.Background(s.Palette.SurfaceHover))
 	settingsRule         = s.Of(s.BorderWidth(0, 0, 1, 0), s.BorderColor(pickBorder))
 	settingsStickyBorder = s.LightDark(s.RGBA(0, 0, 0, 0.08), s.RGBA(0, 0, 0, 0.55))
 	settingsStickyShadow = s.BoxShadow{Y: 6, Blur: 6, Spread: -6, Inset: true, Color: s.LightDark(s.RGBA(0, 0, 0, 0.22), s.Hex("#000000"))}
-	settingsDescription  = themed("#555555", "#bfbfbf")
-	settingsNavChild     = themed("#4f4f4f", "#b8b8b8")
-	settingsRowHover     = s.Hover(s.Background(themed("#f7f7f7", "#282828")))
-	settingsChanged      = themed("#e3b780", "#cca700")
+	settingsDescription  = s.Palette.TextMuted
+	settingsNavChild     = s.Palette.Text
 )
 
 const (
@@ -53,7 +51,7 @@ func (a *app) openSettingsAt(key string) {
 }
 
 func settingsTool(id uiIcon, name string, fn func()) ui.Element {
-	return ui.ButtonBase().Style(fixedRow, s.Width(26), s.Height(26), s.Radius(4), s.Justify(s.Center), settingsHover).
+	return ui.ButtonBase().Style(fixedRow, s.Width(26), s.Height(26), s.Radius(4), s.Justify(s.Center), action).
 		Label(name).Tooltip(name).OnClick(fn).Children(func() { icon(id, 16) })
 }
 
@@ -86,7 +84,7 @@ func (a *app) settingsView() {
 		}), s.Background(canvas), s.BorderWidth(1), s.BorderColor(pickBorder), s.Radius(9), s.Overflow(s.Clip),
 			s.Shadow(s.BoxShadow{Y: 9, Blur: 36, Color: s.RGBA(0, 0, 0, .25)}))
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.TextColor(ink), s.FontSize(13)).Children(func() {
-			ui.Row().Style(fixedRow, s.Height(34), s.PaddingX(10), s.Gap(5), settingsRule, s.Background(panelBG)).Children(func() {
+			ui.Row().Style(fixedRow, s.Height(34), s.PaddingX(10), s.Gap(5), settingsRule, a.bg(tpTitleBarBG), a.fg(tpTitleBarFG)).Children(func() {
 				icon(settingsIcon, 14)
 				ui.Text(loc.Settings()).Style(s.FontWeight(s.Semibold), s.TextColor(pickStrong))
 				ui.Box().Style(flex)
@@ -105,16 +103,16 @@ func (a *app) settingsView() {
 					s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(4), s.FocusWithin(s.BorderColor(s.Palette.Focus))).Children(func() {
 					icon(searchIcon, 15).Style(s.TextColor(muted), s.MarginX(4))
 					in := ui.TextInputBase(query).Placeholder(loc.SearchSettings())
-					in.Label(loc.SearchSettings()).Style(flex, s.Height(s.Fill), s.FontSize(13), s.PlaceholderColor(pickMuted)).FocusRing(false).Focus()
+					in.Label(loc.SearchSettings()).Style(flex, s.Height(s.Fill), s.FontSize(13), a.themeStyle(tpPlaceholder)).FocusRing(false).Focus()
 					settingsTool(closeIcon, loc.ClearSearch(), func() { query.Set(""); in.Focus() }).Hidden(func() bool { return query.Get() == "" })
 					settingsTool(filterIcon, loc.ShowModifiedSettings(), func() { modified.Set(!modified.Peek()) }).
-						Checked(modified).Style(s.Checked(s.Background(chosen), s.TextColor(link)))
+						Checked(modified).Style(a.whenTheme(modified.Get, tpChosenLink))
 				})
 				ui.Row().Style(fixedRow, s.Height(38), s.Gap(4), s.Align(s.End), s.PaddingTop(6)).Children(func() {
 					for i, label := range []string{loc.User(), loc.Workspace()} {
 						btn := ui.ButtonBase().Label(label).Checked(func() bool { return scope.Get() == i }).
 							Style(fixedRow, s.Height(30), s.PaddingX(10), s.BorderWidth(0, 0, 2, 0), s.BorderColor(s.Transparent),
-								s.Checked(s.BorderColor(s.Palette.Focus), s.TextColor(pickStrong), s.FontWeight(s.Semibold)), settingsHover).
+								s.Checked(s.BorderColor(s.Palette.Focus), s.TextColor(pickStrong), s.FontWeight(s.Semibold)), a.themeStyle(tpHoverBG)).
 							OnClick(func() {
 								scope.Set(i)
 								if !sectionHasPreferences(i, section.Peek()) {
@@ -168,8 +166,8 @@ func (a *app) settingsTOC(scope *ui.Signal[int], section *ui.Signal[string], exp
 					if len(sec.children) == 0 {
 						ui.ButtonBase().Label(name).Checked(active).
 							Style(fixedRow, s.Width(s.Fill), s.Justify(s.Start), s.Height(26), s.Padding(0, 8, 0, 24),
-								s.Radius(4), s.BorderWidth(1), s.BorderColor(s.Transparent), settingsHover,
-								s.Checked(s.Background(chosen), s.BorderColor(s.Palette.Focus), s.TextColor(pickStrong), s.FontWeight(s.Semibold))).
+								s.Radius(4), s.BorderWidth(1), s.BorderColor(s.Transparent), a.themeStyle(tpHoverBG),
+								a.whenTheme(active, tpSettingsTOCActive)).
 							OnClick(func() { selectSection(sec.id, "") }).
 							Children(func() { ui.Text(name).Style(single, s.FontWeight(s.Medium)) })
 						return
@@ -178,8 +176,8 @@ func (a *app) settingsTOC(scope *ui.Signal[int], section *ui.Signal[string], exp
 					ui.Column().Style(s.Width(s.Fill)).Children(func() {
 						ui.Row().Style(fixedRow, s.Width(s.Fill), s.Height(26), s.Padding(0, 6, 0, 2),
 							s.Position(s.Sticky), s.Top(0), s.ZIndex(2), s.Background(canvas),
-							s.Radius(4), s.BorderWidth(1), s.BorderColor(s.Transparent), settingsHover,
-							s.When(active, s.Background(chosen), s.BorderColor(s.Palette.Focus))).Children(func() {
+							s.Radius(4), s.BorderWidth(1), s.BorderColor(s.Transparent), a.themeStyle(tpHoverBG),
+							a.whenTheme(active, tpSettingsTOCActive)).Children(func() {
 							ui.DynamicOn(isOpen, func(open bool) {
 								svg, label := rightIcon, loc.SettingsExpandGroup(name)
 								if open {
@@ -207,8 +205,8 @@ func (a *app) settingsTOC(scope *ui.Signal[int], section *ui.Signal[string], exp
 										subActive := isSelected(sub.id)
 										ui.ButtonBase().Label(subName).Checked(subActive).
 											Style(fixedRow, s.Width(s.Fill), s.Justify(s.Start), s.Height(25), s.Padding(0, 8, 0, 34),
-												s.Radius(4), s.BorderWidth(1), s.BorderColor(s.Transparent), s.TextColor(settingsNavChild), settingsHover,
-												s.Checked(s.Background(chosen), s.BorderColor(s.Palette.Focus), s.TextColor(pickStrong), s.FontWeight(s.Semibold))).
+												s.Radius(4), s.BorderWidth(1), s.BorderColor(s.Transparent), s.TextColor(settingsNavChild), a.themeStyle(tpHoverBG),
+												a.whenTheme(subActive, tpSettingsTOCActive)).
 											OnClick(func() { selectSection(sub.id, "") }).
 											Children(func() { ui.Text(subName).Style(single) })
 									})
@@ -440,7 +438,7 @@ func (a *app) preferenceRow(scope int, def preference, showBreadcrumb bool) {
 	override := func() bool { return p.layers[scope].Get()[def.key] != "" }
 	ui.Column().Style(s.NoShrink(true), s.Margin(2, 0, 2, 0), s.Padding(10, 12, 12, 10), s.Gap(6),
 		s.BorderWidth(0, 0, 0, 2), s.BorderColor(s.Transparent), s.Radius(0, 4, 4, 0),
-		s.When(override, s.BorderColor(settingsChanged)), settingsRowHover).Children(func() {
+		a.whenTheme(override, tpSettingsModified), a.themeStyle(tpSettingsRowHover)).Children(func() {
 		ui.Row().Style(fixedRow, s.MinHeight(22), s.Gap(6)).Children(func() {
 			if showBreadcrumb {
 				ui.Text(preferenceBreadcrumb(def, messages)).Style(single, s.FontSize(12), s.TextColor(pickMuted))
@@ -455,7 +453,7 @@ func (a *app) preferenceRow(scope int, def preference, showBreadcrumb bool) {
 				ui.Text(note).Style(single, s.FontSize(11), s.TextColor(pickMuted)).Hidden(func() bool { return p.layers[workspaceScope].Get()[def.key] == "" })
 			}
 			ui.Show(override, func() {
-				ui.ButtonBase().Label(loc.ResetNamed(name)).Style(s.Padding(3, 6), s.TextColor(link), s.Radius(3), settingsHover).
+				ui.ButtonBase().Label(loc.ResetNamed(name)).Style(s.Padding(3, 6), a.fg(tpLink), s.Radius(3), a.themeStyle(tpToolbarHover)).
 					OnClick(func() { a.changePreference(scope, def.key, "") }).Children(func() { ui.Text(loc.Reset()).Style(s.FontSize(12)) })
 			})
 		})
@@ -535,11 +533,25 @@ func (a *app) preferenceRow(scope int, def preference, showBreadcrumb bool) {
 					if def.key == terminalDefaultProfile && option != "auto" {
 						return terminalProfileDisplayName(option)
 					}
+					if def.key == colorTheme && option != "light" && option != "dark" && option != "system" {
+						if a.theme != nil && a.theme.reg != nil {
+							if f := a.theme.reg.Lookup(option); f != nil && f.Name != "" {
+								return f.Name
+							}
+						}
+						return option
+					}
 					return preferenceName(option)
 				}
 				options := def.options
 				if def.key == defaultLanguage {
 					options = languageOptions(a.registry())
+				} else if def.key == colorTheme {
+					var reg *theme.Registry
+					if a.theme != nil {
+						reg = a.theme.reg
+					}
+					options = themeOptions(reg)
 				} else if def.key == terminalDefaultProfile {
 					options = a.terminalProfileOptions()
 				}

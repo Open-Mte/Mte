@@ -14,14 +14,13 @@ func (a *app) outputToolbar() {
 	ui.Row().Style(fixedRow, s.Gap(4)).Children(func() {
 		// Filter input matching VS Code's Output filter syntax (text, !exclude).
 		ui.Row().Style(fixedRow, s.Height(24), s.Width(196), s.PaddingX(6), s.Gap(4), s.Radius(3),
-			s.Background(themed("#ffffff", "#242424")),
-			s.BorderWidth(1), s.BorderColor(themed("#cecece", "#3c3c3c")),
+			a.themeStyle(tpInputStyle),
 			s.FocusWithin(s.BorderColor(blue))).Children(func() {
 			ui.TextInputBase(m.filter).
 				Placeholder(loc.OutputFilterPlaceholder()).
 				Label(loc.OutputFilter()).
 				FocusRing(false).
-				Style(flex, s.Width(0), s.FontSize(12), s.Padding(0))
+				Style(flex, s.Width(0), s.FontSize(12), s.Padding(0), a.themeStyle(tpPlaceholder))
 			ui.Show(func() bool { return m.filter.Get() != "" }, func() {
 				ui.ButtonBase().KeepFocus().Label(loc.OutputClearFilter()).Tooltip(loc.OutputClearFilter()).
 					Style(action, s.Width(18), s.Height(18)).
@@ -35,7 +34,7 @@ func (a *app) outputToolbar() {
 
 		locked := m.scrollLocked.Get
 		ui.ButtonBase().KeepFocus().Label(loc.OutputLockScroll()).Tooltip(loc.OutputLockScroll()).
-			Style(tool, s.When(locked, s.Background(chosen), s.TextColor(bright))).
+			Style(tool, a.whenTheme(locked, tpChosenBright)).
 			OnClick(func() {
 				next := !m.scrollLocked.Peek()
 				m.scrollLocked.Set(next)
@@ -70,9 +69,7 @@ func (a *app) outputChannelPicker() {
 	ui.ButtonBase().KeepFocus().Label(loc.OutputChannel()).Tooltip(title).
 		Style(fixedRow, s.Height(24), s.MinWidth(104), s.MaxWidth(220), s.PaddingX(8), s.Gap(6),
 			s.Radius(3), s.Justify(s.Start),
-			s.Background(themed("#ffffff", "#242424")),
-			s.BorderWidth(1), s.BorderColor(themed("#cecece", "#3c3c3c")),
-			s.Hover(s.BorderColor(themed("#a8a8a8", "#555555")))).
+			a.themeStyle(tpInputStyle)).
 		Menu(func(menu *ui.Menu) {
 			a.stylePopupMenu(menu)
 			channels := m.channelsSnapshot()
@@ -170,7 +167,7 @@ func outputEntrySpans(entries []outputEntry) []ui.Span {
 	spans := make([]ui.Span, 0, len(entries)*3)
 	tsStyle := s.TextColor(green)
 	infoStyle := s.TextColor(green)
-	warnStyle := s.TextColor(amber)
+	warnStyle := s.TextColor(s.Palette.Warning)
 	errStyle := s.TextColor(red)
 	msgStyle := s.TextColor(ink)
 

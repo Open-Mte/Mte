@@ -176,7 +176,7 @@ func TestUpdatePreferencesBidirectionalSync(t *testing.T) {
 		th.mgr.setAutoDownload = func(on bool) { autoDownload = on; downloadSet = append(downloadSet, on) }
 
 		langs, _ := languages.New(store.Dir)
-		bootPrefs := newPreferences(store, "", langs)
+		bootPrefs := newPreferences(store, "", langs, nil)
 		th.mgr.applyBootUpdaterPreferences(bootPrefs, func() bool { return autoCheck }, func() bool { return autoDownload })
 
 		if !slices.Equal(checkSet, []bool{false}) || !slices.Equal(downloadSet, []bool{true}) {
@@ -188,7 +188,7 @@ func TestUpdatePreferencesBidirectionalSync(t *testing.T) {
 		store := settings.Store{Dir: t.TempDir()}
 		th := newTestWindowHarness(t, store, "darwin")
 		langs, _ := languages.New(store.Dir)
-		bootPrefs := newPreferences(store, "", langs)
+		bootPrefs := newPreferences(store, "", langs, nil)
 
 		th.mgr.applyBootUpdaterPreferences(bootPrefs, func() bool { return true }, func() bool { return true })
 		w := th.mgr.open(t.TempDir(), nil, false)

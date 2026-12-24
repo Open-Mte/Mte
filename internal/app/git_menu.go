@@ -49,7 +49,7 @@ func (a *app) gitPromptDialog() {
 						a.scm.prompt.Set(nil)
 					}
 					p.submit(text)
-				}).Label(p.label).Style(pickInput).FocusRing(false).Focus()
+				}).Label(p.label).Style(a.themeStyle(tpPickInput)).FocusRing(false).Focus()
 			})
 		})
 		ui.Watch(open.Get, func(shown, _ bool) {

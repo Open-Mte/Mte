@@ -29,14 +29,16 @@ type shellSession struct {
 	input       *ui.TextInputElement
 }
 
-func terminalTheme(t *terminal.Theme, workbench *ui.Theme) *terminal.Theme {
-	t.Foreground, t.Background = workbench.Text, workbench.Background
-	t.Selection = workbench.Selection
-	return t
+func (sh *shellSession) setTheme(light, dark *terminal.Theme) {
+	if sh == nil || sh.term == nil {
+		return
+	}
+	sh.term.SetTheme(light, dark)
 }
 
 func (a *app) startTerminal(dir string, profile terminalProfile, onExit func()) (terminalSession, error) {
 	c := ui.Current()
+	p := a.palette()
 	sh := &shellSession{
 		app:         a,
 		dir:         dir,
@@ -55,8 +57,8 @@ func (a *app) startTerminal(dir string, profile terminalProfile, onExit func()) 
 	term, err := terminal.New(terminal.Options{
 		Command: cmd, Dir: dir, ShellIntegration: true, NoExitMessage: true,
 		Font: terminal.Font{Size: codeFont.Size}, Padding: terminal.Padding{X: 10, Y: 6},
-		Theme:     terminalTheme(terminal.LightTheme(), lightUI),
-		DarkTheme: terminalTheme(terminal.DarkTheme(), darkUI),
+		Theme:     p.termLight,
+		DarkTheme: p.termDark,
 		OnTitle: func(title string) {
 			c.Post(func() { sh.title.Set(strings.TrimSpace(title)) })
 		},
@@ -88,6 +90,7 @@ func (a *app) startTerminal(dir string, profile terminalProfile, onExit func()) 
 // exit and reporting the process exit code on the UI thread.
 func (a *app) startCommandTerminal(dir, title string, command, env []string, onExit func(int)) (terminalSession, error) {
 	c := ui.Current()
+	p := a.palette()
 	sh := &shellSession{
 		app:         a,
 		dir:         dir,
@@ -98,8 +101,8 @@ func (a *app) startCommandTerminal(dir, title string, command, env []string, onE
 	term, err := terminal.New(terminal.Options{
 		Command: command, Dir: dir, Env: env, ShellIntegration: false, NoExitMessage: false,
 		Font: terminal.Font{Size: codeFont.Size}, Padding: terminal.Padding{X: 10, Y: 6},
-		Theme:     terminalTheme(terminal.LightTheme(), lightUI),
-		DarkTheme: terminalTheme(terminal.DarkTheme(), darkUI),
+		Theme:     p.termLight,
+		DarkTheme: p.termDark,
 		OnExit: func(code int) {
 			c.Post(func() {
 				if sh.closed {
@@ -187,10 +190,10 @@ func (sh *shellSession) findBar(view ui.Element) {
 	ui.Watch(sh.query.Get, func(text, _ string) { sh.term.Search(text) })
 	ui.Row().Style(fixedRow, s.Position(s.Absolute), s.Top(0), s.Right(0), s.Width(335),
 		s.MaxWidth(s.Fill), s.Padding(3, 4), s.Gap(2), s.Radius(0, 0, 5, 5),
-		s.Background(panelBG), s.BorderWidth(1), s.BorderColor(pickBorder),
+		sh.app.bg(tpPanelBG), s.BorderWidth(1), s.BorderColor(pickBorder),
 		s.Shadow(s.BoxShadow{Y: 3, Blur: 10, Color: s.RGBA(0, 0, 0, .23)})).Children(func() {
 		ui.Row().Style(searchFieldStyle, flex, s.Width(0)).Children(func() {
-			sh.input = searchField(sh.query, loc.FindInTerminal(), loc.CmdFind).Search().OnTextKey(func(k ui.TextKey) bool {
+			sh.input = sh.app.searchField(sh.query, loc.FindInTerminal(), loc.CmdFind).Search().OnTextKey(func(k ui.TextKey) bool {
 				switch {
 				case k.Key == ui.KeyEscape:
 					closeBar()

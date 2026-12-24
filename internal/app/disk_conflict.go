@@ -142,8 +142,8 @@ func (a *app) diskConflictDialog() {
 				return s.Of(s.Width(v.Width-36), s.Height(v.Height-72), s.Y(14))
 			}), s.BorderWidth(1), s.BorderColor(pickBorder), s.Radius(8), s.Overflow(s.Clip),
 				s.Background(canvas), s.TextColor(ink), s.FontSize(13))
-			ui.Row().Style(fixedRow, s.Height(36), s.PaddingX(12), s.Gap(8), settingsRule, s.Background(panelBG)).Children(func() {
-				icon(diffIcon, 16).Style(s.TextColor(link))
+			ui.Row().Style(fixedRow, s.Height(36), s.PaddingX(12), s.Gap(8), settingsRule, a.bg(tpPanelBG)).Children(func() {
+				icon(diffIcon, 16).Style(a.fg(tpLink))
 				ui.Text(title).Style(single, flex, s.FontWeight(s.Semibold)).Tooltip(d.path)
 				iconButton(closeIcon, loc.Close(), closePanel)
 			})
@@ -152,7 +152,7 @@ func (a *app) diskConflictDialog() {
 				ui.Text(diskVersionLabel(loc.DiskLocal(), d.encoding.Peek(), d.buffer)).Style(single, small, s.PaddingX(12), flex)
 			})
 			editor.DiffView(review.diff).Style(fill, s.Height(0))
-			ui.Row().Style(fixedRow, s.Height(48), s.PaddingX(12), s.Gap(8), s.Justify(s.End), s.Background(panelBG), s.BorderWidth(1, 0, 0, 0), s.BorderColor(pickBorder)).Children(func() {
+			ui.Row().Style(fixedRow, s.Height(48), s.PaddingX(12), s.Gap(8), s.Justify(s.End), a.bg(tpPanelBG), s.BorderWidth(1, 0, 0, 0), s.BorderColor(pickBorder)).Children(func() {
 				ui.Button(loc.DiskUseVersion()).OnClick(func() { a.resolveDiskConflict(review, false) })
 				ui.Button(loc.DiskOverwrite()).OnClick(func() { a.resolveDiskConflict(review, true) })
 				ui.Button(loc.Cancel()).OnClick(closePanel).Focus()

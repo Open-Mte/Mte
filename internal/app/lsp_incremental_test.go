@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
@@ -154,10 +155,11 @@ func TestInlayColors(t *testing.T) {
 		Label:    json.RawMessage(`": int"`),
 		Kind:     lsp.InlayHintKindType,
 	}}, lsp.PositionEncodingUTF16)
-	if len(hints) != 1 || hints[0].Color != lspInlayColor {
-		t.Fatalf("LSP inlay color = %+v, want %v", hints, lspInlayColor)
+	defP := defaultPaletteFor(mygo.ThemeSystem)
+	if len(hints) != 1 || hints[0].Color != defP.lspInlay {
+		t.Fatalf("LSP inlay color = %+v, want %v", hints, defP.lspInlay)
 	}
-	if lspInlayColor == blameInlayColor {
+	if defP.lspInlay == defP.blameInlay {
 		t.Fatal("expected distinct colors for LSP inlay hints and Git blame inlays")
 	}
 }

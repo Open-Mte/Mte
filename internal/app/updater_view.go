@@ -338,7 +338,7 @@ func updateDialogView(m *updateDialogModel) {
 		s.Width(s.Fill), s.Height(s.Fill),
 		s.Padding(updatePadTop, updatePadSide, updatePadBottom, updatePadSide),
 		s.Gap(updateFootGap),
-		s.Background(panelBG), s.TextColor(ink), s.FontSize(13),
+		s.Background(s.Palette.Inverse), s.TextColor(ink), s.FontSize(13),
 	)
 	if lang := i18n.Locale(); runtime.GOOS == "darwin" && (lang == "" || strings.HasPrefix(lang, "zh")) {
 		root.Style(s.Font("PingFang SC"))
@@ -391,7 +391,7 @@ func updateDialogContent(c *ui.Context, m *updateDialogModel, v updateViewState,
 			title, subtitle := updateDialogCopy(v)
 			ui.Text(title).Style(
 				s.Width(s.Fill), s.NoShrink(true),
-				s.FontSize(14), s.FontWeight(s.Semibold), s.TextColor(bright), s.FixedLineHeight(20),
+				s.FontSize(14), s.FontWeight(s.Semibold), s.TextColor(ink), s.FixedLineHeight(20),
 			)
 			if subtitle != "" {
 				ui.Text(subtitle).Style(
@@ -435,7 +435,7 @@ func updateDialogContent(c *ui.Context, m *updateDialogModel, v updateViewState,
 						ui.ScrollView().Style(
 							fill,
 							s.Background(canvas),
-							s.BorderWidth(1), s.BorderColor(line), s.Radius(6),
+							s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(6),
 							s.Padding(10, 14),
 						).Children(func() {
 							markdown.View(v.notes, &markdown.Options{
@@ -456,7 +456,7 @@ func updateDialogContent(c *ui.Context, m *updateDialogModel, v updateViewState,
 					ui.ScrollView().Style(
 						fill, s.MarginTop(4),
 						s.Background(canvas),
-						s.BorderWidth(1), s.BorderColor(line), s.Radius(6),
+						s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(6),
 						s.Padding(8, 10),
 					).Children(func() {
 						ui.Text(detail).Selectable().Style(
@@ -499,9 +499,9 @@ func updateAutoDownloadCheckbox(initial bool, onChange func(bool)) {
 				if box.Focused() {
 					return blue
 				}
-				return themed("#cecece", "#3c3c3c")
+				return s.Palette.Border
 			}),
-			s.Background(themed("#ffffff", "#313131")),
+			s.Background(s.Palette.Surface),
 		).Children(func() {
 			ui.Show(checked.Get, func() { icon(confirmCheckIcon, 14) })
 		})
@@ -554,17 +554,17 @@ func updateDialogButton(label string, primary, disabled bool, onClick func()) ui
 			s.Disabled(s.Opacity(.5)),
 		)
 	if primary {
-		active := s.Background(themed("#0258a8", "#026ec1"))
+		active := s.Background(s.Palette.AccentHover)
 		btn.Style(
-			s.Background(blue), s.TextColor(s.Hex("#ffffff")),
-			s.BorderColor(themed("#0000001a", "#ffffff1a")),
+			s.Background(blue), s.TextColor(s.Palette.AccentText),
+			s.BorderColor(s.Palette.Border),
 			s.Hover(active), s.Focused(active),
 		)
 	} else {
-		active := s.Background(themed("#dfdfdf", "#2f2f32"))
+		active := s.Background(s.Palette.SurfaceHover)
 		btn.Style(
-			s.Background(themed("#ececec", "#252526")), s.TextColor(ink),
-			s.BorderColor(ink.Alpha(.16)),
+			s.Background(s.Palette.Surface), s.TextColor(ink),
+			s.BorderColor(s.Palette.Border),
 			s.Hover(active), s.Focused(active),
 		)
 	}

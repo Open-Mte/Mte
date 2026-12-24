@@ -12,6 +12,7 @@ import (
 	"mte/internal/loc"
 	"mte/internal/settings"
 	"mte/internal/textfile"
+	"mte/internal/theme"
 	"mte/internal/workspace"
 )
 
@@ -384,6 +385,7 @@ type preferenceState struct {
 	dialog                       settingsDialog
 	store                        settings.Store
 	langs                        *languages.Registry
+	themes                       *theme.Registry
 	open                         *ui.Signal[bool]
 	layers                       [2]*ui.Signal[settings.Values]
 	loadErr                      [2]error
@@ -391,8 +393,8 @@ type preferenceState struct {
 	saveNote                     *ui.Signal[string]
 }
 
-func newPreferences(store settings.Store, root string, langs *languages.Registry) *preferenceState {
-	p := &preferenceState{store: store, langs: langs, open: ui.NewSignal(false), saveNote: ui.NewSignal("")}
+func newPreferences(store settings.Store, root string, langs *languages.Registry, themes *theme.Registry) *preferenceState {
+	p := &preferenceState{store: store, langs: langs, themes: themes, open: ui.NewSignal(false), saveNote: ui.NewSignal("")}
 	p.exclusions = ui.NewSignal[*workspace.Exclusions](nil)
 	p.searchExclusions = ui.NewSignal[*workspace.Exclusions](nil)
 	p.load(userScope, "")
@@ -421,6 +423,8 @@ func (p *preferenceState) load(scope int, root string) {
 			valid := slices.Contains(def.options, x)
 			if def.key == defaultLanguage {
 				valid = x == "plain" || (p.langs != nil && p.langs.Named(x) != nil)
+			} else if def.key == colorTheme {
+				valid = x == "system" || x == "light" || x == "dark" || (p.themes != nil && p.themes.Lookup(x) != nil)
 			} else if def.key == terminalDefaultProfile {
 				valid = x == "auto" || isKnownTerminalProfileID(x)
 			} else if lo, hi, number := historyBounds(def.key); number {
@@ -500,6 +504,8 @@ func (a *app) changePreference(scope int, key, value string) {
 		// Pattern objects merge by key, so a user edit can still affect a
 		// workspace that has its own exclusions.
 		p.refreshExclusions()
+	} else if key == settings.ColorCustomizations || key == settings.TokenColorCustomizations {
+		a.applyTheme()
 	} else if key == lspServers || key == lspEnabled {
 		a.lsp.reset(a)
 		a.lsp.reconcile(a)
@@ -573,6 +579,8 @@ func (a *app) applyRemoteUserPreference(key string, next settings.Values) {
 	p.layers[userScope].Set(next)
 	if key == filesExclude {
 		p.refreshExclusions()
+	} else if key == settings.ColorCustomizations || key == settings.TokenColorCustomizations {
+		a.applyTheme()
 	} else if key == lspServers || key == lspEnabled {
 		a.lsp.reset(a)
 		a.lsp.reconcile(a)
@@ -585,12 +593,16 @@ func (a *app) applyRemoteUserPreference(key string, next settings.Values) {
 
 func (a *app) switchPreferences(root string) {
 	previous := a.pref(colorTheme)
+	prevColors := a.prefs.layers[workspaceScope].Peek()[settings.ColorCustomizations]
+	prevTokens := a.prefs.layers[workspaceScope].Peek()[settings.TokenColorCustomizations]
 	a.prefs.load(workspaceScope, root)
 	a.prefs.saveNote.Set("")
 	a.hidden.Set(a.pref(sidebarVisible) == "false")
 	a.scm.treeView.Set(a.pref(scmDefaultViewMode) == scmViewTree)
 	a.scm.changeSort.Set(parseChangeSort(a.pref(scmDefaultViewSortKey)))
-	if a.pref(colorTheme) != previous {
+	nextColors := a.prefs.layers[workspaceScope].Peek()[settings.ColorCustomizations]
+	nextTokens := a.prefs.layers[workspaceScope].Peek()[settings.TokenColorCustomizations]
+	if a.pref(colorTheme) != previous || nextColors != prevColors || nextTokens != prevTokens {
 		a.applyTheme()
 	}
 }
@@ -616,7 +628,7 @@ func (a *app) applyPreference(key string) {
 	case updateAutoDownload:
 		a.applyAutoDownloadUpdates(a.pref(updateAutoDownload) == "true")
 		return
-	case colorTheme:
+	case colorTheme, settings.ColorCustomizations, settings.TokenColorCustomizations:
 		a.applyTheme()
 		return
 	case sidebarVisible:

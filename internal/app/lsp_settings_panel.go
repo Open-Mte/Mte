@@ -346,16 +346,16 @@ func (a *app) lspHealthStatusPanel(scope int) {
 	runProbe()
 
 	ui.Column().Style(s.Width(s.Fill), s.NoShrink(true), s.MarginBottom(10),
-		s.BorderWidth(1), s.BorderColor(line), s.Radius(4), s.Background(panelBG)).Children(func() {
+		s.BorderWidth(1), a.border(tpLine), s.Radius(4), a.bg(tpPanelBG)).Children(func() {
 		ui.Row().Style(fixedRow, s.Width(s.Fill), s.Height(30), s.PaddingX(10), s.Gap(8),
-			s.BorderWidth(0, 0, 1, 0), s.BorderColor(line)).Children(func() {
+			s.BorderWidth(0, 0, 1, 0), a.border(tpLine)).Children(func() {
 			ui.Text(loc.LspDetectedServers()).Style(single, s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(pickStrong))
 			ui.Show(checking.Get, func() {
 				ui.Text(loc.LspCheckingServers()).Style(single, s.FontSize(11), s.TextColor(muted))
 			})
 			ui.Box().Style(flex)
 			ui.ButtonBase().KeepFocus().Label(loc.LspRecheckServers()).
-				Style(action, s.Height(22), s.PaddingX(8), s.Radius(3), s.TextColor(link)).
+				Style(action, s.Height(22), s.PaddingX(8), s.Radius(3), a.fg(tpLink)).
 				OnClick(func() {
 					if a.lsp.envFunc == nil {
 						resetLoginShellEnv()
@@ -370,15 +370,15 @@ func (a *app) lspHealthStatusPanel(scope int) {
 			ui.For(entries.Get, func(e lspHealthEntry) string { return e.key }, func(e lspHealthEntry) {
 				entry := e
 				ui.Row().Style(fixedRow, s.Width(s.Fill), s.MinHeight(26), s.Padding(2, 10), s.Gap(8),
-					s.Hover(s.Background(hover))).Children(func() {
-					dotColor := muted
+					a.themeStyle(tpHoverBG)).Children(func() {
+					dotColor := tpMuted
 					switch entry.kind {
 					case lspHealthReady:
-						dotColor = link
+						dotColor = tpLink
 					case lspHealthMissing, lspHealthVersionFailed, lspHealthUnsupported:
-						dotColor = amber
+						dotColor = tpAmber
 					}
-					ui.Box().Style(s.Width(7), s.Height(7), s.Radius(4), s.Background(dotColor), s.NoShrink(true))
+					ui.Box().Style(s.Width(7), s.Height(7), s.Radius(4), a.bg(dotColor), s.NoShrink(true))
 					ui.Text(entry.label).Style(single, s.Width(155), s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(pickStrong))
 
 					statusText := ""
@@ -416,7 +416,7 @@ func (a *app) lspHealthStatusPanel(scope int) {
 					if entry.install != nil && entry.install.available() {
 						plan := *entry.install
 						ui.ButtonBase().KeepFocus().Label(loc.LspInstallServer(plan.serverName)).Tooltip(plan.commandLine()).
-							Style(action, s.Height(22), s.PaddingX(8), s.Radius(3), s.TextColor(link), s.NoShrink(true)).
+							Style(action, s.Height(22), s.PaddingX(8), s.Radius(3), a.fg(tpLink), s.NoShrink(true)).
 							OnClick(func() {
 								a.prefs.open.Set(false)
 								a.installLSP(&plan)

@@ -674,7 +674,7 @@ func (m *windowManager) syncTheme(a *app) {
 	if a == nil {
 		return
 	}
-	mode := mygo.ThemeSource(a.pref(colorTheme))
+	mode := a.themeSource()
 	m.setWinTheme(a, mode)
 	if a == m.active && m.setThemeSource != nil && (!m.themeSourceSet || m.themeSource != mode) {
 		m.themeSource = mode

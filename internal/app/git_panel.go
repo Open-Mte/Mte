@@ -17,6 +17,10 @@ import (
 )
 
 func spinningIcon(id uiIcon, size float32, spinning func() bool, color s.Color) ui.Element {
+	return spinningIconFn(id, size, spinning, func() s.Color { return color })
+}
+
+func spinningIconFn(id uiIcon, size float32, spinning func() bool, color func() s.Color) ui.Element {
 	return ui.Box().Style(s.Width(size), s.Height(size), s.NoShrink(true)).Children(func() {
 		ui.Show(spinning, func() {
 			ui.Box().Style(s.Width(size), s.Height(size)).Draw(func(p *ui.Painter, b ui.Rect) {
@@ -33,7 +37,7 @@ func spinningIcon(id uiIcon, size float32, spinning func() bool, color s.Color) 
 					X: cx - cos*cx + sin*cy,
 					Y: cy - sin*cx - cos*cy,
 				}
-				p.Transform(m, func() { p.Icon(id.svg(), b, color) })
+				p.Transform(m, func() { p.Icon(id.svg(), b, color()) })
 			})
 		}, func() {
 			icon(id, size)
@@ -209,10 +213,10 @@ func (a *app) gitChanges(shown *ui.Memo[*gitview.Status]) {
 		input.OnKey(func(k ui.KeyEvent) bool {
 			return !input.Composing() && a.scopedKey(k, actions)
 		}).Label(loc.GitCommitMessage()).Ref(&a.scm.input).Style(s.Width(s.Fill), s.MinWidth(0), s.MinHeight(28), s.Padding(4, 8), s.FontSize(13),
-			s.Background(themed("#ffffff", "#313131")), s.BorderColor(themed("#cecece", "#3c3c3c")), s.Radius(3))
+			a.themeStyle(tpPlaceholder), s.Background(s.Palette.Surface), s.BorderColor(s.Palette.Border), s.Radius(3))
 		disabled := func() bool { return a.scm.busy() || shown.Get() == nil }
-		splitHover := s.Hover(s.Background(themed("#0258a8", "#026ec1")))
-		splitPress := s.Pressed(s.Background(themed("#004c93", "#0062ad")))
+		splitHover := s.Hover(s.Background(s.Palette.AccentHover))
+		splitPress := s.Pressed(s.Background(s.Palette.AccentPressed))
 		mode := ui.NewMemo(func() gitPrimaryMode { return primaryGitMode(shown.Get()) })
 		ui.DynamicOn(mode.Get, func(m gitPrimaryMode) {
 			switch m {
@@ -374,7 +378,7 @@ func (a *app) gitDialogs() {
 					a.scm.creating.Set(false)
 					a.switchBranch(value, true)
 				}
-			}).Label(loc.GitNewBranch()).Style(pickInput).FocusRing(false).Focus()
+			}).Label(loc.GitNewBranch()).Style(a.themeStyle(tpPickInput)).FocusRing(false).Focus()
 		})
 	})
 	a.gitPromptDialog()

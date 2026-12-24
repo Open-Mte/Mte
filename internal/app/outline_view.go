@@ -20,8 +20,6 @@ const (
 	outlineSortCategory = "category"
 )
 
-var outlineMatchBG = themed("#fef0c7", "#4d3e1e")
-
 func (a *app) setOutlinePreference(key, value string) {
 	scope := userScope
 	if a.root.Peek() != "" && a.prefs.layers[workspaceScope].Peek()[key] != "" {
@@ -38,7 +36,7 @@ func (a *app) outlineSectionIn(folded *ui.Signal[bool], els map[workbenchViewID]
 	collapse := a.dock.outlineCollapse
 	ui.Show(func() bool { return a.prefs.get(outlineEnabled, workspaceScope) == "true" }, func() {
 		hdr := ui.Row().Style(fixedRow, s.Height(27), s.PaddingRight(8), s.Gap(2),
-			s.BorderWidth(1, 0, 0, 0), s.BorderColor(line), s.Hover(s.Background(hover))).
+			a.themeStyle(tpDockHeaderHover)).
 			ContextMenu(func(m *ui.Menu) {
 				a.stylePopupMenu(m)
 				a.viewMoveMenu(m, viewOutline)
@@ -404,7 +402,7 @@ func (a *app) outlineTree(d *document, collapse *ui.Signal[int]) {
 					jump(selected.Peek())
 				})
 				filterInput = in
-				in.Label(loc.QuickSearchSymbols()).Style(flex, s.Width(0), s.Height(s.Fill), s.FontSize(12), s.PlaceholderColor(muted)).FocusRing(false)
+				in.Label(loc.QuickSearchSymbols()).Style(flex, s.Width(0), s.Height(s.Fill), s.FontSize(12), a.themeStyle(tpPlaceholder)).FocusRing(false)
 				in.OnTextKey(func(k ui.TextKey) bool {
 					switch {
 					case k.Mods == ui.Cmd && k.Key == ui.KeyF:
@@ -432,7 +430,7 @@ func (a *app) outlineTree(d *document, collapse *ui.Signal[int]) {
 					})).Hidden(func() bool { return strings.TrimSpace(query.Get()) == "" })
 				ui.ButtonBase().Label(loc.OutlineFilterOnType()).Tooltip(loc.OutlineFilterOnType()).KeepFocus().
 					Checked(filterOnType).
-					Style(action, s.Width(18), s.Height(18), s.Radius(3), s.Checked(s.Background(chosen), s.TextColor(link))).
+					Style(action, s.Width(18), s.Height(18), s.Radius(3), a.whenTheme(filterOnType, tpChosenLink)).
 					OnClick(func() {
 						a.setOutlinePreference(outlineFilterOnType, strconv.FormatBool(a.pref(outlineFilterOnType) != "true"))
 					}).Children(func() { icon(filterIcon, 12) })
@@ -469,7 +467,7 @@ func (a *app) outlineTree(d *document, collapse *ui.Signal[int]) {
 		matched := func() bool {
 			return !filterOnType() && rows.Get().matched[sym] && !row.Selected()
 		}
-		row.Element().Style(s.When(matched, s.Background(outlineMatchBG))).
+		row.Element().Style(a.themeStyle(tpHoverBG), a.whenTheme(matched, tpBGMatch)).
 			Tooltip(mark.label() + " · " + sym.Name + " · " + loc.QuickSymbolLine(r)).
 			OnPointer(func(ev ui.PointerEvent) {
 				if ev.Kind == ui.PointerPress {
@@ -482,14 +480,14 @@ func (a *app) outlineTree(d *document, collapse *ui.Signal[int]) {
 				}
 				double = false
 			})
-		icon(mark.icon, 15).Style(s.TextColor(mark.color))
+		icon(mark.icon, 15).Style(a.fg(mark.color))
 		ui.Text(sym.Name).Style(single, flex, s.FontSize(13))
 		ui.Text(r).Style(small, s.NoShrink(true),
 			s.When(func() bool { return row.Selected() && treeFocused.Get() }, s.TextColor(s.Palette.AccentText)))
 	}).Expanded(expanded).Select(selected).Indent(12).RowHeight(23).OnActivate(jump).
+		RowStyle(s.Of(s.Padding(0, 12, 0, 5), s.Gap(5), s.Radius(0))).
 		RowLabel(func(sym symbols.Symbol) string { return sym.Name }).Label(loc.QuickFileSymbols()).
 		Style(fill, s.Padding(0))
-	tree.RowStyle(s.Of(s.Padding(0, 12, 0, 5), s.Gap(5), s.Radius(0), s.Hover(s.Background(hover))))
 	tree.OnFocus(treeFocused.Set)
 	tree.OnKey(func(k ui.KeyEvent) bool {
 		switch {

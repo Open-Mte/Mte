@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
@@ -317,8 +318,9 @@ func TestLSPHoverMarkdownRendering(t *testing.T) {
 
 	// Hover syntax colors match editor codeTheme (VS Code palette, not GitHub default).
 	cc := hoverMarkdownCodeColors()
-	if cc.Tokens[editor.TokenKeyword].Color != codeTheme.Tokens[editor.TokenKeyword].Color ||
-		cc.Tokens[editor.TokenType].Color != codeTheme.Tokens[editor.TokenType].Color {
+	defCodeTheme := defaultPaletteFor(mygo.ThemeSystem).codeTheme
+	if cc.Tokens[editor.TokenKeyword].Color != defCodeTheme.Tokens[editor.TokenKeyword].Color ||
+		cc.Tokens[editor.TokenType].Color != defCodeTheme.Tokens[editor.TokenType].Color {
 		t.Fatalf("hover code colors should match editor codeTheme")
 	}
 

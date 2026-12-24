@@ -318,13 +318,13 @@ func (a *app) openLSPRenamePrompt(state *lspRenameState) {
 		}
 		panel.Style(
 			s.Width(280), s.Padding(8), s.Gap(6), s.Radius(4),
-			s.Background(hoverCardBG), s.BorderWidth(1), s.BorderColor(hoverCardBorder),
+			a.bg(tpHoverCardBG), s.BorderWidth(1), a.border(tpElevatedBorder),
 			s.Shadow(s.BoxShadow{Y: 4, Blur: 16, Color: s.RGBA(0, 0, 0, 0.22)}),
 		)
 		ui.Column().Style(s.Width(s.Fill), s.Gap(5)).
 			OnShortcut(0, ui.KeyEscape, closePopup).Children(func() {
 			in := ui.TextInputBase(draft).Placeholder(loc.LspRenamePlaceholder()).OnSubmit(submit)
-			in.Label(loc.LspRenameSymbol()).FocusRing(false).Style(pickInput, s.Height(25), s.Font("monospace"))
+			in.Label(loc.LspRenameSymbol()).FocusRing(false).Style(a.themeStyle(tpPickInput), s.Height(25), s.Font("monospace"))
 			in.Focus()
 			ui.Text(loc.LspRenameInlineHint()).Style(s.FontSize(11), s.TextColor(pickMuted))
 		})
@@ -352,7 +352,7 @@ func (a *app) renameDialogView() {
 				OnShortcut(0, ui.KeyEscape, func() { open.Set(false) }).Children(func() {
 				ui.Text(loc.LspRenamePrompt()).Style(s.FontSize(12), s.TextColor(pickMuted))
 				in := ui.TextInputBase(draft).Placeholder(loc.LspRenamePlaceholder()).OnSubmit(submit)
-				in.Label(loc.LspRenameSymbol()).FocusRing(false).Style(pickInput, s.Font("monospace"))
+				in.Label(loc.LspRenameSymbol()).FocusRing(false).Style(a.themeStyle(tpPickInput), s.Font("monospace"))
 				in.Focus()
 				ui.Row().Style(fixedRow, s.Width(s.Fill), s.Gap(8)).Children(func() {
 					ui.Box().Style(flex)
@@ -566,7 +566,7 @@ func (a *app) showLSPCodeActionsPopup(d *document, offset int, candidates []lspC
 		}
 		panel.Style(
 			s.MinWidth(280), s.MaxWidth(460), s.Padding(4, 0), s.Radius(4), s.Overflow(s.Clip),
-			s.Background(hoverCardBG), s.BorderWidth(1), s.BorderColor(hoverCardBorder),
+			a.bg(tpHoverCardBG), s.BorderWidth(1), a.border(tpElevatedBorder),
 			s.Shadow(s.BoxShadow{Y: 4, Blur: 16, Color: s.RGBA(0, 0, 0, 0.24)}),
 		)
 		var box ui.Element
@@ -602,7 +602,7 @@ func (a *app) showLSPCodeActionsPopup(d *document, offset int, candidates []lspC
 						}
 						ui.ButtonBase().KeepFocus().Label(cand.action.Title).
 							Style(fixedRow, s.Width(s.Fill), s.MinHeight(26), s.Padding(4, 10), s.Gap(8),
-								s.Justify(s.Start), s.Hover(s.Background(hover)),
+								s.Justify(s.Start), a.themeStyle(tpHoverBG),
 								s.When(isSel, s.Background(pickSelected))).
 							OnHover(func(on bool) {
 								if on {

@@ -93,7 +93,7 @@ func (a *app) keybindingsView() {
 			return s.Of(s.Width(w), s.Height(h), s.Y(y))
 		}), s.Background(canvas), s.BorderWidth(1), s.BorderColor(pickBorder), s.Radius(9), s.Overflow(s.Clip),
 			s.Shadow(s.BoxShadow{Y: 9, Blur: 36, Color: s.RGBA(0, 0, 0, .25)}), s.TextColor(ink), s.FontSize(13))
-		ui.Row().Style(fixedRow, s.Height(34), s.PaddingX(10), s.Gap(5), settingsRule, s.Background(panelBG)).Children(func() {
+		ui.Row().Style(fixedRow, s.Height(34), s.PaddingX(10), s.Gap(5), settingsRule, a.bg(tpTitleBarBG), a.fg(tpTitleBarFG)).Children(func() {
 			icon(keyboardIcon, 16)
 			ui.Text(loc.KeyboardShortcuts()).Style(s.FontWeight(s.Semibold), s.TextColor(pickStrong))
 			ui.Box().Style(flex)
@@ -180,7 +180,7 @@ func (a *app) keybindingList(panel ui.Element) {
 		input = ui.TextInputBase(query).Placeholder(loc.KeySearchPlaceholder()).ReadOnly(record).InputMethod(func() bool {
 			return !record.Get()
 		})
-		input.Label(loc.KeySearchPlaceholder()).Style(flex, s.Height(s.Fill), s.FontSize(13), s.PlaceholderColor(pickMuted)).FocusRing(false).Focus()
+		input.Label(loc.KeySearchPlaceholder()).Style(flex, s.Height(s.Fill), s.FontSize(13), a.themeStyle(tpPlaceholder)).FocusRing(false).Focus()
 		input.OnKey(func(k ui.KeyEvent) bool {
 			if !record.Peek() {
 				return false
@@ -220,13 +220,13 @@ func (a *app) keybindingList(panel ui.Element) {
 			record.Set(!record.Peek())
 			recorded = hotkey{}
 			selectQuery()
-		}).KeepFocus().Checked(record).Style(s.Checked(s.Background(chosen), s.TextColor(red)))
+		}).KeepFocus().Checked(record).Style(s.Checked(s.Background(s.Palette.Selection), s.TextColor(red)))
 		settingsTool(filterIcon, loc.KeyModified(), func() { modified.Set(!modified.Peek()) }).
-			Checked(modified).Style(s.Checked(s.Background(chosen), s.TextColor(link)))
+			Checked(modified).Style(a.whenTheme(modified.Get, tpChosenLink))
 	})
 	panel.OnShortcut(ui.Cmd, ui.KeyF, selectQuery)
 
-	ui.Row().Style(fixedRow, s.PaddingX(6), s.Height(29), s.FontWeight(s.Semibold), settingsRule, s.TextColor(bright)).Children(func() {
+	ui.Row().Style(fixedRow, s.PaddingX(6), s.Height(29), s.FontWeight(s.Semibold), settingsRule, a.fg(tpBright)).Children(func() {
 		ui.Text(loc.KeyCommand()).Style(flex, s.PaddingLeft(29))
 		ui.Text(loc.KeyBinding()).Style(keyBindingCell)
 		ui.Text(loc.KeyWhen()).Style(keyWhenCell)
@@ -238,7 +238,7 @@ func (a *app) keybindingList(panel ui.Element) {
 	width := panel.Size()
 	compact := func() bool { return width.Get().Width < 800 }
 	list = ui.List(results, keyIdentity, func(r keyRow, row ui.ListRow) {
-		row.Element().Group().Style(s.When(row.Selected, s.Hover())).ContextMenu(func(m *ui.Menu) {
+		row.Element().Group().Style(a.listRowStyle(row.Selected)).ContextMenu(func(m *ui.Menu) {
 			a.stylePopupMenu(m)
 			m.Item(loc.KeyEdit()).OnClick(func() { edit(r) })
 			if r.binding != (hotkey{}) {
@@ -262,15 +262,16 @@ func (a *app) keybindingList(panel ui.Element) {
 		})
 		ui.Text(r.when).Style(keyWhenCell, s.TextColor(muted)).Tooltip(r.when)
 		if r.modified {
-			ui.Text(loc.User()).Style(keySourceCell, s.TextColor(link))
+			ui.Text(loc.User()).Style(keySourceCell, a.fg(tpLink))
 			iconButton(keyResetIcon, loc.KeyReset(), func() { reset(r) }).TabStop(false)
 		} else {
 			ui.Text(loc.KeyDefault()).Style(keySourceCell, s.TextColor(muted))
 			ui.Box().Style(s.Width(25))
 		}
 	}).Select(selected).OnActivate(edit).RowLabel(func(r keyRow) string { return loc.CmdGroup(r.group) + r.title }).
-		SelectionColor(chosen).SelectionTextColor(bright).
-		RowHeight(30).RowStyle(s.Of(fixedRow, s.Direction(s.Horizontal), s.Radius(0), s.PaddingX(6), s.Gap(0), settingsRowHover)).
+		SelectionColor(s.Transparent).SelectionTextColor(ink).
+		RowStyle(s.Of(fixedRow, s.Direction(s.Horizontal), s.Radius(0), s.PaddingX(6), s.Gap(0))).
+		RowHeight(30).
 		Label(loc.KeyboardShortcuts()).Style(fill, s.Height(0))
 	list.OnKey(func(k ui.KeyEvent) bool {
 		if k.Mods != 0 || (k.Key != ui.KeyDelete && k.Key != ui.KeyBackspace) {
@@ -296,7 +297,7 @@ func (a *app) keybindingList(panel ui.Element) {
 func keyCaps(binding hotkey) {
 	for _, key := range strings.Fields(binding.String()) {
 		ui.Text(key).Style(single, s.FontSize(12), s.TextColor(ink), s.Radius(3), s.Padding(1, 5),
-			s.Background(panelBG), s.BorderWidth(1, 1, 2, 1), s.BorderColor(s.Palette.Border))
+			s.Background(s.Palette.Surface), s.BorderWidth(1, 1, 2, 1), s.BorderColor(s.Palette.Border))
 	}
 }
 
@@ -344,7 +345,7 @@ func (a *app) keybindingRecorder(editing *ui.Signal[*keyRow], showSame func(hotk
 			}
 			return true
 		}).Focus()
-		ui.Text(loc.CmdGroup(r.group)+r.title).Style(single, s.FontWeight(s.Semibold), s.TextColor(bright))
+		ui.Text(loc.CmdGroup(r.group)+r.title).Style(single, s.FontWeight(s.Semibold), a.fg(tpBright))
 		ui.Text(loc.KeyPrompt()).Style(s.TextColor(muted))
 		ui.Row().Style(fixedRow, s.Justify(s.Center), s.Height(40), s.Gap(6), s.Background(s.Palette.Surface),
 			s.BorderWidth(1), s.BorderColor(s.Palette.Focus), s.Radius(3)).Children(func() {
@@ -358,7 +359,7 @@ func (a *app) keybindingRecorder(editing *ui.Signal[*keyRow], showSame func(hotk
 		})
 		ui.Show(func() bool { return conflict.Get() != "" }, func() {
 			ui.ButtonBase().KeepFocus().OnClick(func() { showSame(draft.Peek()) }).Children(func() {
-				ui.Text(func() string { return loc.KeyConflict(conflict.Get()) }).Style(s.TextColor(link))
+				ui.Text(func() string { return loc.KeyConflict(conflict.Get()) }).Style(a.fg(tpLink))
 			})
 		})
 		ui.Text(problem).Role(ui.RoleAlert).Style(s.TextColor(red)).Hidden(func() bool { return problem.Get() == "" })

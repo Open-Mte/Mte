@@ -11,6 +11,7 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 
+	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
@@ -31,14 +32,6 @@ const (
 	lspPeekSnippetMaxBytes    = 120
 	lspPeekDefaultSplitRatio  = 64
 	lspPeekAutoExpandMaxFiles = 20
-)
-
-var (
-	lspPeekHeaderBG   = themed("#eef5fc", "#1c2838")
-	lspPeekLineBG     = themed("#edf5ff", "#243144")
-	lspPeekMatchBG    = themed("#ffe39b", "#6b4f1d")
-	lspPeekBadgeBG    = themed("#d9d9d9", "#454545")
-	lspPeekSelectRing = themed("#005fb8", "#007fd4")
 )
 
 type lspPeekKind int
@@ -613,8 +606,8 @@ func (p *lspPeek) newPreviewState(font editor.Font) *editor.State {
 	st := &editor.State{
 		Buffer:          editor.NewBuffer(""),
 		Font:            font,
-		Theme:           codeTheme,
-		Scrollbar:       codeScrollbar,
+		Theme:           p.a.codeTheme(),
+		Scrollbar:       p.a.codeScrollbar(),
 		LineNumbers:     editor.LineNumbersOn,
 		ReadOnly:        true,
 		NoFolding:       true,
@@ -791,10 +784,11 @@ func (p *lspPeek) applyPreviewBuffer(buf *editor.Buffer, t *lspPeekLocation) {
 
 	lineCount := buf.LineCount()
 	lineIdx := max(0, min(t.line-1, max(0, lineCount-1)))
+	pal := p.a.palette()
 	st.LineBackgrounds = []editor.LineBackground{{
 		First: lineIdx,
 		Last:  lineIdx,
-		Color: lspPeekLineBG,
+		Color: pal.lspPeekLineBG,
 	}}
 
 	var textBGs []editor.TextBackground
@@ -808,7 +802,7 @@ func (p *lspPeek) applyPreviewBuffer(buf *editor.Buffer, t *lspPeekLocation) {
 			textBGs = []editor.TextBackground{{
 				Start: sOff,
 				End:   eOff,
-				Color: lspPeekMatchBG,
+				Color: pal.lspPeekMatchBG,
 			}}
 		}
 	}
@@ -886,7 +880,7 @@ func (p *lspPeek) render(el ui.Element) {
 		LimitsFunc(func(room float32) ui.SplitLimits {
 			return ui.SplitLimits{FirstMin: min(200, room*0.35), SecondMin: min(180, room*0.25)}
 		}).
-		Style(fill, s.Height(0), s.Background(line))
+		Style(fill, s.Height(0), p.a.bg(tpLine))
 
 	// ed.elemBox uses a no-op Placer (placedByEditor), so layout changes inside
 	// this inline editor.Block must nudge the host editor to re-Place the block.
@@ -910,7 +904,7 @@ func (p *lspPeek) renderHeader() {
 		s.Height(30),
 		s.Gap(6),
 		s.PaddingX(8),
-		s.Background(lspPeekHeaderBG),
+		p.a.bg(tpLSPPeekHeaderBG),
 		s.BorderWidth(0, 0, 1, 0),
 		s.BorderColor(blue.Alpha(0.45)),
 	).Children(func() {
@@ -928,7 +922,7 @@ func (p *lspPeek) renderHeader() {
 				return ""
 			}).
 			KeepFocus().
-			Style(fixedRow, flex, s.Width(0), s.Justify(s.Start), s.Gap(6), s.Radius(3), s.Padding(2, 4), s.Hover(s.Background(hover))).
+			Style(fixedRow, flex, s.Width(0), s.Justify(s.Start), s.Gap(6), s.Radius(3), s.Padding(2, 4), p.a.themeStyle(tpHoverBG)).
 			OnClick(p.openCurrent).
 			Children(func() {
 				ui.Image(func() ui.ImageSource {
@@ -948,7 +942,7 @@ func (p *lspPeek) renderHeader() {
 						return filepath.Base(t.path)
 					}
 					return ""
-				}).Style(single, s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(bright))
+				}).Style(single, s.FontSize(12), s.FontWeight(s.Semibold), p.a.fg(tpBright))
 				ui.Text(func() string {
 					t, ok := currentLoc()
 					if !ok {
@@ -999,7 +993,7 @@ func (p *lspPeek) renderLocationTree() {
 	// Route wheel/trackpad scroll directly to the virtualized ui.Tree and keep
 	// overscroll contained inside the inline peek block rather than leaking to
 	// the host editor.
-	ui.Box().Style(fill, s.Height(s.Fill), s.Background(panelBG), s.Overflow(s.Clip)).
+	ui.Box().Style(fill, s.Height(s.Fill), p.a.bg(tpPanelBG), s.Overflow(s.Clip)).
 		OnHover(func(in bool) { p.hoverTree = in }).
 		OnScroll(func(ev ui.ScrollEvent) bool {
 			if p.tree != nil && ev.DY != 0 {
@@ -1021,6 +1015,7 @@ func (p *lspPeek) renderLocationTree() {
 			Select(p.selected).
 			Indent(12).
 			RowHeight(24).
+			RowStyle(s.Of(s.Radius(0), s.Gap(5), s.Padding(0, 8, 0, 4))).
 			OnActivate(func(n lspPeekNode) {
 				if n.index < 0 {
 					p.expanded.Toggle(n)
@@ -1040,9 +1035,7 @@ func (p *lspPeek) renderLocationTree() {
 			}).
 			Label(p.titleSummary()).
 			Style(fill, s.Height(s.Fill), s.Padding(2, 0))
-
-		p.tree.SelectionColor(pickSelected).SelectionTextColor(pickStrong).
-			RowStyle(s.Of(s.Radius(0), s.Gap(5), s.Padding(0, 8, 0, 4), s.Hover(s.Background(hover))))
+		p.tree.SelectionColor(s.Transparent).SelectionTextColor(ink)
 
 		p.tree.OnKey(func(e ui.KeyEvent) bool {
 			if e.Mods == 0 && e.Key == ui.KeyEscape {
@@ -1066,7 +1059,7 @@ func (p *lspPeek) renderTreeRow(n lspPeekNode, row ui.TreeRow) {
 	el := row.Element().Style(
 		s.BorderWidth(1),
 		s.BorderColor(s.Transparent),
-		s.When(row.Selected, s.BorderColor(lspPeekSelectRing)),
+		p.a.listFocusRowStyle(row.Selected),
 	)
 	if n.index < 0 {
 		rel := p.a.relative(n.path)
@@ -1076,7 +1069,7 @@ func (p *lspPeek) renderTreeRow(n lspPeekNode, row ui.TreeRow) {
 		}
 		el.Tooltip(rel).OnClick(func() { p.expanded.Toggle(n) })
 		fileMark(n.path)
-		ui.Text(filepath.Base(n.path)).Style(single, s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(bright), s.When(row.Selected, s.TextColor(pickStrong)))
+		ui.Text(filepath.Base(n.path)).Style(single, s.FontSize(12), s.FontWeight(s.Semibold), p.a.fg(tpBright), s.When(row.Selected, s.TextColor(pickStrong)))
 		if dir != "" {
 			ui.Text(dir).Style(flex, single, s.Width(0), s.FontSize(11), s.TextColor(muted), s.When(row.Selected, s.TextColor(pickStrong)))
 		} else {
@@ -1087,8 +1080,8 @@ func (p *lspPeek) renderTreeRow(n lspPeekNode, row ui.TreeRow) {
 			s.FontSize(11),
 			s.Padding(1, 6),
 			s.Radius(9),
-			s.TextColor(ink),
-			s.Background(lspPeekBadgeBG),
+			p.a.fg(tpBadgeFG),
+			p.a.bg(tpBadgeBG),
 		)
 		return
 	}
@@ -1097,7 +1090,7 @@ func (p *lspPeek) renderTreeRow(n lspPeekNode, row ui.TreeRow) {
 	rel := p.a.relative(t.path)
 	el.Tooltip(fmt.Sprintf("%s:%d:%d", rel, t.line, t.col))
 	if t.snippet != "" {
-		ui.Spans(peekSnippetSpans(t)).Style(flex, single, s.Width(0), s.FontSize(12))
+		ui.Spans(func() []ui.Span { return peekSnippetSpansWithStyle(t, p.a.theme.sig.Get().textHitStyle) }).Style(flex, single, s.Width(0), s.FontSize(12))
 	} else {
 		ui.Text(fmt.Sprintf("%s:%d:%d", filepath.Base(t.path), t.line, t.col)).Style(flex, single, s.Width(0), s.FontSize(12))
 	}
@@ -1105,12 +1098,16 @@ func (p *lspPeek) renderTreeRow(n lspPeekNode, row ui.TreeRow) {
 }
 
 func peekSnippetSpans(t lspPeekLocation) []ui.Span {
+	return peekSnippetSpansWithStyle(t, defaultPaletteFor(mygo.ThemeSystem).textHitStyle)
+}
+
+func peekSnippetSpansWithStyle(t lspPeekLocation, hitStyle s.Attr) []ui.Span {
 	if t.matchStart >= 0 && t.matchEnd > t.matchStart && t.matchEnd <= len(t.snippet) {
 		var spans []ui.Span
 		if t.matchStart > 0 {
 			spans = append(spans, ui.Span{Text: t.snippet[:t.matchStart]})
 		}
-		spans = append(spans, ui.Span{Text: t.snippet[t.matchStart:t.matchEnd], Style: textHitStyle})
+		spans = append(spans, ui.Span{Text: t.snippet[t.matchStart:t.matchEnd], Style: hitStyle})
 		if t.matchEnd < len(t.snippet) {
 			spans = append(spans, ui.Span{Text: t.snippet[t.matchEnd:]})
 		}

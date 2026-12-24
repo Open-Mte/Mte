@@ -101,7 +101,7 @@ func (m *mergeEditor) mount(a *app, group *editorGroup, d *document) {
 			m.left = m.input(m.incoming, loc.GitAcceptIncoming(), keepIncoming, blue)
 		}, func() {
 			m.right = m.input(m.current, loc.GitAcceptCurrent(), keepCurrent, green)
-		}).Reset(50).Gap(1).Style(fill, s.Background(line))
+		}).Reset(50).Gap(1).Style(fill, a.bg(tpLine))
 	}
 	top := func() {
 		ui.Column().Style(fill, s.Background(canvas)).Children(func() {
@@ -109,7 +109,7 @@ func (m *mergeEditor) mount(a *app, group *editorGroup, d *document) {
 			if m.base != nil {
 				ui.Show(m.showBase.Get, func() {
 					ui.Column().Style(fill, s.Height(0)).Children(func() {
-						ui.Text(loc.MergeBase()).Style(single, small, s.Padding(5, 10), s.Background(panelBG))
+						ui.Text(loc.MergeBase()).Style(single, small, s.Padding(5, 10), a.bg(tpPanelBG))
 						editor.View(m.base).OnKey(m.key).Style(fill, s.Height(0))
 					})
 				})
@@ -117,10 +117,10 @@ func (m *mergeEditor) mount(a *app, group *editorGroup, d *document) {
 		})
 	}
 	result := func() {
-		ui.Row().Style(fixedRow, s.Height(30), s.PaddingX(10), s.Gap(6), s.Background(panelBG), settingsRule).Children(func() {
+		ui.Row().Style(fixedRow, s.Height(30), s.PaddingX(10), s.Gap(6), a.bg(tpPanelBG), settingsRule).Children(func() {
 			ui.Text(loc.MergeResult()).Style(single, s.FontWeight(s.Semibold))
 			ui.Text(d.title()).Style(small, flex, single)
-			gitTextButton(loc.GitAcceptBoth(), func() { m.accept(keepBoth) }).Disabled(m.noChoice)
+			a.gitTextButton(loc.GitAcceptBoth(), func() { m.accept(keepBoth) }).Disabled(m.noChoice)
 		})
 		m.result = editor.View(d.edit).OnKey(m.key).Style(fill, s.Height(0))
 		group.editor = m.result
@@ -129,7 +129,7 @@ func (m *mergeEditor) mount(a *app, group *editorGroup, d *document) {
 			m.result.Focus()
 		}
 	}
-	ui.SplitVerticalPercent(ui.NewSignal[float32](48), top, result).Reset(48).Gap(1).Style(fill, s.Height(0), s.Background(line))
+	ui.SplitVerticalPercent(ui.NewSignal[float32](48), top, result).Reset(48).Gap(1).Style(fill, s.Height(0), a.bg(tpLine))
 	// Only reposition the inputs when the active conflict changes, not
 	// when the user scrolls or moves within the same conflict.
 	first := true
@@ -152,12 +152,13 @@ func (m *mergeEditor) mount(a *app, group *editorGroup, d *document) {
 			d.edit.GoTo(editor.Pos{Line: r.Start})
 		}
 		first = false
-		incoming := highlightMergeInput(m.incoming, m.inputs.Incoming, h.scan.snapshot, r.Divider+1, r.End, themed("#e0edff", "#1b3554"))
-		current := highlightMergeInput(m.current, m.inputs.Current, h.scan.snapshot, r.Start+1, r.CurrentEnd(), themed("#d6f3eb", "#163d35"))
+		p := a.palette()
+		incoming := highlightMergeInput(m.incoming, m.inputs.Incoming, h.scan.snapshot, r.Divider+1, r.End, p.mergeIncomingBG)
+		current := highlightMergeInput(m.current, m.inputs.Current, h.scan.snapshot, r.Start+1, r.CurrentEnd(), p.mergeCurrentBG)
 		m.manual.Set(!incoming || !current)
 		if m.base != nil {
 			if r.Base >= 0 {
-				highlightMergeInput(m.base, m.inputs.Base, h.scan.snapshot, r.Base+1, r.Divider, hover)
+				highlightMergeInput(m.base, m.inputs.Base, h.scan.snapshot, r.Base+1, r.Divider, p.hover)
 			} else {
 				m.base.GoTo(editor.Pos{Line: min(r.Start, m.base.Buffer.LineCount()-1)})
 			}
@@ -246,8 +247,8 @@ func (m *mergeEditor) navigate(dir int) {
 
 func (m *mergeEditor) toolbar() {
 	g := m.g
-	ui.Row().Style(fixedRow, s.Height(36), s.PaddingX(8), s.Gap(5), s.Background(panelBG), settingsRule).Children(func() {
-		icon(gitIcon, 15).Style(s.TextColor(amber))
+	ui.Row().Style(fixedRow, s.Height(36), s.PaddingX(8), s.Gap(5), g.a.bg(tpPanelBG), settingsRule).Children(func() {
+		icon(gitIcon, 15).Style(g.a.fg(tpAmber))
 		ui.Text(func() string {
 			h := m.active()
 			if h.scan == nil {
@@ -276,7 +277,7 @@ func (m *mergeEditor) toolbar() {
 				if shown {
 					label = loc.MergeHideBase()
 				}
-				gitTextButton(label, func() { m.showBase.Set(!shown) })
+				g.a.gitTextButton(label, func() { m.showBase.Set(!shown) })
 			})
 		}
 		ui.Button(loc.MergeComplete()).Style(s.Height(26), s.FontSize(12)).Tooltip(g.a.keys.hint(loc.MergeComplete(), mergeCompleteID)).OnClick(m.complete).Disabled(m.blocked)
@@ -284,10 +285,10 @@ func (m *mergeEditor) toolbar() {
 }
 
 func (m *mergeEditor) input(st *editor.State, label string, choice conflictChoice, color s.Color) ui.Element {
-	ui.Row().Style(fixedRow, s.Height(30), s.PaddingX(10), s.Gap(6), s.Background(panelBG), settingsRule).Children(func() {
+	ui.Row().Style(fixedRow, s.Height(30), s.PaddingX(10), s.Gap(6), m.g.a.bg(tpPanelBG), settingsRule).Children(func() {
 		ui.Box().Style(s.Width(7), s.Height(7), s.Radius(4), s.Background(color), s.NoShrink(true))
 		ui.Text(st.Label).Style(single, flex, s.FontWeight(s.Semibold))
-		gitTextButton(label, func() { m.accept(choice) }).Disabled(m.noChoice)
+		m.g.a.gitTextButton(label, func() { m.accept(choice) }).Disabled(m.noChoice)
 	})
 	return editor.View(st).OnKey(m.key).Style(fill, s.Height(0))
 }

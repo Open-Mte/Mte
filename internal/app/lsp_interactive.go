@@ -9,6 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
@@ -212,12 +213,19 @@ func (a *app) requestLSPHover(d *document, req editor.HoverRequest) {
 }
 
 // hoverMarkdownCodeColors derives markdown syntax colors directly from MTE's
-// editor codeTheme so hover code blocks match the editor's VS Code Dark+/Light+
-// palette across all languages.
+// editor codeTheme so hover code blocks match the editor's active palette
+// across all languages.
 func hoverMarkdownCodeColors() *markdown.CodeColors {
-	cc := &markdown.CodeColors{Text: codeTheme.Text}
+	return hoverMarkdownCodeColorsFor(defaultPaletteFor(mygo.ThemeSystem).codeTheme)
+}
+
+func hoverMarkdownCodeColorsFor(ct *editor.Theme) *markdown.CodeColors {
+	if ct == nil {
+		ct = defaultPaletteFor(mygo.ThemeSystem).codeTheme
+	}
+	cc := &markdown.CodeColors{Text: ct.Text}
 	for i := range cc.Tokens {
-		ts := codeTheme.Tokens[i]
+		ts := ct.Tokens[i]
 		cc.Tokens[i] = markdown.TokenStyle{
 			Color:  ts.Color,
 			Bold:   ts.Bold,
@@ -240,8 +248,8 @@ func hoverCodeCopyButton(b *markdown.CodeBlockView) ui.Element {
 		s.Radius(4), s.Cursor(s.CursorPointer),
 		s.Background(s.Transparent), s.BorderWidth(1), s.BorderColor(s.Transparent),
 		s.TextColor(muted),
-		s.Hover(s.Background(hoverCopyHoverBG), s.BorderColor(hoverCopyBorder), s.TextColor(bright)),
-		s.Pressed(s.Background(hoverCopyPressedBG), s.BorderColor(hoverCopyBorder), s.TextColor(bright)),
+		s.Hover(s.Background(s.Palette.SurfaceHover), s.BorderColor(s.Palette.Border), s.TextColor(ink)),
+		s.Pressed(s.Background(s.Palette.SurfacePressed), s.BorderColor(s.Palette.Border), s.TextColor(ink)),
 	).OnClick(func() {
 		code := strings.TrimRight(b.Code(), "\r\n")
 		if code == "" {
@@ -406,13 +414,14 @@ func (a *app) renderLSPHoverMarkdownOptions(content string, allowCodeCopy bool) 
 	if content == "" {
 		return
 	}
+	p := a.palette()
 	var headings [6]markdown.HeadingStyle
 	sizes := [6]float32{1.15, 1.1, 1.05, 1.0, 0.95, 0.9}
 	for i := range headings {
 		headings[i] = markdown.HeadingStyle{
 			Size:   sizes[i],
 			Weight: s.Semibold,
-			Color:  bright,
+			Color:  p.bright,
 			Top:    0.45,
 			Bottom: 0.25,
 		}
@@ -426,18 +435,18 @@ func (a *app) renderLSPHoverMarkdownOptions(content string, allowCodeCopy bool) 
 		InlineCodeSize:      0.94,
 		Text:                ink,
 		Muted:               muted,
-		Link:                link,
-		Strong:              bright,
-		Code:                bright,
-		CodeBackground:      themed("#e6e6e6", "#313134"),
-		Rule:                hoverCardDivider,
+		Link:                p.link,
+		Strong:              p.bright,
+		Code:                p.bright,
+		CodeBackground:      p.codeInlineBG,
+		Rule:                p.hoverCardDivider,
 		BlockSpacing:        0.35,
 		Headings:            headings,
-		CodeBlockBackground: hoverCardBG,
+		CodeBlockBackground: p.hoverCardBG,
 		CodeBlockBorder:     s.RGBA(0, 0, 0, 0),
 		CodeBlockPadding:    0.001, // non-zero so markdown.Theme resolve does not fall back to 0.85em
 		CodeBlockRadius:     0,
-		CodeColors:          hoverMarkdownCodeColors(),
+		CodeColors:          hoverMarkdownCodeColorsFor(p.codeTheme),
 	}
 	opts := &markdown.Options{
 		Theme:    theme,
@@ -479,7 +488,7 @@ func (a *app) renderLSPHoverPlaintext(content string) {
 
 func (a *app) renderLSPHoverContainer(body func()) {
 	if a.lsp.hoverInDiagCard {
-		ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(hoverCardDivider))
+		ui.Box().Style(s.Width(s.Fill), s.Height(1), a.bg(tpHoverCardDivider))
 		ui.Box().Style(s.Width(s.Fill), s.Padding(6, 10), s.MaxWidth(600), s.MaxHeight(360), s.Overflow(s.Scroll)).Children(body)
 		return
 	}

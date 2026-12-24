@@ -17,7 +17,7 @@ import (
 
 type gitMark struct {
 	badge    string
-	color    s.Color
+	color    func(*themePalette) s.Color
 	priority int // A folder uses the highest priority among its descendants.
 	title    func() string
 }
@@ -25,14 +25,14 @@ type gitMark struct {
 // Git reports '?' for untracked files and 'U' for unmerged files.
 // Keep those distinct when using VS Code's U badge for untracked files.
 var explorerMarks = map[string]*gitMark{
-	"?": {"U", green, 1, loc.GitMarkUntracked},
-	"A": {"A", green, 2, loc.GitMarkAdded},
-	"C": {"C", link, 3, loc.GitMarkCopied},
-	"R": {"R", link, 4, loc.GitMarkRenamed},
-	"T": {"T", amber, 5, loc.GitMarkTypeChanged},
-	"M": {"M", amber, 6, loc.GitMarkModified},
-	"D": {"D", red, 7, loc.GitMarkDeleted},
-	"U": {"!", red, 8, loc.GitMarkConflict},
+	"?": {"U", tpGreen, 1, loc.GitMarkUntracked},
+	"A": {"A", tpGreen, 2, loc.GitMarkAdded},
+	"C": {"C", tpLink, 3, loc.GitMarkCopied},
+	"R": {"R", tpLink, 4, loc.GitMarkRenamed},
+	"T": {"T", tpAmber, 5, loc.GitMarkTypeChanged},
+	"M": {"M", tpAmber, 6, loc.GitMarkModified},
+	"D": {"D", tpRed, 7, loc.GitMarkDeleted},
+	"U": {"!", tpRed, 8, loc.GitMarkConflict},
 }
 
 type explorerGitStatus struct {
@@ -146,15 +146,15 @@ func (t *treeActions) gitName(e workspace.Entry, row ui.TreeRow, status func() e
 		mark := g.primary()
 		if mark == nil {
 			if g.ignored {
-				name.Style(s.TextColor(themed("#8c8c8c", "#858585")), s.When(active, s.TextColor(s.Palette.AccentText)))
+				name.Style(t.app.fg(tpDisabled), s.When(active, s.TextColor(s.Palette.AccentText)))
 			}
 			return
 		}
-		text := s.Of(s.TextColor(mark.color), s.When(active, s.TextColor(s.Palette.AccentText)))
+		text := s.Of(t.app.fg(mark.color), s.When(active, s.TextColor(s.Palette.AccentText)))
 		name.Style(text)
 		if e.Dir {
 			ui.Box().Label("Git · "+mark.badge).Style(s.Width(7), s.Height(7), s.NoShrink(true), s.Radius(4), s.MarginRight(5),
-				s.Background(mark.color), s.Opacity(0.5), s.When(active, s.Background(s.Palette.AccentText), s.Opacity(0.85)))
+				t.app.bg(mark.color), s.Opacity(0.5), s.When(active, s.Background(s.Palette.AccentText), s.Opacity(0.85)))
 		} else {
 			ui.Text(mark.badge).Style(text, s.Width(17), s.NoShrink(true), s.TextAlign(s.Center), s.FontSize(12), s.FontWeight(s.Semibold))
 		}

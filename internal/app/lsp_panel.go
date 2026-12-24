@@ -40,7 +40,7 @@ func (a *app) statusDiagnostics() {
 	ui.Show(func() bool {
 		return a.lsp.enabled(a)
 	}, func() {
-		ui.ButtonBase().Style(statusAction, s.Gap(6)).
+		ui.ButtonBase().Style(a.themeStyle(tpStatusAction), s.Gap(6)).
 			Label(loc.LspProblems()).Tooltip(loc.LspProblems()).KeepFocus().
 			OnClick(a.toggleProblemsPanel).Children(func() {
 			ui.Row().Style(fixedRow, s.Gap(3)).Children(func() {
@@ -50,7 +50,7 @@ func (a *app) statusDiagnostics() {
 					if errs > 0 {
 						return red
 					}
-					return muted
+					return a.theme.sig.Get().statusBarFG
 				}))
 				ui.Text(func() string {
 					a.lsp.diagRevision.Get()
@@ -63,9 +63,9 @@ func (a *app) statusDiagnostics() {
 					a.lsp.diagRevision.Get()
 					_, warns := a.lsp.diagnosticsCounts()
 					if warns > 0 {
-						return amber
+						return a.theme.sig.Get().amber
 					}
-					return muted
+					return a.theme.sig.Get().statusBarFG
 				}))
 				ui.Text(func() string {
 					a.lsp.diagRevision.Get()
@@ -85,7 +85,7 @@ func (a *app) statusLSP(d *document) {
 		st := a.lsp.statusFor(a, d)
 		return st.enabled && (st.server != nil || st.missingCmd != "" || st.needsApproval || st.projectDisabled || st.install != nil || st.unsupportedReason != "")
 	}, func() {
-		ui.ButtonBase().Style(statusAction, s.Gap(4)).
+		ui.ButtonBase().Style(a.themeStyle(tpStatusAction), s.Gap(4)).
 			Label(loc.LspStatus()).
 			Tooltip(func() string {
 				a.lsp.revision.Get()
@@ -99,11 +99,11 @@ func (a *app) statusLSP(d *document) {
 					st := a.lsp.statusFor(a, d)
 					switch {
 					case st.missingCmd != "" || st.state == lspStateError || st.needsApproval || st.install != nil || st.unsupportedReason != "":
-						return amber
+						return a.theme.sig.Get().amber
 					case st.server != nil && st.state == lspStateReady:
-						return link
+						return a.theme.sig.Get().statusBarFG
 					default:
-						return muted
+						return a.theme.sig.Get().statusBarFG
 					}
 				}))
 				ui.Text(func() string {
@@ -570,8 +570,8 @@ func (a *app) problemsPanelView() {
 					collapsed := func() bool { return a.lsp.collapsedFiles.Has(r.path) }
 					rowEl := ui.ButtonBase().KeepFocus().Label(filepath.Base(r.path)).
 						Style(fixedRow, s.Width(s.Fill), s.Height(24), s.Justify(s.Start), s.Padding(0, 12, 0, 8), s.Gap(6),
-							s.Hover(s.Background(hover)),
-							s.When(selected, s.Background(chosen))).
+							a.themeStyle(tpHoverBG),
+							a.whenTheme(selected, tpBGChosen)).
 						OnPointer(func(ev ui.PointerEvent) {
 							if ev.Kind == ui.PointerPress && ev.Button == 1 {
 								a.lsp.selectedProblem.Set(r.key)
@@ -592,12 +592,12 @@ func (a *app) problemsPanelView() {
 								icon(downIcon, 12).Style(s.TextColor(muted))
 							})
 							fileMark(r.path)
-							ui.Text(filepath.Base(r.path)).Style(single, s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(bright))
+							ui.Text(filepath.Base(r.path)).Style(single, s.FontSize(12), s.FontWeight(s.Semibold), a.fg(tpBright))
 							if dir != "" {
 								ui.Text(dir).Style(single, small)
 							}
 							ui.Text(strconv.Itoa(r.count)).Style(s.FontSize(10), s.Padding(1, 5), s.Radius(8),
-								s.Background(hover), s.TextColor(bright), s.NoShrink(true))
+								a.bg(tpHover), a.fg(tpBright), s.NoShrink(true))
 						})
 					ui.Watch(selected, func(on, _ bool) {
 						if on {
@@ -620,8 +620,8 @@ func (a *app) problemsPanelView() {
 					}
 					rowEl := ui.Row().
 						Style(s.Width(s.Fill), s.MinHeight(24), s.Align(s.Start), s.Padding(3, 10, 3, leftPad), s.Gap(6),
-							s.Hover(s.Background(hover)),
-							s.When(selected, s.Background(chosen))).
+							a.themeStyle(tpHoverBG),
+							a.whenTheme(selected, tpBGChosen)).
 						OnPointer(func(ev ui.PointerEvent) {
 							if ev.Kind == ui.PointerPress {
 								if ev.Button == 1 {
@@ -666,12 +666,12 @@ func (a *app) problemsPanelView() {
 									listEl.Focus()
 								}).
 								Children(func() {
-									diagnosticSeverityIcon(item.Severity, 14).Style(s.MarginTop(2))
+									a.diagnosticSeverityIcon(item.Severity, 14).Style(s.MarginTop(2))
 									ui.Column().Style(flex, s.MinWidth(0), s.Gap(2)).Children(func() {
 										ui.Spans(func() []ui.Span {
 											textColor := ink
 											if selected() {
-												textColor = bright
+												textColor = a.theme.sig.Get().bright
 											}
 											spans := []ui.Span{{Text: firstLine, Style: s.TextColor(textColor)}}
 											if hasMultiLine && msgCompact() {
@@ -686,7 +686,7 @@ func (a *app) problemsPanelView() {
 										if hasMultiLine {
 											ui.Show(func() bool { return !msgCompact() }, func() {
 												ui.Text(restLines).Style(s.Width(s.Fill), s.FontSize(12), s.LineHeight(1.45),
-													s.TextColor(ink), s.When(selected, s.TextColor(bright)))
+													s.TextColor(ink), a.whenTheme(selected, tpFGBright))
 											})
 										}
 									})
@@ -732,8 +732,8 @@ func (a *app) problemsPanelView() {
 					rowEl := ui.ButtonBase().KeepFocus().Label(relLoc + ": " + rel.Message).
 						Style(s.Width(s.Fill), s.MinHeight(22), s.Direction(s.Horizontal), s.Align(s.Start), s.Justify(s.Start),
 							s.Padding(2, 12, 2, 46),
-							s.Hover(s.Background(hover)),
-							s.When(selected, s.Background(chosen))).
+							a.themeStyle(tpHoverBG),
+							a.whenTheme(selected, tpBGChosen)).
 						OnPointer(func(ev ui.PointerEvent) {
 							if ev.Kind == ui.PointerPress {
 								if ev.Button == 1 {
@@ -759,11 +759,11 @@ func (a *app) problemsPanelView() {
 							a.relatedProblemContextMenu(m, rel)
 						}).
 						Children(func() {
-							ui.Box().Style(flex, s.MinWidth(0), s.PaddingLeft(10), s.BorderWidth(0, 0, 0, 1), s.BorderColor(line)).Children(func() {
+							ui.Box().Style(flex, s.MinWidth(0), s.PaddingLeft(10), s.BorderWidth(0, 0, 0, 1), a.border(tpLine)).Children(func() {
 								ui.Spans(func() []ui.Span {
 									textColor := ink
 									if selected() {
-										textColor = bright
+										textColor = a.theme.sig.Get().bright
 									}
 									return []ui.Span{
 										{Text: relLoc + ": ", Style: s.TextColor(muted)},
@@ -814,7 +814,7 @@ func (a *app) lspServersEditor(scope int) {
 					summary = loc.AutoDetect()
 				}
 				ui.Row().Group().Style(fixedRow, s.Width(s.Fill), s.Height(26), s.PaddingX(5), s.Gap(8),
-					s.Hover(s.Background(hover)), s.FocusWithin(s.Background(hover))).Children(func() {
+					a.themeStyle(tpHoverFocusBG)).Children(func() {
 					ui.Text(lang).Style(s.NoWrap(true), s.Width(110), s.Font("monospace"), s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(pickStrong))
 					ui.Text(summary).Style(single, flex, s.Font("monospace"), s.FontSize(12), s.TextColor(muted)).Tooltip(summary)
 					iconButton(exclusionEditIcon, loc.ExcludeEdit(lang), func() { editing.Set(&lang) }).Style(exclusionTool)
@@ -866,9 +866,9 @@ func (a *app) lspServerInput(scope int, prevLang string, prevCfg settings.LSPSer
 	ui.Column().Style(s.Width(s.Fill), s.PaddingY(4), s.Gap(6)).OnShortcut(0, ui.KeyEscape, cancel).Children(func() {
 		ui.Row().Style(fixedRow, s.Width(s.Fill), s.Gap(6)).Children(func() {
 			inLang := ui.TextInputBase(langSig).Placeholder("go / typescript / python").OnSubmit(apply).OnChange(func() { problem.Set("") })
-			inLang.Label(loc.StatusLanguage()).FocusRing(false).Style(pickInput, s.Width(140), s.Radius(2), s.Font("monospace"))
+			inLang.Label(loc.StatusLanguage()).FocusRing(false).Style(a.themeStyle(tpPickInput), s.Width(140), s.Radius(2), s.Font("monospace"))
 			inCmd := ui.TextInputBase(cmdSig).Placeholder("gopls  /  typescript-language-server --stdio").OnSubmit(apply).OnChange(func() { problem.Set("") })
-			inCmd.Label(loc.LspServerCommand()).FocusRing(false).Style(pickInput, flex, s.Width(0), s.Radius(2), s.Font("monospace"))
+			inCmd.Label(loc.LspServerCommand()).FocusRing(false).Style(a.themeStyle(tpPickInput), flex, s.Width(0), s.Radius(2), s.Font("monospace"))
 			if prevLang == "" {
 				inLang.Focus()
 			} else {

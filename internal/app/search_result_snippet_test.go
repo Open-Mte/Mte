@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
 	"mte/internal/loc"
@@ -18,7 +19,8 @@ func TestSearchResultSnippetWidths(t *testing.T) {
 	// At a 190px sidebar width, a two-digit line and the action leave
 	// about 100px for text. A long prefix must yield to both words.
 	const prefix = "…very_long_变量名[0].Price < "
-	shortPair := []ui.Span{{Text: "items", Style: resultRemoved}, {Text: "products", Style: resultAdded}}
+	defP := defaultPaletteFor(mygo.ThemeSystem)
+	shortPair := []ui.Span{{Text: "items", Style: defP.resultRemoved}, {Text: "products", Style: defP.resultAdded}}
 	narrow := max(float32(100), float32(math.Ceil(float64(c.ShapeRichText(shortPair, resultFont, 0).Width)))+2)
 	for _, tc := range []struct {
 		old, next       string
@@ -31,7 +33,7 @@ func TestSearchResultSnippetWidths(t *testing.T) {
 	} {
 		m := workspace.ContentMatch{Text: prefix + tc.old + " [i].Price", Start: len(prefix), End: len(prefix) + len(tc.old)}
 		for _, width := range []float32{narrow, 162} {
-			spans := resultSpans(c, m, resultChange{tc.next, true}, width)
+			spans := resultSpans(c, defP, m, resultChange{tc.next, true}, width)
 			first := 0
 			if strings.HasPrefix(spans[0].Text, "…") {
 				first++

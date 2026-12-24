@@ -546,9 +546,9 @@ func (a *app) textDocument(path, text string, f *textfile.File) *document {
 }
 
 func (a *app) textEditor(path string, buf *editor.Buffer) *editor.State {
-	st := &editor.State{Buffer: buf, Label: filepath.Base(path), Theme: codeTheme, Font: codeFont,
+	st := &editor.State{Buffer: buf, Label: filepath.Base(path), Theme: a.codeTheme(), Font: codeFont,
 		BracketColors: !isLargeBuffer(buf), GutterDigits: 3, GutterPadding: 10, Indent: editor.IndentDetect,
-		Scrollbar: codeScrollbar, RenderGoToLine: a.renderGoToLine}
+		Scrollbar: a.codeScrollbar(), RenderGoToLine: a.renderGoToLine}
 	st.RenderFindBar = editorFind{app: a, state: st, preserveCase: a.editorPreserveCase}.render
 	return st
 }

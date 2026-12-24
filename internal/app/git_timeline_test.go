@@ -3,8 +3,11 @@ package app
 import (
 	"bytes"
 	"fmt"
+	"strings"
 	"testing"
+	"time"
 
+	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -150,7 +153,7 @@ func TestTimelineLoadMore(t *testing.T) {
 	history := a.newTimeline()
 	history.limit.Set(18)
 	tt := ui.NewTester(func() {
-		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(panelBG)).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(defaultPaletteFor(mygo.ThemeSystem).panelBG)).Children(func() {
 			history.header()
 			history.list()
 		})
@@ -206,7 +209,7 @@ func TestTimelineScrollClipsRowsBelowHeader(t *testing.T) {
 	}
 	history.update(commits, buildGitGraph(commits), false)
 	tt := ui.NewTester(func() {
-		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(panelBG)).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(defaultPaletteFor(mygo.ThemeSystem).panelBG)).Children(func() {
 			history.header()
 			history.list()
 		})
@@ -233,6 +236,302 @@ func TestTimelineScrollClipsRowsBelowHeader(t *testing.T) {
 		}
 		closeOpenMenu(tt)
 	}
+	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
+		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
+	}
+}
+
+func TestTimelineCommitHoverCard(t *testing.T) {
+	root, git := gitWorkspace(t)
+	git("remote", "add", "origin", "https://github.com/Open-Mte/Mte.git")
+	write(t, root, "readme.md", "line1\nline2\nline3\n")
+	git("add", ".")
+	git("commit", "-m", "fix(explorer): 修复 treeOnly 刷新取消进行中忽略状态检查的竞态", "-m", "detailed commit body")
+	hash := git("rev-parse", "HEAD")
+	short := shortCommitHash(hash)
+
+	a := newApp(root)
+	g, err := gitview.Read(t.Context(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.git.Set(&g)
+	history := a.newTimeline()
+	tt := ui.NewTester(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(defaultPaletteFor(mygo.ThemeSystem).panelBG)).Children(func() {
+			history.header()
+			history.list()
+		})
+	}, 520, 320)
+	defer tt.Close()
+
+	const subject = "fix(explorer): 修复 treeOnly 刷新取消进行中忽略状态检查的竞态"
+	until(t, tt, func() bool { return tt.HasExactText(subject) })
+	rowEl, ok := tt.Find(subject)
+	if !ok {
+		t.Fatal("commit row not found")
+	}
+	rowPos := rowEl.Center()
+
+	tt.MoveTo(rowPos)
+	tt.Advance(timelineHoverDelay + 50*time.Millisecond)
+
+	// Card should show short hash, stats (insertions & deletions), commit body, and GitHub link.
+	until(t, tt, func() bool {
+		return tt.HasExactText(short) && tt.HasExactText("在 GitHub 上打开") && tt.HasExactText("detailed commit body")
+	})
+	joined := strings.Join(tt.Texts(), "\n")
+	if !strings.Contains(joined, "已更改 1 个文件") || !strings.Contains(joined, "行插入(+)") || !strings.Contains(joined, "行删除(-)") {
+		t.Fatalf("missing diff stats in hover card: %q", joined)
+	}
+
+	// Clicking the short-hash copy action writes the full SHA to clipboard.
+	click(t, tt, short)
+	if got := tt.Clipboard(); got != hash {
+		t.Fatalf("copied hash = %q, want %q", got, hash)
+	}
+
+	// Clicking the commit row dismisses the hover card and expands the commit.
+	tt.ClickAt(rowPos)
+	tt.Advance(50 * time.Millisecond)
+	if tt.HasExactText("在 GitHub 上打开") {
+		t.Fatalf("hover card stayed open after clicking row: %q", tt.Texts())
+	}
+	until(t, tt, func() bool { return tt.HasExactText("readme.md") })
+
+	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
+		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
+	}
+}
+
+func TestTimelineCommitHoverCardLocalAndSwitch(t *testing.T) {
+	root, git := gitWorkspace(t)
+	git("commit", "--allow-empty", "-m", "empty local commit")
+	emptyHash := git("rev-parse", "HEAD")
+	baseHash := git("rev-parse", "HEAD^")
+
+	a := newApp(root)
+	g, err := gitview.Read(t.Context(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.git.Set(&g)
+	history := a.newTimeline()
+	tt := ui.NewTester(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(defaultPaletteFor(mygo.ThemeSystem).panelBG)).Children(func() {
+			// Reserve space above the timeline (matching the Changes section) so
+			// SideTop places commit hover cards above the hovered row.
+			ui.Box().Style(s.Width(s.Fill), s.Height(150))
+			history.header()
+			history.list()
+		})
+	}, 480, 320)
+	defer tt.Close()
+
+	until(t, tt, func() bool { return tt.HasExactText("empty local commit") && tt.HasExactText("base") })
+	emptyRow, ok := tt.Find("empty local commit")
+	if !ok {
+		t.Fatal("empty commit row not found")
+	}
+	baseRow, ok := tt.Find("base")
+	if !ok {
+		t.Fatal("base commit row not found")
+	}
+
+	// Hover empty commit without remote: shows short hash, no remote link, no diff-stats section.
+	tt.MoveTo(emptyRow.Center())
+	tt.Advance(timelineHoverDelay + 50*time.Millisecond)
+	emptyShort := shortCommitHash(emptyHash)
+	until(t, tt, func() bool { return tt.HasExactText(emptyShort) })
+	joined := strings.Join(tt.Texts(), "\n")
+	if strings.Contains(joined, "在 GitHub 上打开") || strings.Contains(joined, "已更改") {
+		t.Fatalf("unexpected remote or stats on empty local commit: %q", joined)
+	}
+
+	// Moving to another commit opens the second card and closes the first.
+	tt.MoveTo(baseRow.Center())
+	tt.Advance(timelineHoverDelay + 50*time.Millisecond)
+	baseShort := shortCommitHash(baseHash)
+	until(t, tt, func() bool { return tt.HasExactText(baseShort) })
+	if tt.HasExactText(emptyShort) {
+		t.Fatalf("previous hover card remained open alongside new card: %q", tt.Texts())
+	}
+
+	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
+		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
+	}
+}
+
+func TestChooseTimelineHoverPlacement(t *testing.T) {
+	// Left primary sidebar with room on right -> opens to the right.
+	if got := chooseTimelineHoverPlacement(dockSource, 1200, ui.Rect{X: 48, Y: 200, W: 280, H: 400}, 280, 320); got.Side != ui.SideRight {
+		t.Fatalf("left sidebar side = %v, want SideRight", got.Side)
+	}
+	// Right secondary sidebar with room on left -> opens to the left.
+	if got := chooseTimelineHoverPlacement(dockRight, 1200, ui.Rect{X: 880, Y: 40, W: 320, H: 600}, 280, 320); got.Side != ui.SideLeft {
+		t.Fatalf("right sidebar side = %v, want SideLeft", got.Side)
+	}
+	// Bottom panel -> opens above.
+	if got := chooseTimelineHoverPlacement(dockBottom, 1200, ui.Rect{X: 328, Y: 520, W: 872, H: 240}, 280, 320); got.Side != ui.SideTop {
+		t.Fatalf("bottom panel side = %v, want SideTop", got.Side)
+	}
+	// Narrow full-width timeline with no horizontal room -> falls back to above.
+	if got := chooseTimelineHoverPlacement(dockSource, 480, ui.Rect{X: 0, Y: 26, W: 480, H: 300}, 280, 320); got.Side != ui.SideTop {
+		t.Fatalf("narrow timeline side = %v, want SideTop", got.Side)
+	}
+	// Left split in editor area with room on right -> opens to the right.
+	if got := chooseTimelineHoverPlacement(dockEditor, 1200, ui.Rect{X: 328, Y: 40, W: 420, H: 600}, 280, 320); got.Side != ui.SideRight {
+		t.Fatalf("left editor split side = %v, want SideRight", got.Side)
+	}
+	// Full-width editor tab -> opens above.
+	if got := chooseTimelineHoverPlacement(dockEditor, 1200, ui.Rect{X: 328, Y: 40, W: 872, H: 600}, 280, 320); got.Side != ui.SideTop {
+		t.Fatalf("full editor side = %v, want SideTop", got.Side)
+	}
+}
+
+func TestTimelineHoverCardOpensToSideInWorkbench(t *testing.T) {
+	root, git := gitWorkspace(t)
+	write(t, root, "file.txt", "hello\n")
+	git("add", "file.txt")
+	git("commit", "-m", "side-placed commit")
+	hash := git("rev-parse", "HEAD")
+	short := shortCommitHash(hash)
+
+	a, tt := sourceApp(t, root)
+	until(t, tt, func() bool { return tt.HasExactText("side-placed commit") })
+	rowRect, ok := tt.Find("side-placed commit")
+	if !ok {
+		t.Fatal("commit row not found")
+	}
+
+	// Default left primary sidebar -> card should appear to the RIGHT of the commit row.
+	tt.MoveTo(rowRect.Center())
+	tt.Advance(timelineHoverDelay + 50*time.Millisecond)
+	until(t, tt, func() bool { return tt.HasExactText(short) })
+	cardRect, ok := tt.Find(short)
+	if !ok {
+		t.Fatal("short hash not found in hover card")
+	}
+	if cardRect.X <= rowRect.X+rowRect.W {
+		t.Fatalf("expected left-sidebar hover card to open to the right of row: row=%v card=%v", rowRect, cardRect)
+	}
+
+	// Move timeline to right secondary sidebar -> card should appear to the LEFT of the commit row.
+	tt.MoveTo(ui.Point{X: 1, Y: 1})
+	tt.Advance(timelineHoverCloseDelay + 50*time.Millisecond)
+	a.moveViewToDock(viewGitTimeline, dockRight, 0)
+	tt.Frame()
+	until(t, tt, func() bool { return tt.HasExactText("side-placed commit") })
+	rightRow, ok := tt.Find("side-placed commit")
+	if !ok {
+		t.Fatal("commit row not found in right sidebar")
+	}
+	tt.MoveTo(rightRow.Center())
+	tt.Advance(timelineHoverDelay + 50*time.Millisecond)
+	until(t, tt, func() bool { return tt.HasExactText(short) })
+	leftCard, ok := tt.Find(short)
+	if !ok {
+		t.Fatal("short hash not found in right-sidebar hover card")
+	}
+	if leftCard.X+leftCard.W >= rightRow.X {
+		t.Fatalf("expected right-sidebar hover card to open to the left of row: row=%v card=%v", rightRow, leftCard)
+	}
+
+	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
+		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
+	}
+}
+
+func TestTimelineHoverCardSeamlessSwitchAndPrefetch(t *testing.T) {
+	root, git := gitWorkspace(t)
+	git("remote", "add", "origin", "https://github.com/Open-Mte/Mte.git")
+	write(t, root, "a.txt", "alpha\n")
+	git("add", "a.txt")
+	git("commit", "-m", "commit alpha")
+	alphaHash := git("rev-parse", "HEAD")
+	alphaShort := shortCommitHash(alphaHash)
+
+	write(t, root, "b.txt", "beta1\nbeta2\n")
+	git("add", "b.txt")
+	git("commit", "-m", "commit beta")
+	betaHash := git("rev-parse", "HEAD")
+	betaShort := shortCommitHash(betaHash)
+
+	_, tt := sourceApp(t, root)
+	until(t, tt, func() bool { return tt.HasExactText("commit alpha") && tt.HasExactText("commit beta") })
+	betaRow, ok := tt.Find("commit beta")
+	if !ok {
+		t.Fatal("commit beta not found")
+	}
+	alphaRow, ok := tt.Find("commit alpha")
+	if !ok {
+		t.Fatal("commit alpha not found")
+	}
+
+	// Hovering commit beta starts prefetch immediately; once opened, card should
+	// have both diff stats and GitHub link ready without blank-gap flicker.
+	tt.MoveTo(betaRow.Center())
+	tt.Advance(timelineHoverDelay + 20*time.Millisecond)
+	until(t, tt, func() bool {
+		return tt.HasExactText(betaShort) && tt.HasExactText("在 GitHub 上打开") && strings.Contains(strings.Join(tt.Texts(), "\n"), "已更改 1 个文件")
+	})
+
+	// Moving to adjacent commit alpha must keep a card continuously visible at
+	// every step (no blank close-then-reopen flicker) and switch smoothly to alpha.
+	tt.MoveTo(alphaRow.Center())
+	for _, step := range []time.Duration{20 * time.Millisecond, 20 * time.Millisecond, 40 * time.Millisecond, 40 * time.Millisecond} {
+		tt.Advance(step)
+		if !tt.HasExactText(betaShort) && !tt.HasExactText(alphaShort) {
+			t.Fatalf("hover card blinked off between adjacent commit rows: %q", tt.Texts())
+		}
+	}
+	until(t, tt, func() bool { return tt.HasExactText(alphaShort) && !tt.HasExactText(betaShort) })
+
+	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
+		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
+	}
+}
+
+func TestTimelineBottomPanelFollowsPointerX(t *testing.T) {
+	root, git := gitWorkspace(t)
+	write(t, root, "a.txt", "alpha\n")
+	git("add", "a.txt")
+	git("commit", "-m", "bottom panel commit")
+	hash := git("rev-parse", "HEAD")
+	short := shortCommitHash(hash)
+
+	a, tt := sourceApp(t, root)
+	a.moveViewToDock(viewGitTimeline, dockBottom, 0)
+	tt.Frame()
+	until(t, tt, func() bool { return tt.HasExactText("bottom panel commit") })
+	rowRect, ok := tt.Find("bottom panel commit")
+	if !ok {
+		t.Fatal("commit row not found in bottom panel")
+	}
+
+	// Hover near the right half of the wide bottom-panel row.
+	rightX := rowRect.X + 420
+	tt.MoveTo(ui.Point{X: rightX, Y: rowRect.Y + rowRect.H/2})
+	tt.Advance(timelineHoverDelay + 50*time.Millisecond)
+	until(t, tt, func() bool { return tt.HasExactText(short) })
+	cardRight, ok := tt.Find(short)
+	if !ok {
+		t.Fatal("card not found when hovering right half")
+	}
+
+	// Move pointer far to the left on the same row; card should re-anchor leftward.
+	leftX := rowRect.X + 80
+	tt.MoveTo(ui.Point{X: leftX, Y: rowRect.Y + rowRect.H/2})
+	tt.Advance(timelineHoverFollowDelay + 50*time.Millisecond)
+	tt.Frame()
+	cardLeft, ok := tt.Find(short)
+	if !ok {
+		t.Fatal("card not found after moving pointer leftward")
+	}
+	if cardRight.X <= cardLeft.X+80 {
+		t.Fatalf("expected bottom-panel card to follow pointer X: leftCard=%v rightCard=%v", cardLeft, cardRight)
+	}
+
 	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
 		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
 	}

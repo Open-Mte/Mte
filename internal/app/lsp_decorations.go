@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui/editor"
 
@@ -15,11 +16,6 @@ const (
 	lspHighlightDebounce = 120 * time.Millisecond
 	lspInlayDebounce     = 140 * time.Millisecond
 	lspSemanticDebounce  = 160 * time.Millisecond
-)
-
-var (
-	lspHighlightReadBG  = themed("#e4e6f1", "#3a3d41")
-	lspHighlightWriteBG = themed("#cfe4f7", "#2c4c63")
 )
 
 func (a *app) clearLSPDocumentHighlights(d *document) {
@@ -60,6 +56,8 @@ func (a *app) requestLSPDocumentHighlights(d *document) {
 	uri := b.uri
 	epoch := a.lsp.epoch
 	wake := srv.wake
+	readBG := a.palette().lspHighlightReadBG
+	writeBG := a.palette().lspHighlightWriteBG
 
 	go func() {
 		defer cancel()
@@ -76,7 +74,7 @@ func (a *app) requestLSPDocumentHighlights(d *document) {
 		}
 		var bgs []editor.TextBackground
 		if len(highlights) > 0 {
-			bgs = convertLSPHighlights(snap.String(), highlights, enc)
+			bgs = convertLSPHighlightsWithColors(snap.String(), highlights, enc, readBG, writeBG)
 		}
 		a.lsp.post(func() {
 			if !a.lsp.laneActive(lspLaneHighlight, gen) || a.lsp.epoch != epoch || srv.wake != wake {
@@ -95,6 +93,11 @@ func (a *app) requestLSPDocumentHighlights(d *document) {
 }
 
 func convertLSPHighlights(text string, highlights []lsp.DocumentHighlight, enc lsp.PositionEncoding) []editor.TextBackground {
+	p := defaultPaletteFor(mygo.ThemeSystem)
+	return convertLSPHighlightsWithColors(text, highlights, enc, p.lspHighlightReadBG, p.lspHighlightWriteBG)
+}
+
+func convertLSPHighlightsWithColors(text string, highlights []lsp.DocumentHighlight, enc lsp.PositionEncoding, readBG, writeBG s.Color) []editor.TextBackground {
 	if len(highlights) == 0 {
 		return nil
 	}
@@ -112,9 +115,9 @@ func convertLSPHighlights(text string, highlights []lsp.DocumentHighlight, enc l
 		if err != nil || end <= start {
 			continue
 		}
-		bg := lspHighlightReadBG
+		bg := readBG
 		if h.Kind == lsp.DocumentHighlightWrite {
-			bg = lspHighlightWriteBG
+			bg = writeBG
 		}
 		out = append(out, editor.TextBackground{Start: start, End: end, Color: bg})
 	}
@@ -163,6 +166,7 @@ func (a *app) requestLSPInlayHints(d *document) {
 	uri := b.uri
 	epoch := a.lsp.epoch
 	wake := srv.wake
+	inlayCol := a.palette().lspInlay
 
 	go func() {
 		defer cancel()
@@ -179,7 +183,7 @@ func (a *app) requestLSPInlayHints(d *document) {
 		}
 		var inlays []editor.Inlay
 		if len(hints) > 0 {
-			inlays = convertLSPInlayHints(snap.String(), hints, enc)
+			inlays = convertLSPInlayHintsWithColor(snap.String(), hints, enc, inlayCol)
 		}
 		a.lsp.post(func() {
 			if !a.lsp.laneActive(lspLaneInlay, gen) || a.lsp.epoch != epoch || srv.wake != wake {
@@ -194,6 +198,10 @@ func (a *app) requestLSPInlayHints(d *document) {
 }
 
 func convertLSPInlayHints(text string, hints []lsp.InlayHint, enc lsp.PositionEncoding) []editor.Inlay {
+	return convertLSPInlayHintsWithColor(text, hints, enc, defaultPaletteFor(mygo.ThemeSystem).lspInlay)
+}
+
+func convertLSPInlayHintsWithColor(text string, hints []lsp.InlayHint, enc lsp.PositionEncoding, color s.Color) []editor.Inlay {
 	if len(hints) == 0 {
 		return nil
 	}
@@ -221,7 +229,7 @@ func convertLSPInlayHints(text string, hints []lsp.InlayHint, enc lsp.PositionEn
 			Offset: off,
 			Text:   label,
 			Suffix: h.Kind != lsp.InlayHintKindParameter,
-			Color:  lspInlayColor,
+			Color:  color,
 		})
 	}
 	return out
@@ -231,6 +239,15 @@ func convertLSPInlayHints(text string, hints []lsp.InlayHint, enc lsp.PositionEn
 // decoded token color overrides across all open views of d.
 func (a *app) requestLSPSemanticTokens(d *document) {
 	if d == nil || d.edit == nil {
+		return
+	}
+	if !a.palette().semanticHighlighting {
+		for _, v := range a.tabs.viewsOf(d) {
+			if v.edit != nil && len(v.edit.SemanticTokens) > 0 {
+				v.edit.SemanticTokens = nil
+				v.edit.Refresh()
+			}
+		}
 		return
 	}
 	b, srv, od := a.lsp.readyServerWithCap(d, func(c lsp.ServerCapabilities) bool { return c.SemanticTokensFull })
@@ -362,6 +379,3 @@ func mapLSPSemanticTokenKind(tokenType string) (editor.TokenKind, bool) {
 		return editor.TokenText, false
 	}
 }
-
-// Keep unused s import referenced cleanly via themed colors above.
-var _ s.Color = lspHighlightReadBG

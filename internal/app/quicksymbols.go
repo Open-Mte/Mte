@@ -86,7 +86,7 @@ func (a *app) symbolInput(query *ui.Signal[string], input *ui.TextInputElement) 
 	buf := ui.Untrack(func() *editor.Buffer { return a.current().symbolBuffer() })
 	if buf == nil {
 		input.OnSubmit(nil).OnTextKey(nil)
-		ui.Text(loc.QuickSymbolNoFile()).Role(ui.RoleStatus).Style(small, s.Padding(3, 10))
+		a.pickEmptyRow(loc.QuickSymbolNoFile)
 		return
 	}
 	q := &a.quick
@@ -128,24 +128,29 @@ func (a *app) symbolInput(query *ui.Signal[string], input *ui.TextInputElement) 
 		}
 	})
 	list = ui.List(items, key, func(row symbolRow, r ui.ListRow) {
-		r.Element().Style(s.When(r.Selected, s.Hover())).OnClick(func() { accept(row.target) })
+		r.Element().Style(a.listRowStyle(r.Selected)).OnClick(func() { accept(row.target) })
 		mark := symbolMark(row.Kind)
-		icon(mark.icon, 15).Style(s.TextColor(mark.color))
+		icon(mark.icon, 15).Style(a.fg(mark.color))
 		ui.Text(row.Name).Style(single, s.MaxWidth(s.Percent(60)))
 		ui.Text(row.Container).Style(single, flex, small)
 		ui.Text(mark.label).Style(small, s.NoShrink(true))
 		ui.Text(loc.QuickSymbolLine(strconv.Itoa(row.Line+1))).Style(small, s.NoShrink(true))
-	}).Select(selected).KeepFocus().SelectionColor(pickSelected).SelectionTextColor(pickStrong).
-		RowHeight(24).RowStyle(s.Of(pickRow, s.Gap(7))).RowLabel(func(row symbolRow) string { return row.Name }).Label(loc.QuickFileSymbols())
-	size, bar := c.Size(), c.TitleBar()
-	list.ScrollbarStyle(pickScrollbar).Style(s.Width(s.Fill), s.PaddingBottom(4), s.Height(func() float32 {
-		n := len(items.Get())
-		if n == 0 {
-			return 0
-		}
-		return min(24*float32(min(16, n))+4, max(0, size.Get().Height-max(38, bar.Get().Height)-80))
-	}))
-	ui.Text(message).Role(ui.RoleStatus).Style(single, small, s.Padding(3, 10)).Hidden(func() bool { return message.Get() == "" })
+	}).Select(selected).KeepFocus().SelectionColor(s.Transparent).SelectionTextColor(ink).
+		RowStyle(s.Of(pickRowLayout, s.Gap(7))).
+		RowHeight(24).RowLabel(func(row symbolRow) string { return row.Name }).Label(loc.QuickFileSymbols())
+	size := c.Size()
+	list.ScrollbarStyle(pickScrollbar).Style(s.Width(s.Fill),
+		s.When(func() bool { return len(items.Get()) > 0 }, pickListPad),
+		s.Height(func() float32 {
+			n := len(items.Get())
+			if n == 0 {
+				return 0
+			}
+			return min(24*float32(min(16, n))+8, max(0, size.Get().Height-pickPanelTop-80))
+		}))
+	ui.Show(func() bool { return message.Get() != "" }, func() {
+		a.pickEmptyRow(message.Get)
+	})
 	refresh := func() {
 		rows := filterSymbols(ctx, all, strings.TrimPrefix(query.Peek(), "@"), func(r symbolRow) symbols.Symbol { return r.Symbol })
 		items.Set(rows)
@@ -189,25 +194,26 @@ func (a *app) symbolInput(query *ui.Signal[string], input *ui.TextInputElement) 
 type symbolStyle struct {
 	label func() string
 	icon  uiIcon
-	color s.Color
+	color func(*themePalette) s.Color
 }
 
-var (
-	purple       = themed("#7b36a8", "#c586c0")
-	symbolStyles = map[string]symbolStyle{
-		"function": {loc.QuickFunction, methodIcon, purple}, "method": {loc.QuickMethod, methodIcon, purple},
-		"class": {loc.QuickClass, typeIcon, amber}, "struct": {loc.QuickStruct, typeIcon, amber},
-		"interface": {loc.QuickInterface, typeIcon, link}, "type": {loc.QuickType, typeIcon, green},
-		"enum": {loc.QuickEnum, typeIcon, amber}, "namespace": {loc.QuickNamespace, codeIcon, amber},
-		"variable": {loc.QuickVariable, fieldIcon, link}, "constant": {loc.QuickConstant, fieldIcon, link},
-		"field": {loc.QuickField, fieldIcon, link}, "property": {loc.QuickProperty, fieldIcon, link},
-		"heading": {loc.QuickHeading, headingIcon, link},
-	}
-)
+func tpGreen(*themePalette) s.Color { return green }
+func tpRed(*themePalette) s.Color   { return red }
+func tpMuted(*themePalette) s.Color { return muted }
+
+var symbolStyles = map[string]symbolStyle{
+	"function": {loc.QuickFunction, methodIcon, tpPurple}, "method": {loc.QuickMethod, methodIcon, tpPurple},
+	"class": {loc.QuickClass, typeIcon, tpAmber}, "struct": {loc.QuickStruct, typeIcon, tpAmber},
+	"interface": {loc.QuickInterface, typeIcon, tpLink}, "type": {loc.QuickType, typeIcon, tpGreen},
+	"enum": {loc.QuickEnum, typeIcon, tpAmber}, "namespace": {loc.QuickNamespace, codeIcon, tpAmber},
+	"variable": {loc.QuickVariable, fieldIcon, tpLink}, "constant": {loc.QuickConstant, fieldIcon, tpLink},
+	"field": {loc.QuickField, fieldIcon, tpLink}, "property": {loc.QuickProperty, fieldIcon, tpLink},
+	"heading": {loc.QuickHeading, headingIcon, tpLink},
+}
 
 func symbolMark(kind string) symbolStyle {
 	if m, ok := symbolStyles[kind]; ok {
 		return m
 	}
-	return symbolStyle{loc.QuickOtherSymbol, codeIcon, muted}
+	return symbolStyle{loc.QuickOtherSymbol, codeIcon, tpMuted}
 }

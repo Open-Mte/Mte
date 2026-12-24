@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
@@ -143,7 +144,7 @@ func (a *app) bindGitBlame(d *document) {
 			if data != nil && data.result != nil && data.version == ver && len(sels) > 0 {
 				snap := d.buffer.Snapshot()
 				if snap.Version() == ver {
-					inlays = buildBlameInlays(snap, sels, data.result, time.Now())
+					inlays = buildBlameInlaysWithColor(snap, sels, data.result, time.Now(), a.palette().blameInlay)
 				}
 			}
 			if slices.Equal(prevInlays, inlays) {
@@ -156,6 +157,10 @@ func (a *app) bindGitBlame(d *document) {
 }
 
 func buildBlameInlays(snap editor.Snapshot, sels []editor.Selection, result *gitview.BlameResult, now time.Time) []editor.Inlay {
+	return buildBlameInlaysWithColor(snap, sels, result, now, defaultPaletteFor(mygo.ThemeSystem).blameInlay)
+}
+
+func buildBlameInlaysWithColor(snap editor.Snapshot, sels []editor.Selection, result *gitview.BlameResult, now time.Time, color s.Color) []editor.Inlay {
 	if result == nil || len(sels) == 0 {
 		return nil
 	}
@@ -181,7 +186,7 @@ func buildBlameInlays(snap editor.Snapshot, sels []editor.Selection, result *git
 			Text:     text,
 			Trailing: true,
 			Ellipsis: "…",
-			Color:    blameInlayColor,
+			Color:    color,
 		})
 	}
 	return inlays
@@ -275,39 +280,29 @@ func (a *app) showBlameHover(d *document, req editor.HoverRequest) bool {
 	hc := d.ensureHoverController()
 	byPointer := hc.isPointerHover(d, req.Offset)
 	d.showManagedHover(req.Offset, req.Offset, "", func() {
-		a.renderBlameHover(commit, data.root, data.path)
+		a.renderBlameHover(d, commit, data.root, data.path)
 	}, byPointer, true)
 	return true
 }
 
-func (a *app) renderBlameHover(c *gitview.BlameCommit, root, fallbackPath string) {
-	now := time.Now()
-	ui.Column().Style(s.MaxWidth(440), s.Gap(6), s.Padding(2, 4)).Children(func() {
-		ui.Row().Style(fixedRow, s.Gap(6)).Children(func() {
-			icon(gitIcon, 13).Style(s.TextColor(muted))
-			if author := strings.TrimSpace(c.Author); author != "" {
-				ui.Text(author).Style(single, s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(bright))
-			}
-			if ago := formatRelativeTime(c.Date, now); ago != "" {
-				ui.Text(ago).Style(single, small)
-			}
-			if !c.Date.IsZero() {
-				ui.Text(c.Date.Local().Format("2006-01-02 15:04")).Style(single, small)
-			}
-		})
-		ui.Text(cmp.Or(strings.TrimSpace(c.Subject), loc.GitNoSubject())).Style(s.FontSize(12.5), s.TextColor(ink))
-		ui.Row().Style(fixedRow, s.Gap(8), s.PaddingTop(2)).Children(func() {
-			ui.Text(shortCommitHash(c.Hash)).Style(single, s.Font("monospace"), s.FontSize(11.5), s.TextColor(muted))
-			ui.Box().Style(flex)
-			gitTextButton(loc.GitCopyCommitId(), func() {
-				ui.Current().WriteClipboard(c.Hash)
-			})
-			if _, _, ok := blameCommitTarget(c, fallbackPath); ok && root != "" {
-				gitTextButton(loc.GitBlameViewCommit(), func() {
-					a.openBlameCommit(c, root, fallbackPath)
-				})
-			}
-		})
+func (a *app) renderBlameHover(d *document, c *gitview.BlameCommit, root, fallbackPath string) {
+	detailSig, remoteSig := a.loadCommitHoverData(root, c.Hash, "", nil)
+	var viewCommit func()
+	if _, _, ok := blameCommitTarget(c, fallbackPath); ok && root != "" {
+		viewCommit = func() { a.openBlameCommit(c, root, fallbackPath) }
+	}
+	a.renderCommitHoverCardBody(commitHoverCardSpec{
+		hash:   c.Hash,
+		author: c.Author,
+		date:   c.Date,
+		title: func() string {
+			return cmp.Or(strings.TrimSpace(c.Subject), loc.GitNoSubject())
+		},
+		detail:       detailSig,
+		remote:       remoteSig,
+		closeCard:    func() { d.hideManagedHover() },
+		viewCommit:   viewCommit,
+		openSettings: func() { a.openSettingsAt(gitBlameEnabled) },
 	})
 }
 
@@ -371,19 +366,80 @@ func (a *app) statusBlame(d *document) {
 		}
 		return statusCommit{commit: c, root: data.root, path: data.path}
 	})
-	ui.Show(func() bool { return current.Get().commit != nil }, func() {
-		ui.ButtonBase().Style(statusAction, s.NoShrink(false), s.MinWidth(0), s.MaxWidth(220)).
+	currentKey := ui.NewMemo(func() string {
+		sc := current.Get()
+		if sc.commit == nil {
+			return ""
+		}
+		return sc.root + ":" + sc.commit.Hash
+	})
+	ui.Show(func() bool { return currentKey.Get() != "" }, func() {
+		open := ui.NewSignal(false)
+		var cancelPrefetch func()
+		stopPrefetch := func() {
+			if cancelPrefetch != nil {
+				cancelPrefetch()
+				cancelPrefetch = nil
+			}
+		}
+		ui.OnCleanup(stopPrefetch)
+		ui.Watch(currentKey.Get, func(_, _ string) {
+			stopPrefetch()
+			open.Set(false)
+		})
+		btn := ui.ButtonBase().Style(a.themeStyle(tpStatusAction), s.NoShrink(false), s.MinWidth(0), s.MaxWidth(220)).
 			Label(func() string { return formatBlameStatus(current.Get().commit, time.Now()) }).
-			Tooltip(func() string { return formatBlameTooltip(current.Get().commit, time.Now()) }).
 			KeepFocus().
+			OnHover(func(in bool) {
+				stopPrefetch()
+				if !in {
+					return
+				}
+				c := ui.Current()
+				cancelPrefetch = c.After(timelineHoverPrefetchDelay, func() {
+					cancelPrefetch = nil
+					if sc := current.Peek(); sc.commit != nil {
+						a.prefetchCommitHoverData(sc.root, sc.commit.Hash, "")
+					}
+				})
+			}).
 			OnClick(func() {
+				open.Set(false)
 				sc := current.Peek()
 				if sc.commit != nil {
 					a.openBlameCommit(sc.commit, sc.root, sc.path)
 				}
 			}).Children(func() {
-			icon(gitIcon, 13)
+			icon(gitCommitIcon, 13)
 			ui.Text(func() string { return formatBlameStatus(current.Get().commit, time.Now()) }).Style(single)
+		})
+		ui.PreviewCardBase(btn, func(panel ui.Element) {
+			sc := current.Peek()
+			if sc.commit == nil {
+				panel.Hidden(true)
+				return
+			}
+			c := sc.commit
+			detailSig, remoteSig := a.loadCommitHoverData(sc.root, c.Hash, "", nil)
+			renderCommitHoverCardPanel(panel, btn, func() {
+				a.renderCommitHoverCardBody(commitHoverCardSpec{
+					hash:   c.Hash,
+					author: c.Author,
+					date:   c.Date,
+					title: func() string {
+						return cmp.Or(strings.TrimSpace(c.Subject), loc.GitNoSubject())
+					},
+					detail:       detailSig,
+					remote:       remoteSig,
+					closeCard:    func() { open.Set(false) },
+					openSettings: func() { a.openSettingsAt(gitBlameEnabled) },
+				})
+			})
+		}, ui.PreviewCardOptions{
+			Placement:  ui.Placement{Side: ui.SideTop, Align: s.Center, Offset: 0},
+			Delay:      timelineHoverDelay,
+			CloseDelay: timelineHoverCloseDelay,
+			Open:       open,
 		})
 	})
 }

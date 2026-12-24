@@ -157,7 +157,7 @@ func TestGitChangesTreeSelectionStyle(t *testing.T) {
 		want color.RGBA
 	}{
 		{true, color.RGBA{0x37, 0x37, 0x3d, 0xff}},
-		{false, color.RGBA{0xe4, 0xe8, 0xf2, 0xff}},
+		{false, color.RGBA{0xe4, 0xe6, 0xf1, 0xff}},
 	} {
 		tt.SetDark(tc.dark)
 		img := tt.Image()

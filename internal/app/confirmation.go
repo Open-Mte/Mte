@@ -4,6 +4,7 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/i18n"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -70,10 +71,10 @@ func (q confirmation) render(panel ui.Element, finish func(func())) {
 			window := size.Get()
 			// VS Code's horizontal dialog has 480px of content, plus padding and border.
 			return s.Of(s.Width(min(498, window.Width*.9)), s.MinHeight(min(93, window.Height*.9)), s.MaxHeight(window.Height*.9))
-		}), s.Padding(8), s.Radius(12), s.Background(themed("#f8f8f8", "#202020")),
-			s.BorderWidth(1), s.BorderColor(themed("#e5e5e5", "#313131")), s.TextColor(ink), s.FontSize(13),
+		}), s.Padding(8), s.Radius(12), s.Background(s.Palette.Inverse),
+			s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.TextColor(ink), s.FontSize(13),
 			s.Shadow(s.BoxShadow{Blur: 20, Color: s.RGBA(0, 0, 0, .15)},
-				s.BoxShadow{Blur: 8, Color: themed("#00000029", "#0000005c")}))
+				s.BoxShadow{Blur: 8, Color: s.RGBA(0, 0, 0, .28)}))
 
 	// Core Text scales fallback glyphs. Pick the Chinese face directly
 	// so each full-width character occupies one em in the button row.
@@ -88,9 +89,9 @@ func (q confirmation) render(panel ui.Element, finish func(func())) {
 	ui.Row().Style(fill, s.Padding(0, 8, 0, 12), s.Align(s.Start), s.Gap(12)).Children(func() {
 		ui.DynamicOn(body.Get, func(text confirmBody) {
 			if text.warning {
-				icon(confirmWarningIcon, 24).Style(s.AlignSelf(s.Start), s.TextColor(themed("#bf8803", "#cca700")))
+				icon(confirmWarningIcon, 24).Style(s.AlignSelf(s.Start), s.TextColor(s.Palette.Warning))
 			} else {
-				icon(confirmInfoIcon, 24).Style(s.AlignSelf(s.Start), s.TextColor(themed("#0063d3", "#59a4f9")))
+				icon(confirmInfoIcon, 24).Style(s.AlignSelf(s.Start), s.TextColor(defaultPaletteFor(mygo.ThemeSystem).info))
 			}
 			ui.Column().Selectable().Style(s.MinWidth(0), s.MinHeight(0), s.AlignSelf(s.Stretch), s.Overflow(s.Scroll)).Children(func() {
 				// A standalone question uses the detail style, without a separate heading.
@@ -128,9 +129,9 @@ func confirmCheckbox(checked *ui.Signal[bool]) ui.Element {
 				if box.Focused() {
 					return blue
 				}
-				return themed("#cecece", "#3c3c3c")
+				return s.Palette.Border
 			}),
-			s.Background(themed("#f8f8f8", "#313131"))).Children(func() {
+			s.Background(s.Palette.Surface)).Children(func() {
 			ui.Show(checked.Get, func() { icon(confirmCheckIcon, 16) })
 		})
 		ui.Text(label).Style(single, s.FixedLineHeight(18.2))
@@ -161,17 +162,17 @@ func (q confirmation) buttons(panel ui.Element, checkbox *ui.Element, finish fun
 	for i, action := range choices {
 		button := ui.ButtonBase().FocusRingColor(blue).FocusRingOffset(1).
 			Style(s.Height(26), s.NoShrink(false), s.MinWidth(0), s.MaxWidth(s.Fill), s.Padding(0, 8), s.Radius(4), s.FontSize(12), s.FixedLineHeight(16),
-				s.BorderWidth(1), s.BorderColor(themed("#0000001a", "#ffffff1a")), s.Disabled(s.Opacity(.5)))
+				s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Disabled(s.Opacity(.5)))
 		if action.primary {
-			active := s.Background(themed("#0258a8", "#026ec1"))
-			button.Style(s.Background(blue), s.TextColor(s.Hex("#ffffff")), s.Hover(active), s.Focused(active))
+			active := s.Background(s.Palette.AccentHover)
+			button.Style(s.Background(blue), s.TextColor(s.Palette.AccentText), s.Hover(active), s.Focused(active))
 			if q.disabled != nil {
 				button.Disabled(q.disabled)
 			}
 		} else {
-			active := s.Background(themed("#cccccc", "#2b2b2b"))
-			button.Style(s.Background(themed("#e5e5e5", "#00000000")), s.TextColor(ink),
-				s.BorderColor(ink.Alpha(.15)), s.Hover(active), s.Focused(active))
+			active := s.Background(s.Palette.SurfaceHover)
+			button.Style(s.Background(s.Palette.Surface), s.TextColor(ink),
+				s.BorderColor(s.Palette.Border), s.Hover(active), s.Focused(active))
 		}
 		button.Children(func() { ui.Text(action.label).Style(single) })
 		buttons[i] = button

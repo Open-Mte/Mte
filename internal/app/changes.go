@@ -67,6 +67,7 @@ func (a *app) showGitStatus(status gitview.Status, err error) {
 		return
 	}
 	a.git.Set(&status)
+	a.commitCards.invalidateRemotes(a.gitRoot())
 	a.updateRepositoryRef(status)
 }
 
@@ -228,7 +229,7 @@ func (a *app) loadGitPreview(doc *document) {
 }
 
 func (a *app) newDiff(before, after *editor.Buffer, layout editor.DiffLayout) *editor.DiffState {
-	return &editor.DiffState{Old: before, New: after, Layout: layout, Font: codeFont, Theme: codeTheme,
+	return &editor.DiffState{Old: before, New: after, Layout: layout, Font: codeFont, Theme: a.codeTheme(),
 		RenderFindBar: editorFind{app: a}.render, RenderGoToLine: a.renderGoToLine}
 }
 

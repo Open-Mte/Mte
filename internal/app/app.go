@@ -19,6 +19,7 @@ import (
 	"mte/internal/pathutil"
 	"mte/internal/settings"
 	"mte/internal/textfile"
+	"mte/internal/theme"
 )
 
 type panel int
@@ -32,6 +33,7 @@ const (
 type app struct {
 	keys               *keymapState
 	langs              *languages.Registry
+	theme              *themeState
 	prefs              *preferenceState
 	history            *openHistory
 	localHistory       *ui.Signal[*historyComparison]
@@ -58,6 +60,7 @@ type app struct {
 	gitError           *ui.Signal[error]
 	gitHint            bool
 	scm                gitControls
+	commitCards        commitCardCache
 	cancelGit          context.CancelFunc
 	refresh            *ui.Signal[int]
 	treeRefresh        *ui.Signal[int]
@@ -108,7 +111,12 @@ func newWorkbenchWithLanguages(root string, history *openHistory, langs *languag
 		log.Printf("language override: %v", err)
 		output.log(outputChannelApp, outputLevelWarning, "language override: "+err.Error())
 	}
-	prefs := newPreferences(history.store, root, langs)
+	themes, themeErrs := theme.New(history.store.Dir)
+	for _, err := range themeErrs {
+		log.Printf("theme load: %v", err)
+		output.log(outputChannelApp, outputLevelWarning, "theme load: "+err.Error())
+	}
+	prefs := newPreferences(history.store, root, langs, themes)
 	root = pathutil.Spelling(root)
 	if root != "" {
 		output.log(outputChannelApp, outputLevelInfo, "workspace: "+root)
@@ -122,7 +130,7 @@ func newWorkbenchWithLanguages(root string, history *openHistory, langs *languag
 	if tab, ok := bottomTabForView(dock.bottomActive.Peek()); ok {
 		terminals.tab.Set(tab)
 	}
-	return &app{
+	a := &app{
 		keys: newKeymap(history.store), langs: langs, prefs: prefs, history: history, quick: newQuickOpenState(),
 		localHistory: ui.NewSignal[*historyComparison](nil),
 		diffUI:       newDiffControls(),
@@ -138,6 +146,9 @@ func newWorkbenchWithLanguages(root string, history *openHistory, langs *languag
 		loading: ui.NewSignal(false), picker: ui.NewSignal[*statusPicker](nil),
 		confirm: ui.NewSignal(false), updateAvailable: ui.NewSignal(""),
 	}
+	cc, tc := a.effectiveThemeCustomizations()
+	a.theme = newThemeState(themes, a.pref(colorTheme), cc, tc)
+	return a
 }
 
 func (a *app) registry() *languages.Registry {
@@ -493,13 +504,14 @@ func Run() {
 	history := newHistory(store)
 	mgr := newWindowManager(store, history)
 	mgr.preloadBootLanguages(store.Dir)
-	bootPrefs := newPreferences(store, "", nil)
+	bootThemes, _ := theme.New(store.Dir)
+	bootPrefs := newPreferences(store, "", nil, bootThemes)
 	bootPreferredEnc := textfile.Encoding(bootPrefs.value(fileEncoding, userScope))
 	if bootPreferredEnc == "auto" {
 		bootPreferredEnc = ""
 	}
 	mgr.bootPreload = startBootPreload(store, os.Args[1:], bootPreferredEnc)
-	bootTheme := mygo.ThemeSource(bootPrefs.value(colorTheme, userScope))
+	bootTheme := themeSourceFor(bootThemes, bootPrefs.value(colorTheme, userScope))
 	mgr.themeSource = bootTheme
 	mgr.themeSourceSet = true
 	mygo.Theme.SetSource(bootTheme)

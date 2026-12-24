@@ -163,7 +163,6 @@ func askpassHeading(req gitview.AskpassRequest) (title, detail, placeholder stri
 }
 
 func (a *app) gitAskpassDialog() {
-	bar := ui.Current().TitleBar()
 	ui.DynamicOn(a.scm.askpass.Get, func(p *gitAskpassPrompt) {
 		if p == nil {
 			return
@@ -187,8 +186,7 @@ func (a *app) gitAskpassDialog() {
 
 		title, detail, placeholder := askpassHeading(p.req)
 		ui.DialogBase(visible, func(back, panel ui.Element) {
-			back.Style(s.Justify(s.Start), s.Align(s.Center), s.Padding(0, 12, 10, 12),
-				s.PaddingTop(func() float32 { return max(38, bar.Get().Height) + 6 }))
+			back.Style(s.Justify(s.Start), s.Align(s.Center), s.Padding(pickPanelTop, 12, 10, 12))
 			panel.Role(ui.RoleAlertDialog).Label(title).
 				OverlayShortcut(0, ui.KeyEscape, cancel).
 				Style(pickPanel)
@@ -201,7 +199,7 @@ func (a *app) gitAskpassDialog() {
 					ui.Text(detail).Style(s.Width(s.Fill), s.FontSize(12), s.LineHeight(1.45), s.TextColor(pickMuted))
 				}
 				if p.req.Kind == gitview.AskpassConfirm {
-					renderAskpassConfirm(panel, finish)
+					renderAskpassConfirm(a, panel, finish)
 					return
 				}
 				value := ui.NewSignal("")
@@ -209,18 +207,18 @@ func (a *app) gitAskpassDialog() {
 					Password(p.req.Kind == gitview.AskpassSecret).
 					Placeholder(placeholder).
 					OnSubmit(func() { finish(value.Peek(), true) })
-				input.Label(title).Style(pickInput).FocusRing(false).Focus()
+				input.Label(title).Style(a.themeStyle(tpPickInput)).FocusRing(false).Focus()
 				ui.Row().Style(fixedRow, s.Gap(8), s.PaddingTop(2)).Children(func() {
 					ui.Text(loc.GitAskpassHint()).Style(flex, single, s.FontSize(11), s.TextColor(pickMuted))
 					ui.ButtonBase().Label(loc.Cancel()).OnClick(cancel).
 						Style(s.Height(25), s.PaddingX(10), s.Radius(4), s.FontSize(12),
-							s.Background(themed("#e5e5e5", "#313131")), s.TextColor(ink),
-							s.Hover(s.Background(themed("#d6d6d6", "#3d3d3d")))).
+							s.Background(s.Palette.Surface), s.TextColor(ink),
+							s.Hover(s.Background(s.Palette.SurfaceHover))).
 						Children(func() { ui.Text(loc.Cancel()).Style(single) })
 					ui.ButtonBase().Label(loc.GitOk()).OnClick(func() { finish(value.Peek(), true) }).
 						Style(s.Height(25), s.PaddingX(12), s.Radius(4), s.FontSize(12),
 							s.Background(blue), s.TextColor(s.Palette.AccentText),
-							s.Hover(s.Background(themed("#0258a8", "#026ec1")))).
+							s.Hover(s.Background(s.Palette.AccentHover))).
 						Children(func() { ui.Text(loc.GitOk()).Style(single) })
 				})
 			})
@@ -228,7 +226,7 @@ func (a *app) gitAskpassDialog() {
 	})
 }
 
-func renderAskpassConfirm(panel ui.Element, finish func(string, bool)) {
+func renderAskpassConfirm(a *app, panel ui.Element, finish func(string, bool)) {
 	type confirmChoice struct {
 		id, label string
 	}
@@ -256,8 +254,8 @@ func renderAskpassConfirm(panel ui.Element, finish func(string, bool)) {
 					}
 				}).
 				OnClick(func() { finish(ch.id, true) }).
-				Style(pickRow, s.Width(s.Fill), s.Height(28), s.Justify(s.Start),
-					s.When(isSelected, s.Background(pickSelected), s.TextColor(pickStrong))).
+				Style(a.themeStyle(tpPickRow), s.Width(s.Fill), s.Height(28), s.Justify(s.Start),
+					a.whenTheme(isSelected, tpChosenBright)).
 				Children(func() {
 					ui.Text(ch.label).Style(single, s.FontSize(13))
 					ui.Box().Style(flex)

@@ -152,8 +152,8 @@ func (t *treeActions) createInput(lookup func(string) workspace.Entry) {
 		}).OnSubmit(func() { t.finishCreate(d, true) }).Focus()
 		ui.Show(invalid, func() {
 			ui.AttachTo(input.Element, ui.Placement{MatchWidth: true}, func(panel ui.Element) {
-				panel.Style(s.Background(themed("#fef2f2", "#5a1d1d")), s.BorderWidth(1), s.BorderColor(red), s.Padding(4, 6))
-				ui.Text(d.problem).Role(ui.RoleAlert).Style(s.FontSize(12), s.TextColor(bright))
+				panel.Style(t.app.bg(tpErrorBG), s.BorderWidth(1), s.BorderColor(red), s.Padding(4, 6))
+				ui.Text(d.problem).Role(ui.RoleAlert).Style(s.FontSize(12), t.app.fg(tpBright))
 			})
 		})
 	})

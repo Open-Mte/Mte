@@ -23,7 +23,7 @@ func (a *app) fileTimelineSection(folded *ui.Signal[bool]) {
 
 func (a *app) fileTimelineSectionIn(folded *ui.Signal[bool], els map[workbenchViewID]ui.Element) {
 	local, git := a.dock.fileTimelineLocal, a.dock.fileTimelineGit
-	hdr := ui.Row().Style(fixedRow, s.Height(27), s.PaddingRight(8), s.BorderWidth(1, 0, 0, 0), s.BorderColor(line), s.Hover(s.Background(hover))).
+	hdr := ui.Row().Style(fixedRow, s.Height(27), s.PaddingRight(8), a.themeStyle(tpDockHeaderHover)).
 		ContextMenu(func(m *ui.Menu) {
 			a.stylePopupMenu(m)
 			a.viewMoveMenu(m, viewFileTimeline)
@@ -207,14 +207,14 @@ func (a *app) fileTimelineList(path string, local, git *ui.Signal[bool]) {
 			ui.Show(func() bool { return len(events.Get()) > 0 }, func() {
 				chosenEvent := ui.NewSignal[*fileEvent](nil)
 				ui.List(events, func(e *fileEvent) *fileEvent { return e }, func(e *fileEvent, row ui.ListRow) {
-					el := row.Element().Style(s.When(row.Selected, s.Hover())).OnClick(func() { open(e) })
+					el := row.Element().Style(a.themeStyle(tpHoverBG), s.When(row.Selected, s.Hover())).OnClick(func() { open(e) })
 					if e.more {
-						ui.Text(e.label()).Style(single, s.TextColor(link))
+						ui.Text(e.label()).Style(single, a.fg(tpLink))
 						return
 					}
-					source, mark, color := loc.HistorySource(), localSaveIcon, link
+					source, mark, color := loc.HistorySource(), localSaveIcon, tpLink
 					if e.commit != nil {
-						source, mark, color = loc.HistoryGitSource()+" · "+e.commit.Author, gitIcon, muted
+						source, mark, color = loc.HistoryGitSource()+" · "+e.commit.Author, gitIcon, tpMuted
 					}
 					when := e.when.Local().Format("2006-01-02 15:04:05")
 					el.Tooltip(e.label() + "\n" + source + " · " + when).ContextMenu(func(m *ui.Menu) {
@@ -230,11 +230,11 @@ func (a *app) fileTimelineList(path string, local, git *ui.Signal[bool]) {
 							m.Item(loc.GitCopySubject()).OnClick(func() { ui.Current().WriteClipboard(e.commit.Subject) })
 						}
 					})
-					icon(mark, 15).Style(s.TextColor(color))
+					icon(mark, 15).Style(a.fg(color))
 					ui.Text(e.label()).Style(single, flex, s.Width(0), s.FontSize(13))
 					ui.Text(e.when.Local().Format("01-02 15:04")).Style(small, s.NoShrink(true))
 				}).Select(chosenEvent).RowHeight(24).
-					RowStyle(s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Radius(0), s.PaddingX(10), s.Gap(6), s.TextColor(ink), s.Hover(s.Background(hover)))).
+					RowStyle(s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Radius(0), s.PaddingX(10), s.Gap(6), s.TextColor(ink))).
 					RowLabel(func(e *fileEvent) string { return e.label() }).OnActivate(open).Label(loc.GitTimeline()).Style(fill, s.Width(s.Fill), s.Padding(0))
 			}, func() { hint(loc.HistoryNoEvents()) })
 		})

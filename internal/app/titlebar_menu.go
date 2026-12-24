@@ -20,10 +20,6 @@ var (
 		s.FontSize(13),
 		s.TextColor(ink),
 	)
-	titleMenuOpenStyle = s.Of(
-		s.Background(themed("#dcdcdc", "#37373d")),
-		s.TextColor(bright),
-	)
 	titleMenuPanelStyle = s.Of(s.MinWidth(260), s.Padding(4), s.Radius(6))
 	titleMenuItemStyle  = popupMenuItemStyle
 	titleMenuSepStyle   = popupMenuSepStyle
@@ -90,7 +86,7 @@ func titleMenuLayout(avail float32, total int) (visible int, searchW float32) {
 func (a *app) titleBrandIcon() {
 	ui.Box().Role(ui.RoleImage).Label("MTE").
 		Style(fixedRow, s.Width(24), s.Height(24), s.Justify(s.Center), s.MarginRight(4)).Children(func() {
-		icon(appIcon, 17).Style(s.TextColor(themed("#005fb8", "#2ea3ff")))
+		icon(appIcon, 17).Style(a.fg(tpLink))
 	})
 }
 
@@ -168,7 +164,7 @@ func (a *app) titleMenuBar(visibleCount *ui.Memo[int]) {
 			display := entry.displayLabel()
 			ui.ButtonBase().Label(display).KeepFocus().
 				Hidden(func() bool { return idx >= visibleCount.Get() }).
-				Style(titleMenuButtonStyle, s.When(open.Get, titleMenuOpenStyle)).
+				Style(titleMenuButtonStyle, a.whenTheme(open.Get, tpTitleMenuOpen)).
 				OnHover(switchOnHover(idx)).
 				PopoverMenuButton(entry.build, ui.PopoverMenuButtonOptions{
 					Placement: ui.Placement{Side: ui.SideBottom, Align: s.Start, Offset: 2, SwallowOutside: true},
@@ -183,7 +179,7 @@ func (a *app) titleMenuBar(visibleCount *ui.Memo[int]) {
 		moreOpen := opens[moreIdx]
 		ui.ButtonBase().Label(loc.MoreMenus()).Tooltip(loc.MoreMenus()).KeepFocus().
 			Hidden(func() bool { return visibleCount.Get() >= len(menus) }).
-			Style(tool, s.TextColor(ink), s.When(moreOpen.Get, titleMenuOpenStyle)).
+			Style(tool, s.TextColor(ink), a.whenTheme(moreOpen.Get, tpTitleMenuOpen)).
 			OnHover(switchOnHover(moreIdx)).
 			PopoverMenuButton(func(m *ui.Menu) {
 				start := min(max(visibleCount.Get(), 0), len(menus))
@@ -266,7 +262,7 @@ func (a *app) buildPreferencesMenu(m *ui.Menu) {
 	m.Separator()
 	m.Item(loc.ColorTheme()).OnClick(func() {
 		if a.canRunMenu(false) {
-			a.openSettingsAt(colorTheme)
+			a.openThemePicker()
 		}
 	})
 	m.Item(loc.DisplayLanguage()).OnClick(func() {

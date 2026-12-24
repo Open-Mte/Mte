@@ -56,7 +56,7 @@ func (v editorFind) render(bar ui.Element, f *editor.FindBar) {
 	}
 	bar.Label(loc.FindInFile()).Style(s.Width(430), s.MinWidth(0), s.MaxWidth(s.Fill), s.Y(-6),
 		s.Padding(3, 4, 3, 2), s.Radius(0, 0, 5, 5), s.BorderWidth(1), s.BorderColor(pickBorder),
-		s.Background(panelBG), s.TextColor(ink), s.FontSize(13),
+		v.app.bg(tpPanelBG), s.TextColor(ink), s.FontSize(13),
 		s.Shadow(s.BoxShadow{Y: 3, Blur: 10, Color: s.RGBA(0, 0, 0, .23)}))
 	keys := v.app.keys
 	status := ui.NewMemo(func() findStatus { return editorFindStatus(f) })
@@ -82,7 +82,7 @@ func (v editorFind) render(bar ui.Element, f *editor.FindBar) {
 			ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(4), s.Align(s.Center), s.Justify(s.End)).Children(func() {
 				ui.Row().Style(searchFieldStyle, flex, s.Width(164),
 					s.When(f.Invalid(), s.BorderColor(red), s.FocusWithin(s.BorderColor(red)))).Children(func() {
-					query = f.QueryInput(searchField(f.Query(), loc.CmdFind(), loc.CmdFind).Search())
+					query = f.QueryInput(v.app.searchField(f.Query(), loc.CmdFind(), loc.CmdFind).Search())
 					query.Invalid(f.Invalid())
 					searchToggle(loc.SearchMatchCase(), f.CaseSensitive(), func() { ui.Text("Aa").Style(s.FontSize(13)) }).
 						Tooltip(keys.hint(loc.SearchMatchCase(), "find.matchCase"))
@@ -114,7 +114,7 @@ func (v editorFind) render(bar ui.Element, f *editor.FindBar) {
 			}
 			ui.Row().Hidden(func() bool { return !replacing.Get() }).Style(fixedRow, s.Width(s.Fill), s.Gap(4)).Children(func() {
 				ui.Row().Style(searchFieldStyle, flex, s.Width(0)).Children(func() {
-					replacement = searchField(f.Replacement(), loc.CmdReplace(), loc.CmdReplace).OnSubmit(replace)
+					replacement = v.app.searchField(f.Replacement(), loc.CmdReplace(), loc.CmdReplace).OnSubmit(replace)
 					if v.preserveCase != nil {
 						v.app.preserveCaseToggle(v.preserveCase, "find.preserveCase")
 					}

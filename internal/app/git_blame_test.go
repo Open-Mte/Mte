@@ -300,3 +300,79 @@ func TestGitBlameMultiRepositoryWorkspace(t *testing.T) {
 		t.Fatalf("static effects: %v", got)
 	}
 }
+
+func TestGitBlameStatusBarHoverCard(t *testing.T) {
+	root, git := gitWorkspace(t)
+	git("remote", "add", "origin", "https://github.com/Open-Mte/Mte.git")
+	write(t, root, "notes.txt", "line1\nline2\n")
+	git("add", "notes.txt")
+	git("commit", "-m", "feat: initial notes")
+
+	write(t, root, "notes.txt", "line1\nline2 updated\nline3\n")
+	git("add", "notes.txt")
+	git("commit", "-m", "feat(website): 新增性能实测展示区块", "-m", "extra blame body")
+	hash := git("rev-parse", "HEAD")
+	short := shortCommitHash(hash)
+
+	a, tt := testApp(t, root)
+	until(t, tt, func() bool { return a.git.Peek() != nil && tt.HasExactText("notes.txt") })
+	click(t, tt, "notes.txt")
+	until(t, tt, func() bool {
+		d := a.current()
+		return d != nil && d.blame != nil && d.blame.Peek() != nil
+	})
+	d := a.current()
+	snap := d.buffer.Snapshot()
+	d.edit.Select(snap.LineStart(1), snap.LineStart(1))
+	tt.Frame()
+
+	blameLabel := formatBlameStatus(d.blame.Peek().result.CommitAt(1), time.Now())
+	if err := tt.Hover(blameLabel); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(timelineHoverDelay + 50*time.Millisecond)
+
+	until(t, tt, func() bool {
+		return tt.HasExactText(short) && tt.HasExactText("在 GitHub 上打开") && tt.HasExactText("extra blame body")
+	})
+	joined := strings.Join(tt.Texts(), "\n")
+	if !strings.Contains(joined, "已更改 1 个文件") || !strings.Contains(joined, "行插入(+)") || !strings.Contains(joined, "行删除(-)") {
+		t.Fatalf("missing diff stats in status blame hover card: %q", joined)
+	}
+
+	// Copy commit hash works from the status blame hover card.
+	click(t, tt, short)
+	if got := tt.Clipboard(); got != hash {
+		t.Fatalf("copied hash = %q, want %q", got, hash)
+	}
+
+	// Background blame refresh returning a fresh BlameCommit pointer for the same
+	// commit must NOT close/flicker the open status bar hover card.
+	old := d.blame.Peek()
+	refreshedCommit := *old.result.CommitAt(1)
+	refreshedLines := append([]*gitview.BlameCommit(nil), old.result.Lines...)
+	refreshedLines[1] = &refreshedCommit
+	d.blame.Set(&gitBlameData{
+		root:    old.root,
+		path:    old.path,
+		version: old.version,
+		result:  &gitview.BlameResult{Lines: refreshedLines},
+	})
+	tt.Frame()
+	if !tt.HasExactText(short) || !tt.HasExactText("在 GitHub 上打开") {
+		t.Fatalf("status blame hover card closed on same-commit refresh: %q", tt.Texts())
+	}
+
+	// Clicking the gear button opens Settings focused on git.blame.enabled.
+	click(t, tt, loc.Settings())
+	until(t, tt, func() bool {
+		return a.prefs.open.Peek() && a.prefs.dialog.query != nil && a.prefs.dialog.query.Peek() == gitBlameEnabled
+	})
+
+	if got := tt.Untracked(); len(got) > 0 {
+		t.Fatalf("untracked signal reads: %v", got)
+	}
+	if got := tt.StaticEffects(); len(got) > 0 {
+		t.Fatalf("static effects: %v", got)
+	}
+}

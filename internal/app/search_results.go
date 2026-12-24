@@ -136,13 +136,13 @@ func (v *searchView) resultTree() {
 	}
 	key := func(m workspace.ContentMatch) workspace.ContentMatch { return m }
 	v.tree = ui.Tree(roots, key, children, v.resultRow).Expanded(v.expanded).Select(v.selected).Indent(10).RowHeight(23).
+		RowStyle(s.Of(s.Radius(0), s.Gap(4), s.Padding(0, 10, 0, 5))).
 		RowLabel(func(m workspace.ContentMatch) string {
 			if m.Line == 0 {
 				return m.Path
 			}
 			return fmt.Sprintf("%s:%d:%d %s", m.Path, m.Line, m.DisplayColumn, m.Text)
 		}).Label(loc.SearchResults()).Style(fill, s.Padding(0))
-	v.tree.RowStyle(s.Of(s.Radius(0), s.Gap(4), s.Padding(0, 10, 0, 5), s.Hover(s.Background(hover))))
 	v.tree.OnKey(func(e ui.KeyEvent) bool {
 		if v.a.mode.Peek() == 0 {
 			if e.Key == ui.KeyEnter && e.Mods == 0 {
@@ -157,7 +157,7 @@ func (v *searchView) resultTree() {
 }
 
 func (v *searchView) resultRow(m workspace.ContentMatch, row ui.TreeRow) {
-	el := row.Element().Style(s.When(row.Selected, s.Hover())).OnClick(func() { v.open(m) })
+	el := row.Element().Style(v.a.themeStyle(tpHoverBG), s.When(row.Selected, s.Hover())).OnClick(func() { v.open(m) })
 	if m.Line == 0 {
 		el.Tooltip(m.Path)
 		fileMark(m.Path)
@@ -173,7 +173,7 @@ func (v *searchView) resultRow(m workspace.ContentMatch, row ui.TreeRow) {
 					return v.controls.busy.Get() || v.results.Get().truncated || v.unchanged(v.results.Get().groups[m.Path])
 				})
 			ui.Text(func() string { return strconv.Itoa(len(v.results.Get().groups[m.Path])) }).
-				Style(s.NoShrink(true), s.FontSize(11), s.Padding(1, 5), s.Radius(9), s.TextColor(ink), s.Background(themed("#d9d9d9", "#454545")))
+				Style(s.NoShrink(true), s.FontSize(11), s.Padding(1, 5), s.Radius(9), v.a.fg(tpBadgeFG), v.a.bg(tpBadgeBG))
 		}
 		return
 	}

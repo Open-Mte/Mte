@@ -20,7 +20,7 @@ import (
 func (a *app) sidebar() {
 	elements := make(map[workbenchViewID]ui.Element)
 	zoneFn := func() dockZone { return panelDockZone(a.panel.Peek()) }
-	col := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(panelBG))
+	col := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), a.bg(tpPanelBG))
 	a.sidebarDropTarget(col, zoneFn, elements)
 	size := col.Size()
 	col.Children(func() {
@@ -75,7 +75,7 @@ func (t *treeActions) rootHeader(collapsed *ui.Signal[bool], menu func(*ui.Menu)
 		m.Separator()
 		t.app.viewMoveMenu(m, viewExplorer)
 	}
-	row := ui.Row().Style(fixedRow, s.Width(s.Fill), s.Height(26), s.Hover(s.Background(hover))).
+	row := ui.Row().Style(fixedRow, s.Width(s.Fill), s.Height(26), t.app.themeStyle(tpHoverBG)).
 		OnHover(hovered.Set).ContextMenu(fullMenu)
 	t.app.attachViewDrag(row, viewExplorer)
 	if els != nil {
@@ -304,10 +304,10 @@ func (a *app) fileTreeIn(root string, showHeader bool, els map[workbenchViewID]u
 	tree := ui.Tree(func() []workspace.Entry { return rows("") }, func(e workspace.Entry) string { return e.Path }, children,
 		func(e workspace.Entry, r ui.TreeRow) {
 			rowLabel := filepath.Base(e.Path)
-			rowStyle := s.When(r.Selected, s.Hover())
+			rowStyle := a.treeRowStyle(r.Selected)
 			if e.Path == "" {
 				rowLabel = createLabel(e.Dir)
-				rowStyle = s.Background(hover)
+				rowStyle = a.bg(tpHover)
 			}
 			// Label each row directly instead of using Tree.RowLabel, whose
 			// built-in type-ahead intercepts typing keys from inline inputs.
@@ -353,7 +353,9 @@ func (a *app) fileTreeIn(root string, showHeader bool, els map[workbenchViewID]u
 			}
 			actions.name(e, r, status)
 		}).Expanded(a.expanded).Select(selected).SelectMany(chosen).Indent(14).RowHeight(24).
+		RowStyle(s.Of(s.Radius(0), s.Padding(0, 8), s.Gap(5))).
 		Label(loc.FilesTree()).Style(fill, s.Padding(0))
+	tree.SelectionColor(s.Transparent).SelectionTextColor(ink)
 	// Scrollbars(false) would cancel a thumb drag that crosses the divider.
 	setScrollbar := func(inside bool) {
 		bar := ui.ScrollbarStyle{TrackWidth: 6, ThumbWidth: 6, Flush: true}
@@ -364,7 +366,6 @@ func (a *app) fileTreeIn(root string, showHeader bool, els map[workbenchViewID]u
 	}
 	setScrollbar(false)
 	tree.OnHover(setScrollbar)
-	tree.RowStyle(s.Of(s.Radius(0), s.Padding(0, 8), s.Gap(5), s.Hover(s.Background(hover))))
 	tree.Hidden(collapsed)
 	actions.tree = tree
 	ui.Watch(func() bool { return a.expanded.Has("") }, func(has, _ bool) {

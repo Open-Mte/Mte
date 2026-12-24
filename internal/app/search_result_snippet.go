@@ -14,9 +14,7 @@ import (
 const resultChangeGap = 7
 
 var (
-	resultFont    = s.FontSize(13)
-	resultRemoved = s.Of(s.Background(themed("#ffd6d6", "#6a3335")), s.TextColor(themed("#632127", "#ffe8e8")), s.Radius(2), s.Strikethrough(true))
-	resultAdded   = s.Of(s.Background(themed("#cce9cb", "#234c36")), s.TextColor(themed("#164426", "#e1ffeb")), s.Radius(2), s.MarginLeft(resultChangeGap))
+	resultFont = s.FontSize(13)
 )
 
 type resultChange struct {
@@ -68,22 +66,22 @@ func (v *searchView) resultSnippet(row ui.Element, m workspace.ContentMatch) {
 	size, c := cell.Size(), ui.Current()
 	cell.Children(func() {
 		ui.Spans(func() []ui.Span {
-			return resultSpans(c, m, change.Get(), size.Get().Width)
+			return resultSpans(c, v.a.theme.sig.Get(), m, change.Get(), size.Get().Width)
 		}).Style(single, s.Width(s.Fill), resultFont)
 	})
 }
 
-func resultSpans(c *ui.Context, m workspace.ContentMatch, edit resultChange, width float32) []ui.Span {
-	old := ui.Span{Text: m.Text[m.Start:m.End], Style: textHitStyle}
+func resultSpans(c *ui.Context, p *themePalette, m workspace.ContentMatch, edit resultChange, width float32) []ui.Span {
+	old := ui.Span{Text: m.Text[m.Start:m.End], Style: p.textHitStyle}
 	if old.Text == "" {
 		old.Text = "│"
 	}
 	if edit.changed {
-		old.Style = resultRemoved
+		old.Style = p.resultRemoved
 	}
 	words := []ui.Span{old}
 	if edit.changed && edit.text != "" {
-		words = append(words, ui.Span{Text: edit.text, Style: resultAdded})
+		words = append(words, ui.Span{Text: edit.text, Style: p.resultAdded})
 	}
 	// Leave one pixel for rounding the cell's edges during layout.
 	width = max(0, width-1)

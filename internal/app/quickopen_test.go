@@ -1,12 +1,14 @@
 package app
 
 import (
+	"image/color"
 	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 
+	"mte/internal/settings"
 	"mte/internal/workspace"
 )
 
@@ -205,5 +207,115 @@ func TestQuickOpenSelectionOnIndexUpdate(t *testing.T) {
 				t.Fatalf("opened %q, want %q", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestQuickPickEmptyStateHighlight(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "main.go", "package main\n")
+	store := settings.Store{Dir: t.TempDir()}
+	if err := store.Save("", settings.Values{colorTheme: "quiet-light"}); err != nil {
+		t.Fatal(err)
+	}
+	a, tt, _ := preferenceApp(t, root, store)
+	until(t, tt, func() bool { return a.quick.index.Peek().files != nil })
+
+	wantSel := color.RGBA{R: 0xc4, G: 0xd9, B: 0xb1, A: 0xff}
+	checkEmptyRow := func(label string) {
+		t.Helper()
+		r, ok := tt.Find(label)
+		if !ok || r.W <= 0 || r.H <= 0 {
+			t.Fatalf("missing empty state %q: %v (%q)", label, r, tt.Texts())
+		}
+		img := tt.Image()
+		// Sample a background pixel to the right of the text inside the highlighted row.
+		x := int(r.X + r.W + 40)
+		y := int(r.Y + r.H/2)
+		if got := img.RGBAAt(x, y); got != wantSel {
+			t.Fatalf("empty state %q bg at (%d,%d) = #%02x%02x%02x, want #%02x%02x%02x",
+				label, x, y, got.R, got.G, got.B, wantSel.R, wantSel.G, wantSel.B)
+		}
+	}
+
+	// Quick Open file empty state and top-anchored position over the title bar.
+	tt.Key(ui.Cmd, ui.KeyP)
+	if panel, ok := tt.Find("快速打开文件"); !ok || panel.Y != pickPanelTop {
+		t.Fatalf("quick open panel rect = %v (found=%v), want Y=%v", panel, ok, pickPanelTop)
+	}
+	tt.Type("11")
+	until(t, tt, func() bool { return tt.HasExactText("没有匹配的文件") })
+	checkEmptyRow("没有匹配的文件")
+
+	// Command Palette empty state
+	tt.Key(ui.Cmd, ui.KeyA)
+	tt.Type(">不存在的命令")
+	until(t, tt, func() bool { return tt.HasExactText("没有匹配的命令") })
+	checkEmptyRow("没有匹配的命令")
+	tt.Key(0, ui.KeyEscape)
+
+	// Status picker empty state (Theme Picker)
+	click(t, tt, "管理")
+	click(t, tt, "颜色主题")
+	tt.Type("zzzzzz")
+	until(t, tt, func() bool { return tt.HasExactText("没有匹配的选项") })
+	checkEmptyRow("没有匹配的选项")
+	tt.Key(0, ui.KeyEscape)
+
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Fatal(u)
+	}
+	if u := tt.StaticEffects(); len(u) > 0 {
+		t.Fatal(u)
+	}
+}
+
+func TestQuickPickPlaceholderColor(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "main.go", "package main\n")
+	store := settings.Store{Dir: t.TempDir()}
+	if err := store.Save("", settings.Values{colorTheme: "light"}); err != nil {
+		t.Fatal(err)
+	}
+	_, tt, _ := preferenceApp(t, root, store)
+
+	// Open Quick Open with empty query so the placeholder renders on white input bg.
+	tt.Key(ui.Cmd, ui.KeyP)
+	r, ok := tt.Find("搜索文件名或路径")
+	if !ok || r.W < 40 || r.H < 10 {
+		t.Fatalf("missing quick open input: %v (found=%v)", r, ok)
+	}
+	img := tt.Image()
+	// Scan inside the input (excluding border and leading caret) for the darkest
+	// placeholder glyph pixel. With input.placeholderForeground (#767676), glyphs
+	// must stay around #767676 and never drop to foreground ink (#3b3b3b).
+	minGray := 255
+	foundGlyph := false
+	for y := int(r.Y) + 4; y < int(r.Y+r.H)-4; y++ {
+		for x := int(r.X) + 16; x < int(r.X)+180; x++ {
+			c := img.RGBAAt(x, y)
+			if c.R == 255 && c.G == 255 && c.B == 255 {
+				continue
+			}
+			// Ignore non-neutral pixels if any.
+			if absInt(int(c.R)-int(c.G)) > 8 || absInt(int(c.G)-int(c.B)) > 8 {
+				continue
+			}
+			foundGlyph = true
+			if int(c.R) < minGray {
+				minGray = int(c.R)
+			}
+		}
+	}
+	if !foundGlyph {
+		t.Fatal("expected rendered placeholder glyphs inside quick open input")
+	}
+	if minGray < 0x6a || minGray > 0x90 {
+		t.Fatalf("placeholder darkest channel = 0x%02x, want near #767676 (not foreground #3b3b3b)", minGray)
+	}
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Fatal(u)
+	}
+	if u := tt.StaticEffects(); len(u) > 0 {
+		t.Fatal(u)
 	}
 }

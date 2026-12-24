@@ -2602,6 +2602,102 @@ func (msgs Messages) FollowSystem() string {
 	return Catalog.Format(msgs.locale, "followSystem", nil)
 }
 
+// ThemePickerTitle says "选择颜色主题（上/下键预览）"
+// in the language the app shows.
+func ThemePickerTitle() string {
+	return Catalog.Say("themePickerTitle", nil)
+}
+
+// ThemePickerTitle says "选择颜色主题（上/下键预览）"
+// in the language of msgs.
+func (msgs Messages) ThemePickerTitle() string {
+	return Catalog.Format(msgs.locale, "themePickerTitle", nil)
+}
+
+// ThemeGroupLight says "浅色主题"
+// in the language the app shows.
+func ThemeGroupLight() string {
+	return Catalog.Say("themeGroupLight", nil)
+}
+
+// ThemeGroupLight says "浅色主题"
+// in the language of msgs.
+func (msgs Messages) ThemeGroupLight() string {
+	return Catalog.Format(msgs.locale, "themeGroupLight", nil)
+}
+
+// ThemeGroupDark says "深色主题"
+// in the language the app shows.
+func ThemeGroupDark() string {
+	return Catalog.Say("themeGroupDark", nil)
+}
+
+// ThemeGroupDark says "深色主题"
+// in the language of msgs.
+func (msgs Messages) ThemeGroupDark() string {
+	return Catalog.Format(msgs.locale, "themeGroupDark", nil)
+}
+
+// ThemeGroupHighContrast says "高对比度主题"
+// in the language the app shows.
+func ThemeGroupHighContrast() string {
+	return Catalog.Say("themeGroupHighContrast", nil)
+}
+
+// ThemeGroupHighContrast says "高对比度主题"
+// in the language of msgs.
+func (msgs Messages) ThemeGroupHighContrast() string {
+	return Catalog.Format(msgs.locale, "themeGroupHighContrast", nil)
+}
+
+// ThemeGroupCustom says "自定义主题"
+// in the language the app shows.
+func ThemeGroupCustom() string {
+	return Catalog.Say("themeGroupCustom", nil)
+}
+
+// ThemeGroupCustom says "自定义主题"
+// in the language of msgs.
+func (msgs Messages) ThemeGroupCustom() string {
+	return Catalog.Format(msgs.locale, "themeGroupCustom", nil)
+}
+
+// ThemeDefaultLight says "默认浅色主题"
+// in the language the app shows.
+func ThemeDefaultLight() string {
+	return Catalog.Say("themeDefaultLight", nil)
+}
+
+// ThemeDefaultLight says "默认浅色主题"
+// in the language of msgs.
+func (msgs Messages) ThemeDefaultLight() string {
+	return Catalog.Format(msgs.locale, "themeDefaultLight", nil)
+}
+
+// ThemeDefaultDark says "默认深色主题"
+// in the language the app shows.
+func ThemeDefaultDark() string {
+	return Catalog.Say("themeDefaultDark", nil)
+}
+
+// ThemeDefaultDark says "默认深色主题"
+// in the language of msgs.
+func (msgs Messages) ThemeDefaultDark() string {
+	return Catalog.Format(msgs.locale, "themeDefaultDark", nil)
+}
+
+// ThemeCurrent says "当前"
+// in the language the app shows.
+func ThemeCurrent() string {
+	return Catalog.Say("themeCurrent", nil)
+}
+
+// ThemeCurrent says "当前"
+// in the language of msgs.
+func (msgs Messages) ThemeCurrent() string {
+	return Catalog.Format(msgs.locale, "themeCurrent", nil)
+}
+
 // Spaces says "空格"
 // in the language the app shows.
 func Spaces() string {
@@ -8444,6 +8540,66 @@ func GitCopySubject() string {
 // in the language of msgs.
 func (msgs Messages) GitCopySubject() string {
 	return Catalog.Format(msgs.locale, "gitCopySubject", nil)
+}
+
+// GitCommitDateLayout says "2006年1月2日 15:04"
+// in the language the app shows.
+func GitCommitDateLayout() string {
+	return Catalog.Say("gitCommitDateLayout", nil)
+}
+
+// GitCommitDateLayout says "2006年1月2日 15:04"
+// in the language of msgs.
+func (msgs Messages) GitCommitDateLayout() string {
+	return Catalog.Format(msgs.locale, "gitCommitDateLayout", nil)
+}
+
+// GitCommitChangedFiles says "已更改 {count, number} 个文件"
+// in the language the app shows.
+func GitCommitChangedFiles(count int) string {
+	return Catalog.Say("gitCommitChangedFiles", map[string]any{"count": count})
+}
+
+// GitCommitChangedFiles says "已更改 {count, number} 个文件"
+// in the language of msgs.
+func (msgs Messages) GitCommitChangedFiles(count int) string {
+	return Catalog.Format(msgs.locale, "gitCommitChangedFiles", map[string]any{"count": count})
+}
+
+// GitCommitInsertions says "{count, number} 行插入(+)"
+// in the language the app shows.
+func GitCommitInsertions(count int) string {
+	return Catalog.Say("gitCommitInsertions", map[string]any{"count": count})
+}
+
+// GitCommitInsertions says "{count, number} 行插入(+)"
+// in the language of msgs.
+func (msgs Messages) GitCommitInsertions(count int) string {
+	return Catalog.Format(msgs.locale, "gitCommitInsertions", map[string]any{"count": count})
+}
+
+// GitCommitDeletions says "{count, number} 行删除(-)"
+// in the language the app shows.
+func GitCommitDeletions(count int) string {
+	return Catalog.Say("gitCommitDeletions", map[string]any{"count": count})
+}
+
+// GitCommitDeletions says "{count, number} 行删除(-)"
+// in the language of msgs.
+func (msgs Messages) GitCommitDeletions(count int) string {
+	return Catalog.Format(msgs.locale, "gitCommitDeletions", map[string]any{"count": count})
+}
+
+// GitOpenOnRemote says "在 {provider} 上打开"
+// in the language the app shows.
+func GitOpenOnRemote(provider string) string {
+	return Catalog.Say("gitOpenOnRemote", map[string]any{"provider": provider})
+}
+
+// GitOpenOnRemote says "在 {provider} 上打开"
+// in the language of msgs.
+func (msgs Messages) GitOpenOnRemote(provider string) string {
+	return Catalog.Format(msgs.locale, "gitOpenOnRemote", map[string]any{"provider": provider})
 }
 
 // GitChooseParent says "选择父提交"

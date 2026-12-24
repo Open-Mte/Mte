@@ -110,7 +110,7 @@ func TestSnippetLayerPrecedence(t *testing.T) {
 		}
 	}
 	for _, tc := range []struct{ root, mode, want string }{{root, "Go", "local"}, {"", "Go", "user"}, {root, "Python", "global"}} {
-		p := newPreferences(store, tc.root, languages.Default())
+		p := newPreferences(store, tc.root, languages.Default(), nil)
 		var matches []string
 		for _, s := range p.snippetsFor(editor.LanguageNamed(tc.mode)) {
 			if s.Prefix == "fn" {
