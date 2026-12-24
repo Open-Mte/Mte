@@ -4,7 +4,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -14,6 +13,14 @@ import (
 
 	"mte/internal/loc"
 )
+
+func init() {
+	// Keep UI tests deterministic and identical between developer machines and
+	// CI: do not auto-start host LSP binaries or mount live OS file watchers
+	// unless a test explicitly configures a.lsp.envFunc or a.watchFiles.
+	defaultLSPEnv = func() []string { return []string{"PATH="} }
+	defaultWatchFiles = nil
+}
 
 func testApp(t *testing.T, root string) (*app, *ui.Tester) {
 	t.Helper()
@@ -50,6 +57,8 @@ func click(t *testing.T, tt *ui.Tester, label string) {
 }
 
 // Drive the virtual clock and process the real file workers' posted results.
+// Pause briefly between polls so slow CI goroutines do not spin thousands of
+// virtual frames (16ms each) and prematurely expire toasts or trigger timer storms.
 func until(t *testing.T, tt *ui.Tester, ready func() bool) {
 	t.Helper()
 	deadline := time.Now().Add(4 * time.Second)
@@ -57,7 +66,7 @@ func until(t *testing.T, tt *ui.Tester, ready func() bool) {
 		if time.Now().After(deadline) {
 			t.Fatalf("timeout, UI: %q", tt.Texts())
 		}
-		runtime.Gosched()
+		time.Sleep(time.Millisecond)
 		tt.Frame()
 	}
 }

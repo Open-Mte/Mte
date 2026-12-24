@@ -491,16 +491,19 @@ func (a *app) gitContext(ctx context.Context) context.Context {
 
 func isBenignGitProbeError(args []string, err error) bool {
 	var exit *exec.ExitError
-	if !errors.As(err, &exit) || exit.ExitCode() != 1 {
+	if !errors.As(err, &exit) {
 		return false
 	}
+	code := exit.ExitCode()
 	for _, arg := range args {
 		if strings.HasPrefix(arg, "-") {
 			continue
 		}
 		switch arg {
-		case "config", "rev-parse", "describe", "check-ref-format", "check-ignore":
-			return true
+		case "rev-parse":
+			return code == 1 || code == 128
+		case "config", "describe", "check-ref-format", "check-ignore":
+			return code == 1
 		default:
 			return false
 		}

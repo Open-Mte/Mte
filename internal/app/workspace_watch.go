@@ -20,6 +20,10 @@ const (
 
 type watchFilesFunc func(context.Context, string, mygo.FileWatchOptions) (*mygo.FileWatcher, error)
 
+// defaultWatchFiles can be disabled in tests so unrelated UI tests do not
+// mount live OS filesystem watchers (FSEvents/ReadDirectoryChangesW/inotify).
+var defaultWatchFiles watchFilesFunc = mygo.WatchFiles
+
 type workspaceWatchScope struct {
 	root       string
 	exclusions *workspace.Exclusions
@@ -43,7 +47,10 @@ func (a *app) watchWorkspace() {
 		})
 		watch := a.watchFiles
 		if watch == nil {
-			watch = mygo.WatchFiles
+			watch = defaultWatchFiles
+		}
+		if watch == nil {
+			return
 		}
 		opts := mygo.FileWatchOptions{
 			Recursive: true,

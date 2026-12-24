@@ -86,6 +86,10 @@ func TestOutputManagerChannelsAndDisambiguation(t *testing.T) {
 func TestOutputPanelChannelSwitchingAndToolbar(t *testing.T) {
 	root := t.TempDir()
 	a, tt := testApp(t, root)
+	// Wait for the startup Git repository discovery to finish before testing
+	// the Git output channel so its probe log cannot arrive after Clear.
+	until(t, tt, func() bool { return !a.scm.scanning.Peek() })
+	a.output.clearChannel(outputChannelGit)
 
 	// Populate built-in Git channel and an LSP channel.
 	a.output.log(outputChannelGit, outputLevelInfo, "> git status -z [10ms]")
