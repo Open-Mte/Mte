@@ -15,6 +15,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"mte/internal/loc"
+	"mte/internal/osutil"
 	"mte/internal/settings"
 )
 
@@ -225,6 +226,7 @@ func queryLSPVersion(parent context.Context, program string, args, env []string)
 	cmd := exec.CommandContext(ctx, program, args...)
 	cmd.Dir = os.TempDir()
 	cmd.Env = env
+	osutil.HideWindow(cmd)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
@@ -268,6 +270,7 @@ func rustupMissingAnalyzer(parent context.Context, analyzerPath string, env []st
 	cmd := exec.CommandContext(ctx, rustup, "component", "list", "--installed")
 	cmd.Dir = os.TempDir()
 	cmd.Env = mergeEnv(env, map[string]string{"RUSTUP_AUTO_INSTALL": "0"})
+	osutil.HideWindow(cmd)
 	out, err := cmd.Output()
 	if err != nil {
 		return false

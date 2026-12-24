@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 
 	"mte/internal/lsp"
+	"mte/internal/osutil"
 	"mte/internal/pathutil"
 	"mte/internal/textfile"
 )
@@ -138,5 +139,5 @@ func writeTextFilePreservingMeta(path, text string, meta *textfile.File) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	return os.Rename(tmpName, path)
+	return osutil.ReplaceFile(tmpName, path)
 }

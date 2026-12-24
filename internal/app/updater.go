@@ -16,6 +16,7 @@ import (
 
 	"github.com/egoist/mygo"
 
+	"mte/internal/osutil"
 	"mte/internal/settings"
 )
 
@@ -325,7 +326,7 @@ func (u *updateService) saveLocked() {
 	}
 	tmp := u.file + ".tmp"
 	if err := os.WriteFile(tmp, data, 0o644); err == nil {
-		_ = os.Rename(tmp, u.file)
+		_ = osutil.ReplaceFile(tmp, u.file)
 	}
 }
 

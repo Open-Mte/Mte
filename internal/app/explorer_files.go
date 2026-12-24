@@ -11,6 +11,7 @@ import (
 
 	"mte/internal/languages"
 	"mte/internal/loc"
+	"mte/internal/pathutil"
 	"mte/internal/workspace"
 )
 
@@ -33,11 +34,7 @@ func newFileOperations() fileOperations {
 }
 
 func pathInside(path, parent string) bool {
-	if parent == "" || !strings.HasPrefix(path, parent) {
-		return false
-	}
-	// Volume roots already end with a separator.
-	return len(path) == len(parent) || parent[len(parent)-1] == filepath.Separator || path[len(parent)] == filepath.Separator
+	return pathutil.Contains(path, parent)
 }
 
 func (t *treeActions) reveal(e workspace.Entry) {

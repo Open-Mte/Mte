@@ -69,3 +69,22 @@ func TestCaseDistinctHardLinks(t *testing.T) {
 		t.Fatal("merged two independently replaceable names")
 	}
 }
+
+func TestContainsWindowsCaseInsensitive(t *testing.T) {
+	cases := []struct {
+		path, parent string
+		want         bool
+	}{
+		{`c:\Repo\src\main.go`, `C:\repo`, true},
+		{`C:\Repo`, `c:\repo`, true},
+		{`C:\Repo\src/main.go`, `C:\repo\src`, true},
+		{`c:\a.go`, `C:\`, true},
+		{`C:\repo-other\a.go`, `C:\repo`, false},
+		{`D:\repo\a.go`, `C:\repo`, false},
+	}
+	for _, tc := range cases {
+		if got := containsForOS(tc.path, tc.parent, "windows"); got != tc.want {
+			t.Errorf("containsForOS(%q, %q, windows) = %v, want %v", tc.path, tc.parent, got, tc.want)
+		}
+	}
+}

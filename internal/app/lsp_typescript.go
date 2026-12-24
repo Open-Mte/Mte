@@ -105,6 +105,9 @@ func tsServerPackageDir(serverPath string) string {
 		filepath.Join(binDir, "node_modules", tsServerProgram),
 		filepath.Join(filepath.Dir(binDir), "lib", "node_modules", tsServerProgram),
 	)
+	if filepath.Base(binDir) == ".bin" && filepath.Base(filepath.Dir(binDir)) == "node_modules" {
+		candidates = append(candidates, filepath.Join(filepath.Dir(binDir), tsServerProgram))
+	}
 	for _, dir := range candidates {
 		if isRegularFile(filepath.Join(dir, "package.json")) {
 			return dir

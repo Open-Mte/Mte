@@ -1,24 +1,17 @@
 package app
 
 import (
-	"bytes"
-	"cmp"
-	"context"
 	"encoding/json"
-	"maps"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
-	"time"
 
 	"github.com/egoist/mygo/ui/editor"
 
 	"mte/internal/loc"
+	"mte/internal/osutil"
 	"mte/internal/pathutil"
 	"mte/internal/settings"
 )
@@ -1083,10 +1076,9 @@ func findExecutableWithOrigin(name, projectRoot, workspaceRoot string, localPath
 		}
 	}
 	if filepath.IsAbs(name) {
-		if isExecutableFile(name) {
-			cleaned := filepath.Clean(name)
-			fromProj := isInsideProjectRoots(cleaned, projectRoot, workspaceRoot)
-			return cleaned, fromProj, true
+		if prog, ok := findExecutableCandidate(name); ok {
+			fromProj := isInsideProjectRoots(prog, projectRoot, workspaceRoot)
+			return prog, fromProj, true
 		}
 		return "", false, false
 	}
@@ -1096,8 +1088,8 @@ func findExecutableWithOrigin(name, projectRoot, workspaceRoot string, localPath
 				continue
 			}
 			cand := filepath.Join(base, filepath.FromSlash(name))
-			if isExecutableFile(cand) {
-				return filepath.Clean(cand), true, true
+			if prog, ok := findExecutableCandidate(cand); ok {
+				return prog, true, true
 			}
 		}
 		return "", false, false
@@ -1154,246 +1146,25 @@ func findExecutableInDir(dir, name string) (string, bool) {
 }
 
 func findExecutableCandidate(cand string) (string, bool) {
-	if isExecutableFile(cand) {
-		return filepath.Clean(cand), true
-	}
-	if runtime.GOOS == "windows" && filepath.Ext(cand) == "" {
-		for _, ext := range []string{".exe", ".cmd", ".bat"} {
-			if isExecutableFile(cand + ext) {
-				return filepath.Clean(cand + ext), true
-			}
-		}
-	}
-	return "", false
+	return osutil.FindExecutableCandidate(cand)
 }
 
 func isExecutableFile(path string) bool {
-	info, err := os.Stat(path)
-	if err != nil || info.IsDir() {
-		return false
-	}
-	if runtime.GOOS == "windows" {
-		return true
-	}
-	return info.Mode()&0o111 != 0
+	return osutil.IsExecutableFile(path)
 }
 
-var (
-	loginEnvMu     sync.RWMutex
-	loginEnvLoaded bool
-	loginEnvVal    []string
-)
-
-// loginShellEnv resolves the user's login-shell environment in the background
-// so macOS GUI .app bundles can find Homebrew, Go, Cargo, and Node language
-// servers that are not in /usr/bin:/bin.
 func loginShellEnv() []string {
-	loginEnvMu.RLock()
-	if loginEnvLoaded {
-		cloned := slices.Clone(loginEnvVal)
-		loginEnvMu.RUnlock()
-		return cloned
-	}
-	loginEnvMu.RUnlock()
-
-	computed := computeLoginEnv()
-	loginEnvMu.Lock()
-	loginEnvVal = computed
-	loginEnvLoaded = true
-	cloned := slices.Clone(loginEnvVal)
-	loginEnvMu.Unlock()
-	return cloned
+	return osutil.LoginEnv()
 }
 
-// resetLoginShellEnv clears the cached login environment so newly installed
-// language servers or updated PATH directories are discovered immediately.
 func resetLoginShellEnv() {
-	loginEnvMu.Lock()
-	loginEnvLoaded = false
-	loginEnvVal = nil
-	loginEnvMu.Unlock()
-}
-
-func computeLoginEnv() []string {
-	base := os.Environ()
-	if runtime.GOOS == "windows" {
-		return base
-	}
-	envMap := parseEnvSlice(base)
-	shell := os.Getenv("SHELL")
-	if shell == "" {
-		shell = "/bin/zsh"
-		if _, err := os.Stat(shell); err != nil {
-			shell = "/bin/sh"
-		}
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 2500*time.Millisecond)
-	defer cancel()
-	out, err := exec.CommandContext(ctx, shell, "-lc", "env -0").Output()
-	if err == nil && len(out) > 0 {
-		for entry := range bytes.SplitSeq(out, []byte{0}) {
-			if k, v, ok := strings.Cut(string(entry), "="); ok && k != "" {
-				envMap[k] = v
-			}
-		}
-	}
-	ensureCommonToolPaths(envMap)
-	return formatEnvMap(envMap)
-}
-
-func ensureCommonToolPaths(envMap map[string]string) {
-	home, _ := os.UserHomeDir()
-	var extras []string
-	if runtime.GOOS == "darwin" {
-		extras = append(extras, "/opt/homebrew/bin", "/usr/local/bin")
-	}
-	if home != "" {
-		extras = append(extras,
-			filepath.Join(home, "go", "bin"),
-			filepath.Join(home, ".cargo", "bin"),
-			filepath.Join(home, ".local", "bin"),
-			filepath.Join(home, ".volta", "bin"),
-			filepath.Join(home, ".bun", "bin"),
-			filepath.Join(home, ".fnm", "aliases", "default", "bin"),
-			filepath.Join(home, ".asdf", "shims"),
-			filepath.Join(home, ".local", "share", "mise", "shims"),
-			filepath.Join(home, ".pyenv", "shims"),
-			filepath.Join(home, ".local", "share", "pnpm"),
-		)
-		if runtime.GOOS == "darwin" {
-			extras = append(extras, filepath.Join(home, "Library", "pnpm"))
-		}
-		if nvmBin := latestNVMNodeBin(home); nvmBin != "" {
-			extras = append(extras, nvmBin)
-		}
-	}
-	current := filepath.SplitList(envMap["PATH"])
-	seen := make(map[string]bool, len(current))
-	for _, p := range current {
-		seen[p] = true
-	}
-	for _, extra := range extras {
-		if !seen[extra] {
-			if info, err := os.Stat(extra); err == nil && info.IsDir() {
-				current = append(current, extra)
-				seen[extra] = true
-			}
-		}
-	}
-	envMap["PATH"] = strings.Join(current, string(os.PathListSeparator))
-}
-
-// latestNVMNodeBin finds the default or newest installed Node bin directory
-// under ~/.nvm/versions/node so GUI-launched macOS apps still find global npm
-// language servers when nvm is initialized only in ~/.zshrc.
-func latestNVMNodeBin(home string) string {
-	nvmDir := filepath.Join(home, ".nvm")
-	versionsDir := filepath.Join(nvmDir, "versions", "node")
-	entries, err := os.ReadDir(versionsDir)
-	if err != nil || len(entries) == 0 {
-		return ""
-	}
-	// Check ~/.nvm/alias/default first.
-	if raw, err := os.ReadFile(filepath.Join(nvmDir, "alias", "default")); err == nil {
-		alias := strings.TrimSpace(string(raw))
-		if alias != "" {
-			if !strings.HasPrefix(alias, "v") && alias[0] >= '0' && alias[0] <= '9' {
-				alias = "v" + alias
-			}
-			bestMatch := ""
-			for _, e := range entries {
-				if !e.IsDir() {
-					continue
-				}
-				name := e.Name()
-				if name == alias || strings.HasPrefix(name, alias+".") {
-					if bestMatch == "" || compareSemverDir(name, bestMatch) > 0 {
-						bestMatch = name
-					}
-				}
-			}
-			if bestMatch != "" {
-				cand := filepath.Join(versionsDir, bestMatch, "bin")
-				if info, err := os.Stat(cand); err == nil && info.IsDir() {
-					return cand
-				}
-			}
-		}
-	}
-	best := ""
-	for _, e := range entries {
-		if !e.IsDir() {
-			continue
-		}
-		name := e.Name()
-		cand := filepath.Join(versionsDir, name, "bin")
-		if info, err := os.Stat(cand); err == nil && info.IsDir() {
-			if best == "" || compareSemverDir(name, best) > 0 {
-				best = name
-			}
-		}
-	}
-	if best == "" {
-		return ""
-	}
-	return filepath.Join(versionsDir, best, "bin")
-}
-
-func compareSemverDir(a, b string) int {
-	pa := strings.Split(strings.TrimPrefix(a, "v"), ".")
-	pb := strings.Split(strings.TrimPrefix(b, "v"), ".")
-	for i := range max(len(pa), len(pb)) {
-		var va, vb int
-		if i < len(pa) {
-			va, _ = strconv.Atoi(pa[i])
-		}
-		if i < len(pb) {
-			vb, _ = strconv.Atoi(pb[i])
-		}
-		if c := cmp.Compare(va, vb); c != 0 {
-			return c
-		}
-	}
-	return strings.Compare(a, b)
+	osutil.ResetLoginEnv()
 }
 
 func mergeEnv(base []string, overrides map[string]string) []string {
-	if len(overrides) == 0 {
-		return slices.Clone(base)
-	}
-	m := parseEnvSlice(base)
-	maps.Copy(m, overrides)
-	return formatEnvMap(m)
-}
-
-func parseEnvSlice(env []string) map[string]string {
-	m := make(map[string]string, len(env))
-	for _, entry := range env {
-		if k, v, ok := strings.Cut(entry, "="); ok && k != "" {
-			m[k] = v
-		}
-	}
-	return m
-}
-
-func formatEnvMap(m map[string]string) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	slices.Sort(keys)
-	out := make([]string, 0, len(keys))
-	for _, k := range keys {
-		out = append(out, k+"="+m[k])
-	}
-	return out
+	return osutil.MergeEnv(base, overrides)
 }
 
 func envPathValue(env []string) string {
-	for _, entry := range env {
-		if k, v, ok := strings.Cut(entry, "="); ok && strings.EqualFold(k, "PATH") {
-			return v
-		}
-	}
-	return os.Getenv("PATH")
+	return osutil.PathValue(env)
 }
