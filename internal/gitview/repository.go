@@ -155,11 +155,49 @@ func destination(ctx context.Context, root string) (remoteBranch, error) {
 	return b, nil
 }
 
+func prepareRemoteTransfer(ctx context.Context) (flags []string, envUpdates []string, srv *askpassServer, err error) {
+	cfg := askpassFromContext(ctx)
+	switch {
+	case cfg.handler != nil:
+		exe, e := askpassExecutable()
+		if e != nil {
+			return nil, nil, nil, e
+		}
+		srv, e = startAskpassServer(ctx, cfg.handler)
+		if e != nil {
+			return nil, nil, nil, e
+		}
+		envUpdates = []string{
+			"GIT_ALLOW_PROTOCOL=https:http:ssh",
+			"GIT_ASKPASS=" + exe,
+			"SSH_ASKPASS=" + exe,
+			"SSH_ASKPASS_REQUIRE=force",
+			"GCM_INTERACTIVE=never",
+			askpassURLEnv + "=" + srv.url,
+			askpassTokenEnv + "=" + srv.token,
+		}
+	case cfg.external:
+		envUpdates = []string{
+			"GIT_ALLOW_PROTOCOL=https:http:ssh",
+		}
+	default:
+		flags = append(flags, "-c", "credential.interactive=false")
+		envUpdates = []string{
+			"GIT_ALLOW_PROTOCOL=https:http:ssh",
+			"GIT_ASKPASS=",
+			"SSH_ASKPASS=",
+			"SSH_ASKPASS_REQUIRE=force",
+			"GCM_INTERACTIVE=never",
+		}
+	}
+	return flags, envUpdates, srv, nil
+}
+
 // Only explicit remote actions enable transport. Never run repository-
 // supplied helpers, or invoke a local receive-pack with its own hooks.
-func (b remoteBranch) transfer(ctx context.Context, root string, args ...string) error {
+func (b remoteBranch) validateRemote(ctx context.Context, root, op string) error {
 	query := []string{"remote", "get-url", "--all"}
-	if args[0] == "push" {
+	if op == "push" {
 		query = append(query, "--push")
 	}
 	out, err := outputCommand(ctx, root, append(query, b.remote)...)
@@ -187,48 +225,25 @@ func (b remoteBranch) transfer(ctx context.Context, root string, args ...string)
 	if bytes.Contains(keys, []byte("local\x00")) || bytes.Contains(keys, []byte("worktree\x00")) {
 		return errors.New(loc.GitCustomCommands())
 	}
-	cfg := askpassFromContext(ctx)
-	flags := []string{"-c", "remote." + b.remote + ".mirror=false"}
-	var envUpdates []string
-	var srv *askpassServer
-	switch {
-	case cfg.handler != nil:
-		exe, err := askpassExecutable()
-		if err != nil {
-			return err
-		}
-		srv, err = startAskpassServer(ctx, cfg.handler)
-		if err != nil {
-			return err
-		}
-		defer srv.Close()
-		envUpdates = []string{
-			"GIT_ALLOW_PROTOCOL=https:http:ssh",
-			"GIT_ASKPASS=" + exe,
-			"SSH_ASKPASS=" + exe,
-			"SSH_ASKPASS_REQUIRE=force",
-			"GCM_INTERACTIVE=never",
-			askpassURLEnv + "=" + srv.url,
-			askpassTokenEnv + "=" + srv.token,
-		}
-	case cfg.external:
-		envUpdates = []string{
-			"GIT_ALLOW_PROTOCOL=https:http:ssh",
-		}
-	default:
-		flags = append(flags, "-c", "credential.interactive=false")
-		envUpdates = []string{
-			"GIT_ALLOW_PROTOCOL=https:http:ssh",
-			"GIT_ASKPASS=",
-			"SSH_ASKPASS=",
-			"SSH_ASKPASS_REQUIRE=force",
-			"GCM_INTERACTIVE=never",
-		}
+	return nil
+}
+
+func (b remoteBranch) transfer(ctx context.Context, root string, args ...string) error {
+	if err := b.validateRemote(ctx, root, args[0]); err != nil {
+		return err
 	}
+	extraFlags, envUpdates, srv, err := prepareRemoteTransfer(ctx)
+	if err != nil {
+		return err
+	}
+	if srv != nil {
+		defer srv.Close()
+	}
+	flags := append([]string{"-c", "remote." + b.remote + ".mirror=false"}, extraFlags...)
 	fullArgs := append(flags, args...)
 	cmd := command(ctx, root, fullArgs...)
 	cmd.Env = setEnv(cmd.Env, envUpdates...)
-	if cfg.handler != nil && runtime.GOOS != "windows" && !hasNonEmptyEnv(cmd.Env, "DISPLAY") {
+	if srv != nil && runtime.GOOS != "windows" && !hasNonEmptyEnv(cmd.Env, "DISPLAY") {
 		cmd.Env = setEnv(cmd.Env, "DISPLAY=:0")
 	}
 	err = runGitObserved(ctx, root, fullArgs, cmd)
@@ -236,6 +251,134 @@ func (b remoteBranch) transfer(ctx context.Context, root string, args ...string)
 		return errors.New(loc.GitAuthenticationCancelled())
 	}
 	return err
+}
+
+func (b remoteBranch) transferOutput(ctx context.Context, root string, args ...string) ([]byte, error) {
+	if err := b.validateRemote(ctx, root, args[0]); err != nil {
+		return nil, err
+	}
+	extraFlags, envUpdates, srv, err := prepareRemoteTransfer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if srv != nil {
+		defer srv.Close()
+	}
+	flags := append([]string{"-c", "remote." + b.remote + ".mirror=false"}, extraFlags...)
+	fullArgs := append(flags, args...)
+	cmd := command(ctx, root, fullArgs...)
+	cmd.Env = setEnv(cmd.Env, envUpdates...)
+	if srv != nil && runtime.GOOS != "windows" && !hasNonEmptyEnv(cmd.Env, "DISPLAY") {
+		cmd.Env = setEnv(cmd.Env, "DISPLAY=:0")
+	}
+	out, err := cmd.Output()
+	if err != nil && srv != nil && srv.cancelled.Load() {
+		return nil, errors.New(loc.GitAuthenticationCancelled())
+	}
+	return out, err
+}
+
+func Clone(ctx context.Context, url, targetDir string) error {
+	url = strings.TrimSpace(url)
+	if err := validRemoteURL(url); err != nil {
+		return err
+	}
+	targetDir = strings.TrimSpace(targetDir)
+	if targetDir == "" || strings.HasPrefix(targetDir, "-") {
+		return errors.New(loc.GitInvalidPath())
+	}
+	parent := filepath.Dir(targetDir)
+	extraFlags, envUpdates, srv, err := prepareRemoteTransfer(ctx)
+	if err != nil {
+		return err
+	}
+	if srv != nil {
+		defer srv.Close()
+	}
+	fullArgs := append(extraFlags, "clone", "--no-recurse-submodules", "--", url, targetDir)
+	cmd := command(ctx, parent, fullArgs...)
+	cmd.Env = setEnv(cmd.Env, envUpdates...)
+	if srv != nil && runtime.GOOS != "windows" && !hasNonEmptyEnv(cmd.Env, "DISPLAY") {
+		cmd.Env = setEnv(cmd.Env, "DISPLAY=:0")
+	}
+	err = runGitObserved(ctx, parent, fullArgs, cmd)
+	if err != nil && srv != nil && srv.cancelled.Load() {
+		return errors.New(loc.GitAuthenticationCancelled())
+	}
+	return err
+}
+
+func DeleteRemoteBranch(ctx context.Context, root, remote, branch string) error {
+	if root == "" {
+		return ErrNotRepository
+	}
+	if err := checkSigningPolicy(ctx, root, "push.gpgSign"); err != nil {
+		return err
+	}
+	if err := validRemoteName(ctx, root, remote); err != nil {
+		return err
+	}
+	if err := validBranchName(ctx, root, branch); err != nil {
+		return err
+	}
+	b := remoteBranch{remote: remote}
+	return b.transfer(ctx, root, "push", "--no-force", "--no-mirror", "--no-follow-tags", "--no-signed", "--no-recurse-submodules",
+		"--delete", "--", remote, "refs/heads/"+branch)
+}
+
+func RemoteTags(ctx context.Context, root, remote string) ([]string, error) {
+	if root == "" {
+		return nil, ErrNotRepository
+	}
+	if err := validRemoteName(ctx, root, remote); err != nil {
+		return nil, err
+	}
+	b := remoteBranch{remote: remote}
+	out, err := b.transferOutput(ctx, root, "ls-remote", "--tags", "--refs", "--", remote)
+	if err != nil || len(out) == 0 {
+		return nil, err
+	}
+	var tags []string
+	for line := range strings.SplitSeq(gitLines(out), "\n") {
+		_, ref, ok := strings.Cut(line, "\t")
+		if !ok {
+			continue
+		}
+		if name, ok := strings.CutPrefix(ref, "refs/tags/"); ok && name != "" {
+			tags = append(tags, name)
+		}
+	}
+	slices.Sort(tags)
+	return tags, nil
+}
+
+func DeleteRemoteTag(ctx context.Context, root, remote, tag string) error {
+	if root == "" {
+		return ErrNotRepository
+	}
+	if err := checkSigningPolicy(ctx, root, "push.gpgSign"); err != nil {
+		return err
+	}
+	if err := validRemoteName(ctx, root, remote); err != nil {
+		return err
+	}
+	if err := validTagName(ctx, root, tag); err != nil {
+		return err
+	}
+	b := remoteBranch{remote: remote}
+	return b.transfer(ctx, root, "push", "--no-force", "--no-mirror", "--no-follow-tags", "--no-signed", "--no-recurse-submodules",
+		"--delete", "--", remote, "refs/tags/"+tag)
+}
+
+func PushTags(ctx context.Context, root string) error {
+	b, err := destination(ctx, root)
+	if err != nil {
+		return err
+	}
+	if err := checkSigningPolicy(ctx, root, "push.gpgSign"); err != nil {
+		return err
+	}
+	return b.transfer(ctx, root, "push", "--no-force", "--no-mirror", "--no-signed", "--no-recurse-submodules", "--tags", "--", b.remote)
 }
 
 func Fetch(ctx context.Context, root string) error {
@@ -319,6 +462,64 @@ func fetch(ctx context.Context, root string, pull bool) error {
 		"--no-autostash", "--no-stat", "--no-overwrite-ignore", "--no-verify-signatures", "--", tracking)
 }
 
+func PullFrom(ctx context.Context, root, remote, branch string) error {
+	if err := requireRoot(ctx, root); err != nil {
+		return err
+	}
+	if err := checkSigningPolicy(ctx, root, "merge.verifySignatures"); err != nil {
+		return err
+	}
+	if err := validRemoteName(ctx, root, remote); err != nil {
+		return err
+	}
+	if err := validBranchName(ctx, root, branch); err != nil {
+		return err
+	}
+	headOut, err := outputCommand(ctx, root, "symbolic-ref", "--quiet", "HEAD")
+	if err != nil {
+		return errors.New(loc.GitSwitchToLocal())
+	}
+	local := gitLines(headOut)
+	if !strings.HasPrefix(local, "refs/heads/") {
+		return errors.New(loc.GitSwitchToLocal())
+	}
+	b := remoteBranch{local: local, remote: remote, upstream: "refs/heads/" + branch}
+	tracking := "refs/remotes/" + b.remote + "/" + branch
+	if err := b.transfer(ctx, root, "fetch", "--no-recurse-submodules", "--no-auto-maintenance", "--no-prune",
+		"--no-tags", "--refmap=", "--", b.remote, b.upstream+":"+tracking); err != nil {
+		return err
+	}
+	head, err := outputCommand(ctx, root, "symbolic-ref", "--quiet", "HEAD")
+	if err != nil || gitLines(head) != b.local {
+		return errors.New(loc.GitBranchChanged())
+	}
+	return updateTree(ctx, root, tracking, "-c", "submodule.recurse=false", "merge", "--ff-only",
+		"--no-autostash", "--no-stat", "--no-overwrite-ignore", "--no-verify-signatures", "--", tracking)
+}
+
+func RemoteBranches(ctx context.Context, root, remote string) ([]string, error) {
+	if root == "" {
+		return nil, ErrNotRepository
+	}
+	if err := validRemoteName(ctx, root, remote); err != nil {
+		return nil, err
+	}
+	prefix := "refs/remotes/" + remote + "/"
+	out, err := outputCommand(ctx, root, "for-each-ref", "--sort=-committerdate", "--format=%(refname)", prefix)
+	if err != nil || len(out) == 0 {
+		return nil, err
+	}
+	var branches []string
+	for line := range strings.SplitSeq(gitLines(out), "\n") {
+		name, ok := strings.CutPrefix(line, prefix)
+		if !ok || name == "" || name == "HEAD" {
+			continue
+		}
+		branches = append(branches, name)
+	}
+	return branches, nil
+}
+
 func Push(ctx context.Context, root string) error {
 	return push(ctx, root, false)
 }
@@ -327,11 +528,52 @@ func Publish(ctx context.Context, root string) error {
 	return push(ctx, root, true)
 }
 
+func PushTo(ctx context.Context, root, remote string) error {
+	if root == "" {
+		return ErrNotRepository
+	}
+	if err := validRemoteName(ctx, root, remote); err != nil {
+		return err
+	}
+	refs, err := outputCommand(ctx, root, "for-each-ref", "--format=%(HEAD) %(refname)%00%(upstream:remoteref)", "refs/heads/")
+	if err != nil {
+		return err
+	}
+	var local, existingUpstream string
+	for row := range strings.SplitSeq(gitLines(refs), "\n") {
+		if suffix, ok := strings.CutPrefix(row, "* "); ok {
+			local, existingUpstream, _ = strings.Cut(suffix, "\x00")
+			break
+		}
+	}
+	if local == "" {
+		return errors.New(loc.GitSwitchToLocal())
+	}
+	setUpstream := existingUpstream == "" &&
+		runOnly(ctx, root, "config", "--get", "branch."+strings.TrimPrefix(local, "refs/heads/")+".merge") != nil
+	return pushBranch(ctx, root, remoteBranch{local: local, remote: remote, upstream: local}, setUpstream)
+}
+
 func push(ctx context.Context, root string, publish bool) error {
 	b, err := destination(ctx, root)
 	if err != nil {
 		return err
 	}
+	if b.local == "" {
+		return errors.New(loc.GitSwitchToLocal())
+	}
+	if publish {
+		if b.upstream != "" {
+			return errors.New(loc.GitAlreadyPublished())
+		}
+		b.upstream = b.local
+	} else if b.upstream == "" {
+		return errors.New(loc.GitNotPublished())
+	}
+	return pushBranch(ctx, root, b, publish)
+}
+
+func pushBranch(ctx context.Context, root string, b remoteBranch, setUpstream bool) error {
 	if err := checkSigningPolicy(ctx, root, "push.gpgSign"); err != nil {
 		return err
 	}
@@ -339,14 +581,8 @@ func push(ctx context.Context, root string, publish bool) error {
 		return errors.New(loc.GitSwitchToLocal())
 	}
 	args := []string{"push", "--no-force", "--no-mirror", "--no-follow-tags", "--no-signed", "--no-recurse-submodules"}
-	if publish {
-		if b.upstream != "" {
-			return errors.New(loc.GitAlreadyPublished())
-		}
-		b.upstream = b.local
+	if setUpstream {
 		args = append(args, "--set-upstream")
-	} else if b.upstream == "" {
-		return errors.New(loc.GitNotPublished())
 	}
 	// Even an explicit, non-force push updates a local tracking ref using
 	// remote.<name>.fetch. A mirror mapping can rewrite other local heads.

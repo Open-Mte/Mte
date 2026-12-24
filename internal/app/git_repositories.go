@@ -25,8 +25,9 @@ const (
 )
 
 type repoRemoteInfo struct {
-	upstream      string
-	ahead, behind int
+	upstream         string
+	ahead, behind    int
+	detached, unborn bool
 }
 
 type repositoryControls struct {
@@ -311,7 +312,13 @@ func (a *app) updateRepositoryRef(status gitview.Status) {
 }
 
 func (a *app) updateRepositoryRefFor(root string, status gitview.Status) {
-	info := repoRemoteInfo{upstream: status.Upstream, ahead: status.Ahead, behind: status.Behind}
+	info := repoRemoteInfo{
+		upstream: status.Upstream,
+		ahead:    status.Ahead,
+		behind:   status.Behind,
+		detached: status.Detached,
+		unborn:   status.Unborn,
+	}
 	if prev := a.scm.repoRemotes.Peek(); prev[root] != info {
 		next := maps.Clone(prev)
 		if next == nil {

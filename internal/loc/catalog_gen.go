@@ -8698,6 +8698,150 @@ func (msgs Messages) GitCommitAmend() string {
 	return Catalog.Format(msgs.locale, "gitCommitAmend", nil)
 }
 
+// GitCommitAmendStaged says "提交已暂存文件（修改）"
+// in the language the app shows.
+func GitCommitAmendStaged() string {
+	return Catalog.Say("gitCommitAmendStaged", nil)
+}
+
+// GitCommitAmendStaged says "提交已暂存文件（修改）"
+// in the language of msgs.
+func (msgs Messages) GitCommitAmendStaged() string {
+	return Catalog.Format(msgs.locale, "gitCommitAmendStaged", nil)
+}
+
+// GitCommitAmendAll says "全部提交（修改）"
+// in the language the app shows.
+func GitCommitAmendAll() string {
+	return Catalog.Say("gitCommitAmendAll", nil)
+}
+
+// GitCommitAmendAll says "全部提交（修改）"
+// in the language of msgs.
+func (msgs Messages) GitCommitAmendAll() string {
+	return Catalog.Format(msgs.locale, "gitCommitAmendAll", nil)
+}
+
+// GitCommitSignedOff says "提交（已签收）"
+// in the language the app shows.
+func GitCommitSignedOff() string {
+	return Catalog.Say("gitCommitSignedOff", nil)
+}
+
+// GitCommitSignedOff says "提交（已签收）"
+// in the language of msgs.
+func (msgs Messages) GitCommitSignedOff() string {
+	return Catalog.Format(msgs.locale, "gitCommitSignedOff", nil)
+}
+
+// GitCommitStagedSignedOff says "提交已暂存文件（已签收）"
+// in the language the app shows.
+func GitCommitStagedSignedOff() string {
+	return Catalog.Say("gitCommitStagedSignedOff", nil)
+}
+
+// GitCommitStagedSignedOff says "提交已暂存文件（已签收）"
+// in the language of msgs.
+func (msgs Messages) GitCommitStagedSignedOff() string {
+	return Catalog.Format(msgs.locale, "gitCommitStagedSignedOff", nil)
+}
+
+// GitCommitAllSignedOff says "全部提交（已签收）"
+// in the language the app shows.
+func GitCommitAllSignedOff() string {
+	return Catalog.Say("gitCommitAllSignedOff", nil)
+}
+
+// GitCommitAllSignedOff says "全部提交（已签收）"
+// in the language of msgs.
+func (msgs Messages) GitCommitAllSignedOff() string {
+	return Catalog.Format(msgs.locale, "gitCommitAllSignedOff", nil)
+}
+
+// GitAbortRebase says "中止变基"
+// in the language the app shows.
+func GitAbortRebase() string {
+	return Catalog.Say("gitAbortRebase", nil)
+}
+
+// GitAbortRebase says "中止变基"
+// in the language of msgs.
+func (msgs Messages) GitAbortRebase() string {
+	return Catalog.Format(msgs.locale, "gitAbortRebase", nil)
+}
+
+// GitAbortRebaseQuestion says "确定要中止当前变基操作吗?"
+// in the language the app shows.
+func GitAbortRebaseQuestion() string {
+	return Catalog.Say("gitAbortRebaseQuestion", nil)
+}
+
+// GitAbortRebaseQuestion says "确定要中止当前变基操作吗?"
+// in the language of msgs.
+func (msgs Messages) GitAbortRebaseQuestion() string {
+	return Catalog.Format(msgs.locale, "gitAbortRebaseQuestion", nil)
+}
+
+// GitClone says "克隆…"
+// in the language the app shows.
+func GitClone() string {
+	return Catalog.Say("gitClone", nil)
+}
+
+// GitClone says "克隆…"
+// in the language of msgs.
+func (msgs Messages) GitClone() string {
+	return Catalog.Format(msgs.locale, "gitClone", nil)
+}
+
+// GitCloneUrlTitle says "克隆存储库"
+// in the language the app shows.
+func GitCloneUrlTitle() string {
+	return Catalog.Say("gitCloneUrlTitle", nil)
+}
+
+// GitCloneUrlTitle says "克隆存储库"
+// in the language of msgs.
+func (msgs Messages) GitCloneUrlTitle() string {
+	return Catalog.Format(msgs.locale, "gitCloneUrlTitle", nil)
+}
+
+// GitCloneUrlHint says "输入要克隆的存储库 URL（https://、http:// 或 ssh://）"
+// in the language the app shows.
+func GitCloneUrlHint() string {
+	return Catalog.Say("gitCloneUrlHint", nil)
+}
+
+// GitCloneUrlHint says "输入要克隆的存储库 URL（https://、http:// 或 ssh://）"
+// in the language of msgs.
+func (msgs Messages) GitCloneUrlHint() string {
+	return Catalog.Format(msgs.locale, "gitCloneUrlHint", nil)
+}
+
+// GitCloneParentTitle says "选择克隆目标文件夹"
+// in the language the app shows.
+func GitCloneParentTitle() string {
+	return Catalog.Say("gitCloneParentTitle", nil)
+}
+
+// GitCloneParentTitle says "选择克隆目标文件夹"
+// in the language of msgs.
+func (msgs Messages) GitCloneParentTitle() string {
+	return Catalog.Format(msgs.locale, "gitCloneParentTitle", nil)
+}
+
+// GitCloneDirExists says "目标目录“{name}”已存在"
+// in the language the app shows.
+func GitCloneDirExists(name string) string {
+	return Catalog.Say("gitCloneDirExists", map[string]any{"name": name})
+}
+
+// GitCloneDirExists says "目标目录“{name}”已存在"
+// in the language of msgs.
+func (msgs Messages) GitCloneDirExists(name string) string {
+	return Catalog.Format(msgs.locale, "gitCloneDirExists", map[string]any{"name": name})
+}
+
 // GitCommitAmendHint says "输入修改后的提交消息，按 Enter 提交"
 // in the language the app shows.
 func GitCommitAmendHint() string {
@@ -8758,6 +8902,90 @@ func (msgs Messages) GitPullRebase() string {
 	return Catalog.Format(msgs.locale, "gitPullRebase", nil)
 }
 
+// GitPullFrom says "拉取自…"
+// in the language the app shows.
+func GitPullFrom() string {
+	return Catalog.Say("gitPullFrom", nil)
+}
+
+// GitPullFrom says "拉取自…"
+// in the language of msgs.
+func (msgs Messages) GitPullFrom() string {
+	return Catalog.Format(msgs.locale, "gitPullFrom", nil)
+}
+
+// GitPullFromTitle says "选择要从中拉取的远程存储库"
+// in the language the app shows.
+func GitPullFromTitle() string {
+	return Catalog.Say("gitPullFromTitle", nil)
+}
+
+// GitPullFromTitle says "选择要从中拉取的远程存储库"
+// in the language of msgs.
+func (msgs Messages) GitPullFromTitle() string {
+	return Catalog.Format(msgs.locale, "gitPullFromTitle", nil)
+}
+
+// GitPullFromBranchTitle says "选择要从“{remote}”拉取的分支"
+// in the language the app shows.
+func GitPullFromBranchTitle(remote string) string {
+	return Catalog.Say("gitPullFromBranchTitle", map[string]any{"remote": remote})
+}
+
+// GitPullFromBranchTitle says "选择要从“{remote}”拉取的分支"
+// in the language of msgs.
+func (msgs Messages) GitPullFromBranchTitle(remote string) string {
+	return Catalog.Format(msgs.locale, "gitPullFromBranchTitle", map[string]any{"remote": remote})
+}
+
+// GitPullFromBranchHint says "输入远程分支名称，按 Enter 拉取"
+// in the language the app shows.
+func GitPullFromBranchHint() string {
+	return Catalog.Say("gitPullFromBranchHint", nil)
+}
+
+// GitPullFromBranchHint says "输入远程分支名称，按 Enter 拉取"
+// in the language of msgs.
+func (msgs Messages) GitPullFromBranchHint() string {
+	return Catalog.Format(msgs.locale, "gitPullFromBranchHint", nil)
+}
+
+// GitPushTo says "推送到…"
+// in the language the app shows.
+func GitPushTo() string {
+	return Catalog.Say("gitPushTo", nil)
+}
+
+// GitPushTo says "推送到…"
+// in the language of msgs.
+func (msgs Messages) GitPushTo() string {
+	return Catalog.Format(msgs.locale, "gitPushTo", nil)
+}
+
+// GitPushToTitle says "选择要推送到的远程存储库"
+// in the language the app shows.
+func GitPushToTitle() string {
+	return Catalog.Say("gitPushToTitle", nil)
+}
+
+// GitPushToTitle says "选择要推送到的远程存储库"
+// in the language of msgs.
+func (msgs Messages) GitPushToTitle() string {
+	return Catalog.Format(msgs.locale, "gitPushToTitle", nil)
+}
+
+// GitPushToQuestion says "将本地分支“{branch}”推送到“{remote}”?"
+// in the language the app shows.
+func GitPushToQuestion(branch string, remote string) string {
+	return Catalog.Say("gitPushToQuestion", map[string]any{"branch": branch, "remote": remote})
+}
+
+// GitPushToQuestion says "将本地分支“{branch}”推送到“{remote}”?"
+// in the language of msgs.
+func (msgs Messages) GitPushToQuestion(branch string, remote string) string {
+	return Catalog.Format(msgs.locale, "gitPushToQuestion", map[string]any{"branch": branch, "remote": remote})
+}
+
 // GitFetchPrune says "提取（修剪）"
 // in the language the app shows.
 func GitFetchPrune() string {
@@ -8768,6 +8996,18 @@ func GitFetchPrune() string {
 // in the language of msgs.
 func (msgs Messages) GitFetchPrune() string {
 	return Catalog.Format(msgs.locale, "gitFetchPrune", nil)
+}
+
+// GitFetchAll says "从所有远程存储库中提取"
+// in the language the app shows.
+func GitFetchAll() string {
+	return Catalog.Say("gitFetchAll", nil)
+}
+
+// GitFetchAll says "从所有远程存储库中提取"
+// in the language of msgs.
+func (msgs Messages) GitFetchAll() string {
+	return Catalog.Format(msgs.locale, "gitFetchAll", nil)
 }
 
 // GitRenameBranch says "重命名分支…"
@@ -8888,6 +9128,54 @@ func GitDeleteBranchQuestion(branch string) string {
 // in the language of msgs.
 func (msgs Messages) GitDeleteBranchQuestion(branch string) string {
 	return Catalog.Format(msgs.locale, "gitDeleteBranchQuestion", map[string]any{"branch": branch})
+}
+
+// GitDeleteRemoteBranch says "删除远程分支…"
+// in the language the app shows.
+func GitDeleteRemoteBranch() string {
+	return Catalog.Say("gitDeleteRemoteBranch", nil)
+}
+
+// GitDeleteRemoteBranch says "删除远程分支…"
+// in the language of msgs.
+func (msgs Messages) GitDeleteRemoteBranch() string {
+	return Catalog.Format(msgs.locale, "gitDeleteRemoteBranch", nil)
+}
+
+// GitDeleteRemoteBranchTitle says "选择要删除的远程分支"
+// in the language the app shows.
+func GitDeleteRemoteBranchTitle() string {
+	return Catalog.Say("gitDeleteRemoteBranchTitle", nil)
+}
+
+// GitDeleteRemoteBranchTitle says "选择要删除的远程分支"
+// in the language of msgs.
+func (msgs Messages) GitDeleteRemoteBranchTitle() string {
+	return Catalog.Format(msgs.locale, "gitDeleteRemoteBranchTitle", nil)
+}
+
+// GitDeleteRemoteBranchQuestion says "确定要删除远程分支“{branch}”吗?"
+// in the language the app shows.
+func GitDeleteRemoteBranchQuestion(branch string) string {
+	return Catalog.Say("gitDeleteRemoteBranchQuestion", map[string]any{"branch": branch})
+}
+
+// GitDeleteRemoteBranchQuestion says "确定要删除远程分支“{branch}”吗?"
+// in the language of msgs.
+func (msgs Messages) GitDeleteRemoteBranchQuestion(branch string) string {
+	return Catalog.Format(msgs.locale, "gitDeleteRemoteBranchQuestion", map[string]any{"branch": branch})
+}
+
+// GitNoRemoteBranches says "没有可选择的远程分支"
+// in the language the app shows.
+func GitNoRemoteBranches() string {
+	return Catalog.Say("gitNoRemoteBranches", nil)
+}
+
+// GitNoRemoteBranches says "没有可选择的远程分支"
+// in the language of msgs.
+func (msgs Messages) GitNoRemoteBranches() string {
+	return Catalog.Format(msgs.locale, "gitNoRemoteBranches", nil)
 }
 
 // GitNoOtherBranches says "没有其他可选择的本地分支"
@@ -9022,6 +9310,18 @@ func (msgs Messages) GitStashIncludeUntracked() string {
 	return Catalog.Format(msgs.locale, "gitStashIncludeUntracked", nil)
 }
 
+// GitStashStaged says "储藏暂存"
+// in the language the app shows.
+func GitStashStaged() string {
+	return Catalog.Say("gitStashStaged", nil)
+}
+
+// GitStashStaged says "储藏暂存"
+// in the language of msgs.
+func (msgs Messages) GitStashStaged() string {
+	return Catalog.Format(msgs.locale, "gitStashStaged", nil)
+}
+
 // GitStashMessageTitle says "储藏消息"
 // in the language the app shows.
 func GitStashMessageTitle() string {
@@ -9118,6 +9418,78 @@ func (msgs Messages) GitStashDropQuestion(stash string) string {
 	return Catalog.Format(msgs.locale, "gitStashDropQuestion", map[string]any{"stash": stash})
 }
 
+// GitStashDropAll says "删除所有储藏…"
+// in the language the app shows.
+func GitStashDropAll() string {
+	return Catalog.Say("gitStashDropAll", nil)
+}
+
+// GitStashDropAll says "删除所有储藏…"
+// in the language of msgs.
+func (msgs Messages) GitStashDropAll() string {
+	return Catalog.Format(msgs.locale, "gitStashDropAll", nil)
+}
+
+// GitStashDropAllQuestion says "确定要删除所有储藏条目吗?"
+// in the language the app shows.
+func GitStashDropAllQuestion() string {
+	return Catalog.Say("gitStashDropAllQuestion", nil)
+}
+
+// GitStashDropAllQuestion says "确定要删除所有储藏条目吗?"
+// in the language of msgs.
+func (msgs Messages) GitStashDropAllQuestion() string {
+	return Catalog.Format(msgs.locale, "gitStashDropAllQuestion", nil)
+}
+
+// GitStashDropAllMessage says "此操作将永久清除仓库中的全部储藏记录，无法撤销。"
+// in the language the app shows.
+func GitStashDropAllMessage() string {
+	return Catalog.Say("gitStashDropAllMessage", nil)
+}
+
+// GitStashDropAllMessage says "此操作将永久清除仓库中的全部储藏记录，无法撤销。"
+// in the language of msgs.
+func (msgs Messages) GitStashDropAllMessage() string {
+	return Catalog.Format(msgs.locale, "gitStashDropAllMessage", nil)
+}
+
+// GitStashView says "查看储藏条目…"
+// in the language the app shows.
+func GitStashView() string {
+	return Catalog.Say("gitStashView", nil)
+}
+
+// GitStashView says "查看储藏条目…"
+// in the language of msgs.
+func (msgs Messages) GitStashView() string {
+	return Catalog.Format(msgs.locale, "gitStashView", nil)
+}
+
+// GitStashViewTitle says "选择要查看的储藏条目"
+// in the language the app shows.
+func GitStashViewTitle() string {
+	return Catalog.Say("gitStashViewTitle", nil)
+}
+
+// GitStashViewTitle says "选择要查看的储藏条目"
+// in the language of msgs.
+func (msgs Messages) GitStashViewTitle() string {
+	return Catalog.Format(msgs.locale, "gitStashViewTitle", nil)
+}
+
+// GitStashViewFilesTitle says "储藏“{stash}”中的更改文件"
+// in the language the app shows.
+func GitStashViewFilesTitle(stash string) string {
+	return Catalog.Say("gitStashViewFilesTitle", map[string]any{"stash": stash})
+}
+
+// GitStashViewFilesTitle says "储藏“{stash}”中的更改文件"
+// in the language of msgs.
+func (msgs Messages) GitStashViewFilesTitle(stash string) string {
+	return Catalog.Format(msgs.locale, "gitStashViewFilesTitle", map[string]any{"stash": stash})
+}
+
 // GitNoStashes says "仓库中没有储藏记录"
 // in the language the app shows.
 func GitNoStashes() string {
@@ -9200,6 +9572,78 @@ func GitDeleteTagQuestion(tag string) string {
 // in the language of msgs.
 func (msgs Messages) GitDeleteTagQuestion(tag string) string {
 	return Catalog.Format(msgs.locale, "gitDeleteTagQuestion", map[string]any{"tag": tag})
+}
+
+// GitDeleteRemoteTag says "删除远程标记…"
+// in the language the app shows.
+func GitDeleteRemoteTag() string {
+	return Catalog.Say("gitDeleteRemoteTag", nil)
+}
+
+// GitDeleteRemoteTag says "删除远程标记…"
+// in the language of msgs.
+func (msgs Messages) GitDeleteRemoteTag() string {
+	return Catalog.Format(msgs.locale, "gitDeleteRemoteTag", nil)
+}
+
+// GitDeleteRemoteTagRemoteTitle says "选择要从中删除标记的远程存储库"
+// in the language the app shows.
+func GitDeleteRemoteTagRemoteTitle() string {
+	return Catalog.Say("gitDeleteRemoteTagRemoteTitle", nil)
+}
+
+// GitDeleteRemoteTagRemoteTitle says "选择要从中删除标记的远程存储库"
+// in the language of msgs.
+func (msgs Messages) GitDeleteRemoteTagRemoteTitle() string {
+	return Catalog.Format(msgs.locale, "gitDeleteRemoteTagRemoteTitle", nil)
+}
+
+// GitDeleteRemoteTagTitle says "选择要从“{remote}”删除的远程标记"
+// in the language the app shows.
+func GitDeleteRemoteTagTitle(remote string) string {
+	return Catalog.Say("gitDeleteRemoteTagTitle", map[string]any{"remote": remote})
+}
+
+// GitDeleteRemoteTagTitle says "选择要从“{remote}”删除的远程标记"
+// in the language of msgs.
+func (msgs Messages) GitDeleteRemoteTagTitle(remote string) string {
+	return Catalog.Format(msgs.locale, "gitDeleteRemoteTagTitle", map[string]any{"remote": remote})
+}
+
+// GitDeleteRemoteTagQuestion says "确定要删除远程“{remote}”上的标记“{tag}”吗?"
+// in the language the app shows.
+func GitDeleteRemoteTagQuestion(remote string, tag string) string {
+	return Catalog.Say("gitDeleteRemoteTagQuestion", map[string]any{"remote": remote, "tag": tag})
+}
+
+// GitDeleteRemoteTagQuestion says "确定要删除远程“{remote}”上的标记“{tag}”吗?"
+// in the language of msgs.
+func (msgs Messages) GitDeleteRemoteTagQuestion(remote string, tag string) string {
+	return Catalog.Format(msgs.locale, "gitDeleteRemoteTagQuestion", map[string]any{"remote": remote, "tag": tag})
+}
+
+// GitPushTags says "推送标记"
+// in the language the app shows.
+func GitPushTags() string {
+	return Catalog.Say("gitPushTags", nil)
+}
+
+// GitPushTags says "推送标记"
+// in the language of msgs.
+func (msgs Messages) GitPushTags() string {
+	return Catalog.Format(msgs.locale, "gitPushTags", nil)
+}
+
+// GitPushTagsQuestion says "将所有本地标记推送到远程存储库?"
+// in the language the app shows.
+func GitPushTagsQuestion() string {
+	return Catalog.Say("gitPushTagsQuestion", nil)
+}
+
+// GitPushTagsQuestion says "将所有本地标记推送到远程存储库?"
+// in the language of msgs.
+func (msgs Messages) GitPushTagsQuestion() string {
+	return Catalog.Format(msgs.locale, "gitPushTagsQuestion", nil)
 }
 
 // GitNoTags says "仓库中没有标记"

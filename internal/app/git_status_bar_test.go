@@ -1,6 +1,10 @@
 package app
 
 import (
+	"net/http/cgi"
+	"net/http/httptest"
+	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -109,6 +113,123 @@ func TestStatusBarGitFollowsActiveEditorRepo(t *testing.T) {
 		r, st := a.statusBarGitPeek()
 		return st != nil && sameGitTestPath(r, alpha) && st.Branch == "branch-alpha"
 	})
+	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
+		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
+	}
+}
+
+func testHTTPRemote(t *testing.T, git func(...string) string) (bare, url string) {
+	t.Helper()
+	base := t.TempDir()
+	bare = filepath.Join(base, "repo.git")
+	git("init", "--bare", "-b", "main", bare)
+	git("-C", bare, "config", "http.receivepack", "true")
+	bin, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(&cgi.Handler{
+		Path: bin, Dir: base, Args: []string{"http-backend"},
+		Env: []string{"GIT_PROJECT_ROOT=" + filepath.ToSlash(base), "GIT_HTTP_EXPORT_ALL=1", "GIT_CONFIG_GLOBAL=" + os.DevNull, "GIT_CONFIG_NOSYSTEM=1"},
+	})
+	t.Cleanup(server.Close)
+	t.Setenv("no_proxy", "127.0.0.1")
+	return bare, server.URL + "/repo.git"
+}
+
+func confirmPublishDialog(t *testing.T, tt *ui.Tester) {
+	t.Helper()
+	for _, n := range tt.AccessAll() {
+		if n.Role == ui.RoleButton && n.Name == loc.GitPublishBranch() && n.Bounds.Y > 200 && n.Bounds.Y < 560 {
+			tt.ClickAt(n.Bounds.Center())
+			return
+		}
+	}
+	t.Fatalf("missing confirm publish button in dialog: %q", tt.Texts())
+}
+
+func TestStatusBarPublishUnpublishedBranch(t *testing.T) {
+	root, git := gitWorkspace(t)
+	remote, remoteURL := testHTTPRemote(t, git)
+	git("remote", "add", "origin", remoteURL)
+	git("switch", "-c", "feature")
+	// Keep working tree dirty so the Changes primary button stays "提交" rather than "发布分支".
+	write(t, root, "dirty.txt", "work in progress\n")
+
+	a, tt := testApp(t, root)
+	tt.Resize(1000, 620)
+	// Stay on Explorer so only the status bar renders the Publish Branch button.
+	until(t, tt, func() bool {
+		return a.git.Peek() != nil && a.git.Peek().Branch == "feature" && a.git.Peek().Upstream == "" &&
+			tt.HasExactText(loc.SwitchGitBranch()) && tt.HasExactText(loc.GitPublishBranch())
+	})
+
+	// Clicking the status bar branch button still opens the branch picker.
+	click(t, tt, loc.SwitchGitBranch())
+	until(t, tt, func() bool { return a.picker.Peek() != nil })
+	tt.Key(0, ui.KeyEscape)
+
+	// Clicking the status bar publish button prompts and pushes the branch to remote.
+	click(t, tt, loc.GitPublishBranch())
+	until(t, tt, func() bool {
+		q := a.scm.question.Peek()
+		return q != nil && q.title == loc.GitPublishQuestion("feature")
+	})
+	confirmPublishDialog(t, tt)
+	gitIdle(t, a, tt)
+	until(t, tt, func() bool {
+		return a.git.Peek() != nil && a.git.Peek().Upstream == "origin/feature" &&
+			tt.HasExactText(loc.GitSyncChanges()) && !tt.HasExactText(loc.GitPublishBranch())
+	})
+	if got := git("-C", remote, "rev-parse", "--verify", "refs/heads/feature"); got == "" {
+		t.Fatal("remote branch refs/heads/feature was not created")
+	}
+	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
+		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
+	}
+}
+
+func TestRepositoryRowPublishUnpublishedBranch(t *testing.T) {
+	root, git := gitWorkspace(t)
+	remote, remoteURL := testHTTPRemote(t, git)
+	git("remote", "add", "origin", remoteURL)
+	git("switch", "-c", "topic")
+	write(t, root, "dirty.txt", "pending\n")
+
+	a, tt := sourceApp(t, root)
+	tt.Resize(1000, 620)
+	until(t, tt, func() bool {
+		return a.git.Peek() != nil && a.git.Peek().Branch == "topic" && a.git.Peek().Upstream == "" &&
+			tt.HasExactText("提交") && tt.HasExactText(loc.GitPublishBranch())
+	})
+
+	// Find the repository row's publish button (top area of the sidebar, above Y=200).
+	pubRect, ok := tt.Find(loc.GitPublishBranch())
+	if !ok || pubRect.Y >= 200 {
+		t.Fatalf("expected repository row publish button near top of sidebar, got ok=%v rect=%v", ok, pubRect)
+	}
+	tt.ClickAt(pubRect.Center())
+	until(t, tt, func() bool {
+		q := a.scm.question.Peek()
+		return q != nil && q.title == loc.GitPublishQuestion("topic")
+	})
+	confirmPublishDialog(t, tt)
+	gitIdle(t, a, tt)
+	until(t, tt, func() bool {
+		return a.git.Peek() != nil && a.git.Peek().Upstream == "origin/topic" &&
+			tt.HasExactText(loc.GitSyncChanges()) && !tt.HasExactText(loc.GitPublishBranch())
+	})
+	if got := git("-C", remote, "rev-parse", "--verify", "refs/heads/topic"); got == "" {
+		t.Fatal("remote branch refs/heads/topic was not created")
+	}
+
+	// Detached HEAD should not show a publish button in either the repository row or status bar.
+	git("checkout", "--detach", "HEAD")
+	refreshSourceControl(tt)
+	until(t, tt, func() bool { return a.git.Peek() != nil && a.git.Peek().Detached })
+	if tt.HasExactText(loc.GitPublishBranch()) {
+		t.Fatalf("detached HEAD should not show publish button: %q", tt.Texts())
+	}
 	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
 		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
 	}

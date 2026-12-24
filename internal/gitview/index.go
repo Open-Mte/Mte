@@ -170,6 +170,14 @@ func checkFilters(ctx context.Context, root, paths string, extra ...string) erro
 
 // CommitStaged commits the index, never a set of paths read from disk.
 func CommitStaged(ctx context.Context, root, message string, staged []Change) error {
+	return commitStaged(ctx, root, message, staged, false)
+}
+
+func CommitStagedSignedOff(ctx context.Context, root, message string, staged []Change) error {
+	return commitStaged(ctx, root, message, staged, true)
+}
+
+func commitStaged(ctx context.Context, root, message string, staged []Change, signoff bool) error {
 	if err := checkCommit(ctx, root, message); err != nil {
 		return err
 	}
@@ -177,12 +185,20 @@ func CommitStaged(ctx context.Context, root, message string, staged []Change) er
 	if err != nil {
 		return err
 	}
-	return commit(ctx, root, message, paths)
+	return commitWithOptions(ctx, root, message, paths, signoff)
 }
 
 // StageAndCommit is only for an explicitly confirmed commit with an empty
 // index. A failed commit leaves the files staged for inspection and retry.
 func StageAndCommit(ctx context.Context, root, message string, changes []Change) error {
+	return stageAndCommit(ctx, root, message, changes, false)
+}
+
+func StageAndCommitSignedOff(ctx context.Context, root, message string, changes []Change) error {
+	return stageAndCommit(ctx, root, message, changes, true)
+}
+
+func stageAndCommit(ctx context.Context, root, message string, changes []Change, signoff bool) error {
 	if err := checkCommit(ctx, root, message); err != nil {
 		return err
 	}
@@ -199,7 +215,7 @@ func StageAndCommit(ctx context.Context, root, message string, changes []Change)
 	if err := Stage(ctx, root, changes); err != nil {
 		return err
 	}
-	return commit(ctx, root, message, paths)
+	return commitWithOptions(ctx, root, message, paths, signoff)
 }
 
 func checkCommit(ctx context.Context, root, message string) error {
@@ -216,7 +232,7 @@ func checkIndex(ctx context.Context, root string, expected indexPaths) error {
 	if err != nil {
 		return err
 	}
-		out, err := outputCommand(ctx, root, "diff", "--cached", "--name-only", "-z", "--no-relative",
+	out, err := outputCommand(ctx, root, "diff", "--cached", "--name-only", "-z", "--no-relative",
 		"--no-renames", "--no-ext-diff", "--no-textconv", "--ignore-submodules=none")
 	if err != nil {
 		return err
@@ -238,7 +254,7 @@ func checkIndex(ctx context.Context, root string, expected indexPaths) error {
 	return nil
 }
 
-func commit(ctx context.Context, root, message string, paths indexPaths) error {
+func commitWithOptions(ctx context.Context, root, message string, paths indexPaths, signoff bool) error {
 	args, err := filterArgs(ctx, root)
 	if err != nil {
 		return err
@@ -246,7 +262,11 @@ func commit(ctx context.Context, root, message string, paths indexPaths) error {
 	if err := checkIndex(ctx, root, paths); err != nil {
 		return err
 	}
-	commitArgs := append(args, "commit", "--quiet", "--no-gpg-sign", "-F", "-")
+	commitArgs := append(args, "commit", "--quiet", "--no-gpg-sign")
+	if signoff {
+		commitArgs = append(commitArgs, "--signoff")
+	}
+	commitArgs = append(commitArgs, "-F", "-")
 	cmd := command(ctx, root, commitArgs...)
 	cmd.Stdin = strings.NewReader(message)
 	return runGitObserved(ctx, root, commitArgs, cmd)

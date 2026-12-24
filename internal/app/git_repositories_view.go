@@ -270,11 +270,38 @@ func (a *app) repositoryRow(repo gitview.Repository, row ui.TreeRow, workspace s
 					return g
 				}
 			}
-			if info, ok := a.scm.repoRemotes.Get()[repo.Path]; ok && info.upstream != "" {
-				return &gitview.Status{Upstream: info.upstream, Ahead: info.ahead, Behind: info.behind}
+			if info, ok := a.scm.repoRemotes.Get()[repo.Path]; ok {
+				return &gitview.Status{
+					Upstream: info.upstream,
+					Ahead:    info.ahead,
+					Behind:   info.behind,
+					Detached: info.detached,
+					Unborn:   info.unborn,
+				}
 			}
 			return nil
 		}
+		ui.Show(func() bool {
+			g := repoStatus()
+			return g != nil && g.Upstream == "" && !g.Detached && !g.Unborn
+		}, func() {
+			ui.ButtonBase().Label(func() string {
+				if active() {
+					return loc.GitPublishBranch()
+				}
+				return loc.GitPublishBranch() + " · " + name
+			}).Tooltip(loc.GitPublishBranch()).
+				Style(tool, s.Width(22), s.Height(22)).OnClick(func() {
+				if a.scm.running.Peek() != "" {
+					return
+				}
+				var cached *gitview.Status
+				if a.gitRoot() == repo.Path {
+					cached = a.git.Peek()
+				}
+				a.publishGitAt(repo.Path, cached)
+			}).Children(func() { icon(publishIcon, 15) })
+		})
 		ui.Show(func() bool {
 			g := repoStatus()
 			return g != nil && g.Upstream != ""

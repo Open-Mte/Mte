@@ -210,3 +210,232 @@ func TestRemoteGuards(t *testing.T) {
 		t.Fatalf("remote helper executed: %v", err)
 	}
 }
+
+func TestPullFromPushToAndFetchAll(t *testing.T) {
+	ctx := t.Context()
+	dir, git, write := repository(t)
+	base := t.TempDir()
+	originBare := filepath.Join(base, "origin.git")
+	backupBare := filepath.Join(base, "backup.git")
+	git("init", "--bare", "-b", "main", originBare)
+	git("init", "--bare", "-b", "main", backupBare)
+	git("-C", originBare, "config", "http.receivepack", "true")
+	git("-C", backupBare, "config", "http.receivepack", "true")
+	path, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(&cgi.Handler{
+		Path: path, Dir: base, Args: []string{"http-backend"},
+		Env: []string{"GIT_PROJECT_ROOT=" + filepath.ToSlash(base), "GIT_HTTP_EXPORT_ALL=1", "GIT_CONFIG_GLOBAL=" + os.DevNull, "GIT_CONFIG_NOSYSTEM=1"},
+	})
+	defer server.Close()
+	t.Setenv("no_proxy", "127.0.0.1")
+
+	git("remote", "add", "origin", server.URL+"/origin.git")
+	git("remote", "add", "backup", server.URL+"/backup.git")
+	write("file.txt", "one\n")
+	git("add", ".")
+	git("commit", "-m", "one")
+
+	// PushTo on an unpublished branch pushes and sets upstream to the chosen remote.
+	if err := PushTo(ctx, dir, "origin"); err != nil {
+		t.Fatalf("PushTo origin: %v", err)
+	}
+	st, err := Read(ctx, dir)
+	if err != nil || st.Upstream != "origin/main" {
+		t.Fatalf("expected upstream origin/main after PushTo, got %+v, %v", st, err)
+	}
+
+	// PushTo on an already-tracked branch pushes to the second remote without clobbering upstream.
+	if err := PushTo(ctx, dir, "backup"); err != nil {
+		t.Fatalf("PushTo backup: %v", err)
+	}
+	st, err = Read(ctx, dir)
+	if err != nil || st.Upstream != "origin/main" {
+		t.Fatalf("PushTo second remote changed upstream: %+v, %v", st, err)
+	}
+	if branches, err := RemoteBranches(ctx, dir, "backup"); err != nil || len(branches) != 1 || branches[0] != "main" {
+		t.Fatalf("RemoteBranches backup = %v, %v", branches, err)
+	}
+
+	// Add a new commit on backup via another clone, FetchAll picks it up, and PullFrom fast-forwards.
+	other := t.TempDir()
+	git("clone", backupBare, other)
+	git("-C", other, "config", "user.name", "Other")
+	git("-C", other, "config", "user.email", "other@example.invalid")
+	if err := os.WriteFile(filepath.Join(other, "from-backup.txt"), []byte("two\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	git("-C", other, "add", ".")
+	git("-C", other, "commit", "-m", "from backup")
+	git("-C", other, "push", "origin", "main")
+
+	if err := FetchAll(ctx, dir); err != nil {
+		t.Fatalf("FetchAll: %v", err)
+	}
+	if err := PullFrom(ctx, dir, "backup", "main"); err != nil {
+		t.Fatalf("PullFrom backup/main: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "from-backup.txt")); err != nil {
+		t.Fatalf("PullFrom did not merge backup commit: %v", err)
+	}
+}
+
+func TestAlignedGitMenuOperations(t *testing.T) {
+	ctx := t.Context()
+	dir, git, write := repository(t)
+	base := t.TempDir()
+	originBare := filepath.Join(base, "origin.git")
+	git("init", "--bare", "-b", "main", originBare)
+	git("-C", originBare, "config", "http.receivepack", "true")
+	bin, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(&cgi.Handler{
+		Path: bin, Dir: base, Args: []string{"http-backend"},
+		Env: []string{"GIT_PROJECT_ROOT=" + filepath.ToSlash(base), "GIT_HTTP_EXPORT_ALL=1", "GIT_CONFIG_GLOBAL=" + os.DevNull, "GIT_CONFIG_NOSYSTEM=1"},
+	})
+	defer server.Close()
+	t.Setenv("no_proxy", "127.0.0.1")
+	originURL := server.URL + "/origin.git"
+	git("remote", "add", "origin", originURL)
+
+	// Initial commit & publish.
+	write("a.txt", "v1\n")
+	git("add", "a.txt")
+	git("commit", "-m", "initial")
+	if err := Publish(ctx, dir); err != nil {
+		t.Fatalf("Publish: %v", err)
+	}
+
+	gitOut := func(repo string, args ...string) string {
+		t.Helper()
+		out, err := outputCommand(ctx, repo, args...)
+		if err != nil {
+			t.Fatalf("git %v: %v", args, err)
+		}
+		return strings.TrimSpace(string(out))
+	}
+
+	// StageAndCommitSignedOff adds Signed-off-by trailer.
+	write("b.txt", "signed\n")
+	st, err := Read(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := StageAndCommitSignedOff(ctx, dir, "feat signed", st.Changes); err != nil {
+		t.Fatalf("StageAndCommitSignedOff: %v", err)
+	}
+	if msg := gitOut(dir, "log", "-1", "--format=%B"); !strings.Contains(msg, "Signed-off-by:") {
+		t.Fatalf("missing Signed-off-by trailer: %q", msg)
+	}
+
+	// CommitAmendStaged and CommitAmendAll.
+	write("b.txt", "amended staged\n")
+	git("add", "b.txt")
+	st, err = Read(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := CommitAmendStaged(ctx, dir, "feat amended staged", st.Changes); err != nil {
+		t.Fatalf("CommitAmendStaged: %v", err)
+	}
+	if msg := gitOut(dir, "log", "-1", "--format=%s"); msg != "feat amended staged" {
+		t.Fatalf("CommitAmendStaged subject = %q", msg)
+	}
+	write("b.txt", "amended all\n")
+	st, err = Read(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := CommitAmendAll(ctx, dir, "feat amended all", st.Changes); err != nil {
+		t.Fatalf("CommitAmendAll: %v", err)
+	}
+	if msg := gitOut(dir, "log", "-1", "--format=%s"); msg != "feat amended all" {
+		t.Fatalf("CommitAmendAll subject = %q", msg)
+	}
+
+	// StashPushStaged, StashFiles, StashClear.
+	write("a.txt", "staged change\n")
+	git("add", "a.txt")
+	write("b.txt", "unstaged change\n")
+	if err := StashPushStaged(ctx, dir, "only staged"); err != nil {
+		t.Fatalf("StashPushStaged: %v", err)
+	}
+	commit, parent, files, err := StashFiles(ctx, dir, "stash@{0}")
+	if err != nil || commit.Hash == "" || parent == "" || len(files) != 1 || files[0].Path != "a.txt" {
+		t.Fatalf("StashFiles = %+v parent=%q files=%+v err=%v", commit, parent, files, err)
+	}
+	if err := StashClear(ctx, dir); err != nil {
+		t.Fatalf("StashClear: %v", err)
+	}
+	if stashes, err := Stashes(ctx, dir); err != nil || len(stashes) != 0 {
+		t.Fatalf("Stashes after StashClear = %v, %v", stashes, err)
+	}
+	git("checkout", "--", "b.txt")
+
+	// PushTags, RemoteTags, DeleteRemoteTag, DeleteRemoteBranch, Clone.
+	if err := CreateTag(ctx, dir, "v1.0.0"); err != nil {
+		t.Fatalf("CreateTag: %v", err)
+	}
+	if err := PushTags(ctx, dir); err != nil {
+		t.Fatalf("PushTags: %v", err)
+	}
+	if tags, err := RemoteTags(ctx, dir, "origin"); err != nil || len(tags) != 1 || tags[0] != "v1.0.0" {
+		t.Fatalf("RemoteTags = %v, %v", tags, err)
+	}
+	if err := DeleteRemoteTag(ctx, dir, "origin", "v1.0.0"); err != nil {
+		t.Fatalf("DeleteRemoteTag: %v", err)
+	}
+	if tags, err := RemoteTags(ctx, dir, "origin"); err != nil || len(tags) != 0 {
+		t.Fatalf("RemoteTags after delete = %v, %v", tags, err)
+	}
+
+	git("switch", "-c", "temp-remote")
+	if err := Publish(ctx, dir); err != nil {
+		t.Fatalf("Publish temp-remote: %v", err)
+	}
+	git("switch", "main")
+	if err := DeleteRemoteBranch(ctx, dir, "origin", "temp-remote"); err != nil {
+		t.Fatalf("DeleteRemoteBranch: %v", err)
+	}
+	if got := gitOut(originBare, "branch", "--list", "temp-remote"); got != "" {
+		t.Fatalf("remote branch not deleted: %q", got)
+	}
+
+	cloned := filepath.Join(t.TempDir(), "cloned-repo")
+	if err := Clone(ctx, originURL, cloned); err != nil {
+		t.Fatalf("Clone: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(cloned, "a.txt")); err != nil {
+		t.Fatalf("cloned repo missing a.txt: %v", err)
+	}
+
+	// Rebase conflict sets Status.Rebasing and AbortRebase clears it.
+	git("switch", "-c", "side")
+	write("a.txt", "side version\n")
+	git("add", "a.txt")
+	git("commit", "-m", "side change")
+	git("switch", "main")
+	write("a.txt", "main version\n")
+	git("add", "a.txt")
+	git("commit", "-m", "main change")
+	git("switch", "side")
+	// Trigger rebase conflict directly.
+	cmd := exec.Command("git", "rebase", "main")
+	cmd.Dir = dir
+	_ = cmd.Run()
+	st, err = Read(ctx, dir)
+	if err != nil || !st.Rebasing {
+		t.Fatalf("expected Rebasing=true during rebase conflict, got %+v, %v", st, err)
+	}
+	if err := AbortRebase(ctx, dir); err != nil {
+		t.Fatalf("AbortRebase: %v", err)
+	}
+	st, err = Read(ctx, dir)
+	if err != nil || st.Rebasing {
+		t.Fatalf("expected Rebasing=false after AbortRebase, got %+v, %v", st, err)
+	}
+}

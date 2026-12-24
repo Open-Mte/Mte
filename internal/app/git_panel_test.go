@@ -296,12 +296,6 @@ func TestGitPanelBranchPicker(t *testing.T) {
 	if git("branch", "--show-current") != "main" || a.git.Peek().Branch != "main" {
 		t.Fatalf("branch switch: %q", tt.Texts())
 	}
-	click(t, tt, "更多 Git 操作")
-	chooseMenuItem(t, tt, "拉取，推送", "发布分支…")
-	click(t, tt, "取消")
-	if a.scm.dialogOpen() || a.scm.running.Peek() != "" {
-		t.Fatal("publish cancellation")
-	}
 }
 
 func TestGitPanelInitAndRetry(t *testing.T) {
@@ -500,24 +494,30 @@ func TestGitPanelRemoteStatusAndSyncAnimation(t *testing.T) {
 		return tt.HasExactText("提交") && tt.HasExactText("更多提交操作") && tt.HasExactText("2↓ 0↑")
 	})
 
-	// Unified status bar Git item runs Sync when remote updates exist (2↓ 0↑).
-	// Click it via the Explorer panel so there is no sidebar Sync button with the same label.
+	// Separate status bar branch and sync buttons work independently even when remote updates exist (2↓ 0↑).
+	// Switch to Explorer so only the status bar buttons are present.
 	tt.Key(ui.Cmd|ui.Shift, ui.KeyE)
 	until(t, tt, func() bool { return !tt.HasExactText("提交") })
+	click(t, tt, loc.SwitchGitBranch())
+	until(t, tt, func() bool { return a.picker.Peek() != nil })
+	tt.Key(0, ui.KeyEscape)
+
 	click(t, tt, loc.GitSyncChanges())
 	if a.scm.question.Peek() == nil || a.scm.question.Peek().title != loc.GitSyncQuestion("origin/main") {
-		t.Fatalf("expected unified status bar Git item to trigger sync confirmation when remote has updates: %+v", a.scm.question.Peek())
+		t.Fatalf("expected status bar sync button to trigger sync confirmation: %+v", a.scm.question.Peek())
 	}
 	click(t, tt, "取消")
 
-	// After pulling remote commits (no remote updates left), clicking the same unified status bar item opens branch picker.
+	// After pulling remote commits (0↓ 0↑), the status bar sync button still triggers sync confirmation.
 	git("merge", "--ff-only", "origin/main")
 	tt.SetWindowActive(false)
 	tt.SetWindowActive(true)
 	until(t, tt, func() bool { return a.git.Peek() != nil && a.git.Peek().Behind == 0 && a.git.Peek().Ahead == 0 })
-	click(t, tt, loc.SwitchGitBranch())
-	until(t, tt, func() bool { return a.picker.Peek() != nil })
-	tt.Key(0, ui.KeyEscape)
+	click(t, tt, loc.GitSyncChanges())
+	if a.scm.question.Peek() == nil || a.scm.question.Peek().title != loc.GitSyncQuestion("origin/main") {
+		t.Fatalf("expected status bar sync button to work at 0↓ 0↑: %+v", a.scm.question.Peek())
+	}
+	click(t, tt, "取消")
 	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
 		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
 	}

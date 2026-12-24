@@ -206,10 +206,6 @@ func (a *app) statusGitView() {
 			ws := a.root.Get()
 			return cur.status != nil && cur.root != "" && ws != "" && !pathutil.Same(cur.root, ws)
 		}
-		hasRemoteUpdates := func() bool {
-			g := shown.Get().status
-			return g != nil && g.Upstream != "" && g.Behind+g.Ahead > 0
-		}
 		dirty := func() bool {
 			g := shown.Get().status
 			return g != nil && len(g.Changes) > 0
@@ -236,20 +232,9 @@ func (a *app) statusGitView() {
 					}).Style(single)
 				})
 			})
-			ui.ButtonBase().Style(statusAction, s.NoShrink(false), s.MinWidth(0), s.MaxWidth(260)).
-				Label(func() string {
-					if hasRemoteUpdates() {
-						return loc.GitSyncChanges()
-					}
-					return loc.SwitchGitBranch()
-				}).
-				Tooltip(func() string {
-					g := shown.Get().status
-					if g != nil && g.Upstream != "" && g.Behind+g.Ahead > 0 {
-						return loc.GitSyncTooltip(g.Upstream, g.Behind, g.Ahead)
-					}
-					return loc.SwitchBranch()
-				}).
+			ui.ButtonBase().Style(statusAction, s.NoShrink(false), s.MinWidth(0), s.MaxWidth(200)).
+				Label(loc.SwitchGitBranch()).
+				Tooltip(loc.SwitchBranch()).
 				OnClick(func() {
 					if a.scm.running.Peek() != "" {
 						return
@@ -258,11 +243,7 @@ func (a *app) statusGitView() {
 					if cur.root == "" || cur.status == nil {
 						return
 					}
-					if cur.status.Upstream != "" && cur.status.Behind+cur.status.Ahead > 0 {
-						a.syncGitAt(cur.root, cur.status)
-					} else {
-						a.chooseBranchAt(cur.root)
-					}
+					a.chooseBranchAt(cur.root)
 				}).Children(func() {
 				ui.Show(dirty, func() {
 					icon(gitDirtyIcon, 14)
@@ -273,10 +254,29 @@ func (a *app) statusGitView() {
 					g := shown.Get().status
 					return branchLabel(g) + gitDirtySuffix(g)
 				}).Style(single)
-				ui.Show(func() bool {
-					g := shown.Get().status
-					return g != nil && g.Upstream != ""
-				}, func() {
+			})
+			ui.Show(func() bool {
+				g := shown.Get().status
+				return g != nil && g.Upstream != ""
+			}, func() {
+				ui.ButtonBase().Style(statusAction, s.Padding(0, 6, 1, 6), s.Gap(4)).
+					Label(loc.GitSyncChanges()).
+					Tooltip(func() string {
+						if g := shown.Get().status; g != nil && g.Upstream != "" {
+							return loc.GitSyncTooltip(g.Upstream, g.Behind, g.Ahead)
+						}
+						return loc.GitSyncChanges()
+					}).
+					OnClick(func() {
+						if a.scm.running.Peek() != "" {
+							return
+						}
+						cur := shown.Peek()
+						if cur.root == "" || cur.status == nil || cur.status.Upstream == "" {
+							return
+						}
+						a.syncGitAt(cur.root, cur.status)
+					}).Children(func() {
 					spinningIcon(syncGitIcon, 13, spinning, ink)
 					ui.Text(func() string {
 						if g := shown.Get().status; g != nil {
@@ -287,11 +287,25 @@ func (a *app) statusGitView() {
 						g := shown.Get().status
 						return g == nil || g.Ahead+g.Behind == 0
 					})
+				})
+			}, func() {
+				ui.Show(func() bool {
+					g := shown.Get().status
+					return g != nil && !g.Detached && !g.Unborn
 				}, func() {
-					ui.Show(func() bool {
-						g := shown.Get().status
-						return g != nil && !g.Detached && !g.Unborn
-					}, func() {
+					ui.ButtonBase().Style(statusAction, s.Padding(0, 6, 1, 6)).
+						Label(loc.GitPublishBranch()).
+						Tooltip(loc.GitPublishBranch()).
+						OnClick(func() {
+							if a.scm.running.Peek() != "" {
+								return
+							}
+							cur := shown.Peek()
+							if cur.root == "" || cur.status == nil || cur.status.Upstream != "" || cur.status.Detached || cur.status.Unborn {
+								return
+							}
+							a.publishGitAt(cur.root, cur.status)
+						}).Children(func() {
 						ui.Show(spinning, func() {
 							spinningIcon(syncGitIcon, 13, func() bool { return true }, ink)
 						}, func() {
