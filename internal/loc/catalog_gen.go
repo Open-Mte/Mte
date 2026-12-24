@@ -14002,6 +14002,114 @@ func (msgs Messages) GitAutorefreshDescription() string {
 	return Catalog.Format(msgs.locale, "gitAutorefreshDescription", nil)
 }
 
+// GitDefaultViewMode says "更改视图模式"
+// in the language the app shows.
+func GitDefaultViewMode() string {
+	return Catalog.Say("gitDefaultViewMode", nil)
+}
+
+// GitDefaultViewMode says "更改视图模式"
+// in the language of msgs.
+func (msgs Messages) GitDefaultViewMode() string {
+	return Catalog.Format(msgs.locale, "gitDefaultViewMode", nil)
+}
+
+// GitDefaultViewModeDescription says "控制源代码管理中更改列表的默认显示方式（平铺视图或树形视图）。"
+// in the language the app shows.
+func GitDefaultViewModeDescription() string {
+	return Catalog.Say("gitDefaultViewModeDescription", nil)
+}
+
+// GitDefaultViewModeDescription says "控制源代码管理中更改列表的默认显示方式（平铺视图或树形视图）。"
+// in the language of msgs.
+func (msgs Messages) GitDefaultViewModeDescription() string {
+	return Catalog.Format(msgs.locale, "gitDefaultViewModeDescription", nil)
+}
+
+// GitViewModeList says "平铺视图"
+// in the language the app shows.
+func GitViewModeList() string {
+	return Catalog.Say("gitViewModeList", nil)
+}
+
+// GitViewModeList says "平铺视图"
+// in the language of msgs.
+func (msgs Messages) GitViewModeList() string {
+	return Catalog.Format(msgs.locale, "gitViewModeList", nil)
+}
+
+// GitViewModeTree says "树形视图"
+// in the language the app shows.
+func GitViewModeTree() string {
+	return Catalog.Say("gitViewModeTree", nil)
+}
+
+// GitViewModeTree says "树形视图"
+// in the language of msgs.
+func (msgs Messages) GitViewModeTree() string {
+	return Catalog.Format(msgs.locale, "gitViewModeTree", nil)
+}
+
+// GitDefaultViewSortKey says "更改排序方式"
+// in the language the app shows.
+func GitDefaultViewSortKey() string {
+	return Catalog.Say("gitDefaultViewSortKey", nil)
+}
+
+// GitDefaultViewSortKey says "更改排序方式"
+// in the language of msgs.
+func (msgs Messages) GitDefaultViewSortKey() string {
+	return Catalog.Format(msgs.locale, "gitDefaultViewSortKey", nil)
+}
+
+// GitDefaultViewSortKeyDescription says "控制源代码管理中更改文件的默认排序方式。"
+// in the language the app shows.
+func GitDefaultViewSortKeyDescription() string {
+	return Catalog.Say("gitDefaultViewSortKeyDescription", nil)
+}
+
+// GitDefaultViewSortKeyDescription says "控制源代码管理中更改文件的默认排序方式。"
+// in the language of msgs.
+func (msgs Messages) GitDefaultViewSortKeyDescription() string {
+	return Catalog.Format(msgs.locale, "gitDefaultViewSortKeyDescription", nil)
+}
+
+// GitSortOrderPath says "路径"
+// in the language the app shows.
+func GitSortOrderPath() string {
+	return Catalog.Say("gitSortOrderPath", nil)
+}
+
+// GitSortOrderPath says "路径"
+// in the language of msgs.
+func (msgs Messages) GitSortOrderPath() string {
+	return Catalog.Format(msgs.locale, "gitSortOrderPath", nil)
+}
+
+// GitSortOrderName says "名称"
+// in the language the app shows.
+func GitSortOrderName() string {
+	return Catalog.Say("gitSortOrderName", nil)
+}
+
+// GitSortOrderName says "名称"
+// in the language of msgs.
+func (msgs Messages) GitSortOrderName() string {
+	return Catalog.Format(msgs.locale, "gitSortOrderName", nil)
+}
+
+// GitSortOrderStatus says "状态"
+// in the language the app shows.
+func GitSortOrderStatus() string {
+	return Catalog.Say("gitSortOrderStatus", nil)
+}
+
+// GitSortOrderStatus says "状态"
+// in the language of msgs.
+func (msgs Messages) GitSortOrderStatus() string {
+	return Catalog.Format(msgs.locale, "gitSortOrderStatus", nil)
+}
+
 // SettingsFeatures says "功能"
 // in the language the app shows.
 func SettingsFeatures() string {

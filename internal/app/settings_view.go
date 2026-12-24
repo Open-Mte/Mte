@@ -253,6 +253,8 @@ func preferenceSearchIndex(def preference) string {
 		terms = append(terms, "git autofetch autorefresh fetch period sync 自动提取 自动刷新 同步 远端 远程 间隔")
 	case gitBlameEnabled:
 		terms = append(terms, "git blame 追溯 提交 作者 行内 inline")
+	case scmDefaultViewMode, scmDefaultViewSortKey:
+		terms = append(terms, "scm git changes view mode tree list flat sort order 更改 视图 树形 平铺 列表 排序")
 	case lspEnabled, lspAutoStart, lspServers, lspHoverEnabled, lspInlayHintsEnabled, formatOnSave:
 		terms = append(terms, "lsp language server auto start trust inlay hints 语言服务器 自动启动 信任 行内提示 类型提示 补全 诊断 悬停 hover 格式化 format")
 	case terminalDefaultProfile:
@@ -509,6 +511,22 @@ func (a *app) preferenceRow(scope int, def preference, showBreadcrumb bool) {
 							return loc.GitAutofetchAll()
 						default:
 							return loc.GitAutofetchOff()
+						}
+					}
+					if def.key == scmDefaultViewMode {
+						if option == scmViewTree {
+							return loc.GitViewModeTree()
+						}
+						return loc.GitViewModeList()
+					}
+					if def.key == scmDefaultViewSortKey {
+						switch option {
+						case scmSortName:
+							return loc.GitSortOrderName()
+						case scmSortStatus:
+							return loc.GitSortOrderStatus()
+						default:
+							return loc.GitSortOrderPath()
 						}
 					}
 					if def.key == autoSaveDelay {

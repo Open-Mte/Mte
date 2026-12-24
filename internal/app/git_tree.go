@@ -23,6 +23,61 @@ const (
 	changeSortStatus
 )
 
+const (
+	scmViewList   = "list"
+	scmViewTree   = "tree"
+	scmSortPath   = "path"
+	scmSortName   = "name"
+	scmSortStatus = "status"
+)
+
+func parseChangeSort(value string) changeSort {
+	switch value {
+	case scmSortName:
+		return changeSortName
+	case scmSortStatus:
+		return changeSortStatus
+	default:
+		return changeSortPath
+	}
+}
+
+func (s changeSort) prefValue() string {
+	switch s {
+	case changeSortName:
+		return scmSortName
+	case changeSortStatus:
+		return scmSortStatus
+	default:
+		return scmSortPath
+	}
+}
+
+func (a *app) setSCMPreference(key, value string) {
+	if a.prefs == nil {
+		return
+	}
+	scope := userScope
+	if a.root.Peek() != "" && a.prefs.layers[workspaceScope].Peek()[key] != "" {
+		scope = workspaceScope
+	}
+	a.changePreference(scope, key, value)
+}
+
+func (a *app) setChangesTreeView(tree bool) {
+	a.scm.treeView.Set(tree)
+	value := scmViewList
+	if tree {
+		value = scmViewTree
+	}
+	a.setSCMPreference(scmDefaultViewMode, value)
+}
+
+func (a *app) setChangesSort(order changeSort) {
+	a.scm.changeSort.Set(order)
+	a.setSCMPreference(scmDefaultViewSortKey, order.prefValue())
+}
+
 // Group IDs stay fixed across locale changes and status refreshes.
 const (
 	conflicts    = "合并更改"
@@ -65,7 +120,7 @@ func (a *app) changeViewButton() {
 		return loc.GitShowTree()
 	}
 	ui.ButtonBase().Label(label).Tooltip(label).Style(tool, s.Width(23), s.Height(23)).KeepFocus().
-		OnClick(func() { tree.Set(!tree.Peek()) }).Children(func() {
+		OnClick(func() { a.setChangesTreeView(!tree.Peek()) }).Children(func() {
 		ui.Show(tree, func() { icon(gitListIcon, 15) }, func() { icon(gitTreeIcon, 15) })
 	})
 }

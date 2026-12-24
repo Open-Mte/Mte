@@ -115,6 +115,8 @@ func newWorkbenchWithLanguages(root string, history *openHistory, langs *languag
 	}
 	timelineFolded := ui.NewSignal(true)
 	scm := newGitControls()
+	scm.treeView.Set(prefs.value(scmDefaultViewMode, workspaceScope) == scmViewTree)
+	scm.changeSort.Set(parseChangeSort(prefs.value(scmDefaultViewSortKey, workspaceScope)))
 	dock := newWorkbenchDock(history.store, timelineFolded, &scm)
 	terminals := newTerminalPanel()
 	if tab, ok := bottomTabForView(dock.bottomActive.Peek()); ok {

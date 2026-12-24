@@ -50,6 +50,8 @@ const (
 	minimapSide            = "editor.minimap.side"
 	lineNumbers            = "editor.lineNumbers"
 	gitLineMarkers         = "scm.diffDecorations"
+	scmDefaultViewMode     = "scm.defaultViewMode"
+	scmDefaultViewSortKey  = "scm.defaultViewSortKey"
 	gitBlameEnabled        = "git.blame.enabled"
 	mergeActions           = "merge-conflict.codeLens.enabled"
 	mergeByDefault         = "git.mergeEditor"
@@ -220,6 +222,8 @@ var preferences = []preference{
 	{terminalDefaultProfile, sectionFeaturesTerminal, false, loc.Messages.TerminalDefaultProfile, loc.TerminalDefaultProfileDescription, "auto", []string{"auto"}},
 	{terminalLinksEnabled, sectionFeaturesTerminal, false, loc.Messages.TerminalLinks, loc.TerminalLinksDescription, "true", nil},
 	{gitLineMarkers, sectionFeaturesGit, false, loc.Messages.GitLineMarkers, loc.GitLineMarkersDescription, "true", nil},
+	{scmDefaultViewMode, sectionFeaturesGit, false, loc.Messages.GitDefaultViewMode, loc.GitDefaultViewModeDescription, scmViewList, []string{scmViewList, scmViewTree}},
+	{scmDefaultViewSortKey, sectionFeaturesGit, false, loc.Messages.GitDefaultViewSortKey, loc.GitDefaultViewSortKeyDescription, scmSortPath, []string{scmSortPath, scmSortName, scmSortStatus}},
 	{gitBlameEnabled, sectionFeaturesGit, false, loc.Messages.GitBlame, loc.GitBlameDescription, "true", nil},
 	{gitIntegratedAskPass, sectionFeaturesGit, false, loc.Messages.GitIntegratedAskPass, loc.GitIntegratedAskPassDescription, "true", nil},
 	{gitAutofetch, sectionFeaturesGit, false, loc.Messages.GitAutofetch, loc.GitAutofetchDescription, "false", []string{"false", "true", "all"}},
@@ -584,6 +588,8 @@ func (a *app) switchPreferences(root string) {
 	a.prefs.load(workspaceScope, root)
 	a.prefs.saveNote.Set("")
 	a.hidden.Set(a.pref(sidebarVisible) == "false")
+	a.scm.treeView.Set(a.pref(scmDefaultViewMode) == scmViewTree)
+	a.scm.changeSort.Set(parseChangeSort(a.pref(scmDefaultViewSortKey)))
 	if a.pref(colorTheme) != previous {
 		a.applyTheme()
 	}
@@ -615,6 +621,12 @@ func (a *app) applyPreference(key string) {
 		return
 	case sidebarVisible:
 		a.hidden.Set(a.pref(sidebarVisible) == "false")
+		return
+	case scmDefaultViewMode:
+		a.scm.treeView.Set(a.pref(scmDefaultViewMode) == scmViewTree)
+		return
+	case scmDefaultViewSortKey:
+		a.scm.changeSort.Set(parseChangeSort(a.pref(scmDefaultViewSortKey)))
 		return
 	}
 	for d := range a.tabs.views {
