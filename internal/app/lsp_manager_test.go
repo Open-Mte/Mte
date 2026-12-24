@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -49,7 +50,12 @@ func TestLSPLanguageIDAndProjectRoot(t *testing.T) {
 func TestResolveLSPServerOverrideAndDisable(t *testing.T) {
 	ws := t.TempDir()
 	bin := filepath.Join(ws, "fake-lsp")
-	if err := os.WriteFile(bin, []byte("#!/bin/sh\n"), 0o755); err != nil {
+	content := "#!/bin/sh\n"
+	if runtime.GOOS == "windows" {
+		bin += ".cmd"
+		content = "@echo off\r\n"
+	}
+	if err := os.WriteFile(bin, []byte(content), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	file := filepath.Join(ws, "main.go")
