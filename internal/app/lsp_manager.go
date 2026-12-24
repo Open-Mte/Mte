@@ -325,9 +325,16 @@ func (m *lspManager) post(fn func()) {
 	}
 }
 
+// defaultLSPEnv can be overridden in tests so host-installed language servers
+// (such as gopls on a developer machine) never leak into unrelated UI tests.
+var defaultLSPEnv func() []string
+
 func (m *lspManager) env() []string {
 	if m.envFunc != nil {
 		return m.envFunc()
+	}
+	if defaultLSPEnv != nil {
+		return defaultLSPEnv()
 	}
 	return loginShellEnv()
 }
