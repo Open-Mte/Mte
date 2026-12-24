@@ -186,3 +186,37 @@ func TestExcludeObjectRoundTrip(t *testing.T) {
 		}
 	}
 }
+
+func TestThemeCustomizationRoundTrip(t *testing.T) {
+	s := Store{Dir: t.TempDir()}
+	data := []byte(`{
+		"workbench.colorTheme": "dark",
+		"workbench.colorCustomizations": {"statusBar.background": "#112233", "[MTE Dark]": {"editor.background": "#121212"}},
+		"editor.tokenColorCustomizations": {"keyword": "#ff00ff", "comment": {"foreground": "#778899", "fontStyle": "italic"}}
+	}`)
+	if err := os.WriteFile(s.Path(""), data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	v, err := s.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v[ColorCustomizations] == "" || v[TokenColorCustomizations] == "" {
+		t.Fatalf("missing customizations: %#v", v)
+	}
+	if err := s.Save("", v); err != nil {
+		t.Fatal(err)
+	}
+	reloaded, err := s.Load("")
+	if err != nil || !maps.Equal(v, reloaded) {
+		t.Fatalf("round-trip mismatch: %#v vs %#v (err=%v)", reloaded, v, err)
+	}
+	for _, bad := range []string{`null`, `"#fff"`, `[]`} {
+		if err := os.WriteFile(s.Path(""), []byte(`{"workbench.colorCustomizations":`+bad+`}`), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Load(""); err == nil {
+			t.Errorf("loaded invalid colorCustomizations %s", bad)
+		}
+	}
+}
