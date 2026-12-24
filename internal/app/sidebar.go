@@ -152,6 +152,7 @@ func (a *app) fileTreeIn(root string, showHeader bool, els map[workbenchViewID]u
 		if reuse {
 			cache = maps.Clone(prevFiles)
 		}
+		hadChecked := checked != nil && len(checked) == len(prevFiles)
 		if !reuse || published.gitScan != req.gitScan {
 			checked = nil
 		}
@@ -181,6 +182,19 @@ func (a *app) fileTreeIn(root string, showHeader bool, els map[workbenchViewID]u
 				c.Post(func() {
 					if ctx.Err() == nil {
 						published = req
+						if hadChecked {
+							checked = prevFiles
+						}
+					}
+				})
+				if hadChecked {
+					return
+				}
+				next := explorerIgnored(ctx, root, cache, nil, matches)
+				c.Post(func() {
+					if ctx.Err() == nil {
+						checked = cache
+						ignored.Set(next)
 					}
 				})
 				return
