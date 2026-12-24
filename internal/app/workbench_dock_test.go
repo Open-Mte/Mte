@@ -65,7 +65,13 @@ func TestDragTerminalBetweenBottomRightAndEditor(t *testing.T) {
 	}
 
 	// Closing the terminal editor tab returns it to Bottom Panel without killing the shell.
-	tt.Key(ui.Cmd, ui.KeyW)
+	// On macOS Cmd+W closes the focused terminal editor tab; on Windows/Linux Ctrl+W belongs
+	// to the shell, so close it via the editor tab's close button.
+	if ui.Cmd == ui.Super {
+		tt.Key(ui.Cmd, ui.KeyW)
+	} else {
+		click(t, tt, loc.CloseNamed(loc.Terminal()))
+	}
 	if a.dock.peekZoneOf(viewTerminal) != dockBottom {
 		t.Fatalf("closing terminal editor tab should return it to bottom dock, got %s", a.dock.peekZoneOf(viewTerminal))
 	}

@@ -106,6 +106,25 @@ func TestWorkspaceWatchIgnoresExcludedDirectories(t *testing.T) {
 	waitReady(t, ready)
 	until(t, tt, func() bool { return tt.HasText("keep.txt") })
 
+	// Flush any pre-watch setup events (macOS FSEvents can deliver fixture
+	// writes from just before FSEventStreamStart in HintsOnly mode) by
+	// observing a post-start non-excluded write and waiting for it to settle.
+	warm := a.treeRefresh.Peek()
+	write(t, root, "ready.txt", "ready")
+	until(t, tt, func() bool { return a.treeRefresh.Peek() > warm && tt.HasText("ready.txt") })
+	quietDeadline := time.Now().Add(2 * time.Second)
+	for {
+		settled := a.treeRefresh.Peek()
+		time.Sleep(100 * time.Millisecond)
+		tt.Frame()
+		if a.treeRefresh.Peek() == settled {
+			break
+		}
+		if time.Now().After(quietDeadline) {
+			t.Fatalf("workspace watcher did not settle before excluded write: refreshes=%d", a.treeRefresh.Peek())
+		}
+	}
+
 	before := a.treeRefresh.Peek()
 	write(t, root, "node_modules/pkg/extra.js", "module.exports = 2\n")
 	time.Sleep(150 * time.Millisecond)
