@@ -632,17 +632,23 @@ func (a *app) appendLSPEditorMenu(m *ui.Menu, d *document) bool {
 	if a == nil || d == nil || d.edit == nil {
 		return false
 	}
-	var hasDef, hasTypeDef, hasRef, hasRename, hasActions, hasFormat bool
+	var hasDef, hasTypeDef, hasRef, hasRename, hasFormat bool
 	for _, t := range a.lsp.readyServersFor(d) {
 		c := t.server.caps
 		hasDef = hasDef || c.Definition
 		hasTypeDef = hasTypeDef || c.TypeDefinition
 		hasRef = hasRef || c.References
 		hasRename = hasRename || c.Rename
-		hasActions = hasActions || c.CodeAction
-		hasFormat = hasFormat || c.Formatting
+		hasFormat = hasFormat || c.Formatting || c.RangeFormatting
 	}
-	if !hasDef && !hasTypeDef && !hasRef && !hasRename && !hasActions && !hasFormat {
+	if !hasFormat && !d.edit.ReadOnly {
+		if langID := a.documentFormatLangID(d); langID != "" {
+			if cmd, ok := lookupFormatCommand(a.effectiveFormatConfig().Commands, langID); ok && !strings.EqualFold(strings.TrimSpace(cmd), "off") {
+				hasFormat = true
+			}
+		}
+	}
+	if !hasDef && !hasTypeDef && !hasRef && !hasRename && !hasFormat {
 		return false
 	}
 	navAdded := false
@@ -664,7 +670,7 @@ func (a *app) appendLSPEditorMenu(m *ui.Menu, d *document) bool {
 		})
 		navAdded = true
 	}
-	if !d.edit.ReadOnly && (hasRename || hasActions || hasFormat) {
+	if !d.edit.ReadOnly && (hasRename || hasFormat) {
 		if navAdded {
 			m.Separator()
 		}
@@ -673,15 +679,15 @@ func (a *app) appendLSPEditorMenu(m *ui.Menu, d *document) bool {
 				a.startLSPRename(d)
 			})
 		}
-		if hasActions {
-			a.scopedMenuItem(m, loc.LspCodeActions(), "workbench.lsp.codeActions").OnClick(func() {
-				a.requestLSPCodeActions(d)
-			})
-		}
 		if hasFormat {
 			m.Item(loc.LspFormatDocument()).OnClick(func() {
-				a.formatDocumentWithLSP(d, nil)
+				a.formatDocument(d, nil)
 			})
+			if sel := d.edit.Selection(); sel.Start() != sel.End() {
+				m.Item(loc.FormatSelection()).OnClick(func() {
+					a.formatSelection(d)
+				})
+			}
 		}
 	}
 	return true

@@ -24,6 +24,7 @@ func (a *app) view() {
 	}
 	a.output.bind(c)
 	a.lsp.bind(c)
+	a.formatter.bind(c)
 	language := c.Locale()
 	a.applyTheme()
 	a.toastViewport()
@@ -75,6 +76,8 @@ func (a *app) view() {
 		a.terminals.closeAll()
 		a.lsp.reset(nil)
 		a.lsp.bind(nil)
+		a.formatter.reset()
+		a.formatter.bind(nil)
 		a.output.bind(nil)
 		a.history.wait()
 		if a.cancelLoad != nil {
@@ -114,6 +117,7 @@ func (a *app) view() {
 	a.settingsView()
 	a.keybindingsView()
 	a.confirmation()
+	a.formatApprovalDialog()
 	a.gitDialogs()
 	a.localHistoryDialog()
 	a.watchDiskAndAutoSave()

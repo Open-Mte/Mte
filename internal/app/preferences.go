@@ -30,15 +30,18 @@ const (
 	keywordSuggestions     = "editor.suggest.showKeywords"
 	snippetSuggestions     = "editor.suggest.showSnippets"
 	snippetTemplates       = settings.Snippets
-	lspEnabled             = "lsp.enabled"
-	lspAutoStart           = "lsp.autoStart"
-	lspServers             = settings.LSPServers
+	lspEnabled              = "lsp.enabled"
+	lspAutoStart            = "lsp.autoStart"
+	lspServers              = settings.LSPServers
+	formatPrefOnSave        = settings.FormatOnSave
+	formatPrefFixOnSave     = settings.FormatFixOnSave
+	formatPrefOnSaveExclude = settings.FormatOnSaveExclude
+	formatPrefCommands      = settings.FormatCommands
 	lspHoverEnabled              = "editor.hover.enabled"
 	lspInlayHintsEnabled         = "editor.inlayHints.enabled"
 	gotoMultipleDefinitions      = "editor.gotoLocation.multipleDefinitions"
 	gotoMultipleTypeDefinitions  = "editor.gotoLocation.multipleTypeDefinitions"
 	gotoMultipleReferences       = "editor.gotoLocation.multipleReferences"
-	formatOnSave                 = "editor.formatOnSave"
 	breadcrumbsEnabled     = "breadcrumbs.enabled"
 	outlineEnabled         = "outline.enabled"
 	outlineFollowCursor    = "outline.followCursor"
@@ -112,8 +115,9 @@ const (
 	sectionFeaturesSearch   = "features.search"
 	sectionFeaturesTerminal = "features.terminal"
 	sectionFeaturesGit      = "features.git"
-	sectionFeaturesMerge    = "features.merge"
-	sectionFeaturesLSP      = "features.lsp"
+	sectionFeaturesMerge      = "features.merge"
+	sectionFeaturesLSP        = "features.lsp"
+	sectionFeaturesFormatting = "features.formatting"
 
 	sectionApplication       = "application"
 	sectionApplicationUpdate = "application.update"
@@ -160,6 +164,7 @@ var settingSections = []settingSection{
 			{id: sectionFeaturesGit, name: loc.Messages.SettingsFeaturesGit},
 			{id: sectionFeaturesMerge, name: loc.Messages.SettingsFeaturesMerge},
 			{id: sectionFeaturesLSP, name: loc.Messages.SettingsEditorLsp},
+			{id: sectionFeaturesFormatting, name: loc.Messages.SettingsFeaturesFormatting},
 		},
 	},
 	{
@@ -190,7 +195,6 @@ var preferences = []preference{
 	{diffHideUnchanged, sectionEditorDisplay, false, loc.Messages.DiffHideUnchanged, loc.DiffHideUnchangedDescription, "false", nil},
 	{indentMode, sectionEditorFormatting, true, loc.Messages.InsertSpaces, loc.InsertSpacesDescription, "auto", []string{"auto", "spaces", "tabs"}},
 	{tabSize, sectionEditorFormatting, true, loc.Messages.TabSize, loc.TabSizeDescription, "auto", []string{"auto", "1", "2", "3", "4", "5", "6", "7", "8"}},
-	{formatOnSave, sectionEditorFormatting, false, loc.Messages.FormatOnSave, loc.FormatOnSaveDescription, "false", nil},
 	{minimapEnabled, sectionEditorMinimap, false, loc.Messages.MinimapEnabled, loc.MinimapEnabledDescription, "true", nil},
 	{minimapSide, sectionEditorMinimap, false, loc.Messages.MinimapSide, loc.MinimapSideDescription, "right", []string{"right", "left"}},
 	{wordSuggestions, sectionEditorSuggest, false, loc.Messages.WordSuggestions, loc.WordSuggestionsDescription, "true", nil},
@@ -239,6 +243,10 @@ var preferences = []preference{
 	{gotoMultipleTypeDefinitions, sectionFeaturesLSP, false, loc.Messages.LspMultipleTypeDefinitions, loc.LspMultipleTypeDefinitionsDescription, "peek", []string{"peek", "gotoAndPeek", "goto"}},
 	{gotoMultipleReferences, sectionFeaturesLSP, false, loc.Messages.LspMultipleReferences, loc.LspMultipleReferencesDescription, "peek", []string{"peek", "gotoAndPeek", "goto"}},
 	{sameNameEnabled, sectionFeaturesLSP, false, loc.Messages.FindSameName, loc.SameNameDescription, "true", nil},
+	{formatPrefOnSave, sectionFeaturesFormatting, false, loc.Messages.FormatOnSave, loc.FormatOnSaveDescription, "false", nil},
+	{formatPrefFixOnSave, sectionFeaturesFormatting, false, loc.Messages.FormatFixOnSave, loc.FormatFixOnSaveDescription, "false", nil},
+	{formatPrefOnSaveExclude, sectionFeaturesFormatting, false, loc.Messages.FormatOnSaveExclude, loc.FormatOnSaveExcludeDescription, "", nil},
+	{formatPrefCommands, sectionFeaturesFormatting, false, loc.Messages.FormatTools, loc.FormatToolsDescription, "", nil},
 	{updateAutoCheck, sectionApplicationUpdate, false, loc.Messages.UpdateAutoCheck, loc.UpdateAutoCheckDescription, "true", nil},
 	{updateAutoDownload, sectionApplicationUpdate, false, loc.Messages.UpdateAutoDownload, loc.UpdateAutoDownloadDescription, "false", nil},
 }
@@ -593,6 +601,8 @@ func (a *app) applyRemoteUserPreference(key string, next settings.Values) {
 		a.lsp.reconcile(a)
 	} else if key == lspAutoStart {
 		a.lsp.onAutoStartChanged(a)
+	} else if key == formatPrefCommands || key == formatPrefOnSave || key == formatPrefFixOnSave || key == formatPrefOnSaveExclude {
+		a.formatter.bump()
 	} else if !isUserOnlyPreference(key) && a.pref(key) != before {
 		a.applyPreference(key)
 	}
@@ -617,7 +627,7 @@ func (a *app) switchPreferences(root string) {
 
 func (a *app) applyPreference(key string) {
 	switch key {
-	case localHistorySize, localHistoryCount, localHistoryWindow, localHistoryExclude, localHistoryEnabled, gitIntegratedAskPass, gitAutofetch, gitAutofetchPeriod, gitAutofetchPrompt, gitAutorefresh, gitConfirmSync, lspHoverEnabled, lspInlayHintsEnabled, gotoMultipleDefinitions, gotoMultipleTypeDefinitions, gotoMultipleReferences, formatOnSave:
+	case localHistorySize, localHistoryCount, localHistoryWindow, localHistoryExclude, localHistoryEnabled, gitIntegratedAskPass, gitAutofetch, gitAutofetchPeriod, gitAutofetchPrompt, gitAutorefresh, gitConfirmSync, lspHoverEnabled, lspInlayHintsEnabled, gotoMultipleDefinitions, gotoMultipleTypeDefinitions, gotoMultipleReferences, formatPrefOnSave, formatPrefFixOnSave, formatPrefOnSaveExclude, formatPrefCommands:
 		return
 	case minimapEnabled, minimapSide, autoSave, autoSaveDelay, mergeByDefault, outlineFollowCursor, outlineFilterOnType, outlineSortOrder, explorerAutoReveal:
 		return // The editor and file observers bind these directly.

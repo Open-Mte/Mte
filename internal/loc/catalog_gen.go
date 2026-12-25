@@ -12946,13 +12946,13 @@ func (msgs Messages) FormatOnSave() string {
 	return Catalog.Format(msgs.locale, "formatOnSave", nil)
 }
 
-// FormatOnSaveDescription says "手动保存文件时自动调用当前语言服务器格式化文档。"
+// FormatOnSaveDescription says "保存前自动格式化当前文件。"
 // in the language the app shows.
 func FormatOnSaveDescription() string {
 	return Catalog.Say("formatOnSaveDescription", nil)
 }
 
-// FormatOnSaveDescription says "手动保存文件时自动调用当前语言服务器格式化文档。"
+// FormatOnSaveDescription says "保存前自动格式化当前文件。"
 // in the language of msgs.
 func (msgs Messages) FormatOnSaveDescription() string {
 	return Catalog.Format(msgs.locale, "formatOnSaveDescription", nil)
@@ -13270,13 +13270,13 @@ func (msgs Messages) LspNoDefinition() string {
 	return Catalog.Format(msgs.locale, "lspNoDefinition", nil)
 }
 
-// LspFormatterUnavailable says "当前文件没有可用的语言服务器格式化程序。"
+// LspFormatterUnavailable says "当前文件没有可用的格式化程序。"
 // in the language the app shows.
 func LspFormatterUnavailable() string {
 	return Catalog.Say("lspFormatterUnavailable", nil)
 }
 
-// LspFormatterUnavailable says "当前文件没有可用的语言服务器格式化程序。"
+// LspFormatterUnavailable says "当前文件没有可用的格式化程序。"
 // in the language of msgs.
 func (msgs Messages) LspFormatterUnavailable() string {
 	return Catalog.Format(msgs.locale, "lspFormatterUnavailable", nil)
@@ -15344,4 +15344,352 @@ func DockSwitchToTabs() string {
 // in the language of msgs.
 func (msgs Messages) DockSwitchToTabs() string {
 	return Catalog.Format(msgs.locale, "dockSwitchToTabs", nil)
+}
+
+// SettingsFeaturesFormatting says "格式化"
+// in the language the app shows.
+func SettingsFeaturesFormatting() string {
+	return Catalog.Say("settingsFeaturesFormatting", nil)
+}
+
+// SettingsFeaturesFormatting says "格式化"
+// in the language of msgs.
+func (msgs Messages) SettingsFeaturesFormatting() string {
+	return Catalog.Format(msgs.locale, "settingsFeaturesFormatting", nil)
+}
+
+// FormatSettings says "代码格式化"
+// in the language the app shows.
+func FormatSettings() string {
+	return Catalog.Say("formatSettings", nil)
+}
+
+// FormatSettings says "代码格式化"
+// in the language of msgs.
+func (msgs Messages) FormatSettings() string {
+	return Catalog.Format(msgs.locale, "formatSettings", nil)
+}
+
+// FormatSettingsDescription says "配置保存时格式化、自动修复、排除语言及格式化工具。"
+// in the language the app shows.
+func FormatSettingsDescription() string {
+	return Catalog.Say("formatSettingsDescription", nil)
+}
+
+// FormatSettingsDescription says "配置保存时格式化、自动修复、排除语言及格式化工具。"
+// in the language of msgs.
+func (msgs Messages) FormatSettingsDescription() string {
+	return Catalog.Format(msgs.locale, "formatSettingsDescription", nil)
+}
+
+// FormatFixOnSave says "保存时修复问题"
+// in the language the app shows.
+func FormatFixOnSave() string {
+	return Catalog.Say("formatFixOnSave", nil)
+}
+
+// FormatFixOnSave says "保存时修复问题"
+// in the language of msgs.
+func (msgs Messages) FormatFixOnSave() string {
+	return Catalog.Format(msgs.locale, "formatFixOnSave", nil)
+}
+
+// FormatFixOnSaveDescription says "保存前自动修复可修复的问题与导入。"
+// in the language the app shows.
+func FormatFixOnSaveDescription() string {
+	return Catalog.Say("formatFixOnSaveDescription", nil)
+}
+
+// FormatFixOnSaveDescription says "保存前自动修复可修复的问题与导入。"
+// in the language of msgs.
+func (msgs Messages) FormatFixOnSaveDescription() string {
+	return Catalog.Format(msgs.locale, "formatFixOnSaveDescription", nil)
+}
+
+// FormatOnSaveExclude says "排除语言"
+// in the language the app shows.
+func FormatOnSaveExclude() string {
+	return Catalog.Say("formatOnSaveExclude", nil)
+}
+
+// FormatOnSaveExclude says "排除语言"
+// in the language of msgs.
+func (msgs Messages) FormatOnSaveExclude() string {
+	return Catalog.Format(msgs.locale, "formatOnSaveExclude", nil)
+}
+
+// FormatOnSaveExcludeDescription says "保存这些语言的文件时跳过修复和格式化。"
+// in the language the app shows.
+func FormatOnSaveExcludeDescription() string {
+	return Catalog.Say("formatOnSaveExcludeDescription", nil)
+}
+
+// FormatOnSaveExcludeDescription says "保存这些语言的文件时跳过修复和格式化。"
+// in the language of msgs.
+func (msgs Messages) FormatOnSaveExcludeDescription() string {
+	return Catalog.Format(msgs.locale, "formatOnSaveExcludeDescription", nil)
+}
+
+// FormatOnSaveExcludeEmpty says "无"
+// in the language the app shows.
+func FormatOnSaveExcludeEmpty() string {
+	return Catalog.Say("formatOnSaveExcludeEmpty", nil)
+}
+
+// FormatOnSaveExcludeEmpty says "无"
+// in the language of msgs.
+func (msgs Messages) FormatOnSaveExcludeEmpty() string {
+	return Catalog.Format(msgs.locale, "formatOnSaveExcludeEmpty", nil)
+}
+
+// FormatAddExclude says "添加语言"
+// in the language the app shows.
+func FormatAddExclude() string {
+	return Catalog.Say("formatAddExclude", nil)
+}
+
+// FormatAddExclude says "添加语言"
+// in the language of msgs.
+func (msgs Messages) FormatAddExclude() string {
+	return Catalog.Format(msgs.locale, "formatAddExclude", nil)
+}
+
+// FormatTools says "格式化工具"
+// in the language the app shows.
+func FormatTools() string {
+	return Catalog.Say("formatTools", nil)
+}
+
+// FormatTools says "格式化工具"
+// in the language of msgs.
+func (msgs Messages) FormatTools() string {
+	return Catalog.Format(msgs.locale, "formatTools", nil)
+}
+
+// FormatToolsDescription says "按语言自动探测或指定格式化工具，未配置时回退至语言服务器。"
+// in the language the app shows.
+func FormatToolsDescription() string {
+	return Catalog.Say("formatToolsDescription", nil)
+}
+
+// FormatToolsDescription says "按语言自动探测或指定格式化工具，未配置时回退至语言服务器。"
+// in the language of msgs.
+func (msgs Messages) FormatToolsDescription() string {
+	return Catalog.Format(msgs.locale, "formatToolsDescription", nil)
+}
+
+// FormatDetectedTools says "语言格式化工具"
+// in the language the app shows.
+func FormatDetectedTools() string {
+	return Catalog.Say("formatDetectedTools", nil)
+}
+
+// FormatDetectedTools says "语言格式化工具"
+// in the language of msgs.
+func (msgs Messages) FormatDetectedTools() string {
+	return Catalog.Format(msgs.locale, "formatDetectedTools", nil)
+}
+
+// FormatSourceCommand says "自定义"
+// in the language the app shows.
+func FormatSourceCommand() string {
+	return Catalog.Say("formatSourceCommand", nil)
+}
+
+// FormatSourceCommand says "自定义"
+// in the language of msgs.
+func (msgs Messages) FormatSourceCommand() string {
+	return Catalog.Format(msgs.locale, "formatSourceCommand", nil)
+}
+
+// FormatSourceProjectConfig says "项目配置"
+// in the language the app shows.
+func FormatSourceProjectConfig() string {
+	return Catalog.Say("formatSourceProjectConfig", nil)
+}
+
+// FormatSourceProjectConfig says "项目配置"
+// in the language of msgs.
+func (msgs Messages) FormatSourceProjectConfig() string {
+	return Catalog.Format(msgs.locale, "formatSourceProjectConfig", nil)
+}
+
+// FormatSourceLsp says "LSP"
+// in the language the app shows.
+func FormatSourceLsp() string {
+	return Catalog.Say("formatSourceLsp", nil)
+}
+
+// FormatSourceLsp says "LSP"
+// in the language of msgs.
+func (msgs Messages) FormatSourceLsp() string {
+	return Catalog.Format(msgs.locale, "formatSourceLsp", nil)
+}
+
+// FormatSourceAutoDetect says "自动探测"
+// in the language the app shows.
+func FormatSourceAutoDetect() string {
+	return Catalog.Say("formatSourceAutoDetect", nil)
+}
+
+// FormatSourceAutoDetect says "自动探测"
+// in the language of msgs.
+func (msgs Messages) FormatSourceAutoDetect() string {
+	return Catalog.Format(msgs.locale, "formatSourceAutoDetect", nil)
+}
+
+// FormatUseLsp says "使用 LSP"
+// in the language the app shows.
+func FormatUseLsp() string {
+	return Catalog.Say("formatUseLsp", nil)
+}
+
+// FormatUseLsp says "使用 LSP"
+// in the language of msgs.
+func (msgs Messages) FormatUseLsp() string {
+	return Catalog.Format(msgs.locale, "formatUseLsp", nil)
+}
+
+// FormatNotFound says "未检测到工具"
+// in the language the app shows.
+func FormatNotFound() string {
+	return Catalog.Say("formatNotFound", nil)
+}
+
+// FormatNotFound says "未检测到工具"
+// in the language of msgs.
+func (msgs Messages) FormatNotFound() string {
+	return Catalog.Format(msgs.locale, "formatNotFound", nil)
+}
+
+// FormatMissingCommand says "未找到：{command}"
+// in the language the app shows.
+func FormatMissingCommand(command string) string {
+	return Catalog.Say("formatMissingCommand", map[string]any{"command": command})
+}
+
+// FormatMissingCommand says "未找到：{command}"
+// in the language of msgs.
+func (msgs Messages) FormatMissingCommand(command string) string {
+	return Catalog.Format(msgs.locale, "formatMissingCommand", map[string]any{"command": command})
+}
+
+// FormatAddCommand says "添加自定义命令"
+// in the language the app shows.
+func FormatAddCommand() string {
+	return Catalog.Say("formatAddCommand", nil)
+}
+
+// FormatAddCommand says "添加自定义命令"
+// in the language of msgs.
+func (msgs Messages) FormatAddCommand() string {
+	return Catalog.Format(msgs.locale, "formatAddCommand", nil)
+}
+
+// FormatCommandPlaceholder says "prettier --stdin-filepath {file}  /  rustfmt --edition 2024"
+// in the language the app shows.
+func FormatCommandPlaceholder(file string) string {
+	return Catalog.Say("formatCommandPlaceholder", map[string]any{"file": file})
+}
+
+// FormatCommandPlaceholder says "prettier --stdin-filepath {file}  /  rustfmt --edition 2024"
+// in the language of msgs.
+func (msgs Messages) FormatCommandPlaceholder(file string) string {
+	return Catalog.Format(msgs.locale, "formatCommandPlaceholder", map[string]any{"file": file})
+}
+
+// FormatCommandInput says "格式化命令模板"
+// in the language the app shows.
+func FormatCommandInput() string {
+	return Catalog.Say("formatCommandInput", nil)
+}
+
+// FormatCommandInput says "格式化命令模板"
+// in the language of msgs.
+func (msgs Messages) FormatCommandInput() string {
+	return Catalog.Format(msgs.locale, "formatCommandInput", nil)
+}
+
+// FormatCommandRequired says "请输入格式化命令，例如 rustfmt --edition 2024 或 prettier --stdin-filepath {file}。"
+// in the language the app shows.
+func FormatCommandRequired(file string) string {
+	return Catalog.Say("formatCommandRequired", map[string]any{"file": file})
+}
+
+// FormatCommandRequired says "请输入格式化命令，例如 rustfmt --edition 2024 或 prettier --stdin-filepath {file}。"
+// in the language of msgs.
+func (msgs Messages) FormatCommandRequired(file string) string {
+	return Catalog.Format(msgs.locale, "formatCommandRequired", map[string]any{"file": file})
+}
+
+// FormatDisabledForLanguage says "已对 {language} 禁用格式化。"
+// in the language the app shows.
+func FormatDisabledForLanguage(language string) string {
+	return Catalog.Say("formatDisabledForLanguage", map[string]any{"language": language})
+}
+
+// FormatDisabledForLanguage says "已对 {language} 禁用格式化。"
+// in the language of msgs.
+func (msgs Messages) FormatDisabledForLanguage(language string) string {
+	return Catalog.Format(msgs.locale, "formatDisabledForLanguage", map[string]any{"language": language})
+}
+
+// FormatApproveTitle says "允许在当前项目运行格式化工具 {tool} 吗？"
+// in the language the app shows.
+func FormatApproveTitle(tool string) string {
+	return Catalog.Say("formatApproveTitle", map[string]any{"tool": tool})
+}
+
+// FormatApproveTitle says "允许在当前项目运行格式化工具 {tool} 吗？"
+// in the language of msgs.
+func (msgs Messages) FormatApproveTitle(tool string) string {
+	return Catalog.Format(msgs.locale, "formatApproveTitle", map[string]any{"tool": tool})
+}
+
+// FormatApproveDetail says "此格式化工具来自项目目录或工作区配置，执行时可能运行项目代码。\n\n命令：{command}\n…"
+// in the language the app shows.
+func FormatApproveDetail(command string, root string) string {
+	return Catalog.Say("formatApproveDetail", map[string]any{"command": command, "root": root})
+}
+
+// FormatApproveDetail says "此格式化工具来自项目目录或工作区配置，执行时可能运行项目代码。\n\n命令：{command}\n…"
+// in the language of msgs.
+func (msgs Messages) FormatApproveDetail(command string, root string) string {
+	return Catalog.Format(msgs.locale, "formatApproveDetail", map[string]any{"command": command, "root": root})
+}
+
+// FormatApproveAllow says "允许并格式化"
+// in the language the app shows.
+func FormatApproveAllow() string {
+	return Catalog.Say("formatApproveAllow", nil)
+}
+
+// FormatApproveAllow says "允许并格式化"
+// in the language of msgs.
+func (msgs Messages) FormatApproveAllow() string {
+	return Catalog.Format(msgs.locale, "formatApproveAllow", nil)
+}
+
+// FormatSelectTool says "选择 {language} 格式化程序"
+// in the language the app shows.
+func FormatSelectTool(language string) string {
+	return Catalog.Say("formatSelectTool", map[string]any{"language": language})
+}
+
+// FormatSelectTool says "选择 {language} 格式化程序"
+// in the language of msgs.
+func (msgs Messages) FormatSelectTool(language string) string {
+	return Catalog.Format(msgs.locale, "formatSelectTool", map[string]any{"language": language})
+}
+
+// FormatSelection says "格式化选择"
+// in the language the app shows.
+func FormatSelection() string {
+	return Catalog.Say("formatSelection", nil)
+}
+
+// FormatSelection says "格式化选择"
+// in the language of msgs.
+func (msgs Messages) FormatSelection() string {
+	return Catalog.Format(msgs.locale, "formatSelection", nil)
 }

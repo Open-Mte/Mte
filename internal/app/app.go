@@ -72,6 +72,7 @@ type app struct {
 	dock            *workbenchDock
 	output          *outputManager
 	lsp             *lspManager
+	formatter       *formatterManager
 	loading         *ui.Signal[bool]
 	cancelLoad      context.CancelFunc
 	picker          *ui.Signal[*statusPicker]
@@ -147,7 +148,8 @@ func newWorkbenchWithLanguages(root string, history *openHistory, langs *languag
 		editorPreserveCase: ui.NewSignal(false),
 		git:                ui.NewSignal[*gitview.Status](nil), gitError: ui.NewSignal[error](nil), scm: scm,
 		tabs: newEditorTabs(), terminals: terminals, dock: dock, output: output, lsp: newLSPManager(output, history.store),
-		loading: ui.NewSignal(false), picker: ui.NewSignal[*statusPicker](nil),
+		formatter: newFormatterManager(history.store),
+		loading:   ui.NewSignal(false), picker: ui.NewSignal[*statusPicker](nil),
 		confirm: ui.NewSignal(false), updateAvailable: ui.NewSignal(""),
 	}
 	cc, tc := a.effectiveThemeCustomizations()
@@ -285,6 +287,7 @@ func (a *app) switchWorkspace(path string) {
 		a.manager.releaseEmptySession(a)
 	}
 	a.lsp.reset(a)
+	a.formatter.reset()
 	a.output.resetWorkspace()
 	a.terminals.closeAll()
 	root := pathutil.Spelling(path)
@@ -347,6 +350,7 @@ func (a *app) canRunMenu(allowQuickOpen bool) bool {
 
 func (a *app) workbenchReady(allowQuickOpen bool) bool {
 	return a.searchOptions.confirm.Peek() == nil && !a.sessionBusy() && !a.disk.dialogOpen() && !a.keys.open.Peek() && !a.confirm.Peek() && !a.files.confirm.Peek() && !a.scm.dialogOpen() &&
+		a.formatter.approval.Peek() == nil &&
 		a.historyUI.restore.Peek() == nil && a.historyUI.recover.Peek() == nil &&
 		a.picker.Peek() == nil && !a.prefs.open.Peek() && (allowQuickOpen || !a.quick.open.Peek())
 }

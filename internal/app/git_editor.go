@@ -219,14 +219,27 @@ func (g *gitEditor) watchBase(prev *gitEditor) {
 		if g.base.Peek() == nil {
 			return
 		}
+		type lineMenuItem struct {
+			title, id string
+			run       func()
+		}
+		var items []lineMenuItem
+		g.lineCommands(func(title, _, id string, run func()) {
+			items = append(items, lineMenuItem{title: title, id: id, run: run})
+		})
+		if len(items) == 0 {
+			return
+		}
 		if addedLSP {
 			menu.Separator()
 		}
-		g.lineCommands(func(title, _, id string, run func()) {
-			if id == "" {
-				menu.Item(title).OnClick(run)
-			} else {
-				g.a.scopedMenuItem(menu, title, id).OnClick(run)
+		menu.Submenu(loc.GitChanges(), func(sub *ui.Menu) {
+			for _, it := range items {
+				if it.id == "" {
+					sub.Item(it.title).OnClick(it.run)
+				} else {
+					g.a.scopedMenuItem(sub, it.title, it.id).OnClick(it.run)
+				}
 			}
 		})
 	}

@@ -110,7 +110,10 @@ func (a *app) documentCommands(cmds *commandList, d *document) {
 		return
 	}
 
-	cmds.add(loc.CmdEditor(), loc.LspFormatDocument(), "Format Document 格式化文档 LSP", "", func() { a.formatDocumentWithLSP(d, nil) })
+	cmds.add(loc.CmdEditor(), loc.LspFormatDocument(), "Format Document 格式化文档 LSP Formatter", "", func() { a.formatDocument(d, nil) })
+	if sel := d.edit.Selection(); sel.Start() != sel.End() {
+		cmds.add(loc.CmdEditor(), loc.FormatSelection(), "Format Selection 格式化选择 格式化选定内容 LSP Formatter", "", func() { a.formatSelection(d) })
+	}
 	cmds.add(loc.CmdEditor(), loc.LspCodeActions(), "Code Actions Quick Fix 快速修复 自动导包 LSP", a.keys.text("workbench.lsp.codeActions"), func() { a.requestLSPCodeActions(d) })
 	cmds.add(loc.CmdEditor(), loc.LspRenameSymbol(), "Rename Symbol 重命名符号 LSP", a.keys.text("workbench.lsp.rename"), func() { a.startLSPRename(d) })
 	cmds.add(loc.CmdGo(), loc.LspGoToTypeDefinition(), "Go to Type Definition 转到类型定义 LSP", a.keys.text("workbench.lsp.typeDefinition"), func() { a.goToLSPTypeDefinition(d) })

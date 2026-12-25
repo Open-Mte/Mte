@@ -126,6 +126,33 @@ func (s Store) Load(root string) (Values, error) {
 			}
 			continue
 		}
+		if key == FormatOnSaveExclude {
+			excludes, err := ParseFormatOnSaveExclude(string(data))
+			if err != nil {
+				return nil, err
+			}
+			if encoded := FormatFormatOnSaveExclude(excludes); encoded != "" {
+				values[key] = encoded
+			}
+			continue
+		}
+		if key == FormatCommands {
+			cmds, err := ParseFormatCommands(string(data))
+			if err != nil {
+				return nil, err
+			}
+			if encoded := FormatFormatCommands(cmds); encoded != "" {
+				values[key] = encoded
+			}
+			continue
+		}
+		if key == FormatOnSave || key == FormatFixOnSave {
+			var b bool
+			if err := json.Unmarshal(data, &b); err == nil {
+				values[key] = strconv.FormatBool(b)
+				continue
+			}
+		}
 		if key == FilesExclude || key == HistoryExclude {
 			rules, err := ParseExclusions(string(data))
 			if err != nil {
@@ -201,6 +228,22 @@ func (s Store) Save(root string, values Values) error {
 			}
 			if len(servers) > 0 {
 				object[k] = servers
+			}
+		case FormatOnSaveExclude:
+			excludes, err := ParseFormatOnSaveExclude(v)
+			if err != nil {
+				return err
+			}
+			if len(excludes) > 0 {
+				object[k] = excludes
+			}
+		case FormatCommands:
+			cmds, err := ParseFormatCommands(v)
+			if err != nil {
+				return err
+			}
+			if len(cmds) > 0 {
+				object[k] = cmds
 			}
 		default:
 			object[k] = v

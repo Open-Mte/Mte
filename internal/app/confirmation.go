@@ -22,6 +22,7 @@ type confirmation struct {
 	body        func() confirmBody
 	action      string
 	accept      func()
+	cancel      func() // Optional callback when dismissed via Cancel, Escape, or Close.
 	disabled    func() bool
 	discard     func() // Optional third action for unsaved documents.
 	footerCheck *ui.Signal[bool]
@@ -63,7 +64,7 @@ func confirmDialog[T comparable](request *ui.Signal[T], build func(T) confirmati
 
 func (q confirmation) render(panel ui.Element, finish func(func())) {
 	size := ui.Current().Size()
-	cancel := func() { finish(nil) }
+	cancel := func() { finish(q.cancel) }
 	body := ui.NewMemo(q.body)
 	panel.Role(ui.RoleAlertDialog).
 		Label(func() string { return body.Get().message }).
@@ -189,7 +190,7 @@ func (q confirmation) buttons(panel ui.Element, checkbox *ui.Element, finish fun
 		primary bool
 	}
 	accept := choice{q.action, q.accept, true}
-	cancel := choice{label: loc.Cancel()}
+	cancel := choice{label: loc.Cancel(), run: q.cancel}
 	choices := []choice{accept}
 	if q.discard != nil {
 		choices = append(choices, choice{label: loc.FilesDontSave(), run: q.discard})

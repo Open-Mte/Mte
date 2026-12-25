@@ -257,8 +257,10 @@ func preferenceSearchIndex(def preference) string {
 		terms = append(terms, "git blame 追溯 提交 作者 行内 inline")
 	case scmDefaultViewMode, scmDefaultViewSortKey:
 		terms = append(terms, "scm git changes view mode tree list flat sort order 更改 视图 树形 平铺 列表 排序")
-	case lspEnabled, lspAutoStart, lspServers, lspHoverEnabled, lspInlayHintsEnabled, formatOnSave:
-		terms = append(terms, "lsp language server auto start trust inlay hints 语言服务器 自动启动 信任 行内提示 类型提示 补全 诊断 悬停 hover 格式化 format")
+	case lspEnabled, lspAutoStart, lspServers, lspHoverEnabled, lspInlayHintsEnabled:
+		terms = append(terms, "lsp language server auto start trust inlay hints 语言服务器 自动启动 信任 行内提示 类型提示 补全 诊断 悬停 hover")
+	case formatPrefOnSave, formatPrefFixOnSave, formatPrefOnSaveExclude, formatPrefCommands:
+		terms = append(terms, "format formatter onSave fixOnSave onSaveExclude commands prettier rustfmt biome gofmt ruff stylua 格式化 保存时格式化 自动修复 排除语言 格式化工具 外部命令")
 	case terminalDefaultProfile:
 		terms = append(terms, "terminal shell profile bash zsh fish powershell cmd 终端 配置文件 默认")
 	case updateAutoCheck, updateAutoDownload:
@@ -451,7 +453,7 @@ func (a *app) preferenceRow(scope int, def preference, showBreadcrumb bool) {
 			ui.Box().Style(flex)
 			if scope == userScope && !isUserOnlyPreference(def.key) {
 				note := loc.WorkspaceOverride()
-				if def.key == filesExclude || def.key == localHistoryExclude || def.key == lspServers {
+				if def.key == filesExclude || def.key == localHistoryExclude || def.key == lspServers || def.key == formatPrefCommands || def.key == formatPrefOnSaveExclude {
 					note = loc.ExcludeWorkspaceOverrides()
 				}
 				ui.Text(note).Style(single, s.FontSize(11), s.TextColor(pickMuted)).Hidden(func() bool { return p.layers[workspaceScope].Get()[def.key] == "" })
@@ -478,6 +480,16 @@ func (a *app) preferenceRow(scope int, def preference, showBreadcrumb bool) {
 		if def.key == lspServers {
 			ui.Text(def.description()).Style(s.LineHeight(1.45), s.TextColor(settingsDescription))
 			a.lspServersEditor(scope)
+			return
+		}
+		if def.key == formatPrefOnSaveExclude {
+			ui.Text(def.description()).Style(s.LineHeight(1.45), s.TextColor(settingsDescription))
+			a.formatExcludeEditor(scope)
+			return
+		}
+		if def.key == formatPrefCommands {
+			ui.Text(def.description()).Style(s.LineHeight(1.45), s.TextColor(settingsDescription))
+			a.formatToolsEditor(scope)
 			return
 		}
 		// A change or reset remounts only the affected control.

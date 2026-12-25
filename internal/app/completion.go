@@ -10,6 +10,7 @@ import (
 
 	"mte/internal/loc"
 	"mte/internal/lsp"
+	"mte/internal/settings"
 )
 
 // The editor owns filtering, keyboard navigation, and insertion at each
@@ -57,7 +58,20 @@ func (a *app) bindEditingAssist(d *document) {
 					lspHover = true
 				}
 				if t.server.caps.Definition || t.server.caps.TypeDefinition || t.server.caps.References ||
-					t.server.caps.Rename || t.server.caps.CodeAction || t.server.caps.Formatting {
+					t.server.caps.Rename || t.server.caps.Formatting || t.server.caps.RangeFormatting {
+					lspMenu = true
+				}
+			}
+		}
+		if !lspMenu && !st.ReadOnly {
+			if langID := lspLanguageID(d.language.Get(), d.path); langID != "" {
+				userCmds, _ := settings.ParseFormatCommands(p.layers[userScope].Get()[settings.FormatCommands])
+				wsCmds, _ := settings.ParseFormatCommands(p.layers[workspaceScope].Get()[settings.FormatCommands])
+				merged := settings.MergeFormatConfigs(
+					settings.FormatConfig{Commands: userCmds},
+					settings.FormatConfig{Commands: wsCmds},
+				)
+				if cmd, ok := lookupFormatCommand(merged.Commands, langID); ok && !strings.EqualFold(strings.TrimSpace(cmd), "off") {
 					lspMenu = true
 				}
 			}
