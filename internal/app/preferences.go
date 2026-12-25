@@ -94,7 +94,6 @@ const (
 	sectionEditorFormatting = "editor.formatting"
 	sectionEditorMinimap    = "editor.minimap"
 	sectionEditorSuggest    = "editor.suggest"
-	sectionEditorLSP        = "editor.lsp"
 
 	sectionWorkbench           = "workbench"
 	sectionWorkbenchAppearance = "workbench.appearance"
@@ -111,6 +110,7 @@ const (
 	sectionFeaturesTerminal = "features.terminal"
 	sectionFeaturesGit      = "features.git"
 	sectionFeaturesMerge    = "features.merge"
+	sectionFeaturesLSP      = "features.lsp"
 
 	sectionApplication       = "application"
 	sectionApplicationUpdate = "application.update"
@@ -131,7 +131,6 @@ var settingSections = []settingSection{
 			{id: sectionEditorFormatting, name: loc.Messages.SettingsEditorFormatting},
 			{id: sectionEditorMinimap, name: loc.Messages.SettingsEditorMinimap},
 			{id: sectionEditorSuggest, name: loc.Messages.SettingsEditorSuggest},
-			{id: sectionEditorLSP, name: loc.Messages.SettingsEditorLsp},
 		},
 	},
 	{
@@ -157,6 +156,7 @@ var settingSections = []settingSection{
 			{id: sectionFeaturesTerminal, name: loc.Messages.Terminal},
 			{id: sectionFeaturesGit, name: loc.Messages.SettingsFeaturesGit},
 			{id: sectionFeaturesMerge, name: loc.Messages.SettingsFeaturesMerge},
+			{id: sectionFeaturesLSP, name: loc.Messages.SettingsEditorLsp},
 		},
 	},
 	{
@@ -193,15 +193,6 @@ var preferences = []preference{
 	{keywordSuggestions, sectionEditorSuggest, false, loc.Messages.KeywordSuggestions, loc.KeywordSuggestionsDescription, "true", nil},
 	{snippetSuggestions, sectionEditorSuggest, false, loc.Messages.SnippetSuggestions, loc.SnippetSuggestionsDescription, "true", nil},
 	{snippetTemplates, sectionEditorSuggest, false, loc.Messages.SnippetTemplates, loc.SnippetTemplatesDescription, "", nil},
-	{lspEnabled, sectionEditorLSP, false, loc.Messages.LspEnabled, loc.LspEnabledDescription, "true", nil},
-	{lspAutoStart, sectionEditorLSP, false, loc.Messages.LspAutoStart, loc.LspAutoStartDescription, "true", nil},
-	{lspServers, sectionEditorLSP, false, loc.Messages.LspServers, loc.LspServersDescription, "", nil},
-	{lspHoverEnabled, sectionEditorLSP, false, loc.Messages.LspHoverEnabled, loc.LspHoverEnabledDescription, "true", nil},
-	{lspInlayHintsEnabled, sectionEditorLSP, false, loc.Messages.LspInlayHintsEnabled, loc.LspInlayHintsEnabledDescription, "true", nil},
-	{gotoMultipleDefinitions, sectionEditorLSP, false, loc.Messages.LspMultipleDefinitions, loc.LspMultipleDefinitionsDescription, "peek", []string{"peek", "gotoAndPeek", "goto"}},
-	{gotoMultipleTypeDefinitions, sectionEditorLSP, false, loc.Messages.LspMultipleTypeDefinitions, loc.LspMultipleTypeDefinitionsDescription, "peek", []string{"peek", "gotoAndPeek", "goto"}},
-	{gotoMultipleReferences, sectionEditorLSP, false, loc.Messages.LspMultipleReferences, loc.LspMultipleReferencesDescription, "peek", []string{"peek", "gotoAndPeek", "goto"}},
-	{sameNameEnabled, sectionEditorLSP, false, loc.Messages.FindSameName, loc.SameNameDescription, "true", nil},
 	{autoSave, sectionFilesSaving, true, loc.Messages.AutoSave, loc.AutoSaveDescription, "off", []string{"off", "afterDelay", "onFocusChange", "onWindowChange"}},
 	{autoSaveDelay, sectionFilesSaving, false, loc.Messages.AutoSaveDelay, loc.AutoSaveDelayDescription, "1000", []string{"100", "250", "500", "750", "1000", "1500", "2000", "3000", "5000", "10000"}},
 	{fileEncoding, sectionFilesSaving, true, loc.Messages.Encoding, loc.EncodingDescription, "auto", encodingOptions()},
@@ -234,6 +225,15 @@ var preferences = []preference{
 	{gitAutorefresh, sectionFeaturesGit, false, loc.Messages.GitAutorefresh, loc.GitAutorefreshDescription, "true", nil},
 	{mergeActions, sectionFeaturesMerge, false, loc.Messages.MergeActions, loc.MergeActionsDescription, "true", nil},
 	{mergeByDefault, sectionFeaturesMerge, false, loc.Messages.MergeByDefault, loc.MergeByDefaultDescription, "false", nil},
+	{lspEnabled, sectionFeaturesLSP, false, loc.Messages.LspEnabled, loc.LspEnabledDescription, "true", nil},
+	{lspAutoStart, sectionFeaturesLSP, false, loc.Messages.LspAutoStart, loc.LspAutoStartDescription, "true", nil},
+	{lspServers, sectionFeaturesLSP, false, loc.Messages.LspServers, loc.LspServersDescription, "", nil},
+	{lspHoverEnabled, sectionFeaturesLSP, false, loc.Messages.LspHoverEnabled, loc.LspHoverEnabledDescription, "true", nil},
+	{lspInlayHintsEnabled, sectionFeaturesLSP, false, loc.Messages.LspInlayHintsEnabled, loc.LspInlayHintsEnabledDescription, "true", nil},
+	{gotoMultipleDefinitions, sectionFeaturesLSP, false, loc.Messages.LspMultipleDefinitions, loc.LspMultipleDefinitionsDescription, "peek", []string{"peek", "gotoAndPeek", "goto"}},
+	{gotoMultipleTypeDefinitions, sectionFeaturesLSP, false, loc.Messages.LspMultipleTypeDefinitions, loc.LspMultipleTypeDefinitionsDescription, "peek", []string{"peek", "gotoAndPeek", "goto"}},
+	{gotoMultipleReferences, sectionFeaturesLSP, false, loc.Messages.LspMultipleReferences, loc.LspMultipleReferencesDescription, "peek", []string{"peek", "gotoAndPeek", "goto"}},
+	{sameNameEnabled, sectionFeaturesLSP, false, loc.Messages.FindSameName, loc.SameNameDescription, "true", nil},
 	{updateAutoCheck, sectionApplicationUpdate, false, loc.Messages.UpdateAutoCheck, loc.UpdateAutoCheckDescription, "true", nil},
 	{updateAutoDownload, sectionApplicationUpdate, false, loc.Messages.UpdateAutoDownload, loc.UpdateAutoDownloadDescription, "false", nil},
 }

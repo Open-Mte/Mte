@@ -793,24 +793,38 @@ func (a *app) problemsPanelView() {
 // allowing users to configure, override, or disable external LSP commands per
 // language at user or workspace scope.
 func (a *app) lspServersEditor(scope int) {
-	a.lspHealthStatusPanel(scope)
-
-	layer := a.prefs.lspServerLayer(scope)
-	keys := make([]string, 0, len(layer))
-	for k := range layer {
-		keys = append(keys, k)
-	}
-	slices.Sort(keys)
-
 	editing := ui.NewSignal[*string](nil)
-	ui.DynamicOn(editing.Get, func(current *string) {
+	a.lspHealthStatusPanel(scope, func(langID string) {
+		lang := langID
+		editing.Set(&lang)
+	})
+
+	type editorState struct {
+		raw     string
+		editing *string
+	}
+	ui.DynamicOn(func() editorState {
+		return editorState{
+			raw:     a.prefs.layers[scope].Get()[settings.LSPServers],
+			editing: editing.Get(),
+		}
+	}, func(st editorState) {
+		layer := a.prefs.lspServerLayer(scope)
+		keys := make([]string, 0, len(layer))
+		for k := range layer {
+			keys = append(keys, k)
+		}
+		slices.Sort(keys)
+		current := st.editing
 		cancel := func() { editing.Set(nil) }
 		ui.Column().Style(s.Width(s.Fill), s.NoShrink(true), s.Gap(2)).Children(func() {
+			matched := false
 			for _, lang := range keys {
 				lang := lang
 				cfg := layer[lang]
 				if current != nil && *current == lang {
-					a.lspServerInput(scope, lang, cfg, cancel)
+					matched = true
+					a.lspServerInput(scope, lang, lang, cfg, cancel)
 					continue
 				}
 				summary := strings.Join(cfg.Command, " ")
@@ -828,21 +842,63 @@ func (a *app) lspServersEditor(scope int) {
 				})
 			}
 			if current == nil {
-				ui.Row().Style(fixedRow, s.PaddingTop(6)).Children(func() {
+				ui.Row().Style(fixedRow, s.PaddingTop(2)).Children(func() {
 					ui.PrimaryButton(loc.LspAddServer()).Style(s.Height(26), s.Radius(3), s.PaddingX(10)).
 						OnClick(func() { editing.Set(new(string)) })
 				})
-			} else if *current == "" {
-				a.lspServerInput(scope, "", settings.LSPServerConfig{}, cancel)
+			} else if !matched {
+				a.lspServerInput(scope, "", *current, settings.LSPServerConfig{}, cancel)
 			}
 		})
 	})
 }
 
-func (a *app) lspServerInput(scope int, prevLang string, prevCfg settings.LSPServerConfig, cancel func()) {
-	langSig := ui.NewSignal(prevLang)
+type lspLanguageOption struct {
+	id    string
+	label string
+}
+
+func (a *app) lspLanguageOptions() []lspLanguageOption {
+	seen := make(map[string]string)
+	if reg := a.registry(); reg != nil {
+		for _, lang := range reg.All() {
+			if lang == nil {
+				continue
+			}
+			rawID := lspLanguageID(lang, "")
+			id := lspConfigLanguageKey(rawID)
+			if id == "" || id == "plain" || id == "plain-text" {
+				continue
+			}
+			if _, exists := seen[id]; !exists || rawID == id {
+				seen[id] = lang.Name
+			}
+		}
+	}
+	for _, target := range lspHealthTargets {
+		if target.langID == "" {
+			continue
+		}
+		if _, exists := seen[target.langID]; !exists {
+			seen[target.langID] = target.label
+		}
+	}
+	out := make([]lspLanguageOption, 0, len(seen))
+	for id, label := range seen {
+		out = append(out, lspLanguageOption{id: id, label: label})
+	}
+	slices.SortFunc(out, func(x, y lspLanguageOption) int {
+		if c := strings.Compare(strings.ToLower(x.label), strings.ToLower(y.label)); c != 0 {
+			return c
+		}
+		return strings.Compare(x.id, y.id)
+	})
+	return out
+}
+
+func (a *app) lspServerInput(scope int, prevLang, initialLang string, prevCfg settings.LSPServerConfig, cancel func()) {
+	langSig := ui.NewSignal(initialLang)
 	cmdSig := ui.NewSignal(strings.Join(prevCfg.Command, " "))
-	disabledSig := ui.NewSignal(prevCfg.IsDisabled())
 	problem := ui.NewSignal("")
 	apply := func() {
 		lang := strings.ToLower(strings.TrimSpace(langSig.Peek()))
@@ -851,46 +907,95 @@ func (a *app) lspServerInput(scope int, prevLang string, prevCfg settings.LSPSer
 			return
 		}
 		cmd := strings.Fields(strings.TrimSpace(cmdSig.Peek()))
-		disabled := disabledSig.Peek()
-		if !disabled && len(cmd) == 0 {
+		if len(cmd) == 0 {
 			problem.Set(loc.LspCommandRequired())
 			return
 		}
 		next := prevCfg
 		next.Command = cmd
-		if disabled {
-			f := false
-			next.Enabled = &f
-		} else {
-			next.Enabled = nil
-		}
+		next.Enabled = nil
 		if prevLang != "" && prevLang != lang {
 			a.saveLSPServerEntry(scope, prevLang, nil)
 		}
 		a.saveLSPServerEntry(scope, lang, &next)
+		cancel()
 	}
-	ui.Column().Style(s.Width(s.Fill), s.PaddingY(4), s.Gap(6)).OnShortcut(0, ui.KeyEscape, cancel).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Padding(2, 0, 4, 0), s.Gap(4)).OnShortcut(0, ui.KeyEscape, cancel).Children(func() {
+		var inLang, inCmd *ui.TextInputElement
 		ui.Row().Style(fixedRow, s.Width(s.Fill), s.Gap(6)).Children(func() {
-			inLang := ui.TextInputBase(langSig).Placeholder("go / typescript / python").OnSubmit(apply).OnChange(func() { problem.Set("") })
-			inLang.Label(loc.StatusLanguage()).FocusRing(false).Style(a.themeStyle(tpPickInput), s.Width(140), s.Radius(2), s.Font("monospace"))
-			inCmd := ui.TextInputBase(cmdSig).Placeholder("gopls  /  typescript-language-server --stdio").OnSubmit(apply).OnChange(func() { problem.Set("") })
-			inCmd.Label(loc.LspServerCommand()).FocusRing(false).Style(a.themeStyle(tpPickInput), flex, s.Width(0), s.Radius(2), s.Font("monospace"))
-			if prevLang == "" {
+			ui.Row().Style(fixedRow, s.Width(172), s.Height(28), s.NoShrink(true),
+				s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(4),
+				s.FocusWithin(s.BorderColor(s.Palette.Focus))).Children(func() {
+				inLang = ui.TextInputBase(langSig).Placeholder("go / typescript").OnSubmit(apply).OnChange(func() { problem.Set("") })
+				inLang.Label(loc.StatusLanguage()).FocusRing(false).
+					Style(flex, s.Width(0), s.Height(s.Fill), s.PaddingX(8), s.Font("monospace"), s.FontSize(12), a.themeStyle(tpPlaceholder))
+				ui.ButtonBase().KeepFocus().Label(loc.LspChooseLanguage()).Tooltip(loc.LspChooseLanguage()).
+					Style(fixedRow, s.Width(24), s.Height(s.Fill), s.Justify(s.Center),
+						s.BorderWidth(0, 0, 0, 1), s.BorderColor(s.Palette.Border), a.themeStyle(tpHoverBG), s.NoShrink(true)).
+					Menu(func(m *ui.Menu) {
+						a.stylePopupMenu(m)
+						cur := strings.ToLower(strings.TrimSpace(langSig.Peek()))
+						for _, opt := range a.lspLanguageOptions() {
+							opt := opt
+							m.Item(opt.label).Subtitle(opt.id).Checked(cur == opt.id).OnClick(func() {
+								langSig.Set(opt.id)
+								problem.Set("")
+								inCmd.Focus()
+							})
+						}
+					}).
+					Children(func() {
+						icon(downIcon, 11).Style(s.TextColor(muted))
+					})
+			})
+			inCmd = ui.TextInputBase(cmdSig).Placeholder("gopls  /  typescript-language-server --stdio").OnSubmit(apply).OnChange(func() { problem.Set("") })
+			inCmd.Label(loc.LspServerCommand()).FocusRing(false).
+				Style(flex, s.Width(0), s.Height(28), s.PaddingX(8), s.Font("monospace"), s.FontSize(12),
+					s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(4),
+					s.Focused(s.BorderColor(s.Palette.Focus)), a.themeStyle(tpPlaceholder))
+			ui.PrimaryButton(loc.ExcludeApply()).Style(s.Height(28), s.PaddingX(10), s.Radius(4), s.NoShrink(true)).OnClick(apply)
+			ui.Button(loc.Cancel()).Style(s.Height(28), s.PaddingX(10), s.Radius(4), s.NoShrink(true)).OnClick(cancel)
+			if initialLang == "" {
 				inLang.Focus()
 			} else {
 				inCmd.Focus()
 			}
 		})
-		ui.Row().Style(fixedRow, s.Width(s.Fill), s.Gap(8)).Children(func() {
-			ui.Checkbox(disabledSig, loc.LspDisableForLanguage())
-			ui.Box().Style(flex)
-			ui.PrimaryButton(loc.ExcludeApply()).Style(s.Height(25), s.PaddingX(10), s.Radius(3)).OnClick(apply)
-			ui.Button(loc.Cancel()).Style(s.Height(25), s.PaddingX(10), s.Radius(3)).OnClick(cancel)
-		})
 		ui.Show(func() bool { return problem.Get() != "" }, func() {
 			ui.Text(problem).Role(ui.RoleAlert).Style(small, s.TextColor(red))
 		})
 	})
+}
+
+func (a *app) selectLSPServerCandidate(scope int, lang string, command []string) {
+	servers := a.prefs.lspServerLayer(scope)
+	cfg := servers[lang]
+	cfg.Command = slices.Clone(command)
+	cfg.Enabled = nil
+	a.saveLSPServerEntry(scope, lang, &cfg)
+}
+
+func (a *app) disableLSPServerChoice(scope int, lang string) {
+	servers := a.prefs.lspServerLayer(scope)
+	cfg := servers[lang]
+	f := false
+	cfg.Enabled = &f
+	a.saveLSPServerEntry(scope, lang, &cfg)
+}
+
+func (a *app) resetLSPServerChoice(scope int, lang string) {
+	servers := a.prefs.lspServerLayer(scope)
+	cfg, ok := servers[lang]
+	if !ok {
+		return
+	}
+	cfg.Command = nil
+	cfg.Enabled = nil
+	if len(cfg.ExtraCommands) == 0 && len(cfg.Env) == 0 && len(cfg.InitOptions) == 0 && len(cfg.Settings) == 0 {
+		a.saveLSPServerEntry(scope, lang, nil)
+		return
+	}
+	a.saveLSPServerEntry(scope, lang, &cfg)
 }
 
 func (a *app) saveLSPServerEntry(scope int, lang string, cfg *settings.LSPServerConfig) {

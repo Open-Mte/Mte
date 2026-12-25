@@ -473,6 +473,11 @@ func (a *app) preferenceRow(scope int, def preference, showBreadcrumb bool) {
 			})
 			return
 		}
+		if def.key == lspServers {
+			ui.Text(def.description()).Style(s.LineHeight(1.45), s.TextColor(settingsDescription))
+			a.lspServersEditor(scope)
+			return
+		}
 		// A change or reset remounts only the affected control.
 		ui.DynamicOn(func() string { return p.layers[scope].Get()[def.key] }, func(_ string) {
 			if def.key == snippetTemplates {
@@ -483,11 +488,6 @@ func (a *app) preferenceRow(scope int, def preference, showBreadcrumb bool) {
 			if def.key == filesExclude || def.key == localHistoryExclude {
 				ui.Text(def.description()).Style(s.LineHeight(1.45), s.TextColor(settingsDescription))
 				a.exclusionEditor(scope, def.key)
-				return
-			}
-			if def.key == lspServers {
-				ui.Text(def.description()).Style(s.LineHeight(1.45), s.TextColor(settingsDescription))
-				a.lspServersEditor(scope)
 				return
 			}
 			value := p.value(def.key, scope)

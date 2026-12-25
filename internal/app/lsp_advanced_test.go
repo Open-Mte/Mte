@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/ui"
+
 	"mte/internal/lsp"
 	"mte/internal/settings"
 	"mte/internal/textfile"
@@ -83,11 +85,203 @@ func TestLSPHealthProbeVersionAndRustupMissingComponent(t *testing.T) {
 	if got := byKey["typescript"]; got.kind != lspHealthMissing || got.install == nil || !got.install.available() {
 		t.Fatalf("typescript missing health = %+v", got)
 	}
-	if got := byKey["typescript:oxlint"]; got.kind != lspHealthMissing || got.install == nil || !got.install.available() {
-		t.Fatalf("oxlint auxiliary health = %+v", got)
+	if _, dup := byKey["typescript:oxlint"]; dup {
+		t.Fatalf("duplicate auxiliary row typescript:oxlint should not exist")
+	}
+	var oxlintCand *lspHealthCandidate
+	for i := range byKey["typescript"].candidates {
+		if byKey["typescript"].candidates[i].name == "oxlint" {
+			oxlintCand = &byKey["typescript"].candidates[i]
+			break
+		}
+	}
+	if oxlintCand == nil || oxlintCand.kind != lspHealthMissing || oxlintCand.install == nil || !oxlintCand.install.available() {
+		t.Fatalf("oxlint candidate health = %+v", oxlintCand)
 	}
 	if got := byKey["lua"]; got.kind != lspHealthDisabled {
 		t.Fatalf("lua disabled health = %+v", got)
+	}
+}
+
+func TestLSPHealthProbeMultipleCandidatesAndSelection(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell stubs use unix executable bits")
+	}
+
+	ws := t.TempDir()
+	binDir := t.TempDir()
+	// Simulate global typescript-language-server (without global typescript) + oxlint.
+	write(t, binDir, "node_modules/typescript-language-server/package.json", `{"name":"typescript-language-server"}`)
+	writeExecutableStub(t, filepath.Join(binDir, tsServerProgram), "#!/bin/sh\nif [ \"$1\" = --version ]; then echo '6.1.0'; exit 0; fi\n")
+	writeExecutableStub(t, filepath.Join(binDir, "oxlint"), "#!/bin/sh\nif [ \"$1\" = --version ]; then echo 'Version: 1.99.0'; exit 0; fi\n")
+	writeExecutableStub(t, filepath.Join(binDir, "npm"), "#!/bin/sh\n")
+
+	env := []string{"PATH=" + binDir}
+	results := probeAllLSPHealth(context.Background(), ws, nil, nil, env)
+	var tsEntry lspHealthEntry
+	for _, r := range results {
+		if r.key == "typescript" {
+			tsEntry = r
+			break
+		}
+	}
+	if tsEntry.kind != lspHealthReady || tsEntry.serverName != tsServerProgram || tsEntry.version != "6.1.0" {
+		t.Fatalf("bare workspace typescript entry = %+v, want ready 6.1.0 (not false TS7 error)", tsEntry)
+	}
+	candsByName := make(map[string]lspHealthCandidate, len(tsEntry.candidates))
+	for _, c := range tsEntry.candidates {
+		candsByName[c.name] = c
+	}
+	if got := candsByName[tsServerProgram]; got.kind != lspHealthReady || got.version != "6.1.0" {
+		t.Fatalf("ts-ls candidate = %+v", got)
+	}
+	if got := candsByName["oxlint"]; got.kind != lspHealthReady || got.version != "Version: 1.99.0" {
+		t.Fatalf("oxlint candidate = %+v", got)
+	}
+	if got := candsByName["vtsls"]; got.kind != lspHealthMissing {
+		t.Fatalf("vtsls candidate = %+v, want missing", got)
+	}
+	if got := candsByName[tsNativeProgram]; got.kind != lspHealthMissing {
+		t.Fatalf("tsc candidate = %+v, want missing", got)
+	}
+
+	// Selecting oxlint explicitly updates active entry and applies to JS family too.
+	configs := map[string]settings.LSPServerConfig{
+		"typescript": {Command: []string{"oxlint", "--lsp"}},
+	}
+	if jsCfg, ok := lookupLSPServerConfig(configs, "javascript"); !ok || strings.Join(jsCfg.Command, " ") != "oxlint --lsp" {
+		t.Fatalf("javascript family fallback = (%+v, %v)", jsCfg, ok)
+	}
+	results = probeAllLSPHealth(context.Background(), ws, configs, nil, env)
+	for _, r := range results {
+		if r.key == "typescript" {
+			tsEntry = r
+			break
+		}
+	}
+	if !tsEntry.configured || tsEntry.kind != lspHealthReady || tsEntry.serverName != "oxlint" {
+		t.Fatalf("selected oxlint entry = %+v", tsEntry)
+	}
+	idx := lspSelectorMatchedCandidate(tsEntry)
+	if idx < 0 || tsEntry.candidates[idx].name != "oxlint" {
+		t.Fatalf("matched candidate idx = %d, candidates = %+v", idx, tsEntry.candidates)
+	}
+
+	// Genuine TS7 workspace still marks typescript-language-server as unsupported.
+	ts7WS := t.TempDir()
+	write(t, ts7WS, "node_modules/typescript/package.json", `{"name":"typescript","version":"7.0.0"}`)
+	if err := os.MkdirAll(filepath.Join(ts7WS, "node_modules", "typescript", "lib"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ts7Entry := probeSingleLSPHealth(context.Background(), ts7WS, lspHealthTargets[0], nil, nil, env)
+	if ts7Entry.kind != lspHealthUnsupported {
+		t.Fatalf("TS7 workspace entry = %+v, want unsupported", ts7Entry)
+	}
+}
+
+func TestLSPSettingsServerSelectorUI(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell stubs use unix executable bits")
+	}
+
+	root := t.TempDir()
+	store := settings.Store{Dir: t.TempDir()}
+	binDir := t.TempDir()
+	writeExecutableStub(t, filepath.Join(binDir, tsServerProgram), "#!/bin/sh\nif [ \"$1\" = --version ]; then echo '6.1.0'; exit 0; fi\n")
+	writeExecutableStub(t, filepath.Join(binDir, "oxlint"), "#!/bin/sh\nif [ \"$1\" = --version ]; then echo 'Version: 1.99.0'; exit 0; fi\n")
+	writeExecutableStub(t, filepath.Join(binDir, "npm"), "#!/bin/sh\n")
+
+	a, tt, _ := preferenceApp(t, root, store)
+	a.lsp.envFunc = func() []string { return []string{"PATH=" + binDir} }
+
+	click(t, tt, "管理")
+	click(t, tt, "应用设置")
+	click(t, tt, "功能")
+	click(t, tt, "语言服务")
+
+	selectorLabel := "选择 TypeScript / JavaScript 语言服务器"
+	until(t, tt, func() bool {
+		return tt.HasExactText(selectorLabel) && tt.HasExactText("typescript-language-server")
+	})
+
+	// Open the selector dropdown and pick oxlint.
+	click(t, tt, selectorLabel)
+	until(t, tt, func() bool { return len(openMenuLabels(tt)) > 0 })
+	labels := openMenuLabels(tt)
+	for _, want := range []string{"typescript-language-server", "vtsls（未安装）", "tsc（未安装）", "oxlint", "自定义命令…", "禁用"} {
+		found := false
+		for _, got := range labels {
+			if got == want {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Fatalf("selector menu missing %q: %q", want, labels)
+		}
+	}
+	chooseMenuItem(t, tt, "oxlint")
+	until(t, tt, func() bool {
+		cfg := a.prefs.lspServerLayer(userScope)["typescript"]
+		return strings.Join(cfg.Command, " ") == "oxlint --lsp" && tt.HasExactText("oxlint")
+	})
+
+	// Disable via selector dropdown.
+	click(t, tt, selectorLabel)
+	until(t, tt, func() bool { return len(openMenuLabels(tt)) > 0 })
+	chooseMenuItem(t, tt, "禁用")
+	until(t, tt, func() bool {
+		return a.prefs.lspServerLayer(userScope)["typescript"].IsDisabled() && tt.HasExactText("已禁用")
+	})
+
+	// Restore Auto Detect via selector dropdown.
+	click(t, tt, selectorLabel)
+	until(t, tt, func() bool { return len(openMenuLabels(tt)) > 0 })
+	chooseMenuItem(t, tt, "自动检测")
+	until(t, tt, func() bool {
+		_, exists := a.prefs.lspServerLayer(userScope)["typescript"]
+		return !exists && tt.HasExactText("typescript-language-server")
+	})
+
+	// Choose Custom Command… opens the inline input pre-filled with typescript (single row, no disable checkbox).
+	click(t, tt, selectorLabel)
+	until(t, tt, func() bool { return len(openMenuLabels(tt)) > 0 })
+	chooseMenuItem(t, tt, "自定义命令…")
+	until(t, tt, func() bool { return tt.Focused("启动命令与参数") })
+	if tt.HasExactText("对该语言禁用语言服务器") {
+		t.Fatal("custom LSP input should not show disable checkbox")
+	}
+
+	// Language combobox dropdown lets the user pick a language directly, and still supports typing custom IDs.
+	tt.Scroll(ui.Point{X: 600, Y: 360}, 0, 120)
+	click(t, tt, "选择语言")
+	until(t, tt, func() bool { return len(openMenuLabels(tt)) > 0 })
+	chooseMenuItem(t, tt, "Ruby")
+	until(t, tt, func() bool { return tt.Focused("启动命令与参数") })
+	tt.Type("solargraph stdio")
+	click(t, tt, "确定")
+	until(t, tt, func() bool {
+		cfg := a.prefs.lspServerLayer(userScope)["ruby"]
+		return strings.Join(cfg.Command, " ") == "solargraph stdio"
+	})
+
+	// Typing a completely custom language ID directly also works.
+	click(t, tt, "添加语言服务器")
+	until(t, tt, func() bool { return tt.Focused("选择语言模式") })
+	tt.Type("elixir")
+	click(t, tt, "启动命令与参数")
+	tt.Type("elixir-ls")
+	tt.Key(0, ui.KeyEnter)
+	until(t, tt, func() bool {
+		cfg := a.prefs.lspServerLayer(userScope)["elixir"]
+		return strings.Join(cfg.Command, " ") == "elixir-ls"
+	})
+
+	if issues := tt.Untracked(); len(issues) > 0 {
+		t.Fatal(issues)
+	}
+	if issues := tt.StaticEffects(); len(issues) > 0 {
+		t.Fatal(issues)
 	}
 }
 

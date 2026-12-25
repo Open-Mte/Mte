@@ -13210,13 +13210,13 @@ func (msgs Messages) LspLanguageRequired() string {
 	return Catalog.Format(msgs.locale, "lspLanguageRequired", nil)
 }
 
-// LspCommandRequired says "请输入外部 LSP 启动命令，或勾选禁用。"
+// LspCommandRequired says "请输入外部 LSP 启动命令。"
 // in the language the app shows.
 func LspCommandRequired() string {
 	return Catalog.Say("lspCommandRequired", nil)
 }
 
-// LspCommandRequired says "请输入外部 LSP 启动命令，或勾选禁用。"
+// LspCommandRequired says "请输入外部 LSP 启动命令。"
 // in the language of msgs.
 func (msgs Messages) LspCommandRequired() string {
 	return Catalog.Format(msgs.locale, "lspCommandRequired", nil)
@@ -13822,6 +13822,18 @@ func (msgs Messages) LspNotInstalled(server string) string {
 	return Catalog.Format(msgs.locale, "lspNotInstalled", map[string]any{"server": server})
 }
 
+// LspUnavailable says "{server}（无法运行）"
+// in the language the app shows.
+func LspUnavailable(server string) string {
+	return Catalog.Say("lspUnavailable", map[string]any{"server": server})
+}
+
+// LspUnavailable says "{server}（无法运行）"
+// in the language of msgs.
+func (msgs Messages) LspUnavailable(server string) string {
+	return Catalog.Format(msgs.locale, "lspUnavailable", map[string]any{"server": server})
+}
+
 // LspInstallButton says "安装"
 // in the language the app shows.
 func LspInstallButton() string {
@@ -13832,6 +13844,54 @@ func LspInstallButton() string {
 // in the language of msgs.
 func (msgs Messages) LspInstallButton() string {
 	return Catalog.Format(msgs.locale, "lspInstallButton", nil)
+}
+
+// LspSelectServer says "选择 {language} 语言服务器"
+// in the language the app shows.
+func LspSelectServer(language string) string {
+	return Catalog.Say("lspSelectServer", map[string]any{"language": language})
+}
+
+// LspSelectServer says "选择 {language} 语言服务器"
+// in the language of msgs.
+func (msgs Messages) LspSelectServer(language string) string {
+	return Catalog.Format(msgs.locale, "lspSelectServer", map[string]any{"language": language})
+}
+
+// LspChooseLanguage says "选择语言"
+// in the language the app shows.
+func LspChooseLanguage() string {
+	return Catalog.Say("lspChooseLanguage", nil)
+}
+
+// LspChooseLanguage says "选择语言"
+// in the language of msgs.
+func (msgs Messages) LspChooseLanguage() string {
+	return Catalog.Format(msgs.locale, "lspChooseLanguage", nil)
+}
+
+// LspCustomCommand says "自定义命令…"
+// in the language the app shows.
+func LspCustomCommand() string {
+	return Catalog.Say("lspCustomCommand", nil)
+}
+
+// LspCustomCommand says "自定义命令…"
+// in the language of msgs.
+func (msgs Messages) LspCustomCommand() string {
+	return Catalog.Format(msgs.locale, "lspCustomCommand", nil)
+}
+
+// LspDisableServer says "禁用"
+// in the language the app shows.
+func LspDisableServer() string {
+	return Catalog.Say("lspDisableServer", nil)
+}
+
+// LspDisableServer says "禁用"
+// in the language of msgs.
+func (msgs Messages) LspDisableServer() string {
+	return Catalog.Format(msgs.locale, "lspDisableServer", nil)
 }
 
 // LspGoToTypeDefinition says "转到类型定义"
