@@ -569,10 +569,14 @@ func TestUpdateDialogViewStatesAndInteractions(t *testing.T) {
 	})
 	tt.Frame()
 	if !tt.HasExactText(loc.UpdateAvailableTitle()) ||
-		!tt.HasExactText(loc.UpdateReleaseNotes()) ||
 		!tt.HasExactText(loc.UpdateInstall()) ||
 		!tt.HasExactText(loc.UpdateSkipVersion()) {
 		t.Fatalf("available view missing expected elements: %v", tt.Texts())
+	}
+	if tt.HasExactText(loc.UpdateReleaseNotes()) ||
+		tt.HasExactText(loc.UpdateRemindLater()) ||
+		tt.HasExactText(loc.UpdateAvailableDetail("v0.2.0", "v0.1.1")) {
+		t.Fatalf("available view still rendered removed copy/button: %v", tt.Texts())
 	}
 
 	tt.Key(0, ui.KeyEnter)
@@ -684,8 +688,8 @@ func TestUpdateDialogCompactLayoutAlignment(t *testing.T) {
 	if !ok {
 		t.Fatalf("missing OK button: %v", tt.Texts())
 	}
-	if !dialogNear(btn.Bounds.H, 26) {
-		t.Fatalf("OK button height = %.1f, want 26", btn.Bounds.H)
+	if !dialogNear(btn.Bounds.H, updateBtnHeight) {
+		t.Fatalf("OK button height = %.1f, want %d", btn.Bounds.H, updateBtnHeight)
 	}
 	if !dialogNear(float32(w)-(btn.Bounds.X+btn.Bounds.W), updatePadSide) {
 		t.Fatalf("OK button right inset = %.1f, want %d", float32(w)-(btn.Bounds.X+btn.Bounds.W), updatePadSide)
@@ -693,9 +697,185 @@ func TestUpdateDialogCompactLayoutAlignment(t *testing.T) {
 	if !dialogNear(float32(h)-(btn.Bounds.Y+btn.Bounds.H), updatePadBottom) {
 		t.Fatalf("OK button bottom inset = %.1f, want %d", float32(h)-(btn.Bounds.Y+btn.Bounds.H), updatePadBottom)
 	}
-	if fitted <= 0 || fitted > 136 {
+	if fitted <= 0 || fitted > 140 {
 		t.Fatalf("unexpected fitted compact height = %d (window h=%d)", fitted, h)
 	}
+	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
+		t.Fatalf("untracked=%v staticEffects=%v", tt.Untracked(), tt.StaticEffects())
+	}
+}
+
+func TestUpdateDialogAvailableNotesLayout(t *testing.T) {
+	v := updateViewState{
+		phase:   updatePhaseAvailable,
+		current: "0.1.1",
+		version: "0.1.2",
+		notes: "### 新增\n" +
+			"- 接入应用内自动更新入口、版本徽标、更新说明和原生更新弹窗。\n" +
+			"- 重构设置页面为二级目录树，支持标题吸顶与偏好双向同步。\n" +
+			"- 支持工作台视图拖拽停靠、辅助侧边栏及水平或垂直布局切换。\n" +
+			"- 集成终端支持运行一次性命令、查看退出码及选择 Shell 配置。\n" +
+			"- 支持多语言 LSP 自动加载、TypeScript/Vue 桥接、悬停、内联 Peek 和工作区编辑。\n" +
+			"- 增强多仓库识别、远端同步和提交拆分，并支持预览差异或历史中的图片等非文本文件。\n\n" +
+			"### 变更\n" +
+			"- 优化设置页面结构、Git 差异定位和源代码管理面板。",
+	}
+	w, h := updateWindowSize(v)
+	model := &updateDialogModel{
+		view:     ui.NewSignal(v),
+		progress: ui.NewSignal(updateProgress{}),
+		theme:    ui.NewSignal(mygo.ThemeDark),
+	}
+	tt := ui.NewTester(func() { updateDialogView(model) }, float32(w), float32(h))
+	tt.Frame()
+
+	if !tt.HasExactText("v0.1.1") || !tt.HasExactText("v0.1.2") {
+		t.Fatalf("missing version badge texts: %v", tt.Texts())
+	}
+	if tt.HasExactText(loc.UpdateReleaseNotes()) ||
+		tt.HasExactText(loc.UpdateRemindLater()) ||
+		tt.HasExactText(loc.UpdateAvailableDetail("v0.1.2", "v0.1.1")) {
+		t.Fatalf("available view should not render removed copy/button: %v", tt.Texts())
+	}
+
+	scroll, ok := tt.AccessByRole(ui.RoleScroll, "")
+	if !ok {
+		t.Fatalf("missing release notes scroll view: %v", tt.Texts())
+	}
+	wantScrollW := float32(w - 2*updatePadSide)
+	if !dialogNear(scroll.Bounds.X, updatePadSide) || !dialogNear(scroll.Bounds.W, wantScrollW) {
+		t.Fatalf("scroll bounds = %+v, want x=%d w=%.0f", scroll.Bounds, updatePadSide, wantScrollW)
+	}
+
+	chk, ok := tt.AccessByRole(ui.RoleCheckBox, loc.UpdateAutoDownload())
+	if !ok {
+		t.Fatalf("missing auto-download checkbox: %v", tt.Texts())
+	}
+	skipBtn, ok := tt.AccessByRole(ui.RoleButton, loc.UpdateSkipVersion())
+	if !ok {
+		t.Fatalf("missing skip button: %v", tt.Texts())
+	}
+	installBtn, ok := tt.AccessByRole(ui.RoleButton, loc.UpdateInstall())
+	if !ok {
+		t.Fatalf("missing install button: %v", tt.Texts())
+	}
+	if !dialogNear(chk.Bounds.X, updatePadSide) {
+		t.Fatalf("checkbox x = %.1f, want %d", chk.Bounds.X, updatePadSide)
+	}
+	if chk.Bounds.Y < scroll.Bounds.Y+scroll.Bounds.H {
+		t.Fatalf("checkbox overlaps scroll view: scroll=%+v checkbox=%+v", scroll.Bounds, chk.Bounds)
+	}
+	// Checkbox sits on the left of the footer, vertically centered with the right-aligned action buttons.
+	chkCenterY := chk.Bounds.Y + chk.Bounds.H/2
+	installCenterY := installBtn.Bounds.Y + installBtn.Bounds.H/2
+	if !dialogNear(chkCenterY, installCenterY) {
+		t.Fatalf("checkbox centerY = %.1f, want %.1f (aligned with footer buttons)", chkCenterY, installCenterY)
+	}
+	if skipBtn.Bounds.X <= chk.Bounds.X+chk.Bounds.W || !dialogNear(installBtn.Bounds.X-(skipBtn.Bounds.X+skipBtn.Bounds.W), 8) {
+		t.Fatalf("skip button not placed directly left of install button: chk=%+v skip=%+v install=%+v", chk.Bounds, skipBtn.Bounds, installBtn.Bounds)
+	}
+	if !dialogNear(installBtn.Bounds.H, updateBtnHeight) {
+		t.Fatalf("install button height = %.1f, want %d", installBtn.Bounds.H, updateBtnHeight)
+	}
+	if !dialogNear(float32(w)-(installBtn.Bounds.X+installBtn.Bounds.W), updatePadSide) {
+		t.Fatalf("install button right inset = %.1f, want %d", float32(w)-(installBtn.Bounds.X+installBtn.Bounds.W), updatePadSide)
+	}
+	if !dialogNear(float32(h)-(installBtn.Bounds.Y+installBtn.Bounds.H), updatePadBottom) {
+		t.Fatalf("install button bottom inset = %.1f, want %d", float32(h)-(installBtn.Bounds.Y+installBtn.Bounds.H), updatePadBottom)
+	}
+
+	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
+		t.Fatalf("untracked=%v staticEffects=%v", tt.Untracked(), tt.StaticEffects())
+	}
+}
+
+func TestUpdateDialogAutoDownloadPreservesScrollPosition(t *testing.T) {
+	v := updateViewState{
+		phase:   updatePhaseAvailable,
+		current: "0.1.1",
+		version: "0.1.2",
+		notes: "### Added\n" +
+			"- Release note line 01\n- Release note line 02\n- Release note line 03\n- Release note line 04\n" +
+			"- Release note line 05\n- Release note line 06\n- Release note line 07\n- Release note line 08\n" +
+			"- Release note line 09\n- Release note line 10\n- Release note line 11\n- Release note line 12\n" +
+			"- Release note line 13\n- Release note line 14\n- Release note line 15\n- Release note line 16\n" +
+			"- Release note line 17\n- Release note line 18\n- Release note line 19\n- Release note line 20\n",
+	}
+	w, h := updateWindowSize(v)
+	var calls []bool
+	var model *updateDialogModel
+	model = &updateDialogModel{
+		view:     ui.NewSignal(v),
+		progress: ui.NewSignal(updateProgress{}),
+		theme:    ui.NewSignal(mygo.ThemeDark),
+		actions: updateDialogActions{
+			setAutoDownload: func(on bool) {
+				calls = append(calls, on)
+				// Mirror updateService.SetAutomaticDownloads pushing updated view back.
+				next := model.view.Peek()
+				next.autoDownload = on
+				model.view.Set(next)
+			},
+		},
+	}
+	tt := ui.NewTester(func() { updateDialogView(model) }, float32(w), float32(h))
+	tt.Frame()
+
+	scroll, ok := tt.AccessByRole(ui.RoleScroll, "")
+	if !ok {
+		t.Fatalf("missing release notes scroll view")
+	}
+	lineBefore, ok := tt.Find("Release note line 01")
+	if !ok {
+		t.Fatalf("missing first release note line: %v", tt.Texts())
+	}
+
+	// Scroll down inside the release notes box.
+	mid := ui.Point{X: scroll.Bounds.X + scroll.Bounds.W/2, Y: scroll.Bounds.Y + scroll.Bounds.H/2}
+	tt.Scroll(mid, 0, 120)
+	lineScrolled, ok := tt.Find("Release note line 01")
+	if !ok {
+		t.Fatalf("missing first release note line after scroll")
+	}
+	if lineScrolled.Y >= lineBefore.Y-20 {
+		t.Fatalf("scroll did not move release notes: before=%+v after=%+v", lineBefore, lineScrolled)
+	}
+
+	// Toggle auto-download via checkbox; scroll position must stay intact.
+	click(t, tt, loc.UpdateAutoDownload())
+	if !slices.Equal(calls, []bool{true}) {
+		t.Fatalf("setAutoDownload calls = %v, want [true]", calls)
+	}
+	lineAfterClick, ok := tt.Find("Release note line 01")
+	if !ok {
+		t.Fatalf("missing first release note line after checkbox click")
+	}
+	if !dialogNear(lineAfterClick.Y, lineScrolled.Y) {
+		t.Fatalf("checkbox toggle reset scroll position: scrolledY=%.1f afterClickY=%.1f", lineScrolled.Y, lineAfterClick.Y)
+	}
+
+	// External preference sync (e.g. from Settings view) updates checkbox without rebuilding or looping.
+	ext := model.view.Peek()
+	ext.autoDownload = false
+	model.view.Set(ext)
+	tt.Frame()
+	if !slices.Equal(calls, []bool{true}) {
+		t.Fatalf("external sync looped back to setAutoDownload: %v", calls)
+	}
+	lineAfterExt, ok := tt.Find("Release note line 01")
+	if !ok {
+		t.Fatalf("missing first release note line after external sync")
+	}
+	if !dialogNear(lineAfterExt.Y, lineScrolled.Y) {
+		t.Fatalf("external sync reset scroll position: scrolledY=%.1f afterExtY=%.1f", lineScrolled.Y, lineAfterExt.Y)
+	}
+
+	// Clicking checkbox again toggles back to true.
+	click(t, tt, loc.UpdateAutoDownload())
+	if !slices.Equal(calls, []bool{true, true}) {
+		t.Fatalf("second checkbox click calls = %v, want [true true]", calls)
+	}
+
 	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
 		t.Fatalf("untracked=%v staticEffects=%v", tt.Untracked(), tt.StaticEffects())
 	}
