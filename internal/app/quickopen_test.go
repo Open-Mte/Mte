@@ -1,6 +1,7 @@
 package app
 
 import (
+	"image"
 	"image/color"
 	"path/filepath"
 	"testing"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"mte/internal/loc"
 	"mte/internal/settings"
 	"mte/internal/workspace"
 )
@@ -312,6 +314,75 @@ func TestQuickPickPlaceholderColor(t *testing.T) {
 	if minGray < 0x6a || minGray > 0x90 {
 		t.Fatalf("placeholder darkest channel = 0x%02x, want near #767676 (not foreground #3b3b3b)", minGray)
 	}
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Fatal(u)
+	}
+	if u := tt.StaticEffects(); len(u) > 0 {
+		t.Fatal(u)
+	}
+}
+
+func TestManageMenuMatchesQuickPickRadiusAndShadow(t *testing.T) {
+	root := t.TempDir()
+	store := settings.Store{Dir: t.TempDir()}
+	if err := store.Save("", settings.Values{colorTheme: "light"}); err != nil {
+		t.Fatal(err)
+	}
+	_, tt, _ := preferenceApp(t, root, store)
+	baseImg := tt.Image()
+
+	// Measure Command Palette corner curve and shadow drop below bottom edge.
+	tt.Key(ui.Cmd, ui.KeyP)
+	pickRect, ok := tt.Find(loc.QuickOpenFile())
+	if !ok {
+		t.Fatalf("missing quick open panel: %v", tt.Texts())
+	}
+	pickImg := tt.Image()
+	tt.Key(0, ui.KeyEscape)
+
+	// Open Manage menu and find its RoleMenu panel bounds.
+	click(t, tt, loc.Manage())
+	var menuRect ui.Rect
+	for _, n := range tt.AccessAll() {
+		if n.Role == ui.RoleMenu {
+			menuRect = n.Bounds
+		}
+	}
+	if menuRect.W <= 0 || menuRect.H <= 0 {
+		t.Fatalf("missing open Manage menu panel: %v", tt.Texts())
+	}
+	menuImg := tt.Image()
+
+	// Compare top-left corner interior offset along the inner top edge (y+1):
+	// with radius 6 DIP (accounting for MyGo's themedRadius offset), the first
+	// interior pixel at y+1 starts at the same x offset as the command palette.
+	cornerInteriorOffset := func(img *image.RGBA, r ui.Rect) int {
+		interior := img.RGBAAt(int(r.X+r.W/2), int(r.Y+1))
+		for dx := 0; dx < 12; dx++ {
+			if img.RGBAAt(int(r.X)+dx, int(r.Y)+1) == interior {
+				return dx
+			}
+		}
+		return -1
+	}
+	pickCorner := cornerInteriorOffset(pickImg, pickRect)
+	menuCorner := cornerInteriorOffset(menuImg, menuRect)
+	if pickCorner < 4 || menuCorner != pickCorner {
+		t.Fatalf("top-left corner interior offset: manage menu=%d, quick pick=%d", menuCorner, pickCorner)
+	}
+
+	// Compare shadow darkening right below each panel's bottom edge.
+	shadowDrop := func(before, after *image.RGBA, r ui.Rect, dy int) int {
+		x, y := int(r.X+r.W/2), int(r.Y+r.H)+dy
+		b, a := before.RGBAAt(x, y), after.RGBAAt(x, y)
+		return int(b.R) - int(a.R)
+	}
+	pickDrop := shadowDrop(baseImg, pickImg, pickRect, 4)
+	menuDrop := shadowDrop(baseImg, menuImg, menuRect, 4)
+	if pickDrop < 20 || absInt(menuDrop-pickDrop) > 4 {
+		t.Fatalf("shadow drop 4px below panel: manage menu=%d, quick pick=%d", menuDrop, pickDrop)
+	}
+
 	if u := tt.Untracked(); len(u) > 0 {
 		t.Fatal(u)
 	}

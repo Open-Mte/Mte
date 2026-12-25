@@ -30,13 +30,14 @@ func (a *app) pick(title string, items []pickItem, choose func(string)) {
 }
 
 var (
-	pickMuted    = s.Palette.TextMuted
-	pickBorder   = s.Palette.Border
-	pickSelected = s.Palette.Selection
-	pickStrong   = s.Palette.Text
-	pickPanel    = s.Of(s.Width(602), s.MaxWidth(s.Fill), s.Background(s.Palette.Inverse),
+	pickMuted       = s.Palette.TextMuted
+	pickBorder      = s.Palette.Border
+	pickSelected    = s.Palette.Selection
+	pickStrong      = s.Palette.Text
+	pickPanelShadow = s.BoxShadow{Y: 6, Blur: 26, Color: s.RGBA(0, 0, 0, 0.24)}
+	pickPanel       = s.Of(s.Width(602), s.MaxWidth(s.Fill), s.Background(s.Palette.Inverse),
 		s.Radius(6), s.Overflow(s.Clip), s.BorderWidth(1), s.BorderColor(pickBorder),
-		s.Shadow(s.BoxShadow{Y: 6, Blur: 26, Color: s.RGBA(0, 0, 0, 0.24)}))
+		s.Shadow(pickPanelShadow))
 	pickInputBox = s.Of(s.Width(s.Fill), s.Padding(6, 6, 4, 6), s.NoShrink(true))
 	pickInput = s.Of(s.Width(s.Fill), s.Height(26), s.PaddingX(6), s.Radius(3),
 		s.FontSize(13), s.TextColor(ink), s.Background(s.Palette.Surface),
