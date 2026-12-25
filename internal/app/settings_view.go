@@ -243,6 +243,8 @@ func preferenceSearchIndex(def preference) string {
 		terms = append(terms, "简体中文 English locale")
 	case sidebarVisible:
 		terms = append(terms, "window sidebar 窗口 侧边栏")
+	case diffHideUnchanged:
+		terms = append(terms, "diff editor hide unchanged regions collapse fold git 差异 折叠 未更改 未修改 隐藏")
 	case filesExclude:
 		terms = append(terms, "忽略目录 排除 文件 文件夹 ignore glob")
 	case explorerAutoReveal:

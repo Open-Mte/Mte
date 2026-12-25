@@ -226,3 +226,103 @@ func TestGitDiffOpensAtFirstChange(t *testing.T) {
 		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
 	}
 }
+
+func TestDiffHideUnchangedRegionsPersistence(t *testing.T) {
+	root, git := gitWorkspace(t)
+	var base, edited strings.Builder
+	for i := range 40 {
+		fmt.Fprintf(&base, "line %02d\n", i+1)
+		if i == 2 {
+			edited.WriteString("changed 03\n")
+		} else if i == 37 {
+			edited.WriteString("changed 38\n")
+		} else {
+			fmt.Fprintf(&edited, "line %02d\n", i+1)
+		}
+	}
+	write(t, root, "sample.txt", base.String())
+	git("add", "sample.txt")
+	git("commit", "-m", "base sample")
+	write(t, root, "sample.txt", edited.String())
+
+	store := settings.Store{Dir: t.TempDir()}
+	a, tt, c := preferenceApp(t, root, store)
+	tt.Resize(1200, 620)
+	until(t, tt, func() bool { return a.git.Peek() != nil })
+
+	openWorkingDiff := func(appInst *app, tester *ui.Tester, ctx *ui.Context) *document {
+		t.Helper()
+		ctx.Post(func() { appInst.openDiff(gitview.Change{Path: "sample.txt", Status: "M"}) })
+		tester.Frame()
+		gitIdle(t, appInst, tester)
+		d := appInst.current()
+		if d == nil || d.diff == nil {
+			t.Fatal("diff did not open")
+		}
+		return d
+	}
+
+	// Default is false (unchanged regions expanded).
+	d := openWorkingDiff(a, tt, c)
+	if a.pref(diffHideUnchanged) != "false" || a.diffUI.collapse.Peek() || !d.diff.ExpandUnchanged {
+		t.Fatalf("expected default expanded diff: pref=%q collapse=%v expand=%v",
+			a.pref(diffHideUnchanged), a.diffUI.collapse.Peek(), d.diff.ExpandUnchanged)
+	}
+
+	// Clicking the toolbar toggle collapses unchanged regions and persists to user settings.
+	click(t, tt, loc.SearchPreviewFold())
+	a.prefs.wait()
+	if !a.diffUI.collapse.Peek() || d.diff.ExpandUnchanged {
+		t.Fatalf("toolbar toggle did not collapse unchanged regions: collapse=%v expand=%v",
+			a.diffUI.collapse.Peek(), d.diff.ExpandUnchanged)
+	}
+	if saved, err := store.Load(""); err != nil || saved[diffHideUnchanged] != "true" {
+		t.Fatalf("toolbar toggle did not persist diffEditor.hideUnchangedRegions.enabled=true: %v, %v", saved, err)
+	}
+
+	// Restarting restores collapsed state automatically on newly opened diffs.
+	a2, tt2, c2 := preferenceApp(t, root, store)
+	tt2.Resize(1200, 620)
+	until(t, tt2, func() bool { return a2.git.Peek() != nil })
+	d2 := openWorkingDiff(a2, tt2, c2)
+	if !a2.diffUI.collapse.Peek() || d2.diff.ExpandUnchanged {
+		t.Fatalf("restarted app did not restore collapsed unchanged regions: collapse=%v expand=%v",
+			a2.diffUI.collapse.Peek(), d2.diff.ExpandUnchanged)
+	}
+
+	// Toggling the setting in the Settings dialog updates the open diff live and persists.
+	c2.Post(func() { a2.openSettingsAt(diffHideUnchanged) })
+	tt2.Frame()
+	chk, ok := tt2.AccessByRole(ui.RoleCheckBox, loc.DiffHideUnchanged())
+	if !ok || !chk.Checked {
+		t.Fatalf("missing checked setting %q in Settings UI: %+v %q", loc.DiffHideUnchanged(), chk, tt2.Texts())
+	}
+	tt2.ClickAt(chk.Bounds.Center())
+	tt2.Frame()
+	a2.prefs.wait()
+	if a2.diffUI.collapse.Peek() || !d2.diff.ExpandUnchanged || a2.pref(diffHideUnchanged) != "false" {
+		t.Fatalf("settings checkbox did not update open diff: collapse=%v expand=%v pref=%q",
+			a2.diffUI.collapse.Peek(), d2.diff.ExpandUnchanged, a2.pref(diffHideUnchanged))
+	}
+	c2.Post(func() { a2.prefs.open.Set(false) })
+	tt2.Frame()
+
+	// Workspace override is updated in place when toggling from the toolbar.
+	c2.Post(func() { a2.changePreference(workspaceScope, diffHideUnchanged, "true") })
+	tt2.Frame()
+	if !a2.diffUI.collapse.Peek() || d2.diff.ExpandUnchanged {
+		t.Fatal("workspace override did not collapse open diff")
+	}
+	click(t, tt2, loc.SearchPreviewFold())
+	a2.prefs.wait()
+	if a2.diffUI.collapse.Peek() || !d2.diff.ExpandUnchanged || a2.pref(diffHideUnchanged) != "false" {
+		t.Fatalf("toolbar toggle did not update workspace override: collapse=%v expand=%v pref=%q",
+			a2.diffUI.collapse.Peek(), d2.diff.ExpandUnchanged, a2.pref(diffHideUnchanged))
+	}
+	if ws, err := store.Load(root); err != nil || ws[diffHideUnchanged] != "false" {
+		t.Fatalf("workspace override not saved: %v, %v", ws, err)
+	}
+	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 || len(tt2.Untracked()) != 0 || len(tt2.StaticEffects()) != 0 {
+		t.Fatalf("reactivity: %v %v %v %v", tt.Untracked(), tt.StaticEffects(), tt2.Untracked(), tt2.StaticEffects())
+	}
+}

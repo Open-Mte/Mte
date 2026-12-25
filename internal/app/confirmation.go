@@ -19,11 +19,13 @@ type confirmBody struct {
 }
 
 type confirmation struct {
-	body     func() confirmBody
-	action   string
-	accept   func()
-	disabled func() bool
-	discard  func() // Optional third action for unsaved documents.
+	body        func() confirmBody
+	action      string
+	accept      func()
+	disabled    func() bool
+	discard     func() // Optional third action for unsaved documents.
+	footerCheck *ui.Signal[bool]
+	footerLabel string
 }
 
 // Keep the request as the single source of truth, whether it's a flag or a
@@ -112,11 +114,52 @@ func (q confirmation) render(panel ui.Element, finish func(func())) {
 			})
 		})
 	})
+	footerPadding := s.Padding(24, 4, 4, 67+4)
+	if q.footerCheck != nil {
+		footerPadding = s.Padding(24, 4, 4, 12)
+	}
 	// Keep the button bar on one line with the 67px leading inset and
 	// 4px button margins used by the horizontal workbench dialog.
-	ui.Row().Style(fixedRow, s.Justify(s.End), s.Padding(24, 4, 4, 67+4), s.Gap(8)).Children(func() {
+	ui.Row().Style(fixedRow, s.Justify(s.End), footerPadding, s.Gap(8)).Children(func() {
+		if q.footerCheck != nil {
+			label := q.footerLabel
+			if label == "" {
+				label = loc.DoNotRemindAgain()
+			}
+			checkbox = confirmFooterCheckbox(q.footerCheck, label)
+			ui.Spacer()
+		}
 		q.buttons(panel, &checkbox, finish)
 	})
+}
+
+func confirmFooterCheckbox(checked *ui.Signal[bool], label string) ui.Element {
+	box := ui.CheckboxBase(checked).Label(label).FocusRing(false).
+		Style(s.NoShrink(true), s.Align(s.Center), s.Gap(8))
+	box.Children(func() {
+		ui.Box().Style(
+			s.Width(16), s.Height(16), s.Radius(4), s.Align(s.Center), s.Justify(s.Center),
+			s.BorderWidth(1),
+			s.BorderColor(func() s.Color {
+				if box.Focused() || checked.Get() {
+					return blue
+				}
+				return s.Palette.Border
+			}),
+			s.Background(func() s.Color {
+				if checked.Get() {
+					return blue
+				}
+				return s.Palette.Surface
+			}),
+		).Children(func() {
+			ui.Show(checked.Get, func() {
+				icon(confirmCheckIcon, 12).Style(s.TextColor(s.Palette.AccentText))
+			})
+		})
+		ui.Text(label).Style(single, s.FontSize(12), s.TextColor(muted), s.FixedLineHeight(18))
+	})
+	return box
 }
 
 func confirmCheckbox(checked *ui.Signal[bool]) ui.Element {

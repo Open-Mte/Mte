@@ -83,6 +83,7 @@ type app struct {
 	session         sessionState
 	nav             navigationHistory
 	disk            diskMonitor
+	toastActions    map[string]*toastActionSet
 	proceed         func()
 	allowClose      bool
 	updateAvailable *ui.Signal[string]
@@ -126,6 +127,8 @@ func newWorkbenchWithLanguages(root string, history *openHistory, langs *languag
 	scm := newGitControls()
 	scm.treeView.Set(prefs.value(scmDefaultViewMode, workspaceScope) == scmViewTree)
 	scm.changeSort.Set(parseChangeSort(prefs.value(scmDefaultViewSortKey, workspaceScope)))
+	diffUI := newDiffControls()
+	diffUI.collapse.Set(prefs.value(diffHideUnchanged, workspaceScope) == "true")
 	dock := newWorkbenchDock(history.store, timelineFolded, &scm)
 	terminals := newTerminalPanel()
 	if tab, ok := bottomTabForView(dock.bottomActive.Peek()); ok {
@@ -134,7 +137,7 @@ func newWorkbenchWithLanguages(root string, history *openHistory, langs *languag
 	a := &app{
 		keys: newKeymap(history.store), langs: langs, prefs: prefs, history: history, quick: newQuickOpenState(),
 		localHistory: ui.NewSignal[*historyComparison](nil),
-		diffUI:       newDiffControls(),
+		diffUI:       diffUI,
 		historyUI:    historyState{recover: ui.NewSignal[*historyRecovery](nil), restore: ui.NewSignal[*historyComparison](nil)},
 		root:         ui.NewSignal(root), panel: ui.NewSignal(explorer), hidden: ui.NewSignal(prefs.value(sidebarVisible, workspaceScope) == "false"),
 		timelineFolded: timelineFolded,

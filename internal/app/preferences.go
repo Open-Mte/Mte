@@ -50,6 +50,7 @@ const (
 	minimapEnabled         = "editor.minimap.enabled"
 	minimapSide            = "editor.minimap.side"
 	lineNumbers            = "editor.lineNumbers"
+	diffHideUnchanged      = "diffEditor.hideUnchangedRegions.enabled"
 	gitLineMarkers         = "scm.diffDecorations"
 	scmDefaultViewMode     = "scm.defaultViewMode"
 	scmDefaultViewSortKey  = "scm.defaultViewSortKey"
@@ -59,7 +60,9 @@ const (
 	gitIntegratedAskPass   = "git.useIntegratedAskPass"
 	gitAutofetch           = "git.autofetch"
 	gitAutofetchPeriod     = "git.autofetchPeriod"
+	gitAutofetchPrompt     = "git.autofetchPrompt"
 	gitAutorefresh         = "git.autorefresh"
+	gitConfirmSync         = "git.confirmSync"
 	localHistorySize       = "workbench.localHistory.maxFileSize"
 	localHistoryCount      = "workbench.localHistory.maxFileEntries"
 	localHistoryWindow     = "workbench.localHistory.mergeWindow"
@@ -184,6 +187,7 @@ var preferences = []preference{
 	{fontSize, sectionEditorDisplay, true, loc.Messages.FontSize, loc.FontSizeDescription, "14", []string{"10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "22", "24", "26", "28", "32"}},
 	{wordWrap, sectionEditorDisplay, true, loc.Messages.WordWrap, loc.WordWrapDescription, "false", nil},
 	{lineNumbers, sectionEditorDisplay, false, loc.Messages.LineNumbers, loc.LineNumbersDescription, "on", []string{"on", "relative", "off"}},
+	{diffHideUnchanged, sectionEditorDisplay, false, loc.Messages.DiffHideUnchanged, loc.DiffHideUnchangedDescription, "false", nil},
 	{indentMode, sectionEditorFormatting, true, loc.Messages.InsertSpaces, loc.InsertSpacesDescription, "auto", []string{"auto", "spaces", "tabs"}},
 	{tabSize, sectionEditorFormatting, true, loc.Messages.TabSize, loc.TabSizeDescription, "auto", []string{"auto", "1", "2", "3", "4", "5", "6", "7", "8"}},
 	{formatOnSave, sectionEditorFormatting, false, loc.Messages.FormatOnSave, loc.FormatOnSaveDescription, "false", nil},
@@ -223,6 +227,7 @@ var preferences = []preference{
 	{gitAutofetch, sectionFeaturesGit, false, loc.Messages.GitAutofetch, loc.GitAutofetchDescription, "false", []string{"false", "true", "all"}},
 	{gitAutofetchPeriod, sectionFeaturesGit, false, loc.Messages.GitAutofetchPeriod, loc.GitAutofetchPeriodDescription, "180", nil},
 	{gitAutorefresh, sectionFeaturesGit, false, loc.Messages.GitAutorefresh, loc.GitAutorefreshDescription, "true", nil},
+	{gitConfirmSync, sectionFeaturesGit, false, loc.Messages.GitConfirmSync, loc.GitConfirmSyncDescription, "true", nil},
 	{mergeActions, sectionFeaturesMerge, false, loc.Messages.MergeActions, loc.MergeActionsDescription, "true", nil},
 	{mergeByDefault, sectionFeaturesMerge, false, loc.Messages.MergeByDefault, loc.MergeByDefaultDescription, "false", nil},
 	{lspEnabled, sectionFeaturesLSP, false, loc.Messages.LspEnabled, loc.LspEnabledDescription, "true", nil},
@@ -600,6 +605,7 @@ func (a *app) switchPreferences(root string) {
 	a.prefs.load(workspaceScope, root)
 	a.prefs.saveNote.Set("")
 	a.hidden.Set(a.pref(sidebarVisible) == "false")
+	a.diffUI.collapse.Set(a.pref(diffHideUnchanged) == "true")
 	a.scm.treeView.Set(a.pref(scmDefaultViewMode) == scmViewTree)
 	a.scm.changeSort.Set(parseChangeSort(a.pref(scmDefaultViewSortKey)))
 	nextColors := a.prefs.layers[workspaceScope].Peek()[settings.ColorCustomizations]
@@ -611,7 +617,7 @@ func (a *app) switchPreferences(root string) {
 
 func (a *app) applyPreference(key string) {
 	switch key {
-	case localHistorySize, localHistoryCount, localHistoryWindow, localHistoryExclude, localHistoryEnabled, gitIntegratedAskPass, gitAutofetch, gitAutofetchPeriod, gitAutorefresh, lspHoverEnabled, lspInlayHintsEnabled, gotoMultipleDefinitions, gotoMultipleTypeDefinitions, gotoMultipleReferences, formatOnSave:
+	case localHistorySize, localHistoryCount, localHistoryWindow, localHistoryExclude, localHistoryEnabled, gitIntegratedAskPass, gitAutofetch, gitAutofetchPeriod, gitAutofetchPrompt, gitAutorefresh, gitConfirmSync, lspHoverEnabled, lspInlayHintsEnabled, gotoMultipleDefinitions, gotoMultipleTypeDefinitions, gotoMultipleReferences, formatOnSave:
 		return
 	case minimapEnabled, minimapSide, autoSave, autoSaveDelay, mergeByDefault, outlineFollowCursor, outlineFilterOnType, outlineSortOrder, explorerAutoReveal:
 		return // The editor and file observers bind these directly.
@@ -635,6 +641,9 @@ func (a *app) applyPreference(key string) {
 		return
 	case sidebarVisible:
 		a.hidden.Set(a.pref(sidebarVisible) == "false")
+		return
+	case diffHideUnchanged:
+		a.diffUI.collapse.Set(a.pref(diffHideUnchanged) == "true")
 		return
 	case scmDefaultViewMode:
 		a.scm.treeView.Set(a.pref(scmDefaultViewMode) == scmViewTree)

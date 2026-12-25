@@ -3346,6 +3346,18 @@ func (msgs Messages) DoNotAskAgain() string {
 	return Catalog.Format(msgs.locale, "doNotAskAgain", nil)
 }
 
+// DoNotRemindAgain says "不再提醒"
+// in the language the app shows.
+func DoNotRemindAgain() string {
+	return Catalog.Say("doNotRemindAgain", nil)
+}
+
+// DoNotRemindAgain says "不再提醒"
+// in the language of msgs.
+func (msgs Messages) DoNotRemindAgain() string {
+	return Catalog.Format(msgs.locale, "doNotRemindAgain", nil)
+}
+
 // ConfirmDelete says "确认删除"
 // in the language the app shows.
 func ConfirmDelete() string {
@@ -11374,6 +11386,30 @@ func (msgs Messages) SearchPreviewFold() string {
 	return Catalog.Format(msgs.locale, "searchPreviewFold", nil)
 }
 
+// DiffHideUnchanged says "折叠差异中未更改的区域"
+// in the language the app shows.
+func DiffHideUnchanged() string {
+	return Catalog.Say("diffHideUnchanged", nil)
+}
+
+// DiffHideUnchanged says "折叠差异中未更改的区域"
+// in the language of msgs.
+func (msgs Messages) DiffHideUnchanged() string {
+	return Catalog.Format(msgs.locale, "diffHideUnchanged", nil)
+}
+
+// DiffHideUnchangedDescription says "在差异编辑器中默认折叠未更改的代码区域，仅保留变更附近的上下文行。"
+// in the language the app shows.
+func DiffHideUnchangedDescription() string {
+	return Catalog.Say("diffHideUnchangedDescription", nil)
+}
+
+// DiffHideUnchangedDescription says "在差异编辑器中默认折叠未更改的代码区域，仅保留变更附近的上下文行。"
+// in the language of msgs.
+func (msgs Messages) DiffHideUnchangedDescription() string {
+	return Catalog.Format(msgs.locale, "diffHideUnchangedDescription", nil)
+}
+
 // SearchPreviewSpaces says "忽略空白差异"
 // in the language the app shows.
 func SearchPreviewSpaces() string {
@@ -14662,6 +14698,42 @@ func (msgs Messages) GitAutofetchPeriodDescription() string {
 	return Catalog.Format(msgs.locale, "gitAutofetchPeriodDescription", nil)
 }
 
+// GitAutofetchPromptDescription says "要开启“Git 自动提取”，定期从远端更新提交状态吗？"
+// in the language the app shows.
+func GitAutofetchPromptDescription() string {
+	return Catalog.Say("gitAutofetchPromptDescription", nil)
+}
+
+// GitAutofetchPromptDescription says "要开启“Git 自动提取”，定期从远端更新提交状态吗？"
+// in the language of msgs.
+func (msgs Messages) GitAutofetchPromptDescription() string {
+	return Catalog.Format(msgs.locale, "gitAutofetchPromptDescription", nil)
+}
+
+// GitEnableAutofetch says "开启自动提取"
+// in the language the app shows.
+func GitEnableAutofetch() string {
+	return Catalog.Say("gitEnableAutofetch", nil)
+}
+
+// GitEnableAutofetch says "开启自动提取"
+// in the language of msgs.
+func (msgs Messages) GitEnableAutofetch() string {
+	return Catalog.Format(msgs.locale, "gitEnableAutofetch", nil)
+}
+
+// GitAutofetchEnabled says "已开启 Git 自动提取"
+// in the language the app shows.
+func GitAutofetchEnabled() string {
+	return Catalog.Say("gitAutofetchEnabled", nil)
+}
+
+// GitAutofetchEnabled says "已开启 Git 自动提取"
+// in the language of msgs.
+func (msgs Messages) GitAutofetchEnabled() string {
+	return Catalog.Format(msgs.locale, "gitAutofetchEnabled", nil)
+}
+
 // GitAutorefresh says "Git 自动刷新"
 // in the language the app shows.
 func GitAutorefresh() string {
@@ -14684,6 +14756,30 @@ func GitAutorefreshDescription() string {
 // in the language of msgs.
 func (msgs Messages) GitAutorefreshDescription() string {
 	return Catalog.Format(msgs.locale, "gitAutorefreshDescription", nil)
+}
+
+// GitConfirmSync says "确认同步"
+// in the language the app shows.
+func GitConfirmSync() string {
+	return Catalog.Say("gitConfirmSync", nil)
+}
+
+// GitConfirmSync says "确认同步"
+// in the language of msgs.
+func (msgs Messages) GitConfirmSync() string {
+	return Catalog.Format(msgs.locale, "gitConfirmSync", nil)
+}
+
+// GitConfirmSyncDescription says "在同步 Git 仓库前进行确认。"
+// in the language the app shows.
+func GitConfirmSyncDescription() string {
+	return Catalog.Say("gitConfirmSyncDescription", nil)
+}
+
+// GitConfirmSyncDescription says "在同步 Git 仓库前进行确认。"
+// in the language of msgs.
+func (msgs Messages) GitConfirmSyncDescription() string {
+	return Catalog.Format(msgs.locale, "gitConfirmSyncDescription", nil)
 }
 
 // GitDefaultViewMode says "更改视图模式"

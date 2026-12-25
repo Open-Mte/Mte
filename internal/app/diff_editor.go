@@ -1,6 +1,8 @@
 package app
 
 import (
+	"strconv"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
@@ -140,6 +142,18 @@ func (a *app) moveDiff(diff *editor.DiffState, step int) {
 	diff.Focus()
 }
 
+func (a *app) setDiffHideUnchanged(hide bool) {
+	a.diffUI.collapse.Set(hide)
+	if a.prefs == nil {
+		return
+	}
+	scope := userScope
+	if a.root.Peek() != "" && a.prefs.layers[workspaceScope].Peek()[diffHideUnchanged] != "" {
+		scope = workspaceScope
+	}
+	a.changePreference(scope, diffHideUnchanged, strconv.FormatBool(hide))
+}
+
 func (a *app) diffActions(current func() *editor.DiffState, compact func() bool, extra func(), menu func(*ui.Menu)) {
 	f := &a.diffUI
 	disabled := func() bool {
@@ -147,7 +161,7 @@ func (a *app) diffActions(current func() *editor.DiffState, compact func() bool,
 		return diff == nil || diff.Old == nil
 	}
 	toggleSpaces := func() { f.ignoreWhitespace.Set(!f.ignoreWhitespace.Peek()) }
-	toggleFold := func() { f.collapse.Set(!f.collapse.Peek()) }
+	toggleFold := func() { a.setDiffHideUnchanged(!f.collapse.Peek()) }
 	iconButton(diffArrowIcon, loc.CmdPrevChange(), func() { a.moveDiff(current(), -1) }).Disabled(disabled)
 	iconButton(diffArrowIcon, loc.CmdNextChange(), func() { a.moveDiff(current(), 1) }).Disabled(disabled).Style(s.Rotate(180))
 	iconButton(diffSpaceIcon, loc.SearchPreviewSpaces(), toggleSpaces).Checked(f.ignoreWhitespace).Style(s.Checked(s.Background(s.Palette.Selection))).Hidden(compact).Disabled(disabled)

@@ -65,6 +65,8 @@ func (s gitControls) dialogOpen() bool {
 
 type gitQuestion struct {
 	title, message, accept string
+	dontRemind             *ui.Signal[bool]
+	dontRemindLabel        string
 	run                    func()
 }
 

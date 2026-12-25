@@ -262,15 +262,15 @@ func (a *app) updateBranchAt(root, label string, run gitCommand) {
 }
 
 func (a *app) fetchGitAt(root string) {
-	a.runGitAt(root, loc.GitFetch(), false, gitview.Fetch, func() { ui.Current().Toast(loc.GitFetched()) })
+	a.runGitAt(root, loc.GitFetch(), false, gitview.Fetch, func() { a.onGitFetchSucceeded(false) })
 }
 
 func (a *app) fetchPruneAt(root string) {
-	a.runGitAt(root, loc.GitFetchPrune(), false, gitview.FetchPrune, func() { ui.Current().Toast(loc.GitFetched()) })
+	a.runGitAt(root, loc.GitFetchPrune(), false, gitview.FetchPrune, func() { a.onGitFetchSucceeded(false) })
 }
 
 func (a *app) fetchAllAt(root string) {
-	a.runGitAt(root, loc.GitFetchAll(), false, gitview.FetchAll, func() { ui.Current().Toast(loc.GitFetched()) })
+	a.runGitAt(root, loc.GitFetchAll(), false, gitview.FetchAll, func() { a.onGitFetchSucceeded(true) })
 }
 
 func (a *app) pullFromAt(root string, cached *gitview.Status) {
@@ -466,9 +466,9 @@ func (a *app) syncGitAt(root string, cached *gitview.Status) {
 			ui.Current().Toast(loc.GitSetUpstream())
 			return
 		}
-		a.askGitAt(root, gitQuestion{title: loc.GitSyncQuestion(g.Upstream), accept: loc.GitOk(), message: loc.GitSyncMessage(), run: func() {
+		a.confirmOrRunSync(root, g.Upstream, func() {
 			a.updateBranchAt(root, loc.GitSyncChanges(), onBranch(g, syncWithCachedAskpass(a, ui.Current(), gitview.Pull, onBranch(g, gitview.Push))))
-		}})
+		})
 	})
 }
 

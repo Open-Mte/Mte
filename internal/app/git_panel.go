@@ -109,7 +109,7 @@ func (a *app) initGit() {
 }
 
 func (a *app) fetchGit() {
-	a.runGit(loc.GitFetch(), false, gitview.Fetch, func() { ui.Current().Toast(loc.GitFetched()) })
+	a.runGit(loc.GitFetch(), false, gitview.Fetch, func() { a.onGitFetchSucceeded(false) })
 }
 
 func (a *app) pullGit() {
@@ -341,9 +341,40 @@ func (a *app) syncGit() {
 	if g == nil || g.Upstream == "" {
 		return
 	}
-	a.askGit(gitQuestion{title: loc.GitSyncQuestion(g.Upstream), accept: loc.GitOk(), message: loc.GitSyncMessage(), run: func() {
+	a.confirmOrRunSync(a.gitRoot(), g.Upstream, func() {
 		a.updateBranch(loc.GitSyncChanges(), onBranch(g, syncWithCachedAskpass(a, ui.Current(), gitview.Pull, onBranch(g, gitview.Push))))
-	}})
+	})
+}
+
+func (a *app) confirmOrRunSync(root, upstream string, run func()) {
+	if a.pref(gitConfirmSync) == "false" {
+		if !a.scm.dialogOpen() && a.scm.running.Peek() == "" && a.hasRepositoryTarget(root) {
+			run()
+		}
+		return
+	}
+	skip := ui.NewSignal(false)
+	a.askGitAt(root, gitQuestion{
+		title:           loc.GitSyncQuestion(upstream),
+		accept:          loc.GitOk(),
+		message:         loc.GitSyncMessage(),
+		dontRemind:      skip,
+		dontRemindLabel: loc.DoNotRemindAgain(),
+		run: func() {
+			if skip.Peek() {
+				a.disableConfirmSync()
+			}
+			run()
+		},
+	})
+}
+
+func (a *app) disableConfirmSync() {
+	scope := userScope
+	if a.prefs.layers[workspaceScope].Peek()[gitConfirmSync] != "" {
+		scope = workspaceScope
+	}
+	a.changePreference(scope, gitConfirmSync, "false")
 }
 
 // The branch may have changed outside the editor during confirmation.
@@ -366,8 +397,10 @@ func (a *app) gitDialogs() {
 			body: func() confirmBody {
 				return confirmBody{message: q.title, detail: q.message, warning: true}
 			},
-			action: q.accept,
-			accept: q.run,
+			action:      q.accept,
+			accept:      q.run,
+			footerCheck: q.dontRemind,
+			footerLabel: q.dontRemindLabel,
 		}
 	})
 	quickPickPanel(a.scm.creating, loc.GitCreateBranch(), func() {

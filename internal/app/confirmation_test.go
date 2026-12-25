@@ -225,3 +225,82 @@ func TestConfirmationContentGeometry(t *testing.T) {
 		}
 	}
 }
+
+func TestConfirmationFooterCheckboxLayoutAndNavigation(t *testing.T) {
+	open, skip := ui.NewSignal(true), ui.NewSignal(false)
+	tt := ui.NewTester(func() {
+		confirmDialog(open, func(bool) confirmation {
+			return confirmation{
+				body: func() confirmBody {
+					return confirmBody{
+						message: loc.GitSyncQuestion("origin/main"),
+						detail:  loc.GitSyncMessage(),
+						warning: true,
+					}
+				},
+				action:      loc.GitOk(),
+				accept:      func() { t.Fatal("checkbox navigation confirmed action") },
+				footerCheck: skip,
+				footerLabel: loc.DoNotRemindAgain(),
+			}
+		})
+	}, 860, 560)
+	defer tt.Close()
+
+	panel, ok := tt.AccessByRole(ui.RoleAlertDialog, "")
+	if !ok || panel.Bounds.W != 498 || panel.Bounds.H != 142 {
+		t.Fatalf("unexpected footer checkbox dialog bounds: %+v", panel.Bounds)
+	}
+	chk, ok := tt.AccessByRole(ui.RoleCheckBox, loc.DoNotRemindAgain())
+	if !ok || chk.Checked {
+		t.Fatalf("missing unchecked footer checkbox: %+v %q", chk, tt.Texts())
+	}
+	cancelBtn, ok := tt.AccessByRole(ui.RoleButton, loc.Cancel())
+	if !ok {
+		t.Fatalf("missing cancel button: %q", tt.Texts())
+	}
+	okBtn, ok := tt.AccessByRole(ui.RoleButton, loc.GitOk())
+	if !ok {
+		t.Fatalf("missing ok button: %q", tt.Texts())
+	}
+	// Checkbox aligns on the left with the dialog icon inset (8 padding + 1 border + 12 row padding = 21),
+	// stays to the left of the buttons, and vertically centers with the action buttons.
+	if !dialogNear(chk.Bounds.X-panel.Bounds.X, 21) {
+		t.Fatalf("footer checkbox left inset = %.2f, want 21 (panel=%+v chk=%+v)", chk.Bounds.X-panel.Bounds.X, panel.Bounds, chk.Bounds)
+	}
+	leftBtn := cancelBtn
+	if okBtn.Bounds.X < leftBtn.Bounds.X {
+		leftBtn = okBtn
+	}
+	if chk.Bounds.X+chk.Bounds.W >= leftBtn.Bounds.X {
+		t.Fatalf("footer checkbox overlaps buttons: chk=%+v btn=%+v", chk.Bounds, leftBtn.Bounds)
+	}
+	chkMidY := chk.Bounds.Y + chk.Bounds.H/2
+	btnMidY := okBtn.Bounds.Y + okBtn.Bounds.H/2
+	if !dialogNear(chkMidY, btnMidY) {
+		t.Fatalf("footer checkbox center Y = %.2f, button center Y = %.2f", chkMidY, btnMidY)
+	}
+
+	labels := []string{loc.DoNotRemindAgain(), loc.Cancel(), loc.GitOk()}
+	if runtime.GOOS == "windows" {
+		labels = []string{loc.Cancel(), loc.DoNotRemindAgain(), loc.GitOk()}
+	}
+	for _, key := range []ui.Key{ui.KeyTab, ui.KeyRight} {
+		for _, label := range labels {
+			tt.Key(0, key)
+			if !tt.Focused(label) {
+				t.Fatalf("key %v did not move focus to %q: %v", key, label, tt.AccessAll())
+			}
+			if label == loc.DoNotRemindAgain() {
+				was := skip.Peek()
+				tt.Key(0, ui.KeySpace)
+				if !open.Peek() || skip.Peek() == was {
+					t.Fatal("Space did not toggle the footer checkbox")
+				}
+			}
+		}
+	}
+	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
+		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
+	}
+}

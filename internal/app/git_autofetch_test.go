@@ -7,6 +7,11 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/egoist/mygo/ui"
+
+	"mte/internal/loc"
+	"mte/internal/settings"
 )
 
 func TestGitAutofetchAndAutorefreshSettings(t *testing.T) {
@@ -113,6 +118,105 @@ func TestGitAutofetchAndAutorefreshSettings(t *testing.T) {
 	// Manual refresh still works even when git.autorefresh is false.
 	refreshSourceControl(tt)
 	until(t, tt, func() bool { return tt.HasExactText("untracked.txt") })
+	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
+		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
+	}
+}
+
+func TestGitManualFetchPromptsToEnableAutofetch(t *testing.T) {
+	root, git := gitWorkspace(t)
+	_, remoteURL := testHTTPRemote(t, git)
+	git("remote", "add", "origin", remoteURL)
+	git("push", "-u", "origin", "main")
+
+	store := settings.Store{Dir: t.TempDir()}
+	a, tt, c := preferenceApp(t, root, store)
+	tt.Resize(1000, 620)
+	tt.Key(ui.Cmd|ui.Shift, ui.KeyG)
+	until(t, tt, func() bool { return a.git.Peek() != nil && !a.scm.refreshing.Peek() })
+
+	runFetch := func() {
+		t.Helper()
+		c.Post(a.fetchGit)
+		tt.Frame()
+		gitIdle(t, a, tt)
+	}
+
+	// 1. Manual Fetch while git.autofetch is false shows the autofetch prompt toast.
+	runFetch()
+	until(t, tt, func() bool {
+		return tt.HasExactText(loc.GitFetched()) &&
+			tt.HasExactText(loc.GitAutofetchPromptDescription()) &&
+			tt.HasExactText(loc.GitEnableAutofetch()) &&
+			tt.HasExactText(loc.DoNotRemindAgain())
+	})
+
+	// Closing with × dismisses without saving "不再提醒" or enabling autofetch.
+	click(t, tt, loc.Close())
+	if tt.HasExactText(loc.GitEnableAutofetch()) {
+		t.Fatalf("toast did not close on ×: %q", tt.Texts())
+	}
+	if len(a.toastActions) != 0 {
+		t.Fatalf("toastActions leaked after close: %v", a.toastActions)
+	}
+	a.prefs.wait()
+	if a.pref(gitAutofetch) != "false" || a.pref(gitAutofetchPrompt) != "" {
+		t.Fatalf("closing prompt unexpectedly changed prefs: autofetch=%q prompt=%q", a.pref(gitAutofetch), a.pref(gitAutofetchPrompt))
+	}
+
+	// 2. Next manual Fetch shows the prompt again; clicking "不再提醒" persists opt-out.
+	runFetch()
+	until(t, tt, func() bool { return tt.HasExactText(loc.DoNotRemindAgain()) })
+	click(t, tt, loc.DoNotRemindAgain())
+	a.prefs.wait()
+	if saved, err := store.Load(""); err != nil || saved[gitAutofetchPrompt] != "false" || a.pref(gitAutofetchPrompt) != "false" {
+		t.Fatalf("don't remind did not persist: %v, %v", saved, err)
+	}
+	if a.pref(gitAutofetch) != "false" {
+		t.Fatalf("don't remind enabled autofetch: %q", a.pref(gitAutofetch))
+	}
+
+	// Subsequent manual Fetch only shows the plain "已提取远程更改" toast without the prompt.
+	runFetch()
+	until(t, tt, func() bool { return tt.HasExactText(loc.GitFetched()) })
+	if tt.HasExactText(loc.GitEnableAutofetch()) || tt.HasExactText(loc.GitAutofetchPromptDescription()) {
+		t.Fatalf("prompt reappeared after opting out: %q", tt.Texts())
+	}
+
+	// 3. Reset opt-out, fetch again, and click "开启自动提取" -> enables git.autofetch=true.
+	c.Post(func() { a.changePreference(userScope, gitAutofetchPrompt, "") })
+	tt.Frame()
+	runFetch()
+	until(t, tt, func() bool { return tt.HasExactText(loc.GitEnableAutofetch()) })
+	click(t, tt, loc.GitEnableAutofetch())
+	a.prefs.wait()
+	if saved, err := store.Load(""); err != nil || saved[gitAutofetch] != "true" || a.pref(gitAutofetch) != "true" {
+		t.Fatalf("enable button did not persist git.autofetch=true: %v, %v", saved, err)
+	}
+	if !tt.HasExactText(loc.GitAutofetchEnabled()) {
+		t.Fatalf("missing enabled confirmation toast: %q", tt.Texts())
+	}
+
+	// Once enabled, manual Fetch no longer prompts.
+	runFetch()
+	until(t, tt, func() bool { return tt.HasExactText(loc.GitFetched()) })
+	if tt.HasExactText(loc.GitEnableAutofetch()) {
+		t.Fatalf("prompt appeared while git.autofetch is already enabled: %q", tt.Texts())
+	}
+
+	// 4. Fetch All ("allRemotes=true") enables git.autofetch="all".
+	c.Post(func() { a.changePreference(userScope, gitAutofetch, "false") })
+	tt.Frame()
+	c.Post(func() { a.fetchAllAt(root) })
+	tt.Frame()
+	gitIdle(t, a, tt)
+	until(t, tt, func() bool { return tt.HasExactText(loc.GitEnableAutofetch()) })
+	click(t, tt, loc.GitEnableAutofetch())
+	a.prefs.wait()
+	if saved, err := store.Load(""); err != nil || saved[gitAutofetch] != "all" || a.pref(gitAutofetch) != "all" {
+		t.Fatalf("fetch-all enable did not persist git.autofetch=all: %v, %v", saved, err)
+	}
+
 	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
 		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
 	}

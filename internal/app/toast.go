@@ -13,6 +13,36 @@ const (
 	toastBottomOffset float32 = 33 // 25px status bar + 8px gap
 )
 
+type toastSecondaryAction struct {
+	label string
+	run   func()
+}
+
+type toastActionSet struct {
+	actions []toastSecondaryAction
+}
+
+func (a *app) addToastWithActions(c *ui.Context, t ui.Toast, secondary ...toastSecondaryAction) string {
+	if len(secondary) > 0 && t.ID != "" {
+		if a.toastActions == nil {
+			a.toastActions = make(map[string]*toastActionSet)
+		}
+		entry := &toastActionSet{actions: secondary}
+		a.toastActions[t.ID] = entry
+		prevClose := t.OnClose
+		id := t.ID
+		t.OnClose = func() {
+			if a.toastActions[id] == entry {
+				delete(a.toastActions, id)
+			}
+			if prevClose != nil {
+				prevClose()
+			}
+		}
+	}
+	return c.AddToast(t)
+}
+
 func (a *app) toastSeverity(kind string) (uiIcon, func() s.Color) {
 	switch kind {
 	case "error":
@@ -86,20 +116,48 @@ func (a *app) toastViewport() {
 				})
 		})
 
-		if t.Action != "" {
+		var extras []toastSecondaryAction
+		if entry := a.toastActions[t.ID]; entry != nil {
+			extras = entry.actions
+		}
+		if t.Action != "" || len(extras) > 0 {
 			ui.Row().Style(fixedRow, s.Width(s.Fill), s.Justify(s.End), s.Gap(8), s.PaddingRight(2)).Children(func() {
-				active := s.Background(s.Palette.AccentHover)
-				t.ActionButton().KeepFocus().FocusRingColor(blue).FocusRingOffset(1).
-					Style(
-						fixedRow, s.Height(24), s.Padding(0, 10), s.Radius(4), s.MaxWidth(s.Fill),
-						s.Background(blue), s.TextColor(s.Palette.AccentText),
-						s.FontSize(12), s.FontWeight(s.Medium), s.FixedLineHeight(16),
-						s.Hover(active), s.Focused(active),
-						s.Pressed(s.Background(s.Palette.AccentPressed)),
-					).
-					Children(func() {
-						ui.Text(t.Action).Style(single)
-					})
+				for _, extra := range extras {
+					action := extra
+					active := s.Background(s.Palette.SurfaceHover)
+					ui.ButtonBase().Label(action.label).KeepFocus().FocusRingColor(blue).FocusRingOffset(1).
+						Style(
+							fixedRow, s.Height(24), s.Padding(0, 10), s.Radius(4), s.MaxWidth(s.Fill),
+							s.Background(s.Palette.Surface), s.TextColor(ink),
+							s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+							s.FontSize(12), s.FontWeight(s.Medium), s.FixedLineHeight(16),
+							s.Hover(active), s.Focused(active),
+							s.Pressed(s.Background(s.Palette.SurfacePressed)),
+						).
+						OnClick(func() {
+							t.Dismiss()
+							if action.run != nil {
+								action.run()
+							}
+						}).
+						Children(func() {
+							ui.Text(action.label).Style(single)
+						})
+				}
+				if t.Action != "" {
+					active := s.Background(s.Palette.AccentHover)
+					t.ActionButton().KeepFocus().FocusRingColor(blue).FocusRingOffset(1).
+						Style(
+							fixedRow, s.Height(24), s.Padding(0, 10), s.Radius(4), s.MaxWidth(s.Fill),
+							s.Background(blue), s.TextColor(s.Palette.AccentText),
+							s.FontSize(12), s.FontWeight(s.Medium), s.FixedLineHeight(16),
+							s.Hover(active), s.Focused(active),
+							s.Pressed(s.Background(s.Palette.AccentPressed)),
+						).
+						Children(func() {
+							ui.Text(t.Action).Style(single)
+						})
+				}
 			})
 		}
 	})
