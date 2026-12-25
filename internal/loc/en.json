@@ -277,6 +277,8 @@
   "doNotAskAgain": "Do not ask me again",
   "confirmDelete": "Confirm Delete",
   "confirmDeleteDescription": "Controls whether the Explorer should ask for confirmation when deleting files and folders.",
+  "explorerAutoReveal": "Auto Reveal",
+  "explorerAutoRevealDescription": "Controls whether the Explorer should automatically reveal and scroll to files when opening or switching them.",
   "filesRecoverable": "You can restore {count, plural, one {this file} other {these files}} from the Trash.",
   "filesRecoverableBin": "You can restore {count, plural, one {this file} other {these files}} from the Recycle Bin.",
   "filesDeleteFolder": "Are you sure you want to delete ''{name}'' and its contents?",

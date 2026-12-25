@@ -72,6 +72,7 @@ const (
 	fileEOL                = "files.eol"
 	filesExclude           = settings.FilesExclude
 	confirmDelete          = "explorer.confirmDelete"
+	explorerAutoReveal     = "explorer.autoReveal"
 	defaultLanguage        = "files.defaultLanguage"
 	displayLanguage        = "workbench.displayLanguage"
 	colorTheme             = "workbench.colorTheme"
@@ -208,6 +209,7 @@ var preferences = []preference{
 	{defaultLanguage, sectionFilesSaving, true, loc.Messages.DefaultLanguage, loc.DefaultLanguageDescription, "plain", []string{"plain"}},
 	{confirmDelete, sectionFilesExplorer, true, loc.Messages.ConfirmDelete, loc.ConfirmDeleteDescription, "true", nil},
 	{filesExclude, sectionFilesExplorer, false, loc.Messages.FilesExclude, loc.FilesExcludeDescription, "", nil},
+	{explorerAutoReveal, sectionFilesExplorer, false, loc.Messages.ExplorerAutoReveal, loc.ExplorerAutoRevealDescription, "true", nil},
 	{localHistoryEnabled, sectionFilesLocalHistory, false, loc.Messages.LocalHistoryEnabled, loc.LocalHistoryEnabledDescription, "true", nil},
 	{localHistorySize, sectionFilesLocalHistory, false, loc.Messages.LocalHistorySize, loc.LocalHistorySizeDescription, "256", nil},
 	{localHistoryCount, sectionFilesLocalHistory, false, loc.Messages.LocalHistoryCount, loc.LocalHistoryCountDescription, "50", nil},
@@ -611,7 +613,7 @@ func (a *app) applyPreference(key string) {
 	switch key {
 	case localHistorySize, localHistoryCount, localHistoryWindow, localHistoryExclude, localHistoryEnabled, gitIntegratedAskPass, gitAutofetch, gitAutofetchPeriod, gitAutorefresh, lspHoverEnabled, lspInlayHintsEnabled, gotoMultipleDefinitions, gotoMultipleTypeDefinitions, gotoMultipleReferences, formatOnSave:
 		return
-	case minimapEnabled, minimapSide, autoSave, autoSaveDelay, mergeByDefault, outlineFollowCursor, outlineFilterOnType, outlineSortOrder:
+	case minimapEnabled, minimapSide, autoSave, autoSaveDelay, mergeByDefault, outlineFollowCursor, outlineFilterOnType, outlineSortOrder, explorerAutoReveal:
 		return // The editor and file observers bind these directly.
 	case displayLanguage:
 		tag := a.pref(displayLanguage)

@@ -277,6 +277,8 @@
   "doNotAskAgain": "不再询问",
   "confirmDelete": "确认删除",
   "confirmDeleteDescription": "控制在删除文件和文件夹时资源管理器是否应要求进行确认。",
+  "explorerAutoReveal": "自动显示活动文件",
+  "explorerAutoRevealDescription": "控制在编辑区打开或切换文件时，资源管理器是否自动展开并滚动到该文件。",
   "filesRecoverable": "{count, plural, =1 {您可以从回收站还原此文件。} other {您可以从回收站还原这些文件。}}",
   "filesRecoverableBin": "{count, plural, =1 {您可以从回收站还原此文件。} other {您可以从回收站还原这些文件。}}",
   "filesDeleteFolder": "是否确实要删除“{name}”及其内容?",

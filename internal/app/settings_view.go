@@ -245,6 +245,8 @@ func preferenceSearchIndex(def preference) string {
 		terms = append(terms, "window sidebar 窗口 侧边栏")
 	case filesExclude:
 		terms = append(terms, "忽略目录 排除 文件 文件夹 ignore glob")
+	case explorerAutoReveal:
+		terms = append(terms, "explorer auto reveal scroll active file follow 资源管理器 自动滚动 自动定位 自动显示 定位 跟随 展开 选中文件")
 	case gitIntegratedAskPass:
 		terms = append(terms, "git askpass ssh 凭据 密钥 密码 认证")
 	case gitAutofetch, gitAutofetchPeriod, gitAutorefresh:

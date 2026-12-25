@@ -3370,6 +3370,30 @@ func (msgs Messages) ConfirmDeleteDescription() string {
 	return Catalog.Format(msgs.locale, "confirmDeleteDescription", nil)
 }
 
+// ExplorerAutoReveal says "自动显示活动文件"
+// in the language the app shows.
+func ExplorerAutoReveal() string {
+	return Catalog.Say("explorerAutoReveal", nil)
+}
+
+// ExplorerAutoReveal says "自动显示活动文件"
+// in the language of msgs.
+func (msgs Messages) ExplorerAutoReveal() string {
+	return Catalog.Format(msgs.locale, "explorerAutoReveal", nil)
+}
+
+// ExplorerAutoRevealDescription says "控制在编辑区打开或切换文件时，资源管理器是否自动展开并滚动到该文件。"
+// in the language the app shows.
+func ExplorerAutoRevealDescription() string {
+	return Catalog.Say("explorerAutoRevealDescription", nil)
+}
+
+// ExplorerAutoRevealDescription says "控制在编辑区打开或切换文件时，资源管理器是否自动展开并滚动到该文件。"
+// in the language of msgs.
+func (msgs Messages) ExplorerAutoRevealDescription() string {
+	return Catalog.Format(msgs.locale, "explorerAutoRevealDescription", nil)
+}
+
 // FilesRecoverable says "{count, plural, =1 {您可以从回收站还原此文件。} other {您可以从回收站还原这些文件。}}"
 // in the language the app shows.
 func FilesRecoverable(count int) string {
