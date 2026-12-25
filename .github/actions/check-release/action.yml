@@ -14,6 +14,10 @@ runs:
       shell: bash
       run: go mod download
 
+    - name: Prepare patched MyGo workspace
+      shell: bash
+      run: go run ./cmd/prepare-mygo
+
     - name: Install Linux runtime and test fonts
       if: runner.os == 'Linux'
       shell: bash

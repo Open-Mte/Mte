@@ -598,8 +598,8 @@ func (a *app) readDocument(path string, opt fileOpen, enc textfile.Encoding, old
 			if preloaded.err != nil {
 				return nil, preloaded.err
 			}
-			preloaded.buffer.SetLanguage(a.languageForText(preloaded.path, preloaded.text))
-			preloaded.text = ""
+			preloaded.buffer.SetLanguage(a.languageForText(preloaded.path, preloaded.head))
+			preloaded.head = ""
 			return &document{
 				path:      preloaded.path,
 				textModel: &textModel{file: preloaded.file, buffer: preloaded.buffer},
@@ -644,6 +644,7 @@ func (a *app) readDocument(path string, opt fileOpen, enc textfile.Encoding, old
 			} else {
 				a.addTab(doc, 0, 0, opt.temporary, nil)
 			}
+			a.reclaimAfterFileLoad(nil, docMemoryBytes(doc))
 			return
 		}
 		if old != nil {
@@ -669,6 +670,7 @@ func (a *app) readDocument(path string, opt fileOpen, enc textfile.Encoding, old
 		} else {
 			a.addTab(doc, opt.pos.line, opt.pos.column(doc.edit.Buffer), opt.temporary, old)
 		}
+		a.reclaimAfterFileLoad(doc.file, docMemoryBytes(doc))
 	})
 }
 

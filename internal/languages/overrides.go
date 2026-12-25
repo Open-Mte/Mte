@@ -35,9 +35,10 @@ type mteOverrideSpec struct {
 }
 
 var (
-	stdBrackets   = []editor.BracketPair{{Open: "(", Close: ")"}, {Open: "[", Close: "]"}, {Open: "{", Close: "}"}}
-	angleBrackets = []editor.BracketPair{{Open: "(", Close: ")"}, {Open: "[", Close: "]"}, {Open: "{", Close: "}"}, {Open: "<", Close: ">"}}
-	notInLit      = []editor.TokenKind{editor.TokenString, editor.TokenComment}
+	stdBrackets        = []editor.BracketPair{{Open: "(", Close: ")"}, {Open: "[", Close: "]"}, {Open: "{", Close: "}"}}
+	angleBrackets      = []editor.BracketPair{{Open: "(", Close: ")"}, {Open: "[", Close: "]"}, {Open: "{", Close: "}"}, {Open: "<", Close: ">"}}
+	notInLit           = []editor.TokenKind{editor.TokenString, editor.TokenComment}
+	stdAutoCloseQuotes = stdAutoClose(`"`, `'`)
 )
 
 func stdAutoClose(quotes ...string) []editor.BracketPair {

@@ -37,6 +37,7 @@ type windowManager struct {
 	goos              string
 	availableUpdate   string
 	updater           *updateService
+	reclaimer         *memoryReclaimer
 	bootLangs         *languages.Registry
 	bootLangErrs      []error
 	bootLangsDone     chan struct{}
@@ -419,8 +420,8 @@ func (m *windowManager) applyReadyBootPreload(a *app, root string, restoreSessio
 	if a.isStandaloneFile(pre.path) {
 		a.history.remember(pre.path, false)
 	}
-	pre.buffer.SetLanguage(a.languageForText(pre.path, pre.text))
-	pre.text = ""
+	pre.buffer.SetLanguage(a.languageForText(pre.path, pre.head))
+	pre.head = ""
 	doc := &document{
 		path:      pre.path,
 		textModel: &textModel{file: pre.file, buffer: pre.buffer},
@@ -429,6 +430,7 @@ func (m *windowManager) applyReadyBootPreload(a *app, root string, restoreSessio
 	a.initTextDocument(doc, nil)
 	doc.rendered.Set(isSVG(pre.path))
 	a.addTab(doc, 0, 0, false, nil)
+	a.reclaimAfterFileLoad(doc.file, docMemoryBytes(doc))
 	return false, nil
 }
 
@@ -640,9 +642,15 @@ func (m *windowManager) onClosed(a *app) {
 	if len(m.windows) == 0 && m.goos != "darwin" && m.updater != nil {
 		m.updater.closeWindow()
 	}
+	if !m.continuingQuit && (len(m.windows) > 0 || m.goos == "darwin") {
+		m.reclaimer.ScheduleForced()
+	}
 }
 
 func (m *windowManager) onQuit() {
+	if m.reclaimer != nil {
+		m.reclaimer.Stop()
+	}
 	if m.updater != nil {
 		m.updater.shutdown()
 	}

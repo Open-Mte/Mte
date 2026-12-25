@@ -59,9 +59,9 @@ func limnKindToEditor(k limn.TokenKind) editor.TokenKind {
 	return editor.TokenText
 }
 
-func newLimnTokenizer(reg *limn.Registry, g *limn.Grammar) editor.Tokenizer {
+func newLazyLimnTokenizer(spec *limnBuiltinSpec) editor.Tokenizer {
 	return editor.HighlighterFunc(func(snap editor.Snapshot, _ func()) editor.Highlighter {
-		return newLimnHighlighter(reg, g, snap)
+		return newLimnHighlighter(spec.registry(), spec.load(), spec.dynamicEmbeds, snap)
 	})
 }
 
@@ -75,6 +75,7 @@ type limnCP struct {
 // incremental highlighting, including embedded languages (Vue, Astro, Markdown).
 type limnHighlighter struct {
 	reg         *limn.Registry
+	dynKind     dynamicEmbedKind
 	grammar     *limn.Grammar
 	text        editor.Snapshot
 	restarts    []int
@@ -86,15 +87,23 @@ type limnHighlighter struct {
 	dirty       int                    // highest line index touched by an edit since last full sync (-1 if none)
 }
 
-func newLimnHighlighter(reg *limn.Registry, g *limn.Grammar, snap editor.Snapshot) *limnHighlighter {
+func newLimnHighlighter(reg *limn.Registry, g *limn.Grammar, dynKind dynamicEmbedKind, snap editor.Snapshot) *limnHighlighter {
 	return &limnHighlighter{
 		reg:      reg,
+		dynKind:  dynKind,
 		grammar:  g,
 		text:     snap,
 		restarts: snap.Restarts(),
 		lineToks: make(map[int][]editor.Token),
 		dirty:    -1,
 	}
+}
+
+func (h *limnHighlighter) registryFor(text string) *limn.Registry {
+	if h.dynKind != embedNone {
+		return sharedDynamicEmbeds.ensure(h.dynKind, text)
+	}
+	return h.reg
 }
 
 func (h *limnHighlighter) Edit(old, new editor.Snapshot, changes []editor.Change) {
@@ -454,7 +463,7 @@ func (h *limnHighlighter) scanSegmentWindow(
 		baseOffset,
 		resumeCP,
 		h.grammar,
-		h.reg,
+		h.registryFor(tail),
 		func(tok limn.Token) {
 			tokStart, tokEnd := int(tok.Start), int(tok.End)
 			if tokStart >= tokEnd {
@@ -564,7 +573,7 @@ func (h *limnHighlighter) rescanSingleLine(i int, text string) {
 
 	if cpLine == i {
 		toks := emptyLimnTokens
-		limn.ScanFrom(text, 0, cp, h.grammar, h.reg, func(tok limn.Token) {
+		limn.ScanFrom(text, 0, cp, h.grammar, h.registryFor(text), func(tok limn.Token) {
 			s, e := max(0, int(tok.Start)), min(len(text), int(tok.End))
 			if s < e {
 				toks = appendLimnToken(toks, s, e, limnKindToEditor(tok.Kind))
@@ -596,7 +605,7 @@ func (h *limnHighlighter) rescanSingleLine(i int, text string) {
 		}
 	}
 
-	limn.ScanFrom(span, baseOffset, cp, h.grammar, h.reg, func(tok limn.Token) {
+	limn.ScanFrom(span, baseOffset, cp, h.grammar, h.registryFor(span), func(tok limn.Token) {
 		tokStart, tokEnd := int(tok.Start), int(tok.End)
 		if tokStart >= tokEnd {
 			return

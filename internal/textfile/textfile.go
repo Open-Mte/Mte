@@ -41,14 +41,16 @@ type File struct {
 	size     int64
 }
 
-func (f *File) waitDigest() {
-	if f.sumReady != nil {
+// WaitDigest blocks until any asynchronous SHA-256 digest computation started
+// during OpenPreferred has finished. It is safe to call on nil or already-hashed files.
+func (f *File) WaitDigest() {
+	if f != nil && f.sumReady != nil {
 		<-f.sumReady
 	}
 }
 
 func (f *File) digest() [sha256.Size]byte {
-	f.waitDigest()
+	f.WaitDigest()
 	return f.sum
 }
 
@@ -254,6 +256,60 @@ func OpenAs(path string, enc Encoding) (string, *File, error) {
 // A saved preference is used only when neither one specifies the encoding.
 // Files are read in chunks so binary or invalid UTF-8 inputs fail fast
 // before allocating space for the full document.
+type asyncChunkHasher struct {
+	in     chan []byte
+	free   chan []byte
+	done   chan struct{}
+	closed bool
+}
+
+// newAsyncChunkHasher pipelines SHA-256 hashing of raw disk chunks on a
+// background goroutine using a small recycled buffer ring (256 KiB) so large
+// file loads never retain a duplicate copy of the entire file string/bytes.
+func newAsyncChunkHasher(f *File) *asyncChunkHasher {
+	const slots = 4
+	done := make(chan struct{})
+	f.sumReady = done
+	ah := &asyncChunkHasher{
+		in:   make(chan []byte, slots),
+		free: make(chan []byte, slots),
+		done: done,
+	}
+	for range slots {
+		ah.free <- make([]byte, streamChunkSize)
+	}
+	go func() {
+		defer close(done)
+		h := sha256.New()
+		for b := range ah.in {
+			h.Write(b)
+			ah.free <- b[:streamChunkSize]
+		}
+		copy(f.sum[:], h.Sum(nil))
+	}()
+	return ah
+}
+
+func (ah *asyncChunkHasher) Write(p []byte) (int, error) {
+	if len(p) == 0 {
+		return 0, nil
+	}
+	for off := 0; off < len(p); {
+		buf := <-ah.free
+		n := copy(buf, p[off:])
+		ah.in <- buf[:n]
+		off += n
+	}
+	return len(p), nil
+}
+
+func (ah *asyncChunkHasher) close() {
+	if ah != nil && !ah.closed {
+		ah.closed = true
+		close(ah.in)
+	}
+}
+
 func OpenPreferred(path string, enc, preferred Encoding) (string, *File, error) {
 	in, current, err := openRegular(path)
 	if err != nil {
@@ -284,7 +340,15 @@ func OpenPreferred(path string, enc, preferred Encoding) (string, *File, error) 
 		io.Writer
 		Sum([]byte) []byte
 	}
-	if !asyncHash {
+	var asyncFile *File
+	var chunkHasher *asyncChunkHasher
+	if asyncHash {
+		asyncFile = &File{path: path}
+		asyncFile.enc.Store(&enc)
+		chunkHasher = newAsyncChunkHasher(asyncFile)
+		defer chunkHasher.close()
+		hasher = chunkHasher
+	} else {
 		shaHash = sha256.New()
 		hasher = shaHash
 	}
@@ -296,7 +360,6 @@ func OpenPreferred(path string, enc, preferred Encoding) (string, *File, error) 
 		pendLen := 0
 		grown := false
 		firstChunk := true
-		hadBOM := false
 		for {
 			chunk := chunkBuf[:n]
 			if len(chunk) > 0 {
@@ -311,7 +374,6 @@ func OpenPreferred(path string, enc, preferred Encoding) (string, *File, error) 
 					if bytes.HasPrefix(data, []byte(bom)) {
 						data = data[len(bom):]
 						trimmed = len(bom)
-						hadBOM = true
 					}
 				}
 				if bytes.IndexByte(data, 0) >= 0 {
@@ -377,19 +439,9 @@ func OpenPreferred(path string, enc, preferred Encoding) (string, *File, error) 
 		}
 		content := out.String()
 		if asyncHash {
-			done := make(chan struct{})
-			f := &File{path: path, size: total, sumReady: done}
-			f.enc.Store(&enc)
-			go func() {
-				defer close(done)
-				h := sha256.New()
-				if hadBOM {
-					io.WriteString(h, bom)
-				}
-				io.WriteString(h, content)
-				copy(f.sum[:], h.Sum(nil))
-			}()
-			return content, f, nil
+			asyncFile.size = total
+			chunkHasher.close()
+			return content, asyncFile, nil
 		}
 		var sum [sha256.Size]byte
 		copy(sum[:], shaHash.Sum(nil))
@@ -455,14 +507,9 @@ func OpenPreferred(path string, enc, preferred Encoding) (string, *File, error) 
 		return "", nil, err
 	}
 	if asyncHash {
-		done := make(chan struct{})
-		f := &File{path: path, size: total, sumReady: done}
-		f.enc.Store(&enc)
-		go func() {
-			defer close(done)
-			f.sum = sha256.Sum256(raw)
-		}()
-		return content, f, nil
+		asyncFile.size = total
+		chunkHasher.close()
+		return content, asyncFile, nil
 	}
 	var sum [sha256.Size]byte
 	copy(sum[:], shaHash.Sum(nil))
@@ -660,7 +707,7 @@ func (f *File) replace(enc Encoding, create bool, history *HistoryCapture, write
 	if history != nil {
 		history.before, history.after = prior, saved
 	}
-	f.waitDigest()
+	f.WaitDigest()
 	f.sum, f.sumReady, f.size = sum, nil, sw.written
 	f.enc.Store(&enc)
 	return nil

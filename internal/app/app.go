@@ -40,6 +40,7 @@ type app struct {
 	diffUI             diffControls
 	historyUI          historyState
 	manager            *windowManager
+	reclaimer          *memoryReclaimer
 	goos               string
 	win                *mygo.Window
 	setLocale          func(string)
@@ -276,6 +277,7 @@ func (a *app) openPath(path string) {
 // Only a workspace change resets Quick Open history and Git state.
 // The same workbench can be mounted again when its language changes.
 func (a *app) switchWorkspace(path string) {
+	prevRoot := a.root.Peek()
 	if a.manager != nil && path != "" {
 		a.manager.releaseEmptySession(a)
 	}
@@ -301,6 +303,9 @@ func (a *app) switchWorkspace(path string) {
 	a.scm.creating.Set(false)
 	a.cancelGitAskpass()
 	a.switchPreferences(path)
+	if prevRoot != "" && !pathutil.Same(prevRoot, root) {
+		a.reclaimWorkspaceMemory()
+	}
 }
 
 func (a *app) showPanel(p panel) {
@@ -494,6 +499,7 @@ func Run() {
 	if gitview.RunAskpass(os.Args[1:]) {
 		return
 	}
+	configureGC()
 	if !mygo.App.RequestSingleInstanceLock() {
 		return
 	}
@@ -503,6 +509,7 @@ func Run() {
 	}
 	history := newHistory(store)
 	mgr := newWindowManager(store, history)
+	mgr.reclaimer = newDefaultMemoryReclaimer()
 	mgr.preloadBootLanguages(store.Dir)
 	bootThemes, _ := theme.New(store.Dir)
 	bootPrefs := newPreferences(store, "", nil, bootThemes)

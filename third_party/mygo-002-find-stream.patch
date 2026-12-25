@@ -1,0 +1,105 @@
+diff --git a/ui/editor/find.go b/ui/editor/find.go
+index 93712d1..8be0a91 100644
+--- a/ui/editor/find.go
++++ b/ui/editor/find.go
+@@ -245,25 +245,59 @@ func (f *finder) search(ed *editor) {
+ 			}
+ 		}
+ 	}
+-	foldASCII := !f.regex && !f.caseSens && isASCII(f.query)
+-	hasLower := f.lowerVer == ed.view.version && f.lower != ""
+-	var text string
+-	if foldASCII && hasLower && !f.wholeWord {
+-		// Plain ASCII matching only needs the folded bytes and their offsets.
+-		text = f.lower
+-	} else {
+-		text = ed.view.text.String()
+-		if foldASCII && !hasLower {
+-			f.lower, f.lowerVer = asciiLower(text), ed.view.version
+-		}
+-	}
+-	f.scan(ed, text, f.lower, 0, func(m diffRange, sub []int) bool {
++	const (
++		largeFindBytes       = 1 << 20
++		largeFindWindowBytes = 256 << 10
++	)
++	onMatch := func(m diffRange, sub []int) bool {
+ 		f.matches = append(f.matches, m)
+ 		if sub != nil {
+ 			f.subs = append(f.subs, sub)
+ 		}
+ 		return len(f.matches) < maxMatches
+-	})
++	}
++	if ed.view.text.Len() >= largeFindBytes {
++		// Never cache a full-file lowered copy for large buffers.
++		f.lower, f.lowerVer = "", 0
++		singleLine := !strings.Contains(f.query, "\n") &&
++			(!f.regex || (!strings.Contains(f.query, `\n`) && !strings.Contains(f.query, `\s`) && !strings.Contains(f.query, "(?s)")))
++		if singleLine {
++			r := &ed.view.text
++			n := r.LineCount()
++			for line := 0; line < n && len(f.matches) < maxMatches; {
++				winStart := r.LineStart(line)
++				endLine := line
++				for endLine+1 < n && r.LineEnd(endLine+1)-winStart <= largeFindWindowBytes {
++					endLine++
++				}
++				winEnd := r.LineEnd(endLine)
++				if endLine+1 < n {
++					winEnd = r.LineStart(endLine + 1)
++				}
++				f.scan(ed, r.Slice(winStart, winEnd), "", winStart, onMatch)
++				if f.err != nil {
++					break
++				}
++				line = endLine + 1
++			}
++		} else {
++			f.scan(ed, ed.view.text.String(), "", 0, onMatch)
++		}
++	} else {
++		foldASCII := !f.regex && !f.caseSens && isASCII(f.query)
++		hasLower := f.lowerVer == ed.view.version && f.lower != ""
++		var text string
++		if foldASCII && hasLower && !f.wholeWord {
++			// Plain ASCII matching only needs the folded bytes and their offsets.
++			text = f.lower
++		} else {
++			text = ed.view.text.String()
++			if foldASCII && !hasLower {
++				f.lower, f.lowerVer = asciiLower(text), ed.view.version
++			}
++		}
++		f.scan(ed, text, f.lower, 0, onMatch)
++	}
+ 	if reanchor {
+ 		f.current = f.nearest(ed.primary().start())
+ 	} else {
+@@ -650,12 +684,23 @@ func (f *finder) replacer(ed *editor) func(int) string {
+ 			pat = "(?i)" + pat
+ 		}
+ 		if re, err := regexp.Compile("(?m)" + pat); err == nil {
+-			text := ed.view.text.String()
++			r := &ed.view.text
+ 			return func(i int) string {
+-				if i >= len(f.subs) {
++				if i >= len(f.subs) || len(f.subs[i]) < 2 {
+ 					return f.replace
+ 				}
+-				return string(re.ExpandString(nil, f.replace, text, f.subs[i]))
++				sub := f.subs[i]
++				base := sub[0]
++				seg := r.Slice(base, sub[1])
++				rel := make([]int, len(sub))
++				for j, off := range sub {
++					if off >= 0 {
++						rel[j] = off - base
++					} else {
++						rel[j] = -1
++					}
++				}
++				return string(re.ExpandString(nil, f.replace, seg, rel))
+ 			}
+ 		}
+ 	}

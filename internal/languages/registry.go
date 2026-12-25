@@ -15,8 +15,6 @@ import (
 	"strings"
 	"sync"
 
-	"ekesti.dev/limn"
-	limnlang "ekesti.dev/limn/lang"
 	"github.com/egoist/mygo/ui/editor"
 )
 
@@ -53,7 +51,6 @@ type entry struct {
 
 // Registry resolves filenames, shebangs and language names across all four tiers.
 type Registry struct {
-	limnReg  *limn.Registry
 	layers   [4][]*entry // indexed by Source; lookup checks User -> MTE -> Limn -> MyGo
 	all      []*editor.Language
 	byPtr    map[*editor.Language]*entry
@@ -63,17 +60,7 @@ type Registry struct {
 var (
 	defaultOnce sync.Once
 	defaultReg  *Registry
-
-	sharedLimnOnce sync.Once
-	sharedLimnReg  *limn.Registry
 )
-
-func sharedLimn() *limn.Registry {
-	sharedLimnOnce.Do(func() {
-		sharedLimnReg = limnlang.All()
-	})
-	return sharedLimnReg
-}
 
 // Default returns the shared registry containing MTE overrides, limn
 // languages, and MyGo built-ins (without reading any user config directory).
@@ -88,10 +75,8 @@ func Default() *Registry {
 // configDir (languages.json and languages/*.json). Any non-fatal user config
 // errors are returned alongside the usable registry.
 func New(configDir string) (*Registry, []error) {
-	limnReg := sharedLimn()
 	r := &Registry{
-		limnReg: limnReg,
-		byPtr:   make(map[*editor.Language]*entry),
+		byPtr: make(map[*editor.Language]*entry),
 	}
 
 	// Tier 4: MyGo built-ins.
@@ -105,27 +90,22 @@ func New(configDir string) (*Registry, []error) {
 		})
 	}
 
-	// Tier 3: limn built-in grammars (bytecode VM compiled lazily per grammar).
-	for _, name := range limnReg.Names() {
-		if name == "plain" {
-			continue
-		}
-		g := limnReg.Lookup(name)
-		if g == nil {
-			continue
-		}
-		canonical := limnDisplayName(name)
+	// Tier 3: limn built-in grammars (metadata registered eagerly, bytecode VM
+	// compiled lazily per grammar on first highlight).
+	for i := range limnBuiltinSpecs {
+		spec := &limnBuiltinSpecs[i]
+		canonical := limnDisplayName(spec.name)
 		var base *editor.Language
-		if mapped, ok := limnToMyGoName[name]; ok {
+		if mapped, ok := limnToMyGoName[spec.name]; ok {
 			canonical = mapped
 			base = mygoByName[mapped]
 		}
-		r.addEntry(buildLimnEntry(limnReg, g, canonical, base))
+		r.addEntry(buildLimnEntry(spec, canonical, base))
 	}
 
 	// Tier 2: MTE explicit overrides and extensions.
 	for _, spec := range mteOverrideSpecs() {
-		e, err := buildMTEEntry(spec, limnReg, mygoByName)
+		e, err := buildMTEEntry(spec, mygoByName)
 		if err != nil {
 			r.loadErrs = append(r.loadErrs, err)
 			continue
@@ -140,7 +120,7 @@ func New(configDir string) (*Registry, []error) {
 		if cfg.Disabled {
 			continue
 		}
-		e, err := r.buildUserEntry(cfg, limnReg, mygoByName)
+		e, err := r.buildUserEntry(cfg, mygoByName)
 		if err != nil {
 			r.loadErrs = append(r.loadErrs, err)
 			continue
@@ -324,20 +304,19 @@ func (r *Registry) Named(name string) *editor.Language {
 		}
 		return mygoLang
 	}
-	// Support limn aliases (e.g., "c++", "csharp", "shell", "latex", "verilog").
-	if r.limnReg != nil {
-		if g := r.limnReg.Lookup(key); g != nil && g.Name() != "plain" {
-			if mapped, ok := limnToMyGoName[g.Name()]; ok {
-				if lang := r.lookupName(strings.ToLower(mapped)); lang != nil {
-					return lang
-				}
-			}
-			if lang := r.lookupName(strings.ToLower(g.Name())); lang != nil {
+	// Support limn aliases (e.g., "c++", "csharp", "shell", "latex", "verilog")
+	// without compiling any limn grammar VM.
+	if spec := lookupLimnSpec(key); spec != nil {
+		if mapped, ok := limnToMyGoName[spec.name]; ok {
+			if lang := r.lookupName(strings.ToLower(mapped)); lang != nil {
 				return lang
 			}
-			if lang := r.lookupName(strings.ToLower(limnDisplayName(g.Name()))); lang != nil {
-				return lang
-			}
+		}
+		if lang := r.lookupName(strings.ToLower(spec.name)); lang != nil {
+			return lang
+		}
+		if lang := r.lookupName(strings.ToLower(limnDisplayName(spec.name))); lang != nil {
+			return lang
 		}
 	}
 	return nil
@@ -392,24 +371,24 @@ func matchFilename(e *entry, base string) bool {
 	return false
 }
 
-func buildLimnEntry(limnReg *limn.Registry, g *limn.Grammar, canonical string, base *editor.Language) *entry {
+func buildLimnEntry(spec *limnBuiltinSpec, canonical string, base *editor.Language) *entry {
 	lang := &editor.Language{
 		Name:      canonical,
 		Brackets:  stdBrackets,
-		AutoClose: stdAutoClose(`"`, `'`),
+		AutoClose: stdAutoCloseQuotes,
 	}
 	var fallback editor.Tokenizer
 	if base != nil {
 		copied := *base
 		copied.Name = canonical
-		copied.Extensions = filterShadowedMyGoExts(g.Name(), base.Extensions)
-		copied.Filenames = filterShadowedMyGoFiles(g.Name(), base.Filenames)
+		copied.Extensions = filterShadowedMyGoExts(spec.name, base.Extensions)
+		copied.Filenames = filterShadowedMyGoFiles(spec.name, base.Filenames)
 		copied.Interpreters = slices.Clone(base.Interpreters)
 		lang = &copied
 		fallback = base.Tokenizer
 	}
 
-	if meta, ok := limnCatalog[g.Name()]; ok {
+	if meta, ok := limnCatalog[spec.name]; ok {
 		for _, ext := range normalizeExtensions(meta.Extensions) {
 			if !slices.Contains(lang.Extensions, ext) {
 				lang.Extensions = append(lang.Extensions, ext)
@@ -433,11 +412,11 @@ func buildLimnEntry(limnReg *limn.Registry, g *limn.Grammar, canonical string, b
 		}
 	}
 
-	lang.Tokenizer = newLimnTokenizer(limnReg, g)
+	lang.Tokenizer = newLazyLimnTokenizer(spec)
 
-	aliases := make([]string, 0, 1+len(g.Aliases()))
-	aliases = append(aliases, g.Name())
-	for _, a := range g.Aliases() {
+	aliases := make([]string, 0, 1+len(spec.aliases))
+	aliases = append(aliases, spec.name)
+	for _, a := range spec.aliases {
 		if a != "" && !slices.Contains(aliases, a) {
 			aliases = append(aliases, a)
 		}
@@ -452,7 +431,6 @@ func buildLimnEntry(limnReg *limn.Registry, g *limn.Grammar, canonical string, b
 
 func buildMTEEntry(
 	spec mteOverrideSpec,
-	limnReg *limn.Registry,
 	mygoByName map[string]*editor.Language,
 ) (*entry, error) {
 	lang := &editor.Language{
@@ -491,8 +469,8 @@ func buildMTEEntry(
 	var lineTok editor.Tokenizer
 	switch {
 	case spec.Limn != "":
-		g := limnReg.Lookup(spec.Limn)
-		if g == nil || g.Name() == "plain" {
+		ls := lookupLimnSpec(spec.Limn)
+		if ls == nil {
 			if fallback != nil {
 				lang.Tokenizer = fallback
 				lineTok = fallback
@@ -500,7 +478,7 @@ func buildMTEEntry(
 				return nil, fmt.Errorf("mte override %q: limn grammar %q unavailable", spec.Name, spec.Limn)
 			}
 		} else {
-			lang.Tokenizer = newLimnTokenizer(limnReg, g)
+			lang.Tokenizer = newLazyLimnTokenizer(ls)
 			lineTok = fallback
 		}
 	case spec.Rules != nil:
@@ -526,7 +504,6 @@ func buildMTEEntry(
 
 func (r *Registry) buildUserEntry(
 	cfg UserLanguageConfig,
-	limnReg *limn.Registry,
 	mygoByName map[string]*editor.Language,
 ) (*entry, error) {
 	name := strings.TrimSpace(cfg.Name)
@@ -636,8 +613,8 @@ func (r *Registry) buildUserEntry(
 		lang.Tokenizer = tok
 		lineTok = tok
 	case strings.TrimSpace(cfg.Limn) != "":
-		g := limnReg.Lookup(strings.ToLower(strings.TrimSpace(cfg.Limn)))
-		if g == nil || g.Name() == "plain" {
+		ls := lookupLimnSpec(cfg.Limn)
+		if ls == nil {
 			return nil, fmt.Errorf("user language %q: unknown limn grammar %q", name, cfg.Limn)
 		}
 		fallback := lineTok
@@ -646,7 +623,7 @@ func (r *Registry) buildUserEntry(
 				fallback = mygoLang.Tokenizer
 			}
 		}
-		lang.Tokenizer = newLimnTokenizer(limnReg, g)
+		lang.Tokenizer = newLazyLimnTokenizer(ls)
 		lineTok = fallback
 	}
 

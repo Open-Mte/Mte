@@ -142,9 +142,12 @@ func TestQuickOpenWarmTypingAndRefresh(t *testing.T) {
 	write(t, root, "pkg/green.txt", "")
 	write(t, root, "pkg/go.txt", "")
 	a, tt := testApp(t, root)
-	until(t, tt, func() bool { return a.quick.index.Peek().files != nil })
+	// QuickIndex must stay lazy until Quick Open is opened for the first time.
+	if a.quick.index.Peek().files != nil || a.quick.cancelIndex != nil {
+		t.Fatal("QuickIndex scanned eagerly before Quick Open was opened")
+	}
 	tt.Key(ui.Cmd, ui.KeyP)
-	until(t, tt, func() bool { return a.quick.cancelIndex == nil })
+	until(t, tt, func() bool { return a.quick.index.Peek().files != nil && a.quick.cancelIndex == nil })
 	snapshot := a.quick.index.Peek()
 	// Each edit must produce the right result in the input frame without
 	// advancing the timer or waiting for a new directory walk.
@@ -219,8 +222,7 @@ func TestQuickPickEmptyStateHighlight(t *testing.T) {
 	if err := store.Save("", settings.Values{colorTheme: "quiet-light"}); err != nil {
 		t.Fatal(err)
 	}
-	a, tt, _ := preferenceApp(t, root, store)
-	until(t, tt, func() bool { return a.quick.index.Peek().files != nil })
+	_, tt, _ := preferenceApp(t, root, store)
 
 	wantSel := color.RGBA{R: 0xc4, G: 0xd9, B: 0xb1, A: 0xff}
 	checkEmptyRow := func(label string) {

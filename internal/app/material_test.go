@@ -51,6 +51,9 @@ func TestMaterialAssets(t *testing.T) {
 			t.Errorf("uncached icon: %s", id)
 		}
 	}
+	if len(theme.cache) > maxMaterialSVGCache {
+		t.Fatalf("material svg cache grew to %d, want <= %d", len(theme.cache), maxMaterialSVGCache)
+	}
 }
 
 func TestMaterialIconsFollowAppearance(t *testing.T) {

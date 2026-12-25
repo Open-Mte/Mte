@@ -63,10 +63,15 @@ func (q *quickOpenState) stopIndex() {
 }
 
 // A new workspace or a known path change invalidates even an in-flight scan.
+// Rebuild immediately only while Quick Open is visible; otherwise defer the
+// directory walk until the user opens Quick Open so large repositories avoid
+// eager startup scans and unused QuickIndex memory.
 func (q *quickOpenState) resetIndex(root string) {
 	q.stopIndex()
 	q.index.Set(quickIndexResult{})
-	q.loadIndex(root)
+	if q.open.Peek() {
+		q.loadIndex(root)
+	}
 }
 
 // Build outside the query lifetime so typing, closing or switching modes never

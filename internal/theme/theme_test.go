@@ -403,3 +403,43 @@ func TestAllEmbeddedVSCodeBuiltins(t *testing.T) {
 		t.Fatalf("hc-black InputPlaceholder = %v, want %v", hcBlack.InputPlaceholder, want)
 	}
 }
+
+func TestBuiltinThemesLazyLoadingAndParity(t *testing.T) {
+	builtinCacheMu.Lock()
+	clear(builtinCache)
+	builtinCacheMu.Unlock()
+
+	reg, errs := New("")
+	if len(errs) != 0 {
+		t.Fatalf("New(\"\") errors: %v", errs)
+	}
+	if len(reg.All()) != len(builtinMetas) {
+		t.Fatalf("All() len = %d, want %d", len(reg.All()), len(builtinMetas))
+	}
+	builtinCacheMu.RLock()
+	cachedAfterNew := len(builtinCache)
+	builtinCacheMu.RUnlock()
+	if cachedAfterNew != 0 {
+		t.Fatalf("New + All eagerly decoded %d built-in themes", cachedAfterNew)
+	}
+
+	_ = reg.Resolve(BuiltinDarkID, ColorCustomizations{}, TokenColorCustomizations{})
+	builtinCacheMu.RLock()
+	cachedAfterDark := len(builtinCache)
+	_, hasDark := builtinCache[BuiltinDarkID]
+	builtinCacheMu.RUnlock()
+	if cachedAfterDark != 1 || !hasDark {
+		t.Fatalf("Resolve(dark) cached %d themes (hasDark=%v), want only dark", cachedAfterDark, hasDark)
+	}
+
+	all := Builtins()
+	if len(all) != len(builtinMetas) {
+		t.Fatalf("Builtins() len = %d, want %d", len(all), len(builtinMetas))
+	}
+	for i, f := range all {
+		m := builtinMetas[i]
+		if f.ID != m.ID || f.Name != m.Name || f.Type != m.Type || IsDarkType(f.Type) != m.IsDark {
+			t.Fatalf("builtinMetas[%d] = %+v, builtins.json.gz = (%q, %q, %q)", i, m, f.ID, f.Name, f.Type)
+		}
+	}
+}

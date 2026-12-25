@@ -14,10 +14,11 @@ import (
 
 const maxThemeFileBytes = 256 << 10 // 256 KiB
 
-// Registry holds MTE's built-in themes and any user themes loaded from
-// <configDir>/themes/*.json.
+// Registry holds MTE's built-in themes (loaded lazily on demand) and any user
+// themes loaded from <configDir>/themes/*.json.
 type Registry struct {
 	order   []string
+	metas   map[string]Meta
 	files   map[string]File
 	builtin map[string]bool
 }
@@ -26,13 +27,15 @@ type Registry struct {
 // valid theme JSON files found in <configDir>/themes/*.json.
 func New(configDir string) (*Registry, []error) {
 	reg := &Registry{
+		order:   make([]string, 0, len(builtinMetas)),
+		metas:   make(map[string]Meta, len(builtinMetas)),
 		files:   make(map[string]File),
-		builtin: make(map[string]bool),
+		builtin: make(map[string]bool, len(builtinMetas)),
 	}
-	for _, f := range Builtins() {
-		reg.order = append(reg.order, f.ID)
-		reg.files[f.ID] = f
-		reg.builtin[f.ID] = true
+	for _, m := range builtinMetas {
+		reg.order = append(reg.order, m.ID)
+		reg.metas[m.ID] = m
+		reg.builtin[m.ID] = true
 	}
 	if strings.TrimSpace(configDir) == "" {
 		return reg, nil
@@ -106,8 +109,15 @@ func (r *Registry) Register(f File) {
 	if f.Type == "" {
 		f.Type = TypeDark
 	}
-	if _, exists := r.files[f.ID]; !exists {
+	if _, exists := r.metas[f.ID]; !exists {
 		r.order = append(r.order, f.ID)
+	}
+	r.metas[f.ID] = Meta{
+		ID:      f.ID,
+		Name:    f.Name,
+		Type:    f.Type,
+		IsDark:  IsDarkType(f.Type),
+		Builtin: r.builtin[f.ID],
 	}
 	r.files[f.ID] = f
 }
@@ -119,14 +129,7 @@ func (r *Registry) All() []Meta {
 	}
 	out := make([]Meta, 0, len(r.order))
 	for _, id := range r.order {
-		f := r.files[id]
-		out = append(out, Meta{
-			ID:      f.ID,
-			Name:    f.Name,
-			Type:    f.Type,
-			IsDark:  IsDarkType(f.Type),
-			Builtin: r.builtin[id],
-		})
+		out = append(out, r.metas[id])
 	}
 	return out
 }
@@ -141,15 +144,23 @@ func (r *Registry) Custom() []Meta {
 		if r.builtin[id] {
 			continue
 		}
-		f := r.files[id]
-		out = append(out, Meta{
-			ID:     f.ID,
-			Name:   f.Name,
-			Type:   f.Type,
-			IsDark: IsDarkType(f.Type),
-		})
+		m := r.metas[id]
+		m.Builtin = false
+		out = append(out, m)
 	}
 	return out
+}
+
+func (r *Registry) fileForID(id string) *File {
+	if f, ok := r.files[id]; ok {
+		return &f
+	}
+	if r.builtin[id] {
+		if f, ok := loadBuiltin(id); ok {
+			return &f
+		}
+	}
+	return nil
 }
 
 // Lookup finds a theme by ID (exact or case-insensitive) or Name (case-insensitive).
@@ -161,8 +172,8 @@ func (r *Registry) Lookup(idOrName string) *File {
 	if q == "" {
 		return nil
 	}
-	if f, ok := r.files[q]; ok {
-		return &f
+	if f := r.fileForID(q); f != nil {
+		return f
 	}
 	// Accept legacy and VS Code include aliases for built-ins.
 	norm := strings.ToLower(q)
@@ -171,18 +182,18 @@ func (r *Registry) Lookup(idOrName string) *File {
 	norm = strings.ReplaceAll(norm, "_", "-")
 	switch norm {
 	case "mte-light", "light-modern", "light-plus", "light-vs":
-		if f, ok := r.files[BuiltinLightID]; ok {
-			return &f
+		if f := r.fileForID(BuiltinLightID); f != nil {
+			return f
 		}
 	case "mte-dark", "dark-modern", "dark-plus", "dark-vs":
-		if f, ok := r.files[BuiltinDarkID]; ok {
-			return &f
+		if f := r.fileForID(BuiltinDarkID); f != nil {
+			return f
 		}
 	}
 	for _, id := range r.order {
-		f := r.files[id]
-		if strings.EqualFold(f.ID, q) || strings.EqualFold(f.ID, norm) || strings.EqualFold(f.Name, q) {
-			return &f
+		m := r.metas[id]
+		if strings.EqualFold(m.ID, q) || strings.EqualFold(m.ID, norm) || strings.EqualFold(m.Name, q) {
+			return r.fileForID(id)
 		}
 	}
 	return nil

@@ -1,0 +1,11 @@
+{
+  "module": "github.com/egoist/mygo",
+  "version": "v1.0.0-beta.16",
+  "sum": "h1:+rh3W+Kqo3TWPLqt3mcFfKF4OkUl3VTw5aCJDcc40PM=",
+  "patches": [
+    "third_party/mygo-001-lineends-uniform.patch",
+    "third_party/mygo-002-find-stream.patch",
+    "third_party/mygo-003-metal-ondemand-prefetch.patch",
+    "third_party/mygo-004-caret-blink-duration.patch"
+  ]
+}

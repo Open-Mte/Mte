@@ -3,6 +3,7 @@ package app
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 
 	"github.com/egoist/mygo/ui/editor"
@@ -13,16 +14,29 @@ import (
 	"mte/internal/textfile"
 )
 
-const maxBootPreloadFiles = 2
+const (
+	maxBootPreloadFiles     = 2
+	maxBootPreloadHeadBytes = 256
+)
 
 type bootFilePreload struct {
 	path      string
 	preferred textfile.Encoding
 	done      chan struct{}
-	text      string
+	head      string // first-line prefix for shebang detection only
 	file      *textfile.File
 	buffer    *editor.Buffer
 	err       error
+}
+
+func firstLinePrefix(text string) string {
+	if len(text) > maxBootPreloadHeadBytes {
+		text = text[:maxBootPreloadHeadBytes]
+	}
+	if i := strings.IndexByte(text, '\n'); i >= 0 {
+		text = text[:i]
+	}
+	return strings.Clone(text)
 }
 
 type bootSessionPreload struct {
@@ -97,7 +111,7 @@ func startBootPreload(store settings.Store, args []string, preferred textfile.En
 					it.err = err
 					return
 				}
-				it.text = text
+				it.head = firstLinePrefix(text)
 				it.file = f
 				it.buffer = editor.NewBuffer(text)
 			}(item)

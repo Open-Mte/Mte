@@ -339,8 +339,8 @@ func (a *app) problemFileDir(path string) string {
 }
 
 // problemsPanelView renders the VS Code-style Problems tab inside the bottom panel.
-// It tracks only diagRevision + filter + collapse sets and uses keyed ui.For rows
-// so switching files or receiving unrelated LSP status/log updates never flickers.
+// It tracks only diagRevision + filter + collapse sets and virtualizes rows via
+// ui.List so large diagnostic sets only mount visible items.
 func (a *app) problemsPanelView() {
 	p := &a.terminals
 	rows := ui.NewMemoFunc(func() []problemRow {
@@ -456,6 +456,7 @@ func (a *app) problemsPanelView() {
 	}
 
 	var listEl ui.Element
+	var listView *ui.ListElement[problemRow, string]
 	container := ui.Column().Ref(&listEl).Focusable().FocusRing(false).
 		Style(fill, s.Height(0), s.Background(canvas), s.Overflow(s.Clip)).
 		OnKey(func(k ui.KeyEvent) bool {
@@ -483,6 +484,9 @@ func (a *app) problemsPanelView() {
 				}
 				r := list[next]
 				a.lsp.selectedProblem.Set(r.key)
+				if listView != nil {
+					listView.ScrollTo(next, 0)
+				}
 				switch r.kind {
 				case problemRowDiag:
 					a.revealFileAt(r.item.Path, r.item.Line, r.item.Column)
@@ -556,11 +560,11 @@ func (a *app) problemsPanelView() {
 		})
 
 	container.Children(func() {
-		ui.ScrollView().Style(fill, s.Height(0)).Children(func() {
-			ui.Show(func() bool { return len(rows.Get()) == 0 }, func() {
-				ui.Text(loc.LspNoProblems()).Style(small, s.Padding(12))
-			})
-			ui.For(rows.Get, func(r problemRow) string { return r.key }, func(r problemRow) {
+		ui.Show(func() bool { return len(rows.Get()) == 0 }, func() {
+			ui.Text(loc.LspNoProblems()).Style(small, s.Padding(12))
+		}, func() {
+			ui.OnCleanup(func() { listView = nil })
+			listView = ui.List(rows.Get, func(r problemRow) string { return r.key }, func(r problemRow, row ui.ListRow) {
 				selected := func() bool { return a.lsp.selectedProblem.Get() == r.key }
 				switch r.kind {
 				case problemRowHidden:
@@ -778,7 +782,9 @@ func (a *app) problemsPanelView() {
 						}
 					})
 				}
-			})
+			}).EstimatedRowHeight(24).
+				RowStyle(s.Of(s.Direction(s.Vertical), s.Align(s.Stretch), s.Padding(0), s.Radius(0), s.Background(s.Color{}), s.Hover(s.Background(s.Color{})))).
+				Style(fill, s.Height(0), s.Width(s.Fill), s.Padding(0))
 		})
 	})
 }
