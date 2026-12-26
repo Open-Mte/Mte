@@ -2,6 +2,8 @@ package app
 
 import (
 	"encoding/json"
+	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -594,9 +596,57 @@ func findFormatterConfigFile(workspaceRoot, filePath string, cand builtinFormatt
 	return ""
 }
 
+var (
+	errNotRegularFile = errors.New("not a regular file")
+	errFileTooLarge   = errors.New("file exceeds size limit")
+)
+
+// readRegularFileLimited verifies via Stat (before Open, so FIFOs and special
+// devices never block in open(2)) and via f.Stat + io.LimitReader that path is
+// a regular file no larger than maxBytes, then returns its bytes.
+func readRegularFileLimited(path string, maxBytes int64) ([]byte, os.FileInfo, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, info, errNotRegularFile
+	}
+	if info.Size() > maxBytes {
+		return nil, info, errFileTooLarge
+	}
+	return readOpenedRegularFileLimited(path, maxBytes)
+}
+
+func readOpenedRegularFileLimited(path string, maxBytes int64) ([]byte, os.FileInfo, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return nil, nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, info, errNotRegularFile
+	}
+	if info.Size() > maxBytes {
+		return nil, info, errFileTooLarge
+	}
+	data, err := io.ReadAll(io.LimitReader(f, maxBytes+1))
+	if err != nil {
+		return nil, info, err
+	}
+	if int64(len(data)) > maxBytes {
+		return nil, info, errFileTooLarge
+	}
+	return data, info, nil
+}
+
 func packageJSONHasKey(path, key string) bool {
-	data, err := os.ReadFile(path)
-	if err != nil || len(data) == 0 || len(data) > 512<<10 {
+	data, _, err := readRegularFileLimited(path, 512<<10)
+	if err != nil || len(data) == 0 {
 		return false
 	}
 	var obj map[string]json.RawMessage
@@ -608,8 +658,8 @@ func packageJSONHasKey(path, key string) bool {
 }
 
 func fileContainsText(path, needle string) bool {
-	data, err := os.ReadFile(path)
-	if err != nil || len(data) == 0 || len(data) > 512<<10 {
+	data, _, err := readRegularFileLimited(path, 512<<10)
+	if err != nil || len(data) == 0 {
 		return false
 	}
 	return strings.Contains(string(data), needle)

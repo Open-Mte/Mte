@@ -982,7 +982,7 @@ func (a *app) renderCommitHoverCardBody(spec commitHoverCardSpec) {
 						if spec.closeCard != nil {
 							spec.closeCard()
 						}
-						if url != "" {
+						if url != "" && ui.SafeToOpen(url) {
 							ui.Current().OpenURL(url)
 						}
 					}).Children(func() {

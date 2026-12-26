@@ -166,7 +166,7 @@ func findNativeTypeScript7(projectRoot, workspaceRoot string, env []string) (str
 		}
 	}
 	if prog, ok := findExecutableInPath(tsNativeProgram, env); ok && isNativeTypeScript7(prog) {
-		return prog, false, true
+		return prog, isInsideProjectRoots(prog, projectRoot, workspaceRoot), true
 	}
 	return "", false, false
 }
@@ -237,11 +237,7 @@ func projectDependsOnVue(root string) bool {
 		return false
 	}
 	manifestPath := filepath.Join(root, "package.json")
-	info, err := os.Stat(manifestPath)
-	if err != nil || info.IsDir() || info.Size() > 1<<20 {
-		return false
-	}
-	data, err := os.ReadFile(manifestPath)
+	data, _, err := readRegularFileLimited(manifestPath, 1<<20)
 	if err != nil {
 		return false
 	}
@@ -261,5 +257,5 @@ func projectDependsOnVue(root string) bool {
 
 func isRegularFile(path string) bool {
 	info, err := os.Stat(path)
-	return err == nil && !info.IsDir()
+	return err == nil && info.Mode().IsRegular()
 }

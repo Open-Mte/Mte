@@ -215,9 +215,14 @@ func (a *app) problemContextMenu(m *ui.Menu, items []lspProblem, docHref string)
 	a.stylePopupMenu(m)
 	m.Item(loc.Copy()).Shortcut(ui.Cmd, ui.KeyC).OnClick(func() { a.copyProblems(items) })
 	m.Item(loc.LspCopyMessage()).OnClick(func() { a.copyProblemMessages(items) })
-	if docHref != "" {
+	docHref = strings.TrimSpace(docHref)
+	if docHref != "" && ui.SafeToOpen(docHref) {
 		m.Separator()
-		m.Item(loc.LspOpenDocumentation()).OnClick(func() { ui.Current().OpenURL(docHref) })
+		m.Item(loc.LspOpenDocumentation()).OnClick(func() {
+			if ui.SafeToOpen(docHref) {
+				ui.Current().OpenURL(docHref)
+			}
+		})
 	}
 }
 
@@ -718,25 +723,34 @@ func (a *app) renderEditorHover(d *document, panel ui.Element, h *editor.HoverCa
 								source := strings.TrimSpace(prob.Source)
 								code := strings.TrimSpace(prob.Code)
 								href := strings.TrimSpace(prob.CodeHref)
+								safeHref := href != "" && ui.SafeToOpen(href)
 								ui.RichText(func() {
 									ui.Text(prob.Message).Style(s.TextColor(ink))
 									switch {
 									case source != "" && code != "":
 										ui.Text("  " + source + "(").Style(s.TextColor(muted))
-										if href != "" {
+										if safeHref {
 											ui.Text(code).Tooltip(href).
 												Style(a.fg(tpLink), s.Underline(true), s.Cursor(s.CursorPointer)).
-												OnClick(func() { ui.Current().OpenURL(href) })
+												OnClick(func() {
+													if ui.SafeToOpen(href) {
+														ui.Current().OpenURL(href)
+													}
+												})
 										} else {
 											ui.Text(code).Style(s.TextColor(muted))
 										}
 										ui.Text(")").Style(s.TextColor(muted))
 									case code != "":
 										ui.Text("  ").Style(s.TextColor(muted))
-										if href != "" {
+										if safeHref {
 											ui.Text(code).Tooltip(href).
 												Style(a.fg(tpLink), s.Underline(true), s.Cursor(s.CursorPointer)).
-												OnClick(func() { ui.Current().OpenURL(href) })
+												OnClick(func() {
+													if ui.SafeToOpen(href) {
+														ui.Current().OpenURL(href)
+													}
+												})
 										} else {
 											ui.Text(code).Style(s.TextColor(muted))
 										}
@@ -745,11 +759,15 @@ func (a *app) renderEditorHover(d *document, panel ui.Element, h *editor.HoverCa
 									}
 								}).Selectable().Style(s.Width(s.Fill), s.FontSize(12.5), s.LineHeight(1.4))
 
-								if href != "" && code == "" {
+								if safeHref && code == "" {
 									ui.Row().Style(fixedRow, s.Width(s.Fill)).Children(func() {
 										ui.ButtonBase().KeepFocus().Label(href).Tooltip(href).
 											Style(action, s.Height(20), s.PaddingX(3), s.Radius(3), a.fg(tpLink)).
-											OnClick(func() { ui.Current().OpenURL(href) }).
+											OnClick(func() {
+												if ui.SafeToOpen(href) {
+													ui.Current().OpenURL(href)
+												}
+											}).
 											Children(func() {
 												ui.Text(href).Style(single, s.FontSize(11.5))
 											})
