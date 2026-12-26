@@ -48,6 +48,10 @@ jobs:
           cache: npm
           cache-dependency-path: website/package-lock.json
 
+      - name: Configure Pages
+        id: pages
+        uses: actions/configure-pages@v5
+
       - name: Install website dependencies
         working-directory: website
         run: npm ci
@@ -55,11 +59,9 @@ jobs:
       - name: Build Astro site
         working-directory: website
         env:
-          ASTRO_BASE: /Mte
+          ASTRO_SITE: ${{ steps.pages.outputs.origin }}
+          ASTRO_BASE: ${{ steps.pages.outputs.base_path || '/' }}
         run: npm run build
-
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

@@ -5,7 +5,8 @@ import { defineConfig } from 'astro/config';
 import mdx from '@astrojs/mdx';
 import sitemap from '@astrojs/sitemap';
 
-const base = process.env.ASTRO_BASE ?? '/Mte';
+const site = process.env.ASTRO_SITE || 'https://mte.imalun.com';
+const base = process.env.ASTRO_BASE || '/';
 const normalizedBase = base.endsWith('/') ? base : `${base}/`;
 
 const MIME_TYPES = {
@@ -72,7 +73,7 @@ function websiteAssetsIntegration() {
 }
 
 export default defineConfig({
-  site: 'https://open-mte.github.io',
+  site,
   base,
   output: 'static',
   compressHTML: false,

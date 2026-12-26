@@ -63,5 +63,5 @@ export function stripLocaleFromPath(pathname: string): string {
 export function getLocaleOgImage(lang: Locale, site?: URL): string {
   const assetPath =
     lang === 'en' ? withBase('assets/screenshots/mte-en.png') : withBase('assets/screenshots/mte-zh-CN.png');
-  return site ? new URL(assetPath, site).toString() : `https://open-mte.github.io${assetPath}`;
+  return site ? new URL(assetPath, site).toString() : `https://mte.imalun.com${assetPath}`;
 }
