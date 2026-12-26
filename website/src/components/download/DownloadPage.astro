@@ -1,0 +1,408 @@
+---
+import '../../styles/home.css';
+import '../../styles/download.css';
+import { DEFAULT_LOCALE, type Locale } from '../../i18n/ui';
+import { useTranslations } from '../../i18n/utils';
+import { getAllChangelogReleases, getCategoryMeta } from '../../utils/changelog';
+import { releaseDisplay, splitInlineCode } from '../../utils/release';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import SiteHeader from '../SiteHeader.astro';
+import SiteFooter from '../SiteFooter.astro';
+
+export interface Props {
+  lang?: Locale;
+}
+
+const { lang = DEFAULT_LOCALE } = Astro.props;
+const t = useTranslations(lang);
+
+const ver = releaseDisplay.version;
+const repo = releaseDisplay.repo || 'Open-Mte/Mte';
+const dlBase = `https://github.com/${repo}/releases/download/v${ver}`;
+const artifacts = {
+  macArmDmg: `${dlBase}/mte-${ver}-arm64.dmg`,
+  macArmZip: `${dlBase}/mte-${ver}-macos-arm64.zip`,
+  macIntelDmg: `${dlBase}/mte-${ver}-amd64.dmg`,
+  macIntelZip: `${dlBase}/mte-${ver}-macos-amd64.zip`,
+  winSetup: `${dlBase}/mte-setup-${ver}-amd64.exe`,
+  winTar: `${dlBase}/mte-${ver}-windows-amd64.tar.gz`,
+  linuxDeb: `${dlBase}/mte_${ver}_amd64.deb`,
+  linuxRpm: `${dlBase}/mte-${ver}-1.x86_64.rpm`,
+  linuxTar: `${dlBase}/mte-${ver}-linux-amd64.tar.gz`,
+};
+
+const allReleases = getAllChangelogReleases();
+
+const categoryCounts = allReleases.reduce(
+  (acc, rel) => {
+    for (const group of rel.groups) {
+      const tone = getCategoryMeta(group.category, lang).tone;
+      acc.all += group.items.length;
+      if (tone === 'added') acc.added += group.items.length;
+      else if (tone === 'changed') acc.changed += group.items.length;
+      else if (tone === 'fixed') acc.fixed += group.items.length;
+    }
+    return acc;
+  },
+  { all: 0, added: 0, changed: 0, fixed: 0 }
+);
+
+const stageManifest = {
+  mac: {
+    req: t('dlPage.macReq'),
+    options: [
+      {
+        id: 'mac-arm64',
+        label: t('dlPage.macArm'),
+        sub: t('dlPage.macArmSub'),
+        primaryLabel: t('dlPage.macDmg'),
+        primaryFile: `mte-${ver}-arm64.dmg`,
+        primaryHref: artifacts.macArmDmg,
+        secondaryLabel: t('dlPage.macZip'),
+        secondaryHref: artifacts.macArmZip,
+      },
+      {
+        id: 'mac-x64',
+        label: t('dlPage.macIntel'),
+        sub: t('dlPage.macIntelSub'),
+        primaryLabel: t('dlPage.macDmg'),
+        primaryFile: `mte-${ver}-amd64.dmg`,
+        primaryHref: artifacts.macIntelDmg,
+        secondaryLabel: t('dlPage.macZip'),
+        secondaryHref: artifacts.macIntelZip,
+      },
+    ],
+  },
+  win: {
+    req: t('dlPage.winReq'),
+    options: [
+      {
+        id: 'win-setup',
+        label: t('dlPage.winSetup'),
+        sub: t('dlPage.winSetupSub'),
+        primaryLabel: t('dlPage.winBtn'),
+        primaryFile: `mte-setup-${ver}-amd64.exe`,
+        primaryHref: artifacts.winSetup,
+        secondaryLabel: '',
+        secondaryHref: '',
+      },
+      {
+        id: 'win-tar',
+        label: t('dlPage.winArchive'),
+        sub: t('dlPage.winArchiveSub'),
+        primaryLabel: t('dlPage.winArchiveBtn'),
+        primaryFile: `mte-${ver}-windows-amd64.tar.gz`,
+        primaryHref: artifacts.winTar,
+        secondaryLabel: '',
+        secondaryHref: '',
+      },
+    ],
+  },
+  linux: {
+    req: t('dlPage.linuxReq'),
+    options: [
+      {
+        id: 'linux-deb',
+        label: t('dlPage.linuxDeb'),
+        sub: t('dlPage.linuxDebSub'),
+        primaryLabel: `${t('dlPage.stageDirectBtn')} .deb`,
+        primaryFile: `mte_${ver}_amd64.deb`,
+        primaryHref: artifacts.linuxDeb,
+        secondaryLabel: '.tar.gz',
+        secondaryHref: artifacts.linuxTar,
+      },
+      {
+        id: 'linux-rpm',
+        label: t('dlPage.linuxRpm'),
+        sub: t('dlPage.linuxRpmSub'),
+        primaryLabel: `${t('dlPage.stageDirectBtn')} .rpm`,
+        primaryFile: `mte-${ver}-1.x86_64.rpm`,
+        primaryHref: artifacts.linuxRpm,
+        secondaryLabel: '.tar.gz',
+        secondaryHref: artifacts.linuxTar,
+      },
+      {
+        id: 'linux-tar',
+        label: t('dlPage.linuxTar'),
+        sub: t('dlPage.linuxTarSub'),
+        primaryLabel: `${t('dlPage.stageDirectBtn')} .tar.gz`,
+        primaryFile: `mte-${ver}-linux-amd64.tar.gz`,
+        primaryHref: artifacts.linuxTar,
+        secondaryLabel: '',
+        secondaryHref: '',
+      },
+    ],
+  },
+};
+
+const defaultStage = stageManifest.mac;
+const defaultOpt = defaultStage.options[0];
+---
+
+<BaseLayout
+  lang={lang}
+  title={t('dlPage.metaTitle')}
+  description={t('dlPage.metaDesc')}
+  ogTitle={t('dlPage.metaTitle')}
+  ogDescription={t('dlPage.metaDesc')}
+>
+  <SiteHeader lang={lang} isHome={false} activeNav="download" />
+
+  <main class="dlp-main" id="top">
+    <!-- Atmospheric WebGL Hero + Interactive Spotlight Download Stage -->
+    <section class="dlp-hero">
+      <canvas class="dlp-hero-shader" id="dl-hero-shader" aria-hidden="true"></canvas>
+
+      <div class="container dlp-hero-container">
+        <div class="dlp-hero-copy">
+          <div class="dlp-eyebrow">
+            <span class="dlp-eyebrow-dot" aria-hidden="true"></span>
+            <span>{t('dlPage.eyebrow')}</span>
+          </div>
+
+          <h1>{t('dlPage.title')}</h1>
+          <p class="dlp-sub">{t('dlPage.sub')}</p>
+        </div>
+
+        <!-- Frameless Integrated Download Hub (Floats directly in the Shader Space) -->
+        <div
+          class="dlp-stage"
+          id="dlp-stage"
+          data-stage-os="mac"
+          data-manifest={JSON.stringify(stageManifest)}
+        >
+          <div class="dlp-stage-inner">
+            <!-- Floating OS Dock + Release Notes Anchor -->
+            <div class="dlp-stage-top">
+              <div class="dlp-os-switcher" id="dlp-os-switcher" role="tablist" aria-label="Operating System">
+                <span class="dlp-os-slider" id="dlp-os-slider" aria-hidden="true"></span>
+                <button class="dlp-os-tab is-active" type="button" role="tab" aria-selected="true" data-stage-tab="mac">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.96 6.33c.67-.81 1.12-1.94 1-3.08-.96.04-2.13.64-2.82 1.45-.61.71-1.15 1.87-1 2.98 1.07.08 2.16-.54 2.82-1.35z" />
+                  </svg>
+                  <span>macOS</span>
+                  <span class="dlp-tab-dot" data-detected-dot="mac" hidden title={t('dlPage.detectedBadge')}></span>
+                </button>
+                <button class="dlp-os-tab" type="button" role="tab" aria-selected="false" data-stage-tab="win">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M2 3.5 10.9 2.3v8.9H2V3.5zm9.9-1.3L22 .8v10.4H11.9V2.2zM2 12.8h8.9v8.9L2 20.5v-7.7zm9.9 0H22v10.4l-10.1-1.4v-9z" />
+                  </svg>
+                  <span>Windows</span>
+                  <span class="dlp-tab-dot" data-detected-dot="win" hidden title={t('dlPage.detectedBadge')}></span>
+                </button>
+                <button class="dlp-os-tab" type="button" role="tab" aria-selected="false" data-stage-tab="linux">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="3" y="4" width="18" height="14" rx="2.5" />
+                    <path d="m7 9 3 2.5L7 14m5 0h5M8 21h8" />
+                  </svg>
+                  <span>Linux</span>
+                  <span class="dlp-tab-dot" data-detected-dot="linux" hidden title={t('dlPage.detectedBadge')}></span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Centered Frameless Installer Controls -->
+            <div class="dlp-stage-body" id="dlp-stage-body">
+              <div class="dlp-stage-left">
+                <div class="dlp-arch-wrap">
+                  <div class="dlp-arch-pills" id="stage-arch-pills" role="group" aria-label={t('dlPage.stageSelectArch')}>
+                    {defaultStage.options.map((opt, idx) => (
+                      <button
+                        type="button"
+                        class={idx === 0 ? 'dlp-arch-pill is-active' : 'dlp-arch-pill'}
+                        aria-pressed={idx === 0 ? 'true' : 'false'}
+                        data-arch-id={opt.id}
+                      >
+                        <strong>{opt.label}</strong>
+                        <span>{opt.sub}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div class="dlp-stage-actions">
+                  <a class="dlp-stage-primary" id="stage-primary-btn" href={defaultOpt.primaryHref} target="_blank" rel="noopener">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+                    </svg>
+                    <span class="dlp-primary-morph" id="stage-primary-morph">
+                      <span id="stage-primary-label">{defaultOpt.primaryLabel}</span>
+                      <code class="dlp-stage-file" id="stage-primary-file">{defaultOpt.primaryFile}</code>
+                    </span>
+                  </a>
+
+                  <a
+                    class={defaultOpt.secondaryHref ? 'dlp-stage-secondary' : 'dlp-stage-secondary is-gone'}
+                    id="stage-secondary-btn"
+                    href={defaultOpt.secondaryHref || '#'}
+                    target="_blank"
+                    rel="noopener"
+                    aria-hidden={defaultOpt.secondaryHref ? 'false' : 'true'}
+                    tabindex={defaultOpt.secondaryHref ? 0 : -1}
+                  >
+                    <span id="stage-secondary-label">{defaultOpt.secondaryLabel}</span>
+                  </a>
+
+                  <a class="dlp-glass-pill" href={`#v${ver}`}>
+                    <span>{t('dlPage.releaseNotes')} ↓</span>
+                  </a>
+                </div>
+
+                <p class="dlp-stage-req" id="stage-os-req">{defaultStage.req}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="ribbon-seam" aria-hidden="true"></div>
+
+    <!-- Complete Release History / Open Interactive Editorial Timeline -->
+    <section class="dlp-section" id="changelog" aria-label="Release History">
+      <div class="container">
+        <div class="section-head dlp-sec-head">
+          <h2><span class="sh-lead">{t('dlPage.changelogLead')}</span><span class="sh-muted">{t('dlPage.changelogTitle')}</span></h2>
+          <p class="section-aside">{t('dlPage.changelogAside')}</p>
+        </div>
+
+        <!-- Minimal Hairline Toolbar: Category Filter + Expand/Collapse Toggle -->
+        <div class="dlp-tl-toolbar">
+          <div class="dlp-tl-filters" role="tablist" aria-label="Filter changes by category">
+            <button class="dlp-tl-filter is-active" type="button" role="tab" aria-selected="true" data-cat-filter="all">
+              <span>{t('dlPage.clFilterAll')}</span>
+              <em>{categoryCounts.all}</em>
+            </button>
+            <button class="dlp-tl-filter tone-added" type="button" role="tab" aria-selected="false" data-cat-filter="added">
+              <i class="dlp-tl-fdot" aria-hidden="true"></i>
+              <span>{t('dlPage.clFilterAdded')}</span>
+              <em>{categoryCounts.added}</em>
+            </button>
+            <button class="dlp-tl-filter tone-changed" type="button" role="tab" aria-selected="false" data-cat-filter="changed">
+              <i class="dlp-tl-fdot" aria-hidden="true"></i>
+              <span>{t('dlPage.clFilterChanged')}</span>
+              <em>{categoryCounts.changed}</em>
+            </button>
+            <button class="dlp-tl-filter tone-fixed" type="button" role="tab" aria-selected="false" data-cat-filter="fixed">
+              <i class="dlp-tl-fdot" aria-hidden="true"></i>
+              <span>{t('dlPage.clFilterFixed')}</span>
+              <em>{categoryCounts.fixed}</em>
+            </button>
+          </div>
+
+          <button
+            class="dlp-tl-collapse-btn"
+            id="dlp-tl-collapse-all"
+            type="button"
+            data-label-collapse={t('dlPage.clCollapseAll')}
+            data-label-expand={t('dlPage.clExpandAll')}
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m7 15 5 5 5-5M7 9l5-5 5 5" />
+            </svg>
+            <span>{t('dlPage.clCollapseAll')}</span>
+          </button>
+        </div>
+
+        <!-- Open Editorial Timeline with Luminous Rail -->
+        <div class="dlp-tl" id="dlp-tl">
+          {allReleases.map((rel, idx) => (
+            <article
+              class={idx === 0 ? 'dlp-tl-release is-active-release' : 'dlp-tl-release'}
+              id={`v${rel.version}`}
+              data-cl-version={rel.version}
+              data-expanded="true"
+            >
+              <!-- Left Sticky Meta Rail -->
+              <aside class="dlp-tl-aside">
+                <div class="dlp-tl-sticky">
+                  <div class="dlp-tl-ver-head">
+                    <button
+                      class="dlp-tl-toggle"
+                      type="button"
+                      aria-expanded="true"
+                      aria-controls={`cl-body-${rel.version}`}
+                      data-tl-toggle
+                    >
+                      <svg class="dlp-tl-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="m6 9 6 6 6-6" />
+                      </svg>
+                      <h3>v{rel.version}</h3>
+                    </button>
+                    {idx === 0 && <span class="dlp-tl-latest">{t('dlPage.changelogLatest')}</span>}
+                  </div>
+
+                  <div class="dlp-tl-submeta">
+                    {rel.date && <time datetime={rel.date}>{rel.date}</time>}
+                    <span>·</span>
+                    <span data-rel-count>{t('dlPage.changelogItems').replace('{count}', String(rel.totalItems))}</span>
+                  </div>
+
+                  <div class="dlp-tl-links">
+                    <a class="dlp-tl-ext" href={rel.releaseUrl} target="_blank" rel="noopener">
+                      {t('dlPage.changelogTag')}
+                    </a>
+                    <button
+                      class="dlp-tl-anchor"
+                      type="button"
+                      data-copy-anchor={`v${rel.version}`}
+                      data-label-copy={t('dlPage.clCopyLink')}
+                      data-label-copied={t('dlPage.clCopied')}
+                      title={t('dlPage.clCopyLink')}
+                      aria-label={t('dlPage.clCopyLink')}
+                    >
+                      #
+                    </button>
+                  </div>
+                </div>
+              </aside>
+
+              <!-- Vertical Spine + Glowing Node -->
+              <div class="dlp-tl-rail" aria-hidden="true">
+                <span class="dlp-tl-node"></span>
+                <span class="dlp-tl-line"></span>
+              </div>
+
+              <!-- Right Open Editorial Entries -->
+              <div class="dlp-tl-content" id={`cl-body-${rel.version}`}>
+                <div class="dlp-tl-content-inner">
+                  {rel.groups.map((group) => {
+                    const meta = getCategoryMeta(group.category, lang);
+                    return (
+                      <div class="dlp-tl-group" data-cl-tone={meta.tone}>
+                        {group.category && (
+                          <div class={`dlp-tl-cat tone-${meta.tone}`}>
+                            <i class="dlp-tl-fdot" aria-hidden="true"></i>
+                            <span>{meta.label}</span>
+                          </div>
+                        )}
+                        <ul class="dlp-tl-list">
+                          {group.items.map((text) => (
+                            <li class={`dlp-tl-entry tone-${meta.tone}`}>
+                              <span class="dlp-tl-bullet" aria-hidden="true"></span>
+                              <span class="dlp-tl-text">
+                                {splitInlineCode(text).map((seg) =>
+                                  seg.code ? <code>{seg.text}</code> : seg.text
+                                )}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <SiteFooter lang={lang} />
+
+  <script>
+    import '../../scripts/download.js';
+  </script>
+</BaseLayout>

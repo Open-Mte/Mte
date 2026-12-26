@@ -1,0 +1,46 @@
+---
+import { DEFAULT_LOCALE, type Locale } from '../../i18n/ui';
+import { useTranslations } from '../../i18n/utils';
+
+export interface Props {
+  lang?: Locale;
+}
+
+const { lang = DEFAULT_LOCALE } = Astro.props;
+const t = useTranslations(lang);
+---
+
+<!-- Section 5: Download CTA Panel with Live WebGL Ribbon Shader -->
+<section class="section" id="download">
+  <div class="container">
+    <div class="dl-panel" data-reveal>
+      <canvas class="cta-shader" id="cta-shader" aria-hidden="true"></canvas>
+
+      <div class="dl-content">
+        <span class="dl-kicker" data-i18n="dl.kicker">{t('dl.kicker')}</span>
+        <h2 data-i18n="dl.title">{t('dl.title')}</h2>
+        <p class="dl-sub" data-i18n="dl.sub">{t('dl.sub')}</p>
+
+        <div class="dl-platforms">
+          <a class="dl-plat" data-os-card="mac" href="https://github.com/Open-Mte/Mte/releases/latest" target="_blank" rel="noopener">
+            <strong>macOS 13+</strong>
+            <span data-i18n="dl.p1">{t('dl.p1')}</span>
+          </a>
+          <a class="dl-plat" data-os-card="win" href="https://github.com/Open-Mte/Mte/releases/latest" target="_blank" rel="noopener">
+            <strong>Windows 10 / 11</strong>
+            <span data-i18n="dl.p2">{t('dl.p2')}</span>
+          </a>
+          <a class="dl-plat" data-os-card="linux" href="https://github.com/Open-Mte/Mte/releases/latest" target="_blank" rel="noopener">
+            <strong>Linux</strong>
+            <span data-i18n="dl.p3">{t('dl.p3')}</span>
+          </a>
+        </div>
+
+        <div class="dl-actions">
+          <a class="btn btn-light" href="https://github.com/Open-Mte/Mte/releases/latest" target="_blank" rel="noopener" data-i18n="dl.btnMain">{t('dl.btnMain')}</a>
+          <a class="btn btn-outline-dark" href="https://github.com/Open-Mte/Mte" target="_blank" rel="noopener" data-i18n="dl.btnAlt">{t('dl.btnAlt')}</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

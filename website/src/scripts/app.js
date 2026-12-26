@@ -1,13 +1,19 @@
 // MTE Official Website — Main Interactive Controller
-import { I18N } from './i18n.js';
+import { I18N } from '../i18n/ui.ts';
 import { initShaders } from './shader.js';
 import { initDraftingReveals } from './reveal.js';
 import { initParticleScroll } from './particle-scroll.js';
 import { initIntroParticleSplash } from './intro-shader.js';
 import { initBenchmarks } from './benchmarks.js';
-
-const STORAGE_THEME = 'mte-site-theme';
-const STORAGE_LANG = 'mte-site-lang';
+import buildReleaseData from '../data/release.json';
+import { withBase } from '../utils/url.ts';
+import {
+  STORAGE_THEME,
+  getPageLang,
+  initHeaderScroll,
+  initLangMenu,
+  initSkipIntroLinks,
+} from './site-chrome.js';
 
 const DEFAULT_RELEASE = {
   version: '0.1.1',
@@ -21,7 +27,7 @@ const DEFAULT_RELEASE = {
 const state = {
   themePref: 'system',
   lang: 'zh-CN',
-  release: { ...DEFAULT_RELEASE },
+  release: { ...DEFAULT_RELEASE, ...buildReleaseData },
   shaderCtl: null,
   particleCtl: null,
   benchmarksCtl: null,
@@ -148,7 +154,7 @@ function initChangelogFit() {
 
 async function loadReleaseData() {
   try {
-    const res = await fetch('./data/release.json', { cache: 'no-cache' });
+    const res = await fetch(withBase('data/release.json'), { cache: 'no-cache' });
     if (!res.ok) return;
     const data = await res.json();
     if (!data || typeof data.version !== 'string') return;
@@ -218,7 +224,7 @@ function applyLang(lang, persist = true) {
 
   if (persist) {
     try {
-      localStorage.setItem(STORAGE_LANG, target);
+      localStorage.setItem('mte-site-lang', target);
     } catch {
       /* ignore */
     }
@@ -229,18 +235,6 @@ function applyLang(lang, persist = true) {
   fitChangelogItems();
   if (state.benchmarksCtl) state.benchmarksCtl.setLang(target);
   if (state.particleCtl) state.particleCtl.rebuild();
-}
-
-function initHeaderScroll() {
-  const nav = document.getElementById('site-nav');
-  if (!nav) return;
-
-  const sync = () => {
-    nav.classList.toggle('is-scrolled', (window.scrollY || 0) > 12);
-  };
-
-  sync();
-  window.addEventListener('scroll', sync, { passive: true });
 }
 
 function showMockToast(text) {
@@ -808,39 +802,21 @@ function updateDetectedOS() {
   });
 }
 
-function detectBrowserLang() {
-  const langs = Array.isArray(navigator.languages) && navigator.languages.length
-    ? navigator.languages
-    : [navigator.language || ''];
-  for (const raw of langs) {
-    const code = String(raw || '').toLowerCase();
-    if (!code) continue;
-    if (code === 'zh' || code.startsWith('zh-')) return 'zh-CN';
-    if (code === 'en' || code.startsWith('en-')) return 'en';
-  }
-  return 'en';
-}
-
 function bootstrap() {
   let savedTheme = 'system';
-  let savedLang = '';
   try {
     savedTheme = localStorage.getItem(STORAGE_THEME) || 'system';
-    savedLang = localStorage.getItem(STORAGE_LANG) || '';
   } catch {
     /* ignore */
   }
 
   if (savedTheme !== 'light' && savedTheme !== 'dark' && savedTheme !== 'system') savedTheme = 'system';
-  if (!I18N[savedLang]) savedLang = detectBrowserLang();
 
-  const params = new URLSearchParams(window.location.search);
-  const queryLang = (params.get('lang') || '').toLowerCase();
-  if (queryLang === 'en' || queryLang.startsWith('en-')) savedLang = 'en';
-  if (queryLang === 'zh-cn' || queryLang === 'zh' || queryLang.startsWith('zh-')) savedLang = 'zh-CN';
-
+  state.lang = getPageLang();
   applyTheme(savedTheme, false);
-  applyLang(savedLang, false);
+  applyReleaseData();
+  updateDetectedOS();
+  syncStatusBarMode(state.activeTab);
 
   const isDarkInit = resolveTheme(savedTheme) === 'dark';
   initIntroParticleSplash(isDarkInit);
@@ -853,12 +829,8 @@ function bootstrap() {
     if (state.themePref === 'system') applyTheme('system', false);
   });
 
-  const langBtn = document.getElementById('lang-toggle');
-  if (langBtn) {
-    langBtn.addEventListener('click', () => {
-      applyLang(state.lang === 'zh-CN' ? 'en' : 'zh-CN', true);
-    });
-  }
+  initLangMenu();
+  initSkipIntroLinks();
 
   initInteractiveWorkbench();
   initAppearanceSwitcher();

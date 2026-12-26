@@ -1,0 +1,30 @@
+---
+import { DEFAULT_LOCALE, type Locale } from '../i18n/ui';
+import { useTranslations } from '../i18n/utils';
+import { withBase } from '../utils/url';
+
+export interface Props {
+  lang?: Locale;
+}
+
+const { lang = DEFAULT_LOCALE } = Astro.props;
+const t = useTranslations(lang);
+---
+
+<footer class="footer">
+  <div class="container footer-inner">
+    <div class="footer-brand">
+      <img src={withBase('assets/icon.png')} alt="MTE" />
+      <div>
+        <strong>MTE</strong>
+        <span style="margin-left:8px" data-i18n="foot.tagline">{t('foot.tagline')}</span>
+      </div>
+    </div>
+
+    <div class="footer-links">
+      <a href="https://github.com/Open-Mte/Mte/releases" target="_blank" rel="noopener" data-i18n="foot.releases">{t('foot.releases')}</a>
+      <a href="https://github.com/Open-Mte/Mte/blob/main/CHANGELOG.md" target="_blank" rel="noopener" data-i18n="foot.changelog">{t('foot.changelog')}</a>
+      <a href="https://github.com/Open-Mte/Mte" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </div>
+</footer>

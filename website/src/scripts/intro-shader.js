@@ -217,7 +217,9 @@ export function initIntroParticleSplash(isDark) {
   }
 
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (reduced || !canvas) {
+  const skip = document.documentElement.dataset.skipIntro === '1';
+  if (reduced || skip || !canvas) {
+    delete document.documentElement.dataset.skipIntro;
     splash.remove();
     document.documentElement.classList.add('intro-done');
     return;

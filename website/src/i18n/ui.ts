@@ -1,10 +1,15 @@
 // MTE Official Website — Authentic Bilingual Copy Dictionary (zh-CN / en)
 // Audited against README.zh-CN.md, README.md, CHANGELOG.md, mygo.json, and internal/loc/*.json
 
+export const DEFAULT_LOCALE = 'zh-CN' as const;
+export const LOCALES = ['zh-CN', 'en'] as const;
+export type Locale = (typeof LOCALES)[number];
+
 export const I18N = {
   'zh-CN': {
     metaTitle: 'MTE — 轻量、响应迅速的原生代码编辑器',
     metaDesc: '一款轻量、响应迅速的原生代码编辑器，基于 Go 与 MyGo 构建，无需 Node.js 或 WebView，支持 macOS、Windows 和 Linux。',
+    ogDesc: '基于 Go 与 MyGo 构建的轻量原生代码编辑器，无需 Node.js 或 WebView，支持 macOS、Windows 和 Linux。',
     'nav.features': '功能',
     'nav.benchmarks': '性能',
     'nav.appearance': '主题',
@@ -102,6 +107,8 @@ export const I18N = {
 
     'bench.lead': '性能实测。',
     'bench.title': '轻量常驻，大文件依然顺滑。',
+    'bench.loadingMeta': '正在加载测试环境信息…',
+    'bench.loadingData': '正在加载最新基准测试数据…',
 
     'theme.lead': '外观与配色。',
     'theme.title': '清晰克制，昼夜自如。',
@@ -149,11 +156,61 @@ export const I18N = {
     'foot.tagline': '© 2026 OPEN-MTE',
     'foot.releases': '下载发行版',
     'foot.changelog': '更新日志',
+
+    'dlPage.metaTitle': '下载 MTE — 原生代码编辑器',
+    'dlPage.metaDesc': '下载适用于 macOS、Windows 和 Linux 的 MTE 原生代码编辑器安装包、一键安装脚本或源码构建指南。',
+    'dlPage.eyebrow': 'MTE v{version} · {date} · GPL-3.0 开源',
+    'dlPage.title': '下载 MTE',
+    'dlPage.sub': '轻量原生桌面代码编辑器，基于 Go {goVersion} 与 MyGo 构建，无需 Node.js 或 WebView。预构建安装包通过 GitHub Releases 分发，并支持应用内自动更新。',
+    'dlPage.detectedBadge': '当前系统',
+    'dlPage.releaseNotes': 'v{version} 发布说明',
+
+    'dlPage.macReq': 'macOS 13 (Ventura) 及以上',
+    'dlPage.macArm': 'Apple Silicon (ARM64)',
+    'dlPage.macArmSub': 'M1 / M2 / M3 / M4',
+    'dlPage.macIntel': 'Intel (x64)',
+    'dlPage.macIntelSub': 'x86_64 Mac',
+    'dlPage.macDmg': '下载 .dmg',
+    'dlPage.macZip': '.zip 压缩包',
+
+    'dlPage.winReq': 'Windows 10 / 11 (x64)',
+    'dlPage.winSetup': 'x64 安装程序 (.exe)',
+    'dlPage.winSetupSub': '推荐 · 包含开始菜单与右键集成',
+    'dlPage.winArchive': 'x64 便携归档 (.tar.gz)',
+    'dlPage.winArchiveSub': '解压即用，无需写入安装向导',
+    'dlPage.winBtn': '下载 .exe',
+    'dlPage.winArchiveBtn': '下载 .tar.gz',
+
+    'dlPage.linuxReq': 'GTK 4.14 及以上 (x64)',
+    'dlPage.linuxDeb': 'Debian / Ubuntu (.deb)',
+    'dlPage.linuxDebSub': 'Ubuntu 24.04+ / Debian 13+',
+    'dlPage.linuxRpm': 'Fedora / RHEL (.rpm)',
+    'dlPage.linuxRpmSub': 'Fedora 40+ / openSUSE',
+    'dlPage.linuxTar': '通用压缩包 (.tar.gz)',
+    'dlPage.linuxTarSub': 'x86_64 静态二进制与桌面资源',
+
+    'dlPage.changelogLead': '完整更新日志。',
+    'dlPage.changelogTitle': '所有版本变更记录。',
+    'dlPage.changelogAside': '从首个预览版至今的完整发行历史，按版本号倒序排列。',
+    'dlPage.changelogLatest': '最新',
+    'dlPage.changelogItems': '{count} 项',
+    'dlPage.changelogTag': 'Release ↗',
+    'dlPage.clFilterAll': '全部',
+    'dlPage.clFilterAdded': '新增',
+    'dlPage.clFilterChanged': '变更',
+    'dlPage.clFilterFixed': '修复',
+    'dlPage.clCollapseAll': '全部收起',
+    'dlPage.clExpandAll': '全部展开',
+    'dlPage.clCopyLink': '复制链接',
+    'dlPage.clCopied': '已复制',
+    'dlPage.stageSelectArch': '选择架构与格式',
+    'dlPage.stageDirectBtn': '立即下载',
   },
 
   en: {
     metaTitle: 'MTE — A Lightweight, Responsive Native Code Editor',
     metaDesc: 'A lightweight, responsive native code editor built with Go and MyGo—no Node.js or WebView—for macOS, Windows, and Linux.',
+    ogDesc: 'A lightweight native code editor built with Go and MyGo—no Node.js or WebView—for macOS, Windows, and Linux.',
     'nav.features': 'Features',
     'nav.benchmarks': 'Benchmarks',
     'nav.appearance': 'Themes',
@@ -251,6 +308,8 @@ export const I18N = {
 
     'bench.lead': 'Benchmarks.',
     'bench.title': 'Light at rest, fluid at scale.',
+    'bench.loadingMeta': 'Loading benchmark environment…',
+    'bench.loadingData': 'Loading latest benchmark data…',
 
     'theme.lead': 'Appearance.',
     'theme.title': 'Crisp clarity, day and night.',
@@ -298,5 +357,56 @@ export const I18N = {
     'foot.tagline': '© 2026 OPEN-MTE',
     'foot.releases': 'Releases',
     'foot.changelog': 'Changelog',
+
+    'dlPage.metaTitle': 'Download MTE — Native Code Editor',
+    'dlPage.metaDesc': 'Download MTE native code editor installers, archives, one-line install scripts, or build instructions for macOS, Windows, and Linux.',
+    'dlPage.eyebrow': 'MTE v{version} · {date} · GPL-3.0 Open Source',
+    'dlPage.title': 'Download MTE',
+    'dlPage.sub': 'A lightweight native desktop code editor built with Go {goVersion} and MyGo—no Node.js or WebView. Prebuilt installers are distributed via GitHub Releases with built-in updates.',
+    'dlPage.detectedBadge': 'Your OS',
+    'dlPage.releaseNotes': 'v{version} Release Notes',
+
+    'dlPage.macReq': 'macOS 13 (Ventura) or later',
+    'dlPage.macArm': 'Apple Silicon (ARM64)',
+    'dlPage.macArmSub': 'M1 / M2 / M3 / M4',
+    'dlPage.macIntel': 'Intel (x64)',
+    'dlPage.macIntelSub': 'x86_64 Mac',
+    'dlPage.macDmg': 'Download .dmg',
+    'dlPage.macZip': '.zip archive',
+
+    'dlPage.winReq': 'Windows 10 / 11 (x64)',
+    'dlPage.winSetup': 'x64 Installer (.exe)',
+    'dlPage.winSetupSub': 'Recommended · Start Menu & context menu',
+    'dlPage.winArchive': 'x64 Portable (.tar.gz)',
+    'dlPage.winArchiveSub': 'Extract and run without running setup',
+    'dlPage.winBtn': 'Download .exe',
+    'dlPage.winArchiveBtn': 'Download .tar.gz',
+
+    'dlPage.linuxReq': 'GTK 4.14 or later (x64)',
+    'dlPage.linuxDeb': 'Debian / Ubuntu (.deb)',
+    'dlPage.linuxDebSub': 'Ubuntu 24.04+ / Debian 13+',
+    'dlPage.linuxRpm': 'Fedora / RHEL (.rpm)',
+    'dlPage.linuxRpmSub': 'Fedora 40+ / openSUSE',
+    'dlPage.linuxTar': 'Generic Archive (.tar.gz)',
+    'dlPage.linuxTarSub': 'x86_64 binary & desktop files',
+
+    'dlPage.changelogLead': 'Release History.',
+    'dlPage.changelogTitle': 'Every version, documented.',
+    'dlPage.changelogAside': 'Complete release changelog from the initial preview to the latest build.',
+    'dlPage.changelogLatest': 'Latest',
+    'dlPage.changelogItems': '{count} items',
+    'dlPage.changelogTag': 'Release ↗',
+    'dlPage.clFilterAll': 'All',
+    'dlPage.clFilterAdded': 'Added',
+    'dlPage.clFilterChanged': 'Changed',
+    'dlPage.clFilterFixed': 'Fixed',
+    'dlPage.clCollapseAll': 'Collapse all',
+    'dlPage.clExpandAll': 'Expand all',
+    'dlPage.clCopyLink': 'Copy link',
+    'dlPage.clCopied': 'Copied',
+    'dlPage.stageSelectArch': 'Choose architecture & format',
+    'dlPage.stageDirectBtn': 'Download Now',
   },
-};
+} as const;
+
+export type TranslationKey = keyof (typeof I18N)['zh-CN'];

@@ -1,0 +1,54 @@
+---
+import '../../styles/home.css';
+import { DEFAULT_LOCALE, type Locale } from '../../i18n/ui';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import SiteHeader from '../SiteHeader.astro';
+import SiteFooter from '../SiteFooter.astro';
+import IntroSplash from './IntroSplash.astro';
+import HeroWorkbench from './HeroWorkbench.astro';
+import KineticRibbon from './KineticRibbon.astro';
+import FeaturesSection from './FeaturesSection.astro';
+import BenchmarksSection from './BenchmarksSection.astro';
+import AppearanceSection from './AppearanceSection.astro';
+import ReleasesSection from './ReleasesSection.astro';
+import DownloadSection from './DownloadSection.astro';
+
+export interface Props {
+  lang?: Locale;
+}
+
+const { lang = DEFAULT_LOCALE } = Astro.props;
+---
+
+<BaseLayout lang={lang}>
+  <IntroSplash />
+  <SiteHeader lang={lang} isHome={true} />
+
+  <main id="top">
+    <HeroWorkbench lang={lang} />
+    <KineticRibbon />
+    <FeaturesSection lang={lang} />
+
+    <div class="ribbon-seam" aria-hidden="true"></div>
+
+    <BenchmarksSection lang={lang} />
+
+    <div class="ribbon-seam" aria-hidden="true"></div>
+
+    <AppearanceSection lang={lang} />
+
+    <div class="ribbon-seam" aria-hidden="true"></div>
+
+    <ReleasesSection lang={lang} />
+
+    <div class="ribbon-seam" aria-hidden="true"></div>
+
+    <DownloadSection lang={lang} />
+  </main>
+
+  <SiteFooter lang={lang} />
+
+  <script>
+    import '../../scripts/app.js';
+  </script>
+</BaseLayout>

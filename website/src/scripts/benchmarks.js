@@ -4,6 +4,8 @@
 // interactive memory monitor (sidebar selector + bar/spline chart with inline
 // readout, zero floating tooltip clutter), and a 3-column open breakdown grid.
 
+import { withBase } from '../utils/url.ts';
+
 const COMMIT_BASE_URL = 'https://github.com/Open-Mte/Mte/commit/';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -272,7 +274,7 @@ function renderDeviceMeta(metaEl, data, copy) {
 
   if (parts.length || data.commit) appendSep();
   const jLink = el('a', 'bench-meta-link', copy.jsonLink);
-  jLink.href = './assets/benchmarks.json';
+  jLink.href = withBase('assets/benchmarks.json');
   jLink.target = '_blank';
   jLink.rel = 'noopener';
   metaEl.appendChild(jLink);
@@ -1305,7 +1307,7 @@ export function initBenchmarks({ getLang, onRendered, onMutate } = {}) {
   async function load() {
     render();
     try {
-      const res = await fetch('./assets/benchmarks.json', { cache: 'no-cache' });
+      const res = await fetch(withBase('assets/benchmarks.json'), { cache: 'no-cache' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();
       if (!json || typeof json !== 'object' || !json.scenes) {

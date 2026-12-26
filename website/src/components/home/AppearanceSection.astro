@@ -1,0 +1,91 @@
+---
+import { DEFAULT_LOCALE, type Locale } from '../../i18n/ui';
+import { useTranslations } from '../../i18n/utils';
+import { releaseDisplay } from '../../utils/release';
+
+export interface Props {
+  lang?: Locale;
+}
+
+const { lang = DEFAULT_LOCALE } = Astro.props;
+const t = useTranslations(lang);
+---
+
+<!-- Section 4: Interactive Draggable Appearance Comparison -->
+<section class="section" id="appearance">
+  <div class="container">
+    <div class="section-head" data-reveal>
+      <h2><span class="sh-lead" data-i18n="theme.lead">{t('theme.lead')}</span><span class="sh-muted" data-i18n="theme.title">{t('theme.title')}</span></h2>
+      <p class="section-aside" data-i18n="theme.aside">{t('theme.aside')}</p>
+    </div>
+
+    <div class="theme-stage" data-reveal>
+      <div class="theme-toolbar">
+        <div class="theme-mode-pills" role="group" aria-label="Appearance preview mode">
+          <button type="button" class="theme-pill" data-appearance-mode="system" aria-pressed="true" data-i18n="theme.pSystem">{t('theme.pSystem')}</button>
+          <button type="button" class="theme-pill" data-appearance-mode="dark" aria-pressed="false" data-i18n="theme.pDark">{t('theme.pDark')}</button>
+          <button type="button" class="theme-pill" data-appearance-mode="light" aria-pressed="false" data-i18n="theme.pLight">{t('theme.pLight')}</button>
+        </div>
+        <span class="theme-drag-hint" data-i18n="theme.dragHint">{t('theme.dragHint')}</span>
+      </div>
+
+      <div class="theme-preview-win" id="appearance-preview" data-preview-mode="system" style="--split: 34%">
+        <div class="pv-head">
+          <div class="mte-lights" aria-hidden="true">
+            <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+          </div>
+          <span id="pv-mode-label">appearance.go · system</span>
+          <span style="opacity:.6" data-rel="goMinor">Go {releaseDisplay.goMinor}</span>
+        </div>
+        <div class="pv-code"><span class="pv-cm">// LightDark resolves at paint time for mounted native views.</span>
+<span class="pv-kw">func</span> (<span class="pv-vr">a</span> *<span class="pv-ty">app</span>) <span class="pv-fn">applyTheme</span>() {'{'}
+    <span class="pv-vr">mode</span> := <span class="pv-vr" id="pv-mode-expr">mygo.ThemeSystem</span>
+    <span class="pv-kw">if</span> <span class="pv-vr">a</span>.win != <span class="pv-kw">nil</span> {'{'}
+        mygo.Theme.<span class="pv-fn">SetSource</span>(<span class="pv-vr">mode</span>)
+    {'}'}
+    <span class="pv-vr">c</span> := ui.<span class="pv-fn">Current</span>()
+    <span class="pv-kw">switch</span> <span class="pv-vr">mode</span> {'{'}
+    <span class="pv-kw">case</span> mygo.ThemeLight:
+        <span class="pv-vr">c</span>.<span class="pv-fn">SetTheme</span>(<span class="pv-vr">lightUI</span>)
+    <span class="pv-kw">case</span> mygo.ThemeDark:
+        <span class="pv-vr">c</span>.<span class="pv-fn">SetTheme</span>(<span class="pv-vr">darkUI</span>)
+    <span class="pv-kw">default</span>:
+        <span class="pv-vr">c</span>.<span class="pv-fn">SetThemes</span>(<span class="pv-vr">lightUI</span>, <span class="pv-vr">darkUI</span>)
+    {'}'}
+{'}'}</div>
+      </div>
+
+      <div class="theme-cards">
+        <button class="theme-option" type="button" data-appearance-mode="dark" aria-pressed="false">
+          <div class="theme-opt-head">
+            <strong data-i18n="theme.m1Name">{t('theme.m1Name')}</strong>
+            <span class="swatches" aria-hidden="true">
+              <i style="background:#1f1f1f"></i><i style="background:#569cd6"></i><i style="background:#4ec9b0"></i><i style="background:#dcdcaa"></i><i style="background:#ce9178"></i><i style="background:#6a9955"></i>
+            </span>
+          </div>
+          <p data-i18n="theme.m1Desc">{t('theme.m1Desc')}</p>
+        </button>
+
+        <button class="theme-option" type="button" data-appearance-mode="light" aria-pressed="false">
+          <div class="theme-opt-head">
+            <strong data-i18n="theme.m2Name">{t('theme.m2Name')}</strong>
+            <span class="swatches" aria-hidden="true">
+              <i style="background:#ffffff"></i><i style="background:#0000ff"></i><i style="background:#267f99"></i><i style="background:#795e26"></i><i style="background:#a31515"></i><i style="background:#008000"></i>
+            </span>
+          </div>
+          <p data-i18n="theme.m2Desc">{t('theme.m2Desc')}</p>
+        </button>
+
+        <button class="theme-option" type="button" data-appearance-mode="system" aria-pressed="true">
+          <div class="theme-opt-head">
+            <strong data-i18n="theme.m3Name">{t('theme.m3Name')}</strong>
+            <span class="swatches" aria-hidden="true">
+              <i style="background:#f8fafc"></i><i style="background:#1f1f1f"></i><i style="background:#0078d4"></i><i style="background:#89d185"></i>
+            </span>
+          </div>
+          <p data-i18n="theme.m3Desc">{t('theme.m3Desc')}</p>
+        </button>
+      </div>
+    </div>
+  </div>
+</section>

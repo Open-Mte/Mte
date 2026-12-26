@@ -1,0 +1,106 @@
+---
+import { DEFAULT_LOCALE, type Locale } from '../i18n/ui';
+import {
+  getLocaleOgImage,
+  getLocalePath,
+  stripLocaleFromPath,
+  useTranslations,
+} from '../i18n/utils';
+import { withBase } from '../utils/url';
+
+export interface Props {
+  lang?: Locale;
+  title?: string;
+  description?: string;
+  ogTitle?: string;
+  ogDescription?: string;
+  ogImage?: string;
+}
+
+const lang = Astro.props.lang ?? DEFAULT_LOCALE;
+const t = useTranslations(lang);
+
+const {
+  title = t('metaTitle'),
+  description = t('metaDesc'),
+  ogTitle = title,
+  ogDescription = t('ogDesc'),
+  ogImage = getLocaleOgImage(lang, Astro.site),
+} = Astro.props;
+
+const subpath = stripLocaleFromPath(Astro.url.pathname);
+const zhPath = getLocalePath('zh-CN', subpath);
+const enPath = getLocalePath('en', subpath);
+const canonicalUrl = Astro.site ? new URL(getLocalePath(lang, subpath), Astro.site).toString() : null;
+const zhUrl = Astro.site ? new URL(zhPath, Astro.site).toString() : null;
+const enUrl = Astro.site ? new URL(enPath, Astro.site).toString() : null;
+---
+
+<!doctype html>
+<html lang={lang} data-theme="system" data-resolved-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{title}</title>
+  <meta name="description" content={description} />
+  {canonicalUrl && <link rel="canonical" href={canonicalUrl} />}
+  {zhUrl && <link rel="alternate" hreflang="zh-CN" href={zhUrl} />}
+  {enUrl && <link rel="alternate" hreflang="en" href={enUrl} />}
+  {zhUrl && <link rel="alternate" hreflang="x-default" href={zhUrl} />}
+  <meta name="theme-color" content="#f8fafc" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#090b10" media="(prefers-color-scheme: dark)" />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content={lang === 'en' ? 'en_US' : 'zh_CN'} />
+  <meta property="og:title" content={ogTitle} />
+  <meta property="og:description" content={ogDescription} />
+  <meta property="og:image" content={ogImage} />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content={ogTitle} />
+  <meta name="twitter:description" content={ogDescription} />
+  <meta name="twitter:image" content={ogImage} />
+  <script is:inline define:vars={{ currentLang: lang, zhPath, enPath }}>
+    (function () {
+      try {
+        var params = new URLSearchParams(window.location.search);
+        var q = (params.get('lang') || '').toLowerCase();
+        if (q) {
+          var targetLang = q === 'en' || q.startsWith('en-')
+            ? 'en'
+            : (q === 'zh' || q.startsWith('zh-') ? 'zh-CN' : '');
+          if (targetLang && targetLang !== currentLang) {
+            params.delete('lang');
+            var qs = params.toString();
+            var nextUrl = (targetLang === 'en' ? enPath : zhPath) + (qs ? '?' + qs : '') + window.location.hash;
+            window.location.replace(nextUrl);
+            return;
+          }
+        }
+      } catch (e) {}
+      try {
+        var pref = localStorage.getItem('mte-site-theme') || 'system';
+        if (pref !== 'light' && pref !== 'dark' && pref !== 'system') pref = 'system';
+        var dark = pref === 'dark' || (pref === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = pref;
+        document.documentElement.dataset.resolvedTheme = dark ? 'dark' : 'light';
+      } catch (e) {}
+      try {
+        if (sessionStorage.getItem('mte-skip-intro') === '1') {
+          sessionStorage.removeItem('mte-skip-intro');
+          document.documentElement.classList.add('intro-done');
+          document.documentElement.dataset.skipIntro = '1';
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <!-- Optional: add Chrome's HTMLInCanvas Origin Trial token for your production domain to auto-enable ParticleScroll for all Chrome visitors -->
+  <link rel="icon" type="image/png" sizes="128x128" href={withBase('assets/icon.png')} />
+  <link rel="apple-touch-icon" sizes="180x180" href={withBase('assets/apple-touch-icon.png')} />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <slot name="head" />
+</head>
+<body>
+  <slot />
+</body>
+</html>

@@ -1,4 +1,4 @@
-// Generate website/data/release.json from mygo.json, go.mod, and CHANGELOG.md.
+// Generate website/src/data/release.json from mygo.json, go.mod, and CHANGELOG.md.
 package main
 
 import (
@@ -44,7 +44,7 @@ func main() {
 	goModPath := flag.String("gomod", "go.mod", "path to go.mod")
 	versionFlag := flag.String("version", "", "override release version without v prefix")
 	maxItems := flag.Int("max-items", 0, "maximum changelog items to include (0 for all)")
-	output := flag.String("o", "website/data/release.json", "JSON output path; use - for stdout")
+	output := flag.String("o", "website/src/data/release.json", "JSON output path; use - for stdout")
 	flag.Parse()
 
 	data, err := buildReleaseData(*mygoPath, *goModPath, *changelogPath, *versionFlag, *maxItems)

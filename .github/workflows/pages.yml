@@ -39,7 +39,24 @@ jobs:
 
       - name: Generate latest release metadata
         shell: bash
-        run: go run ./.github/scripts/websiterelease -o website/data/release.json
+        run: go run ./.github/scripts/websiterelease -o website/src/data/release.json
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+
+      - name: Install website dependencies
+        working-directory: website
+        run: npm ci
+
+      - name: Build Astro site
+        working-directory: website
+        env:
+          ASTRO_BASE: /Mte
+        run: npm run build
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
@@ -47,7 +64,7 @@ jobs:
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: website
+          path: website/dist
 
   deploy:
     name: Deploy to GitHub Pages

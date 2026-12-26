@@ -1,0 +1,25 @@
+---
+import { DEFAULT_LOCALE, type Locale } from '../../i18n/ui';
+import { useTranslations } from '../../i18n/utils';
+
+export interface Props {
+  lang?: Locale;
+}
+
+const { lang = DEFAULT_LOCALE } = Astro.props;
+const t = useTranslations(lang);
+---
+
+<!-- Section 3: Native Performance Benchmarks (Data-Driven from assets/benchmarks.json) -->
+<section class="section" id="benchmarks">
+  <div class="container">
+    <div class="section-head" data-reveal>
+      <h2><span class="sh-lead" data-i18n="bench.lead">{t('bench.lead')}</span><span class="sh-muted" data-i18n="bench.title">{t('bench.title')}</span></h2>
+      <p class="section-aside bench-meta" id="benchmarks-meta">{t('bench.loadingMeta')}</p>
+    </div>
+
+    <div class="bench-stage" id="benchmarks-root" data-reveal aria-live="polite">
+      <div class="bench-status">{t('bench.loadingData')}</div>
+    </div>
+  </div>
+</section>

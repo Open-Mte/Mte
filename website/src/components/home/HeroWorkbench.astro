@@ -1,0 +1,576 @@
+---
+import { DEFAULT_LOCALE, type Locale } from '../../i18n/ui';
+import { getLocalePath, useTranslations } from '../../i18n/utils';
+import { releaseDisplay } from '../../utils/release';
+
+export interface Props {
+  lang?: Locale;
+}
+
+const { lang = DEFAULT_LOCALE } = Astro.props;
+const t = useTranslations(lang);
+const downloadHref = getLocalePath(lang, 'download/');
+---
+
+<!-- Hero + Real-Time WebGL Field Shader -->
+<section class="hero">
+  <canvas class="hero-shader" id="hero-shader" aria-hidden="true"></canvas>
+
+  <div class="container">
+    <div class="hero-copy">
+      <h1 data-i18n="hero.title">{t('hero.title')}</h1>
+
+      <p class="hero-lede">
+        <span data-i18n="hero.ledePrefix">{t('hero.ledePrefix')}</span><a class="inline-link" href="https://github.com/egoist/mygo" target="_blank" rel="noopener">MyGo</a><span data-i18n="hero.ledeSuffix">{t('hero.ledeSuffix')}</span>
+      </p>
+
+      <div class="hero-actions">
+        <a class="btn btn-primary" href={downloadHref}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+          </svg>
+          <span data-i18n="hero.ctaPrimary">{t('hero.ctaPrimary')}</span>
+        </a>
+        <a class="btn btn-ghost" href="https://github.com/Open-Mte/Mte" target="_blank" rel="noopener">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.11.79-.25.79-.55v-2.15c-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.62 1.58.23 2.75.11 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.38-5.26 5.67.42.36.78 1.06.78 2.13v3.16c0 .31.21.67.8.55A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z" />
+          </svg>
+          <span data-i18n="hero.ctaSecondary">{t('hero.ctaSecondary')}</span>
+        </a>
+      </div>
+
+      <p class="hero-meta" data-i18n="hero.meta">{t('hero.meta')}</p>
+    </div>
+
+    <!-- Authentic Interactive MTE Workbench (Matches real internal/app/workbench.go) -->
+    <div class="hero-stage">
+      <div class="mte-window" role="region" aria-label="Interactive MTE Editor Preview">
+        <!-- Real MTE Titlebar (workbench.go): traffic lights | flex + nav arrows | search | 3 layout icons -->
+        <div class="mte-titlebar">
+          <div class="mte-title-left">
+            <div class="mte-lights" aria-hidden="true">
+              <span class="dot r"></span>
+              <span class="dot y"></span>
+              <span class="dot g"></span>
+            </div>
+            <span style="flex:1" aria-hidden="true"></span>
+            <div class="mte-nav-arrows" aria-hidden="true">
+              <span class="mte-tool-ico" title={lang === 'en' ? 'Back' : '后退'}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7" /></svg>
+              </span>
+              <span class="mte-tool-ico is-dim" title={lang === 'en' ? 'Forward' : '前进'}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7" /></svg>
+              </span>
+            </div>
+          </div>
+
+          <button class="mte-searchbox" type="button" data-open-qo aria-label="Quick Open">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <circle cx="10" cy="10" r="7" /><path d="M15 15l6 6" />
+            </svg>
+            <span>mte  —  MTE</span>
+          </button>
+
+          <div class="mte-title-actions">
+            <button class="mte-tool-btn" id="toggle-sidebar-btn" type="button" aria-pressed="true" title={lang === 'en' ? 'Toggle Primary Sidebar' : '切换侧边栏'}>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true">
+                <rect x="2.5" y="4" width="19" height="16" rx="2" /><path class="fill-on" fill="currentColor" stroke="none" d="M4.5 4h5v16h-5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" /><path d="M9.5 4v16" />
+              </svg>
+            </button>
+            <button class="mte-tool-btn" id="toggle-terminal-btn" type="button" aria-pressed="true" title={lang === 'en' ? 'Toggle Bottom Panel' : '切换底部面板'}>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true">
+                <rect x="2.5" y="4" width="19" height="16" rx="2" /><path class="fill-on" fill="currentColor" stroke="none" d="M2.5 14h19v4a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2Z" /><path d="M2.5 14h19" />
+              </svg>
+            </button>
+            <button class="mte-tool-btn" id="toggle-right-btn" type="button" aria-pressed="false" title={lang === 'en' ? 'Toggle Secondary Sidebar' : '切换辅助侧边栏'}>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true">
+                <rect x="2.5" y="4" width="19" height="16" rx="2" /><path class="fill-on" fill="currentColor" stroke="none" d="M14.5 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5Z" /><path d="M14.5 4v16" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="mte-body" id="mte-body">
+          <!-- Real MTE Activity Bar (48px, 2px left blue indicator + bottom Manage gear) -->
+          <div class="mte-rail" role="tablist" aria-label="Sidebar Views">
+            <button class="rail-btn" type="button" role="tab" data-rail-target="explorer" aria-selected="true" title={t('mock.explorer')}>
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 3H4v14h3m2-10h7l4 4v10H9z M16 7v5h4" />
+              </svg>
+            </button>
+            <button class="rail-btn" type="button" role="tab" data-rail-target="search" aria-selected="false" title={t('mock.search')}>
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="10" cy="10" r="7" /><path d="M15 15l6 6" />
+              </svg>
+            </button>
+            <button class="rail-btn" type="button" role="tab" data-rail-target="git" aria-selected="false" title={t('mock.git')}>
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="6" cy="5" r="2.5" /><circle cx="18" cy="7" r="2.5" /><circle cx="6" cy="19" r="2.5" /><path d="M6 8v8m12-6c0 6-10 2-12 6" />
+              </svg>
+              <span class="rail-badge">2</span>
+            </button>
+            <span class="rail-spacer" aria-hidden="true"></span>
+            <button class="rail-btn" type="button" data-open-qo title={lang === 'en' ? 'Manage' : '管理'}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9.5 4.1 10 2h4l.5 2.1 1.9.8 1.9-1.1 2.8 2.8-1.1 1.9.8 1.9L23 11v3l-2.2.6-.8 1.9 1.1 1.9-2.8 2.8-1.9-1.1-1.9.8L14 23h-4l-.5-2.1-1.9-.8-1.9 1.1-2.8-2.8L4 16.5l-.8-1.9L1 14v-3l2.2-.6L4 8.5 2.9 6.6l2.8-2.8 1.9 1.1Z" /><circle cx="12" cy="12.5" r="3.6" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- Real MTE Primary Sidebar (each view owns its real header like sidebar.go) -->
+          <aside class="mte-sidebar">
+            <!-- Explorer Pane (matches mte-zh-CN.png chevrons, alignment & Material folder icons) -->
+            <div class="sidebar-pane is-active" data-sidebar-pane="explorer">
+              <div class="sidebar-head">
+                <span data-i18n="mock.explorer">{t('mock.explorer')}</span>
+                <span class="mte-tool-ico" aria-hidden="true">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 19V5h7l2 2h9v3M2 19l4-8h17l-4 8z" /></svg>
+                </span>
+              </div>
+              <div class="tree-root-row">
+                <svg class="chev open" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m9 5 7 7-7 7" /></svg>
+                <strong>MTE</strong>
+              </div>
+              <div class="tree-list">
+                <div class="tree-row d1"><svg class="chev" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m9 5 7 7-7 7" /></svg><span class="fldr gold"></span><span>assets</span></div>
+                <div class="tree-row d1"><svg class="chev open" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m9 5 7 7-7 7" /></svg><span class="fldr slate"></span><span>internal</span></div>
+                <div class="tree-row d2"><svg class="chev" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m9 5 7 7-7 7" /></svg><span class="fldr slate"></span><span>gitview</span></div>
+                <div class="tree-row d2"><svg class="chev" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m9 5 7 7-7 7" /></svg><span class="fldr slate"></span><span>loc</span></div>
+                <div class="tree-row d2"><svg class="chev" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m9 5 7 7-7 7" /></svg><span class="fldr blue"></span><span>settings</span></div>
+                <div class="tree-row d2"><svg class="chev open" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m9 5 7 7-7 7" /></svg><span class="fldr slate"></span><span>symbols</span></div>
+                <button class="tree-row d3" type="button">
+                  <span class="chev-gap"></span><span class="ftag go">GO</span><span>golang.go</span>
+                </button>
+                <button class="tree-row d3 is-current" type="button" data-open-tab="code">
+                  <span class="chev-gap"></span><span class="ftag go">GO</span><span>markup.go</span><span class="git-flag m">M</span>
+                </button>
+                <button class="tree-row d3" type="button" data-open-tab="diff">
+                  <span class="chev-gap"></span><span class="ftag go">GO</span><span>git_diff.go</span><span class="git-flag m">M</span>
+                </button>
+                <div class="tree-row d2"><svg class="chev" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m9 5 7 7-7 7" /></svg><span class="fldr slate"></span><span>textfile</span></div>
+                <div class="tree-row d2"><svg class="chev" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m9 5 7 7-7 7" /></svg><span class="fldr slate"></span><span>workspace</span></div>
+                <div class="tree-row d1"><svg class="chev" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m9 5 7 7-7 7" /></svg><span class="fldr gold"></span><span>resources</span></div>
+                <button class="tree-row d1" type="button" data-open-tab="preview">
+                  <span class="chev-gap"></span><span class="ftag md">M↓</span><span>README.zh-CN.md</span>
+                </button>
+                <div class="tree-row d1">
+                  <span class="chev-gap"></span><span class="ftag go">GO</span><span>go.mod</span>
+                </div>
+                <div class="tree-row d1">
+                  <span class="chev-gap"></span><span class="ftag go">GO</span><span>main.go</span>
+                </div>
+                <div class="tree-row d1">
+                  <span class="chev-gap"></span><span class="ftag json">{'{}'}</span><span>mygo.json</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Search Pane (matches real internal/app/search_view.go) -->
+            <div class="sidebar-pane" data-sidebar-pane="search">
+              <div class="sidebar-head">
+                <span data-i18n="mock.search">{t('mock.search')}</span>
+                <div class="side-head-tools" aria-hidden="true">
+                  <span class="mte-tool-ico"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 4v6h-6M20 10a8.5 8.5 0 1 0 0 5" /></svg></span>
+                  <span class="mte-tool-ico"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 5h18M3 11h10M3 17h7m5-3 6 6m0-6-6 6" /></svg></span>
+                  <span class="mte-tool-ico"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><circle cx="6" cy="12" r="1.4" /><circle cx="12" cy="12" r="1.4" /><circle cx="18" cy="12" r="1.4" /></svg></span>
+                </div>
+              </div>
+              <div class="search-form-wrap">
+                <div class="search-input-row">
+                  <svg class="chev" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m9 5 7 7-7 7" /></svg>
+                  <div class="search-field">
+                    <span class="sf-text">markupScanner</span>
+                    <span class="sf-toggles" aria-hidden="true">
+                      <span class="sf-tog">Aa</span>
+                      <span class="sf-tog">ab</span>
+                      <span class="sf-tog">.*</span>
+                    </span>
+                  </div>
+                </div>
+                <div class="side-meta" data-i18n="mock.searchSummary">{t('mock.searchSummary')}</div>
+              </div>
+              <div class="search-tree">
+                <div class="st-file">
+                  <svg class="chev open" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m9 5 7 7-7 7" /></svg>
+                  <span class="ftag go">GO</span>
+                  <span class="st-fname">markup.go</span>
+                  <span class="st-dir">internal/symbols</span>
+                  <span class="st-cnt">2</span>
+                </div>
+                <button class="st-hit" type="button" data-open-tab="code">func <mark>markupScanner</mark>(language string)</button>
+                <button class="st-hit" type="button" data-open-tab="code">return <mark>markupScanner</mark>("Markdown")</button>
+
+                <div class="st-file">
+                  <svg class="chev open" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m9 5 7 7-7 7" /></svg>
+                  <span class="ftag go">GO</span>
+                  <span class="st-fname">markup_test.go</span>
+                  <span class="st-cnt">2</span>
+                </div>
+                <button class="st-hit" type="button" data-open-tab="code">scan := <mark>markupScanner</mark>("Markdown")</button>
+
+                <div class="st-file">
+                  <svg class="chev open" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m9 5 7 7-7 7" /></svg>
+                  <span class="ftag go">GO</span>
+                  <span class="st-fname">git_diff.go</span>
+                  <span class="st-cnt">1</span>
+                </div>
+                <button class="st-hit" type="button" data-open-tab="diff">d.<mark>StageHunk</mark>(d.activeHunk)</button>
+              </div>
+            </div>
+
+            <!-- Source Control Pane (matches real internal/app/git_panel.go) -->
+            <div class="sidebar-pane" data-sidebar-pane="git">
+              <div class="sidebar-head">
+                <span data-i18n="mock.git">{t('mock.git')}</span>
+                <span class="mte-tool-ico" aria-hidden="true">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.4" /><circle cx="12" cy="12" r="1.4" /><circle cx="19" cy="12" r="1.4" /></svg>
+                </span>
+              </div>
+              <div class="scm-commit-box">
+                <div class="scm-textarea" data-i18n="mock.gitCommitPlaceholder">{t('mock.gitCommitPlaceholder')}</div>
+                <button class="scm-commit-btn" type="button" data-open-tab="diff">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="m4 12 5 5L20 6" /></svg>
+                  <span data-i18n="mock.gitCommitBtn">{t('mock.gitCommitBtn')}</span>
+                </button>
+              </div>
+              <div class="scm-sec-head">
+                <svg class="chev open" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m9 5 7 7-7 7" /></svg>
+                <strong data-i18n="mock.gitChanges">{t('mock.gitChanges')}</strong>
+                <span class="st-cnt">2</span>
+              </div>
+              <div class="scm-list">
+                <button class="scm-row" type="button" data-open-tab="diff">
+                  <span class="ftag go">GO</span>
+                  <span class="scm-name">git_diff.go</span>
+                  <span class="scm-dir">internal/app</span>
+                  <span class="git-flag m">M</span>
+                </button>
+                <button class="scm-row" type="button" data-open-tab="code">
+                  <span class="ftag go">GO</span>
+                  <span class="scm-name">markup.go</span>
+                  <span class="scm-dir">internal/symbols</span>
+                  <span class="git-flag m">M</span>
+                </button>
+              </div>
+              <div class="scm-foot-secs">
+                <div class="scm-sec-head is-collapsed">
+                  <svg class="chev" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m9 5 7 7-7 7" /></svg>
+                  <strong data-i18n="mock.gitGraph">{t('mock.gitGraph')}</strong>
+                </div>
+                <div class="scm-sec-head is-collapsed">
+                  <svg class="chev" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m9 5 7 7-7 7" /></svg>
+                  <strong data-i18n="mock.gitTimeline">{t('mock.gitTimeline')}</strong>
+                </div>
+              </div>
+            </div>
+          </aside>
+
+          <!-- Draggable Left Sidebar Split Handle -->
+          <div class="mte-split-v" id="split-left" role="separator" aria-orientation="vertical" title={lang === 'en' ? 'Drag to resize sidebar (double-click to reset)' : '拖动调整侧边栏宽度（双击重置）'}></div>
+
+          <!-- Main Editor + Unified Bottom Panel -->
+          <div class="mte-main" id="mte-main">
+            <!-- Real MTE Tab Bar (36px, 1px top blue accent, close ×, right split icon) -->
+            <div class="mte-tabs" role="tablist">
+              <button class="mte-tab" type="button" role="tab" data-editor-tab="preview" aria-selected="false">
+                <span class="ftag md">M↓</span>
+                <span data-i18n="mock.tabPreview">{t('mock.tabPreview')}</span>
+                <span class="tab-x" aria-hidden="true">×</span>
+              </button>
+              <button class="mte-tab" type="button" role="tab" data-editor-tab="code" aria-selected="true">
+                <span class="ftag go">GO</span>
+                <span>markup.go</span>
+                <span class="tab-x" aria-hidden="true">×</span>
+              </button>
+              <button class="mte-tab" type="button" role="tab" data-editor-tab="diff" aria-selected="false">
+                <span class="ftag diff">±</span>
+                <span data-i18n="mock.tabDiff">{t('mock.tabDiff')}</span>
+                <span class="tab-x" aria-hidden="true">×</span>
+              </button>
+              <span class="tabs-fill" aria-hidden="true"></span>
+              <div class="tabs-right-tools">
+                <span class="diff-tab-tools" id="diff-tab-tools" style="display:none">
+                  <button class="mte-tool-ico" type="button" data-stage-diff title={lang === 'en' ? 'Stage Changes' : '暂存更改'}>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 5v14M5 12h14" /></svg>
+                  </button>
+                  <button class="mte-tool-ico" type="button" data-open-tab="code" title={lang === 'en' ? 'Open Working Tree File' : '打开工作区文件'}>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 2h9l5 5v15H5zM14 2v6h5M8 12h8m-8 4h6" /></svg>
+                  </button>
+                </span>
+                <span class="mte-tool-ico" title={lang === 'en' ? 'Split Editor Right' : '向右拆分编辑器'}>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65"><rect x="2.5" y="4" width="19" height="16" rx="2" /><path d="M12 4v16" /></svg>
+                </span>
+              </div>
+            </div>
+
+            <!-- Breadcrumbs with file mark & current symbol trail (breadcrumbs.go) -->
+            <div class="mte-crumbs" id="mte-crumbs">
+              <span id="crumb-path">internal › symbols ›</span>
+              <span class="ftag go" id="crumb-icon" style="width:auto">GO</span>
+              <span id="crumb-file">markup.go</span>
+              <span class="crumb-sym-wrap" id="crumb-sym-wrap">
+                <span class="crumb-sep">›</span>
+                <span class="crumb-fn-ico">ƒ</span>
+                <span class="crumb-sym">markupScanner</span>
+              </span>
+            </div>
+
+            <!-- Tab 1: Real markup.go Code View (matches mte-zh-CN.png, clickable lines!) -->
+            <div class="editor-view is-active" data-editor-view="code">
+              <div class="code-pane" id="code-pane">
+                <div class="code-line" data-line="10" data-col="1"><span class="ln">10</span><span></span></div>
+                <div class="code-line" data-line="11" data-col="1"><span class="ln">11</span><span><span class="cm">// Keep the same multiline string, comment and fenced-code state as the editor.</span></span></div>
+                <div class="code-line" data-line="12" data-col="47"><span class="ln">12</span><span><span class="kw">func</span> <span class="fn">markupScanner</span>(<span class="vr">language</span> <span class="ty">string</span>) <span class="ty">codeScanner</span> {'{'}</span></div>
+                <div class="code-line" data-line="13" data-col="20"><span class="ln">13</span><span><span class="ig">    </span><span class="kw">switch</span> <span class="vr">language</span> <span class="brace">{'{'}</span></span></div>
+                <div class="code-line" data-line="14" data-col="16"><span class="ln">14</span><span><span class="ig">    </span><span class="kw">case</span> <span class="st">"YAML"</span>:</span></div>
+                <div class="code-line" data-line="15" data-col="28"><span class="ln">15</span><span><span class="ig">    </span>    <span class="kw">return</span> <span class="fn">yamlScanner</span>()</span></div>
+                <div class="code-line is-active-line" data-line="16" data-col="34"><span class="ln">16</span><span><span class="ig">    </span><span class="kw">case</span> <span class="st">"Markdown"</span>, <span class="st">"JSON"</span>, <span class="st">"TOML"</span>:<span class="caret" id="code-caret"></span><span class="blame-ghost" data-i18n="mock.blame">{t('mock.blame')}</span></span></div>
+                <div class="code-line" data-line="17" data-col="13"><span class="ln">17</span><span><span class="ig">    </span><span class="kw">default</span>:</span></div>
+                <div class="code-line" data-line="18" data-col="19"><span class="ln">18</span><span><span class="ig">    </span>    <span class="kw">return</span> <span class="kw">nil</span></span></div>
+                <div class="code-line" data-line="19" data-col="6"><span class="ln">19</span><span><span class="ig">    </span><span class="brace">{'}'}</span></span></div>
+                <div class="code-line" data-line="20" data-col="52"><span class="ln">20</span><span><span class="ig">    </span><span class="vr">lexer</span> := syntax.<span class="fn">LanguageNamed</span>(<span class="vr">language</span>).Tokenizer</span></div>
+                <div class="code-line" data-line="21" data-col="29"><span class="ln">21</span><span><span class="ig">    </span><span class="kw">var</span> <span class="vr">tokens</span> []syntax.<span class="ty">Token</span></span></div>
+                <div class="code-line" data-line="22" data-col="21"><span class="ln">22</span><span><span class="ig">    </span><span class="kw">var</span> <span class="vr">state</span> <span class="ty">uint64</span></span></div>
+                <div class="code-line" data-line="23" data-col="9"><span class="ln">23</span><span><span class="ig">    </span><span class="kw">var</span> <button class="vr diag-squiggle" id="diag-trigger" type="button" title={lang === 'en' ? 'Click to inspect LSP diagnostic hover card' : '点击查看 LSP 诊断悬停卡片'}>previous</button>, <span class="vr">section</span> <span class="ty">string</span></span></div>
+                <div class="code-line" data-line="24" data-col="57"><span class="ln">24</span><span><span class="ig">    </span><span class="kw">return</span> <span class="kw">func</span>(<span class="vr">line</span> <span class="ty">int</span>, <span class="vr">code</span> <span class="ty">string</span>, <span class="vr">add</span> <span class="kw">func</span>(<span class="ty">Symbol</span>)) {'{'}</span></div>
+                <div class="code-line" data-line="25" data-col="23"><span class="ln">25</span><span><span class="ig">    </span>    <span class="vr">before</span> := <span class="vr">state</span></span></div>
+                <div class="code-line" data-line="26" data-col="59"><span class="ln">26</span><span><span class="ig">    </span>    <span class="vr">tokens</span>, <span class="vr">state</span> = <span class="vr">lexer</span>.<span class="fn">Tokenize</span>(<span class="vr">code</span>, <span class="vr">state</span>, <span class="vr">tokens</span>[:0])</span></div>
+                <div class="code-line" data-line="27" data-col="34"><span class="ln">27</span><span><span class="ig">    </span>    <span class="kw">if</span> <span class="vr">language</span> == <span class="st">"Markdown"</span> {'{'}</span></div>
+                <div class="code-line" data-line="28" data-col="29"><span class="ln">28</span><span><span class="ig">    </span>        <span class="vr">prev</span> := <span class="vr">previous</span></span></div>
+
+                <!-- Toggleable Authentic MTE LSP Diagnostic Hover Card (lsp_hover.go colors) -->
+                <div class="lsp-hover-card" id="lsp-hover-card">
+                  <div class="lsp-hover-body">
+                    <span class="lsp-sev-ico">⚠</span>
+                    <span data-i18n="mock.diagBody">{t('mock.diagBody')}</span>
+                    <span class="lsp-src" data-i18n="mock.diagTitle">{t('mock.diagTitle')}</span>
+                  </div>
+                  <div class="lsp-hover-foot">
+                    <button class="lsp-act" type="button" data-view-problems data-i18n="mock.diagView">{t('mock.diagView')}</button>
+                    <button class="lsp-act" type="button" data-copy-diag data-i18n="mock.diagCopyMsg">{t('mock.diagCopyMsg')}</button>
+                    <button class="lsp-act" type="button" data-copy-diag data-i18n="mock.diagCopy">{t('mock.diagCopy')}</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="minimap" aria-hidden="true">
+                <div class="mm-viewport"></div>
+                <div class="mm-bar" style="width:76%"></div>
+                <div class="mm-bar accent" style="width:92%"></div>
+                <div class="mm-bar" style="width:54%"></div>
+                <div class="mm-bar" style="width:68%"></div>
+                <div class="mm-bar green" style="width:88%"></div>
+                <div class="mm-bar" style="width:48%"></div>
+                <div class="mm-bar amber" style="width:74%"></div>
+                <div class="mm-bar" style="width:60%"></div>
+                <div class="mm-bar accent" style="width:80%"></div>
+                <div class="mm-bar" style="width:62%"></div>
+              </div>
+            </div>
+
+            <!-- Tab 2: Authentic Side-by-Side Git Diff View (matches real editor.DiffSplit) -->
+            <div class="editor-view diff-view" data-editor-view="diff">
+              <div class="diff-split">
+                <div class="diff-col">
+                  <div class="diff-row"><span class="ln">38</span><span class="diff-sign"></span><span><span class="kw">func</span> (<span class="vr">d</span> *<span class="ty">DiffView</span>) <span class="fn">Apply</span>() {'{'}</span></div>
+                  <div class="diff-row del"><span class="ln">39</span><span class="diff-sign">−</span><span>    <span class="vr">d</span>.<span class="fn">StageFile</span>(<span class="vr">d</span>.path)</span></div>
+                  <div class="diff-row del"><span class="ln">40</span><span class="diff-sign">−</span><span>    <span class="vr">d</span>.<span class="fn">RefreshTree</span>()</span></div>
+                  <div class="diff-row"><span class="ln">41</span><span class="diff-sign"></span><span>{'}'}</span></div>
+                  <div class="diff-row del"><span class="ln">42</span><span class="diff-sign">−</span><span>    <span class="cm">// show blame only in panel</span></span></div>
+                  <div class="diff-row"><span class="ln">43</span><span class="diff-sign"></span><span>    <span class="vr">d</span>.<span class="fn">SyncStatus</span>()</span></div>
+                </div>
+                <div class="diff-col diff-col-new">
+                  <div class="diff-row"><span class="ln">38</span><span class="diff-sign"></span><span><span class="kw">func</span> (<span class="vr">d</span> *<span class="ty">DiffView</span>) <span class="fn">Apply</span>() {'{'}</span></div>
+                  <div class="diff-row add"><span class="ln">39</span><span class="diff-sign">+</span><span>    <span class="vr">d</span>.<span class="fn">StageHunk</span>(<span class="vr">d</span>.activeHunk)</span></div>
+                  <div class="diff-row add"><span class="ln">40</span><span class="diff-sign">+</span><span>    <span class="vr">d</span>.<span class="fn">UpdateBlame</span>(<span class="vr">d</span>.cursorLine)</span></div>
+                  <div class="diff-row"><span class="ln">41</span><span class="diff-sign"></span><span>{'}'}</span></div>
+                  <div class="diff-row add"><span class="ln">42</span><span class="diff-sign">+</span><span>    <span class="vr">d</span>.<span class="fn">ShowInlineBlame</span>(<span class="vr">d</span>.commit)</span></div>
+                  <div class="diff-row"><span class="ln">43</span><span class="diff-sign"></span><span>    <span class="vr">d</span>.<span class="fn">SyncStatus</span>()</span></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Tab 3: Markdown Preview -->
+            <div class="editor-view" data-editor-view="preview">
+              <div class="md-split">
+                <div class="md-src" data-i18n="mock.mdSrc">{t('mock.mdSrc')}</div>
+                <div class="md-rendered">
+                  <h3>MTE</h3>
+                  <p style="margin:0;color:var(--mte-muted)" data-i18n="mock.mdDesc">{t('mock.mdDesc')}</p>
+                  <div class="md-badges">
+                    <span class="md-badge" data-rel="mteBadge">MTE {releaseDisplay.version}</span>
+                    <span class="md-badge" data-rel="goBadge">Go {releaseDisplay.goVersion}</span>
+                    <span class="md-badge" data-rel="mygoBadge">MyGo {releaseDisplay.mygoShort}</span>
+                    <span class="md-badge">GPL-3.0</span>
+                  </div>
+                  <ul>
+                    <li data-i18n="mock.mdLi1">{t('mock.mdLi1')}</li>
+                    <li data-i18n="mock.mdLi2">{t('mock.mdLi2')}</li>
+                    <li data-i18n="mock.mdLi3">{t('mock.mdLi3')}</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+
+            <!-- Draggable Horizontal Bottom Panel Split Handle -->
+            <div class="mte-split-h" id="split-bottom" role="separator" aria-orientation="horizontal" title={lang === 'en' ? 'Drag to resize bottom panel (double-click to reset)' : '拖动调整底部面板高度（双击重置）'}></div>
+
+            <!-- Real MTE Unified Bottom Panel (问题 / 输出 / 终端) -->
+            <div class="mte-terminal is-open" id="mock-terminal">
+              <div class="term-head">
+                <div class="term-tabs">
+                  <button class="term-tab" type="button" data-bottom-tab="problems">
+                    <span data-i18n="mock.panelProblems">{t('mock.panelProblems')}</span>
+                    <span class="panel-badge">1</span>
+                  </button>
+                  <button class="term-tab" type="button" data-bottom-tab="output">
+                    <span data-i18n="mock.panelOutput">{t('mock.panelOutput')}</span>
+                  </button>
+                  <button class="term-tab is-active" type="button" data-bottom-tab="terminal">
+                    <span data-i18n="mock.panelTerminal">{t('mock.panelTerminal')}</span>
+                  </button>
+                </div>
+                <div class="panel-tools">
+                  <!-- Per-tab contextual toolbar (matches workbench_dock_view.go) -->
+                  <div class="panel-ctx-tools" data-bottom-tools="problems" style="display:none">
+                    <button class="pf-btn is-on" type="button" data-pf="all" data-i18n="mock.filterAll">{t('mock.filterAll')}</button>
+                    <button class="pf-btn" type="button" data-pf="err" data-i18n="mock.filterErr">{t('mock.filterErr')}</button>
+                    <button class="pf-btn" type="button" data-pf="warn" data-i18n="mock.filterWarn">{t('mock.filterWarn')}</button>
+                  </div>
+                  <div class="panel-ctx-tools" data-bottom-tools="output" style="display:none">
+                    <span class="term-profile-pill">gopls (Go) ▾</span>
+                  </div>
+                  <div class="panel-ctx-tools" data-bottom-tools="terminal">
+                    <span class="term-profile-pill">+ ▾</span>
+                    <span class="term-profile-pill">zsh ▾</span>
+                    <span class="panel-vsep" aria-hidden="true"></span>
+                  </div>
+                  <button class="mte-tool-ico" id="max-bottom-btn" type="button" aria-pressed="false" title={lang === 'en' ? 'Maximize Panel' : '最大化面板'}>
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m18 15-6-6-6 6" /></svg>
+                  </button>
+                  <button class="mte-tool-ico" id="close-bottom-btn" type="button" title={lang === 'en' ? 'Hide Panel' : '隐藏面板'}>×</button>
+                </div>
+              </div>
+
+              <!-- Authentic File-Grouped Problems Tree (matches lsp_panel.go) -->
+              <div class="term-body prob-body" data-bottom-body="problems" style="display:none">
+                <div class="prob-group" id="prob-group-warn">
+                  <div class="prob-file-row">
+                    <svg class="chev open" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m9 5 7 7-7 7" /></svg>
+                    <span class="ftag go">GO</span>
+                    <span class="prob-fname">markup.go</span>
+                    <span class="prob-fpath">internal/symbols</span>
+                    <span class="st-cnt">1</span>
+                  </div>
+                  <button class="prob-row" type="button" data-jump-code>
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--c-amber)" stroke-width="1.9" style="flex-shrink:0" aria-hidden="true"><path d="M12 3 2.5 20h19Z" /><path d="M12 10v4m0 3.5h.01" /></svg>
+                    <span class="prob-msg">declared and not used: previous</span>
+                    <span class="prob-meta">gopls(UnusedVar)</span>
+                    <span class="prob-pos">[23, 9]</span>
+                  </button>
+                </div>
+                <div class="term-dim" id="prob-empty" style="display:none;padding:6px 14px" data-i18n="mock.filterEmpty">{t('mock.filterEmpty')}</div>
+              </div>
+
+              <div class="term-body" data-bottom-body="output" style="display:none">
+                <div class="term-dim">[LSP · gopls] workspace initialized · 142 packages indexed</div>
+                <div class="term-dim">[Git] watching 1 repository on branch main</div>
+              </div>
+
+              <div class="term-body" data-bottom-body="terminal">
+                <div><span class="term-ok">➜</span> <strong>mte</strong> <span class="term-dim">git:(main)</span> go test ./internal/symbols ./internal/gitview</div>
+                <div><span class="term-ok">ok</span>  mte/internal/symbols   0.041s</div>
+                <div><span class="term-ok">ok</span>  mte/internal/gitview   0.089s</div>
+                <div><span class="term-dim">⌘+Click →</span> <button class="term-link" type="button" data-jump-code>internal/symbols/markup.go:16:34</button></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Draggable Right Sidebar Split Handle -->
+          <div class="mte-split-v right-handle" id="split-right" role="separator" aria-orientation="vertical" title={lang === 'en' ? 'Drag to resize secondary sidebar (double-click to reset)' : '拖动调整辅助侧边栏宽度（双击重置）'}></div>
+
+          <!-- Optional Secondary Right Sidebar (Outline — matches real MTE secondarySidebar) -->
+          <aside class="mte-right-sidebar" aria-label="Secondary Sidebar">
+            <div class="sidebar-head">
+              <span data-i18n="mock.outlineTitle">{t('mock.outlineTitle')}</span>
+            </div>
+            <div class="right-outline">
+              <button class="tree-row" type="button" data-open-tab="code"><span class="ftag go">ƒ</span><span>markupScanner</span></button>
+              <button class="tree-row indent-1" type="button" data-open-tab="code"><span class="ftag json">v</span><span>lexer</span></button>
+              <button class="tree-row indent-1" type="button" data-open-tab="code"><span class="ftag json">v</span><span>previous</span></button>
+              <button class="tree-row" type="button" data-open-tab="code"><span class="ftag go">ƒ</span><span>yamlScanner</span></button>
+            </div>
+          </aside>
+        </div>
+
+        <!-- Real MTE Full-Width Status Bar (workbench.go + status_actions.go + lsp_panel.go) -->
+        <div class="mte-statusbar">
+          <div class="status-group">
+            <span class="status-act">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="6" cy="5" r="2.5" /><circle cx="18" cy="7" r="2.5" /><circle cx="6" cy="19" r="2.5" /><path d="M6 8v8m12-6c0 6-10 2-12 6" /></svg>
+              <span>main*</span>
+            </span>
+            <button class="status-act" type="button" data-view-problems title={t('mock.panelProblems')}>
+              <svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m15 9-6 6m0-6 6 6" /></svg>
+              <span>0</span>
+              <svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="var(--c-amber)" stroke-width="1.9" style="margin-left:3px" aria-hidden="true"><path d="M12 3 2.5 20h19Z" /><path d="M12 10v4m0 3.5h.01" /></svg>
+              <span>1</span>
+            </button>
+            <span class="status-size" id="status-file-size">3.66 KiB</span>
+          </div>
+          <div class="status-group" id="status-code-group">
+            <span class="status-act is-muted-act" data-i18n="mock.statusBlame">{t('mock.statusBlame')}</span>
+            <span class="status-act" id="status-pos" data-i18n="mock.statusPos">{t('mock.statusPos')}</span>
+            <span class="status-act" data-i18n="mock.statusIndent">{t('mock.statusIndent')}</span>
+            <span class="status-act">UTF-8</span>
+            <span class="status-act">LF</span>
+            <span class="status-act status-lsp" title="gopls · Ready">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v3m0 14v3M4.9 4.9l2.1 2.1m10 10 2.1 2.1M2 12h3m14 0h3M4.9 19.1l2.1-2.1m10-10 2.1-2.1" /></svg>
+              <span>gopls</span>
+            </span>
+            <span class="status-act"><span style="font-family:var(--mono)">{'{}'}</span> Go</span>
+          </div>
+          <div class="status-group" id="status-readonly-group" style="display:none">
+            <span class="status-act">🔒 <span id="status-readonly-label" data-i18n="mock.statusReadOnlyDiff">{t('mock.statusReadOnlyDiff')}</span></span>
+          </div>
+        </div>
+
+        <!-- Subtle bottom window height resizer -->
+        <div class="mte-win-resize" id="mte-win-resize" title={lang === 'en' ? 'Drag to resize demo window height (double-click to reset)' : '拖动调整演示窗口高度（双击重置）'}></div>
+
+        <!-- Authentic MTE Quick Open Panel (matches internal/app/quickpick.go) -->
+        <div class="quick-open-overlay" id="quick-open-overlay" role="dialog" aria-label="Quick Open">
+          <div class="quick-open-box">
+            <div class="qo-input-row">
+              <input id="quick-open-input" type="text" data-i18n-placeholder="mock.quickOpenPlaceholder" placeholder={t('mock.quickOpenPlaceholder')} />
+            </div>
+            <div class="qo-list">
+              <button class="qo-item is-selected" type="button" data-qo-tab="code">
+                <span class="ftag go">GO</span>
+                <span class="qo-name">markup.go</span>
+                <span class="qo-path">internal/symbols</span>
+              </button>
+              <button class="qo-item" type="button" data-qo-tab="diff">
+                <span class="ftag diff">±</span>
+                <span class="qo-name" data-i18n="mock.tabDiff">{t('mock.tabDiff')}</span>
+                <span class="qo-path">internal/app</span>
+              </button>
+              <button class="qo-item" type="button" data-qo-tab="preview">
+                <span class="ftag md">M↓</span>
+                <span class="qo-name">README.zh-CN.md</span>
+                <span class="qo-path">MTE</span>
+              </button>
+              <button class="qo-item" type="button" data-qo-tab="code">
+                <span class="ftag go">ƒ</span>
+                <span class="qo-name">markupScanner</span>
+                <span class="qo-path">internal/symbols/markup.go :12</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="toast-pill" id="mock-toast" role="status" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+</section>
