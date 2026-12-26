@@ -43,7 +43,7 @@ func main() {
 	mygoPath := flag.String("mygo", "mygo.json", "path to mygo.json")
 	goModPath := flag.String("gomod", "go.mod", "path to go.mod")
 	versionFlag := flag.String("version", "", "override release version without v prefix")
-	maxItems := flag.Int("max-items", 4, "maximum changelog items to include (0 for all)")
+	maxItems := flag.Int("max-items", 0, "maximum changelog items to include (0 for all)")
 	output := flag.String("o", "website/data/release.json", "JSON output path; use - for stdout")
 	flag.Parse()
 

@@ -87,6 +87,63 @@ function applyReleaseData() {
       listEl.appendChild(li);
     });
   }
+
+  fitChangelogItems();
+}
+
+function fitChangelogItems() {
+  const listEl = document.getElementById('rel-changelog-list');
+  if (!listEl) return;
+
+  const items = Array.from(listEl.children);
+  if (items.length === 0) return;
+
+  items.forEach((li) => {
+    li.hidden = false;
+  });
+
+  const cs = window.getComputedStyle(listEl);
+  const padBottom = parseFloat(cs.paddingBottom) || 0;
+  const maxHeight = parseFloat(cs.maxHeight);
+  const available = Number.isFinite(maxHeight) && maxHeight > 0
+    ? Math.min(listEl.clientHeight, maxHeight)
+    : listEl.clientHeight;
+  if (available <= 0) return;
+
+  const limit = available - padBottom + 0.5;
+  let visible = 0;
+  for (const li of items) {
+    if (visible === 0 || li.offsetTop + li.offsetHeight <= limit) {
+      li.hidden = false;
+      visible++;
+    } else {
+      li.hidden = true;
+    }
+  }
+}
+
+function initChangelogFit() {
+  let raf = 0;
+  const schedule = () => {
+    if (raf) return;
+    raf = window.requestAnimationFrame(() => {
+      raf = 0;
+      fitChangelogItems();
+    });
+  };
+
+  window.addEventListener('resize', schedule, { passive: true });
+  if (typeof ResizeObserver === 'function') {
+    const ro = new ResizeObserver(schedule);
+    const abilities = document.querySelector('#releases .abilities-col');
+    const pre = document.querySelector('#releases .code-card pre');
+    if (abilities) ro.observe(abilities);
+    if (pre) ro.observe(pre);
+  }
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(schedule);
+  }
+  schedule();
 }
 
 async function loadReleaseData() {
@@ -169,6 +226,7 @@ function applyLang(lang, persist = true) {
 
   updateDetectedOS();
   syncStatusBarMode(state.activeTab);
+  fitChangelogItems();
   if (state.benchmarksCtl) state.benchmarksCtl.setLang(target);
   if (state.particleCtl) state.particleCtl.rebuild();
 }
@@ -825,6 +883,7 @@ function bootstrap() {
   state.shaderCtl = initShaders(isDarkInit);
   initHeaderScroll();
   initDraftingReveals();
+  initChangelogFit();
   loadReleaseData();
 }
 

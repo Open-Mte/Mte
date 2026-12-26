@@ -81,6 +81,17 @@ require (
 	if got.Items[3].Category != "变更" || got.Items[3].Text != "变更 D：第四条更新说明。" {
 		t.Fatalf("Items[3] = %+v", got.Items[3])
 	}
+
+	gotAll, err := buildReleaseData(mygoPath, goModPath, changelogPath, "", 0)
+	if err != nil {
+		t.Fatalf("buildReleaseData(all) failed: %v", err)
+	}
+	if gotAll.TotalItems != 5 || len(gotAll.Items) != 5 {
+		t.Fatalf("all items: TotalItems=%d len(Items)=%d, want 5/5", gotAll.TotalItems, len(gotAll.Items))
+	}
+	if gotAll.Items[4].Category != "修复" || gotAll.Items[4].Text != "修复 E：第五条更新说明。" {
+		t.Fatalf("Items[4] = %+v", gotAll.Items[4])
+	}
 }
 
 func TestExtractLatestChangelogIgnoresFencedHeadings(t *testing.T) {
