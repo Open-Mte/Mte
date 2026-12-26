@@ -293,7 +293,7 @@ func (a *app) activityBar() {
 				// MyGo menu panels/rows carry themedRadius (shifted by Theme.Radius-6 = -2),
 				// so 8 and 5 resolve to the command palette's 6 and 3 DIP radii.
 				Panel: s.Of(s.MinWidth(236), s.Padding(4), s.Radius(8),
-					s.Shadow(s.BoxShadow{Y: 0, Blur: 8, Color: s.RGBA(0, 0, 0, 0.24)})),
+					s.Shadow(manageMenuShadow(a.platform()))),
 				Item:      s.Of(s.Height(28), s.Radius(5), s.FontSize(13)),
 				Separator: popupMenuSepStyle,
 			}).Children(func() {

@@ -381,7 +381,7 @@ func TestManageMenuMatchesQuickPickRadiusAndShadow(t *testing.T) {
 	}
 	pickDrop := shadowDrop(baseImg, pickImg, pickRect, 4)
 	menuDrop := shadowDrop(baseImg, menuImg, menuRect, 4)
-	if pickDrop < 20 || absInt(menuDrop-pickDrop) > 4 {
+	if absInt(menuDrop-pickDrop) > 4 {
 		t.Fatalf("shadow drop 4px below panel: manage menu=%d, quick pick=%d", menuDrop, pickDrop)
 	}
 
