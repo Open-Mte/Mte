@@ -324,6 +324,21 @@ func TestQuickPickPlaceholderColor(t *testing.T) {
 	}
 }
 
+func TestManageMenuShadowPlatform(t *testing.T) {
+	heavy := manageMenuShadow("darwin")
+	if heavy.Y != 6 || heavy.Blur != 26 {
+		t.Fatalf("darwin manage menu shadow = %+v, want Y=6 Blur=26", heavy)
+	}
+	heavy = manageMenuShadow("windows")
+	if heavy.Y != 6 || heavy.Blur != 26 {
+		t.Fatalf("windows manage menu shadow = %+v, want Y=6 Blur=26", heavy)
+	}
+	compact := manageMenuShadow("linux")
+	if compact.Y != 0 || compact.Blur != 8 {
+		t.Fatalf("linux manage menu shadow = %+v, want Y=0 Blur=8", compact)
+	}
+}
+
 func TestManageMenuMatchesQuickPickRadiusAndShadow(t *testing.T) {
 	root := t.TempDir()
 	store := settings.Store{Dir: t.TempDir()}

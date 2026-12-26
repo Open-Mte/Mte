@@ -15,7 +15,7 @@ var (
 )
 
 func manageMenuShadow(platform string) s.BoxShadow {
-	if platform == "windows" {
+	if platform == "windows" || platform == "darwin" {
 		return s.BoxShadow{Y: 6, Blur: 26, Color: s.RGBA(0, 0, 0, 0.24)}
 	}
 	return s.BoxShadow{Y: 0, Blur: 8, Color: s.RGBA(0, 0, 0, 0.24)}
