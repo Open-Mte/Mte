@@ -126,31 +126,47 @@ func parseCLIArgsWithStat(args []string, workingDir string, statFn func(string) 
 			continue
 		case arg == cliFlagStdinFile:
 			if i+1 >= len(args) {
-				return req, fmt.Errorf("missing value for %s", cliFlagStdinFile)
+				return cliRequest{}, fmt.Errorf("missing value for %s", cliFlagStdinFile)
 			}
 			i++
-			req.stdinFiles = append(req.stdinFiles, resolveCLIPath(args[i], workingDir))
+			valid, err := validateCLITempFilePath(args[i], cliTempStdin)
+			if err != nil {
+				return cliRequest{}, fmt.Errorf("invalid %s: %w", cliFlagStdinFile, err)
+			}
+			req.stdinFiles = append(req.stdinFiles, valid)
 			continue
 		case strings.HasPrefix(arg, cliFlagStdinFile+"="):
 			val := strings.TrimPrefix(arg, cliFlagStdinFile+"=")
 			if val == "" {
-				return req, fmt.Errorf("missing value for %s", cliFlagStdinFile)
+				return cliRequest{}, fmt.Errorf("missing value for %s", cliFlagStdinFile)
 			}
-			req.stdinFiles = append(req.stdinFiles, resolveCLIPath(val, workingDir))
+			valid, err := validateCLITempFilePath(val, cliTempStdin)
+			if err != nil {
+				return cliRequest{}, fmt.Errorf("invalid %s: %w", cliFlagStdinFile, err)
+			}
+			req.stdinFiles = append(req.stdinFiles, valid)
 			continue
 		case arg == cliFlagWaitFile:
 			if i+1 >= len(args) {
-				return req, fmt.Errorf("missing value for %s", cliFlagWaitFile)
+				return cliRequest{}, fmt.Errorf("missing value for %s", cliFlagWaitFile)
 			}
 			i++
-			req.waitFile = resolveCLIPath(args[i], workingDir)
+			valid, err := validateCLITempFilePath(args[i], cliTempWait)
+			if err != nil {
+				return cliRequest{}, fmt.Errorf("invalid %s: %w", cliFlagWaitFile, err)
+			}
+			req.waitFile = valid
 			continue
 		case strings.HasPrefix(arg, cliFlagWaitFile+"="):
 			val := strings.TrimPrefix(arg, cliFlagWaitFile+"=")
 			if val == "" {
-				return req, fmt.Errorf("missing value for %s", cliFlagWaitFile)
+				return cliRequest{}, fmt.Errorf("missing value for %s", cliFlagWaitFile)
 			}
-			req.waitFile = resolveCLIPath(val, workingDir)
+			valid, err := validateCLITempFilePath(val, cliTempWait)
+			if err != nil {
+				return cliRequest{}, fmt.Errorf("invalid %s: %w", cliFlagWaitFile, err)
+			}
+			req.waitFile = valid
 			continue
 		}
 

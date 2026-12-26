@@ -3,6 +3,7 @@
 package app
 
 import (
+	"errors"
 	"os"
 	"syscall"
 
@@ -12,7 +13,38 @@ import (
 const (
 	winAttachParentProcess = ^uintptr(0) // (DWORD)-1
 	winStillActive         = 259
+	cliOpenNoFollowFlag    = 0
 )
+
+func cliTempDirName() string {
+	return "mte-cli"
+}
+
+func verifyCLITempDirOwner(os.FileInfo) error {
+	return nil
+}
+
+func verifyCLITempDirSecurity(*os.Root, os.FileInfo) error {
+	return nil
+}
+
+func verifyCLITempRegularFile(os.FileInfo) error {
+	return nil
+}
+
+func verifyCLITempOpenFile(f *os.File, _ os.FileInfo) error {
+	if f == nil {
+		return errors.New("missing file handle")
+	}
+	var info windows.ByHandleFileInformation
+	if err := windows.GetFileInformationByHandle(windows.Handle(f.Fd()), &info); err != nil {
+		return err
+	}
+	if info.NumberOfLinks != 1 {
+		return errors.New("CLI temp file must not be hard-linked")
+	}
+	return nil
+}
 
 var (
 	kernel32CLI      = syscall.NewLazyDLL("kernel32.dll")

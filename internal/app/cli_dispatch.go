@@ -124,8 +124,7 @@ func (a *app) openCLITasks(tasks []cliOpenTask) {
 func (a *app) openStdinFile(path string, onReady func(*document)) {
 	root := a.root.Peek()
 	a.load(func(ctx context.Context) (*document, error) {
-		data, err := os.ReadFile(path)
-		_ = os.Remove(path)
+		data, err := readAndRemoveCLIStdinFile(path)
 		if err != nil {
 			return nil, err
 		}

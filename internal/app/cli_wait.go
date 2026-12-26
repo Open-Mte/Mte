@@ -1,7 +1,6 @@
 package app
 
 import (
-	"fmt"
 	"os"
 	"sync"
 )
@@ -35,11 +34,14 @@ func (t *waitTracker) start(waitFile string) *cliWaitSession {
 	}
 	// Claim the sentinel file with our PID so the CLI process knows the main
 	// instance owns this wait session and can detect crashes.
-	_ = os.WriteFile(waitFile, []byte(fmt.Sprintf("pid:%d\n", os.Getpid())), 0o600)
+	validPath, err := claimCLIWaitFile(waitFile, os.Getpid())
+	if err != nil {
+		return nil
+	}
 
 	s := &cliWaitSession{
 		tracker: t,
-		file:    waitFile,
+		file:    validPath,
 		pending: 1, // held until the caller finishes registering all targets
 		docs:    make(map[*document]*app),
 		windows: make(map[*app]struct{}),
@@ -75,7 +77,7 @@ func (s *cliWaitSession) donePending() {
 	}
 	s.tracker.mu.Unlock()
 	if removeFile != "" {
-		_ = os.Remove(removeFile)
+		_ = removeCLITempFile(removeFile, cliTempWait)
 	}
 }
 
@@ -141,7 +143,7 @@ func (t *waitTracker) onDocClosed(a *app, d *document) {
 	}
 	t.mu.Unlock()
 	for _, f := range removeFiles {
-		_ = os.Remove(f)
+		_ = removeCLITempFile(f, cliTempWait)
 	}
 }
 
@@ -171,7 +173,7 @@ func (t *waitTracker) onWindowClosed(a *app) {
 	}
 	t.mu.Unlock()
 	for _, f := range removeFiles {
-		_ = os.Remove(f)
+		_ = removeCLITempFile(f, cliTempWait)
 	}
 }
 
@@ -188,6 +190,6 @@ func (t *waitTracker) releaseAll() {
 	clear(t.sessions)
 	t.mu.Unlock()
 	for _, f := range files {
-		_ = os.Remove(f)
+		_ = removeCLITempFile(f, cliTempWait)
 	}
 }

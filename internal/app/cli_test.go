@@ -14,7 +14,25 @@ import (
 	"mte/internal/settings"
 )
 
+func isolateCLITempDir(t *testing.T) {
+	t.Helper()
+	tmp := t.TempDir()
+	switch runtime.GOOS {
+	case "windows":
+		t.Setenv("LocalAppData", tmp)
+		t.Setenv("TMP", tmp)
+		t.Setenv("TEMP", tmp)
+	case "darwin":
+		t.Setenv("HOME", tmp)
+		t.Setenv("TMPDIR", tmp)
+	default:
+		t.Setenv("XDG_CACHE_HOME", tmp)
+		t.Setenv("TMPDIR", tmp)
+	}
+}
+
 func TestParseCLIArgs(t *testing.T) {
+	isolateCLITempDir(t)
 	dir := t.TempDir()
 	colonFile := filepath.Join(dir, "weird:10.txt")
 	if err := os.WriteFile(colonFile, []byte("ok"), 0o644); err != nil {
@@ -90,16 +108,26 @@ func TestParseCLIArgs(t *testing.T) {
 	if _, err := parseCLIArgs([]string{cliFlagMode, "-d", "only-one.txt"}, dir); err == nil {
 		t.Fatal("expected error when -d has fewer than 2 paths")
 	}
-	// Round-trip buildGUILaunchArgs -> parseCLIArgs.
-	guiArgs := buildGUILaunchArgs(req, filepath.Join(dir, "stdin.tmp"), filepath.Join(dir, "wait.tmp"))
+	// Round-trip buildGUILaunchArgs -> parseCLIArgs with valid MTE temp files.
+	stdinFile, err := writeCLIStdinTemp(strings.NewReader("stdin data"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = removeCLITempFile(stdinFile, cliTempStdin) })
+	waitFile, err := createCLIWaitFile()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = removeCLITempFile(waitFile, cliTempWait) })
+	guiArgs := buildGUILaunchArgs(req, stdinFile, waitFile)
 	rt, err := parseCLIArgs(guiArgs, "")
 	if err != nil {
 		t.Fatalf("round-trip parse failed: %v", err)
 	}
-	if !rt.launched || rt.windowMode != cliWindowReuse || rt.waitFile != filepath.Join(dir, "wait.tmp") {
+	if !rt.launched || rt.windowMode != cliWindowReuse || rt.waitFile != waitFile {
 		t.Fatalf("unexpected round-trip state: %+v", rt)
 	}
-	if len(rt.stdinFiles) != 1 || rt.stdinFiles[0] != filepath.Join(dir, "stdin.tmp") {
+	if len(rt.stdinFiles) != 1 || rt.stdinFiles[0] != stdinFile {
 		t.Fatalf("unexpected round-trip stdinFiles: %+v", rt.stdinFiles)
 	}
 	if len(rt.diffs) != 1 || len(rt.targets) != 4 || rt.targets[0].line != 42 || rt.targets[0].col != 7 {
@@ -119,6 +147,7 @@ func (f fakeCLIChild) Wait() error {
 }
 
 func TestRunCLILauncherDetachStdinAndWait(t *testing.T) {
+	isolateCLITempDir(t)
 	dir := t.TempDir()
 
 	// 1. Normal detached launch with stdin returns immediately and passes temp file.
@@ -243,6 +272,7 @@ func TestRunCLILauncherDetachStdinAndWait(t *testing.T) {
 }
 
 func TestCLISecondInstanceGotoDiffStdinReuseNewAndWait(t *testing.T) {
+	isolateCLITempDir(t)
 	store := settings.Store{Dir: t.TempDir()}
 	projA, projB := t.TempDir(), t.TempDir()
 	write(t, projA, "main.go", "line1\nline2\nline3 hello\n")
@@ -279,10 +309,11 @@ func TestCLISecondInstanceGotoDiffStdinReuseNewAndWait(t *testing.T) {
 	}
 
 	// 3. Stdin temp file opens untitled document with text and deletes temp file.
-	stdinTmp := filepath.Join(t.TempDir(), "stdin.txt")
-	if err := os.WriteFile(stdinTmp, []byte("piped content\n"), 0o600); err != nil {
+	stdinTmp, err := writeCLIStdinTemp(strings.NewReader("piped content\n"))
+	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = removeCLITempFile(stdinTmp, cliTempStdin) })
 	th.mgr.handleSecondInstance([]string{cliFlagStdinFile + "=" + stdinTmp}, projA)
 	until(t, th.testers[winA], func() bool {
 		return winA.current() != nil && winA.current().isUntitled()
@@ -392,15 +423,17 @@ func TestCLISecondInstanceGotoDiffStdinReuseNewAndWait(t *testing.T) {
 }
 
 func TestCLIColdStartOpenLaunch(t *testing.T) {
+	isolateCLITempDir(t)
 	store := settings.Store{Dir: t.TempDir()}
 	proj := t.TempDir()
 	write(t, proj, "notes.txt", "first\nsecond line\nthird\n")
 	write(t, proj, "a.txt", "one\n")
 	write(t, proj, "b.txt", "two\n")
-	stdinTmp := filepath.Join(t.TempDir(), "cold-stdin.txt")
-	if err := os.WriteFile(stdinTmp, []byte("cold piped\n"), 0o600); err != nil {
+	stdinTmp, err := writeCLIStdinTemp(strings.NewReader("cold piped\n"))
+	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = removeCLITempFile(stdinTmp, cliTempStdin) })
 	waitFile, err := createCLIWaitFile()
 	if err != nil {
 		t.Fatal(err)
@@ -625,5 +658,341 @@ func TestDecodeFileURIAndContextMenuHelpers(t *testing.T) {
 	}
 	if _, err := os.Stat(nautilusPath); err != nil {
 		t.Fatalf("unmanaged script should still exist: %v", err)
+	}
+}
+
+func TestCLITempFileBoundaryValidation(t *testing.T) {
+	isolateCLITempDir(t)
+
+	tempDir, err := ensureCLITempDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	outsideDir := t.TempDir()
+	victimStdin := filepath.Join(outsideDir, "mte-stdin-victim.txt")
+	victimWait := filepath.Join(outsideDir, "mte-wait-victim.wait")
+	if err := os.WriteFile(victimStdin, []byte("secret-stdin"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(victimWait, []byte("secret-wait"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	validStdin, err := writeCLIStdinTemp(strings.NewReader("ok-stdin"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = removeCLITempFile(validStdin, cliTempStdin) })
+
+	validWait, err := createCLIWaitFile()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = removeCLITempFile(validWait, cliTempWait) })
+
+	// Valid subdir & wrong names inside MTE temp dir.
+	subDir := filepath.Join(tempDir, "sub")
+	if err := os.MkdirAll(subDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	subWait := filepath.Join(subDir, "mte-wait-sub.wait")
+	if err := os.WriteFile(subWait, []byte("waiting\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	wrongName := filepath.Join(tempDir, "other.txt")
+	if err := os.WriteFile(wrongName, []byte("other"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	dirAsWait := filepath.Join(tempDir, "mte-wait-dir.wait")
+	if err := os.Mkdir(dirAsWait, 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	invalidCases := []struct {
+		name string
+		args []string
+		wd   string
+	}{
+		{name: "stdin outside temp dir (=)", args: []string{cliFlagStdinFile + "=" + victimStdin}},
+		{name: "stdin outside temp dir (split)", args: []string{cliFlagStdinFile, victimStdin}},
+		{name: "wait outside temp dir (=)", args: []string{cliFlagWaitFile + "=" + victimWait}},
+		{name: "wait outside temp dir (split)", args: []string{cliFlagWaitFile, victimWait}},
+		{name: "stdin relative path in temp dir", args: []string{cliFlagStdinFile + "=" + filepath.Base(validStdin)}, wd: tempDir},
+		{name: "wait relative path in temp dir", args: []string{cliFlagWaitFile + "=" + filepath.Base(validWait)}, wd: tempDir},
+		{name: "stdin file URI", args: []string{cliFlagStdinFile + "=file://" + filepath.ToSlash(validStdin)}},
+		{name: "wait path traversal", args: []string{cliFlagWaitFile + "=" + tempDir + string(filepath.Separator) + "sub" + string(filepath.Separator) + ".." + string(filepath.Separator) + filepath.Base(validWait)}},
+		{name: "wait inside subdirectory", args: []string{cliFlagWaitFile + "=" + subWait}},
+		{name: "wrong filename in temp dir", args: []string{cliFlagStdinFile + "=" + wrongName}},
+		{name: "cross-kind wait given to stdin", args: []string{cliFlagStdinFile + "=" + validWait}},
+		{name: "cross-kind stdin given to wait", args: []string{cliFlagWaitFile + "=" + validStdin}},
+		{name: "missing wait file in temp dir", args: []string{cliFlagWaitFile + "=" + filepath.Join(tempDir, "mte-wait-nonexistent.wait")}},
+		{name: "directory matching wait pattern", args: []string{cliFlagWaitFile + "=" + dirAsWait}},
+	}
+
+	for _, tc := range invalidCases {
+		t.Run(tc.name, func(t *testing.T) {
+			req, err := parseCLIArgs(tc.args, tc.wd)
+			if err == nil {
+				t.Fatalf("expected parseCLIArgs(%v) to fail, got req=%+v", tc.args, req)
+			}
+			if req.waitFile != "" || len(req.stdinFiles) != 0 {
+				t.Fatalf("rejected parse should not populate temp files: %+v", req)
+			}
+		})
+	}
+
+	// Symlink attacks (skip on Windows where symlink creation requires elevation).
+	if runtime.GOOS != "windows" {
+		extStdinLink := filepath.Join(tempDir, "mte-stdin-extlink.txt")
+		if err := os.Symlink(victimStdin, extStdinLink); err != nil {
+			t.Fatal(err)
+		}
+		extWaitLink := filepath.Join(tempDir, "mte-wait-extlink.wait")
+		if err := os.Symlink(victimWait, extWaitLink); err != nil {
+			t.Fatal(err)
+		}
+		intWaitLink := filepath.Join(tempDir, "mte-wait-intlink.wait")
+		if err := os.Symlink(filepath.Base(validWait), intWaitLink); err != nil {
+			t.Fatal(err)
+		}
+		parentLink := filepath.Join(outsideDir, "mte-temp-link")
+		if err := os.Symlink(tempDir, parentLink); err != nil {
+			t.Fatal(err)
+		}
+
+		for _, args := range [][]string{
+			{cliFlagStdinFile + "=" + extStdinLink},
+			{cliFlagWaitFile + "=" + extWaitLink},
+			{cliFlagWaitFile + "=" + intWaitLink},
+			{cliFlagWaitFile + "=" + filepath.Join(parentLink, filepath.Base(validWait))},
+		} {
+			if req, err := parseCLIArgs(args, ""); err == nil {
+				t.Fatalf("expected symlink arg %v to be rejected, got %+v", args, req)
+			}
+		}
+
+		// Defense in depth: direct openStdinFile / waitTracker / remove must never
+		// read, overwrite, or delete external files or symlinks.
+		if _, err := readAndRemoveCLIStdinFile(victimStdin); err == nil {
+			t.Fatal("readAndRemoveCLIStdinFile must reject external path")
+		}
+		if _, err := readAndRemoveCLIStdinFile(extStdinLink); err == nil {
+			t.Fatal("readAndRemoveCLIStdinFile must reject symlink")
+		}
+		if data, err := os.ReadFile(victimStdin); err != nil || string(data) != "secret-stdin" {
+			t.Fatalf("victimStdin was modified or deleted: data=%q err=%v", string(data), err)
+		}
+		if _, err := os.Lstat(extStdinLink); err != nil {
+			t.Fatalf("extStdinLink should not have been removed: %v", err)
+		}
+
+		wt := newWaitTracker()
+		if sess := wt.start(victimWait); sess != nil {
+			t.Fatal("waitTracker.start must reject external file")
+		}
+		if sess := wt.start(extWaitLink); sess != nil {
+			t.Fatal("waitTracker.start must reject symlink")
+		}
+		missingWait := filepath.Join(tempDir, "mte-wait-never-create.wait")
+		if sess := wt.start(missingWait); sess != nil {
+			t.Fatal("waitTracker.start must reject non-existent wait file")
+		}
+		if _, err := os.Lstat(missingWait); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("waitTracker.start must not create missing wait file, lstat err=%v", err)
+		}
+		if data, err := os.ReadFile(victimWait); err != nil || string(data) != "secret-wait" {
+			t.Fatalf("victimWait was modified or deleted: data=%q err=%v", string(data), err)
+		}
+
+		// If a claimed wait file is swapped for a symlink before release,
+		// releasing the wait session must not touch the symlink or its target.
+		swapWait, err := createCLIWaitFile()
+		if err != nil {
+			t.Fatal(err)
+		}
+		sess := wt.start(swapWait)
+		if sess == nil {
+			t.Fatal("expected valid wait file to start session")
+		}
+		if err := os.Remove(swapWait); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(victimWait, swapWait); err != nil {
+			t.Fatal(err)
+		}
+		sess.donePending()
+		if data, err := os.ReadFile(victimWait); err != nil || string(data) != "secret-wait" {
+			t.Fatalf("victimWait was modified or deleted after symlink swap: data=%q err=%v", string(data), err)
+		}
+		if info, err := os.Lstat(swapWait); err != nil || info.Mode()&os.ModeSymlink == 0 {
+			t.Fatalf("swapped symlink should not be removed: info=%v err=%v", info, err)
+		}
+
+		// Hard links to external files inside MTE temp dir must also be rejected.
+		hardStdin := filepath.Join(tempDir, "mte-stdin-hardlink.txt")
+		if err := os.Link(victimStdin, hardStdin); err != nil {
+			t.Fatal(err)
+		}
+		hardWait := filepath.Join(tempDir, "mte-wait-hardlink.wait")
+		if err := os.Link(victimWait, hardWait); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := parseCLIArgs([]string{cliFlagStdinFile + "=" + hardStdin}, ""); err == nil {
+			t.Fatal("parseCLIArgs must reject hard-linked stdin file")
+		}
+		if _, err := parseCLIArgs([]string{cliFlagWaitFile + "=" + hardWait}, ""); err == nil {
+			t.Fatal("parseCLIArgs must reject hard-linked wait file")
+		}
+		if _, err := readAndRemoveCLIStdinFile(hardStdin); err == nil {
+			t.Fatal("readAndRemoveCLIStdinFile must reject hard-linked stdin file")
+		}
+		if sess := wt.start(hardWait); sess != nil {
+			t.Fatal("waitTracker.start must reject hard-linked wait file")
+		}
+		if err := removeCLITempFile(hardWait, cliTempWait); err == nil {
+			t.Fatal("removeCLITempFile must reject hard-linked wait file")
+		}
+		if data, err := os.ReadFile(victimStdin); err != nil || string(data) != "secret-stdin" {
+			t.Fatalf("victimStdin was modified or deleted via hard link: data=%q err=%v", string(data), err)
+		}
+		if data, err := os.ReadFile(victimWait); err != nil || string(data) != "secret-wait" {
+			t.Fatalf("victimWait was modified or deleted via hard link: data=%q err=%v", string(data), err)
+		}
+
+		// Broad permissions on the MTE temp directory are tightened to 0700 via root.Chmod.
+		if err := os.Chmod(tempDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := ensureCLITempDir(); err != nil {
+			t.Fatalf("ensureCLITempDir failed to tighten permissions: %v", err)
+		}
+		if info, err := os.Lstat(tempDir); err != nil || info.Mode().Perm() != 0o700 {
+			t.Fatalf("expected MTE temp dir perm 0700, got %o (err=%v)", info.Mode().Perm(), err)
+		}
+	}
+
+	// End-to-end GUI dispatch & second-instance guard: victim files must remain intact.
+	store := settings.Store{Dir: t.TempDir()}
+	proj := t.TempDir()
+	th := newTestWindowHarness(t, store, "darwin")
+	win := th.mgr.open(proj, nil, true)
+
+	th.mgr.handleSecondInstance([]string{cliFlagWaitFile + "=" + victimWait, cliFlagStdinFile + "=" + victimStdin}, proj)
+	th.testers[win].Frame()
+	if data, err := os.ReadFile(victimWait); err != nil || string(data) != "secret-wait" {
+		t.Fatalf("handleSecondInstance modified/deleted victimWait: data=%q err=%v", string(data), err)
+	}
+	if data, err := os.ReadFile(victimStdin); err != nil || string(data) != "secret-stdin" {
+		t.Fatalf("handleSecondInstance modified/deleted victimStdin: data=%q err=%v", string(data), err)
+	}
+
+	// Direct openStdinFile call with an external file must fail without deleting it.
+	done := make(chan struct{})
+	th.contexts[win].Post(func() {
+		win.openStdinFile(victimStdin, func(d *document) {
+			if d != nil {
+				t.Errorf("openStdinFile should not open untitled doc for external path")
+			}
+			close(done)
+		})
+	})
+	until(t, th.testers[win], func() bool {
+		select {
+		case <-done:
+			return true
+		default:
+			return false
+		}
+	})
+	if data, err := os.ReadFile(victimStdin); err != nil || string(data) != "secret-stdin" {
+		t.Fatalf("direct openStdinFile modified/deleted victimStdin: data=%q err=%v", string(data), err)
+	}
+}
+
+func TestCLITempDirRejectsSymlinkedRoot(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symlink creation requires elevated privileges on Windows")
+	}
+	isolateCLITempDir(t)
+
+	target := t.TempDir()
+	fakeWait := filepath.Join(target, "mte-wait-123.wait")
+	if err := os.WriteFile(fakeWait, []byte("secret"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(cliTempDir()), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, cliTempDir()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ensureCLITempDir(); err == nil {
+		t.Fatal("ensureCLITempDir must reject symlinked temp directory")
+	}
+	if _, err := parseCLIArgs([]string{cliFlagWaitFile + "=" + filepath.Join(cliTempDir(), "mte-wait-123.wait")}, ""); err == nil {
+		t.Fatal("parseCLIArgs must reject wait file under symlinked CLI temp directory")
+	}
+	if data, err := os.ReadFile(fakeWait); err != nil || string(data) != "secret" {
+		t.Fatalf("target file under symlinked temp dir should remain intact: data=%q err=%v", string(data), err)
+	}
+}
+
+func TestCLITempDirStableAcrossTMPDIRAndWaitTamperExits(t *testing.T) {
+	isolateCLITempDir(t)
+
+	// 1. Overriding TMPDIR/TEMP in a shell must not diverge from the GUI's temp directory.
+	firstDir := cliTempDir()
+	waitFile, err := createCLIWaitFile()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = removeCLITempFile(waitFile, cliTempWait) })
+
+	altTmp := t.TempDir()
+	if runtime.GOOS == "windows" {
+		t.Setenv("TMP", altTmp)
+		t.Setenv("TEMP", altTmp)
+	} else {
+		t.Setenv("TMPDIR", altTmp)
+	}
+	if secondDir := cliTempDir(); secondDir != firstDir {
+		t.Fatalf("cliTempDir changed across TMPDIR override: %q vs %q", firstDir, secondDir)
+	}
+	if _, err := validateCLITempFilePath(waitFile, cliTempWait); err != nil {
+		t.Fatalf("wait file created under previous TMPDIR should still validate: %v", err)
+	}
+
+	// 2. If waitFile is replaced with a symlink during polling, waitForCLIFile
+	// must exit promptly with error without reading or removing the target.
+	if runtime.GOOS != "windows" {
+		victim := filepath.Join(t.TempDir(), "victim.txt")
+		if err := os.WriteFile(victim, []byte("pid:999999\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		tamperedWait, err := createCLIWaitFile()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Remove(tamperedWait); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(victim, tamperedWait); err != nil {
+			t.Fatal(err)
+		}
+		childDone := make(chan error, 1)
+		code := waitForCLIFile(tamperedWait, childDone, cliRuntimeDeps{
+			pollInterval: 10 * time.Millisecond,
+			unclaimedMax: time.Second,
+			processAlive: func(int) bool { return false },
+		})
+		if code != 1 {
+			t.Fatalf("expected waitForCLIFile to exit 1 on tampered wait file, got %d", code)
+		}
+		if data, err := os.ReadFile(victim); err != nil || string(data) != "pid:999999\n" {
+			t.Fatalf("victim file was modified or deleted: data=%q err=%v", string(data), err)
+		}
+		if info, err := os.Lstat(tamperedWait); err != nil || info.Mode()&os.ModeSymlink == 0 {
+			t.Fatalf("tampered symlink should not be removed: info=%v err=%v", info, err)
+		}
 	}
 }

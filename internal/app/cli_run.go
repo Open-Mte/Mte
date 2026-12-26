@@ -208,7 +208,7 @@ func runCLILauncher(req cliRequest, workingDir string, deps cliRuntimeDeps) int 
 		f, err := createCLIWaitFile()
 		if err != nil {
 			if stdinFile != "" {
-				_ = os.Remove(stdinFile)
+				_ = removeCLITempFile(stdinFile, cliTempStdin)
 			}
 			fmt.Fprintf(deps.stderr, "%s: failed to initialize wait handle: %v\n", cliCommandName, err)
 			return 1
@@ -219,10 +219,10 @@ func runCLILauncher(req cliRequest, workingDir string, deps cliRuntimeDeps) int 
 	exe, err := deps.executable()
 	if err != nil {
 		if stdinFile != "" {
-			_ = os.Remove(stdinFile)
+			_ = removeCLITempFile(stdinFile, cliTempStdin)
 		}
 		if waitFile != "" {
-			_ = os.Remove(waitFile)
+			_ = removeCLITempFile(waitFile, cliTempWait)
 		}
 		fmt.Fprintf(deps.stderr, "%s: failed to locate executable: %v\n", cliCommandName, err)
 		return 1
@@ -232,10 +232,10 @@ func runCLILauncher(req cliRequest, workingDir string, deps cliRuntimeDeps) int 
 	child, err := deps.spawn(exe, guiArgs, workingDir)
 	if err != nil {
 		if stdinFile != "" {
-			_ = os.Remove(stdinFile)
+			_ = removeCLITempFile(stdinFile, cliTempStdin)
 		}
 		if waitFile != "" {
-			_ = os.Remove(waitFile)
+			_ = removeCLITempFile(waitFile, cliTempWait)
 		}
 		fmt.Fprintf(deps.stderr, "%s: failed to launch MTE: %v\n", cliCommandName, err)
 		return 1
@@ -256,7 +256,11 @@ func writeCLIStdinTemp(r io.Reader) (string, error) {
 	if r == nil {
 		return "", errors.New("standard input unavailable")
 	}
-	f, err := os.CreateTemp("", "mte-stdin-*.txt")
+	dir, err := ensureCLITempDir()
+	if err != nil {
+		return "", err
+	}
+	f, err := os.CreateTemp(dir, cliStdinFilePrefix+"*"+cliStdinFileSuffix)
 	if err != nil {
 		return "", err
 	}
@@ -264,18 +268,22 @@ func writeCLIStdinTemp(r io.Reader) (string, error) {
 	_ = f.Chmod(0o600)
 	if _, err := io.Copy(f, r); err != nil {
 		_ = f.Close()
-		_ = os.Remove(path)
+		_ = removeCLITempFile(path, cliTempStdin)
 		return "", err
 	}
 	if err := f.Close(); err != nil {
-		_ = os.Remove(path)
+		_ = removeCLITempFile(path, cliTempStdin)
 		return "", err
 	}
 	return path, nil
 }
 
 func createCLIWaitFile() (string, error) {
-	f, err := os.CreateTemp("", "mte-wait-*.wait")
+	dir, err := ensureCLITempDir()
+	if err != nil {
+		return "", err
+	}
+	f, err := os.CreateTemp(dir, cliWaitFilePrefix+"*"+cliWaitFileSuffix)
 	if err != nil {
 		return "", err
 	}
@@ -283,11 +291,11 @@ func createCLIWaitFile() (string, error) {
 	_ = f.Chmod(0o600)
 	if _, err := f.WriteString("waiting\n"); err != nil {
 		_ = f.Close()
-		_ = os.Remove(path)
+		_ = removeCLITempFile(path, cliTempWait)
 		return "", err
 	}
 	if err := f.Close(); err != nil {
-		_ = os.Remove(path)
+		_ = removeCLITempFile(path, cliTempWait)
 		return "", err
 	}
 	return path, nil
@@ -305,36 +313,42 @@ func waitForCLIFile(waitFile string, childDone <-chan error, deps cliRuntimeDeps
 	for {
 		select {
 		case <-deps.signals:
-			_ = os.Remove(waitFile)
+			_ = removeCLITempFile(waitFile, cliTempWait)
 			return 130
 		case err := <-childDone:
 			childExited = true
 			childExitedAt = time.Now()
 			if err != nil {
 				// If the GUI already completed and deleted the wait file, treat as success.
-				if _, statErr := os.Stat(waitFile); errors.Is(statErr, os.ErrNotExist) {
+				if _, statErr := validateCLITempFilePath(waitFile, cliTempWait); errors.Is(statErr, os.ErrNotExist) {
 					return 0
 				}
-				_ = os.Remove(waitFile)
+				_ = removeCLITempFile(waitFile, cliTempWait)
 				return 1
 			}
 		case <-ticker.C:
-			data, err := os.ReadFile(waitFile)
+			data, err := readCLIWaitFile(waitFile)
 			if err != nil {
 				if errors.Is(err, os.ErrNotExist) {
 					return 0
+				}
+				if errors.Is(err, errInvalidCLITempFile) {
+					return 1
+				}
+				if childExited && time.Since(childExitedAt) >= deps.unclaimedMax {
+					return 1
 				}
 				continue
 			}
 			if pid, ok := parseCLIWaitOwnerPID(string(data)); ok {
 				if deps.processAlive != nil && !deps.processAlive(pid) {
-					_ = os.Remove(waitFile)
+					_ = removeCLITempFile(waitFile, cliTempWait)
 					return 0
 				}
 				continue
 			}
 			if childExited && time.Since(childExitedAt) >= deps.unclaimedMax {
-				_ = os.Remove(waitFile)
+				_ = removeCLITempFile(waitFile, cliTempWait)
 				return 0
 			}
 		}
