@@ -112,7 +112,7 @@ jobs:
           fi
 
   build:
-    name: Build (${{ matrix.platform }})
+    name: Build (${{ matrix.platforms }})
     needs: [validate, prepare]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
@@ -121,28 +121,20 @@ jobs:
       matrix:
         include:
           - runner: macos-15
-            platform: darwin/arm64
-            artifact: macos-arm64
-            output: build/darwin-arm64
-          - runner: macos-15
-            platform: darwin/amd64
-            artifact: macos-amd64
-            output: build/darwin-amd64
+            platforms: darwin/arm64,darwin/amd64
+            artifact: macos
           - runner: windows-2025
-            platform: windows/amd64
+            platforms: windows/amd64
             artifact: windows-amd64
-            output: build/windows-amd64
           - runner: ubuntu-24.04
-            platform: linux/amd64
+            platforms: linux/amd64
             artifact: linux-amd64
-            output: build/linux-amd64
     defaults:
       run:
         shell: bash
     env:
       CGO_ENABLED: '0'
-      BUILD_PLATFORM: ${{ matrix.platform }}
-      BUILD_OUTPUT: ${{ matrix.output }}
+      BUILD_PLATFORMS: ${{ matrix.platforms }}
       RELEASE_VERSION: ${{ needs.validate.outputs.version }}
     steps:
       - name: Check out validated commit
@@ -161,67 +153,76 @@ jobs:
             mygo.json > mygo.release.json
           mv mygo.release.json mygo.json
 
-      - name: Build macOS application and DMG for target architecture
+      - name: Build macOS applications and DMGs
         if: runner.os == 'macOS'
         env:
           GH_TOKEN: ${{ github.token }}
           MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
         run: |
           set -euo pipefail
-          go tool mygo build -platform "$BUILD_PLATFORM" -sign -
-          arch="${BUILD_PLATFORM#*/}"
-          expected_arch="$arch"
-          if [[ "$arch" == 'amd64' ]]; then expected_arch=x86_64; fi
-          test "$(lipo -archs "$BUILD_OUTPUT/MTE.app/Contents/MacOS/MTE")" = "$expected_arch"
-          codesign --verify --deep --strict "$BUILD_OUTPUT/MTE.app"
-          codesign -dv --verbose=2 "$BUILD_OUTPUT/MTE.app"
-          test -s "$BUILD_OUTPUT/mte-$RELEASE_VERSION-$arch.dmg"
-          ditto -c -k --sequesterRsrc --keepParent \
-            "$BUILD_OUTPUT/MTE.app" \
-            "$BUILD_OUTPUT/mte-$RELEASE_VERSION-macos-$arch.zip"
+          go tool mygo build -platform "$BUILD_PLATFORMS" -sign -
+          IFS=',' read -ra platforms <<< "$BUILD_PLATFORMS"
+          for platform in "${platforms[@]}"; do
+            target="${platform/\//-}"
+            output="build/$target"
+            arch="${platform#*/}"
+            expected_arch="$arch"
+            if [[ "$arch" == 'amd64' ]]; then expected_arch=x86_64; fi
+            test "$(lipo -archs "$output/MTE.app/Contents/MacOS/MTE")" = "$expected_arch"
+            codesign --verify --deep --strict "$output/MTE.app"
+            codesign -dv --verbose=2 "$output/MTE.app"
+            test -s "$output/mte-$RELEASE_VERSION-$arch.dmg"
+            ditto -c -k --sequesterRsrc --keepParent \
+              "$output/MTE.app" \
+              "$output/mte-$RELEASE_VERSION-macos-$arch.zip"
+          done
 
       - name: Build Windows x64 installer
         if: runner.os == 'Windows'
         env:
           GH_TOKEN: ${{ github.token }}
           MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
-        run: go tool mygo build -platform "$BUILD_PLATFORM" -sign -
+        run: go tool mygo build -platform "$BUILD_PLATFORMS" -sign -
 
       - name: Build Linux x64 packages and archive
         if: runner.os == 'Linux'
         env:
           GH_TOKEN: ${{ github.token }}
           MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
-        run: go tool mygo build -platform "$BUILD_PLATFORM"
+        run: go tool mygo build -platform "$BUILD_PLATFORMS"
 
       - name: Verify and collect signed update files
         run: |
           set -euo pipefail
-          go run ./.github/scripts/releasecheck \
-            -dir "$BUILD_OUTPUT" -version "$RELEASE_VERSION" -platforms "$BUILD_PLATFORM"
           mkdir -p build/release
-          target="${BUILD_PLATFORM/\//-}"
-          cp "$BUILD_OUTPUT/update-$target.json" \
-            "$BUILD_OUTPUT/mte-$RELEASE_VERSION-$target.tar.gz" build/release/
-          if [[ "$RUNNER_OS" == 'macOS' ]]; then
-            arch="${BUILD_PLATFORM#*/}"
-            cp "$BUILD_OUTPUT/mte-$RELEASE_VERSION-$arch.dmg" \
-              "$BUILD_OUTPUT/mte-$RELEASE_VERSION-macos-$arch.zip" build/release/
-            # The installer supports macOS and Linux; publish one shared copy.
-            if [[ "$BUILD_PLATFORM" == 'darwin/arm64' ]]; then
-              cp "$BUILD_OUTPUT/install.sh" build/release/
-            fi
-          elif [[ "$RUNNER_OS" == 'Windows' ]]; then
-            cp "$BUILD_OUTPUT/install.ps1" \
-              "$BUILD_OUTPUT/mte-setup-$RELEASE_VERSION-amd64.exe" build/release/
-          elif [[ "$RUNNER_OS" == 'Linux' ]]; then
-            cp "$BUILD_OUTPUT/mte_${RELEASE_VERSION}_amd64.deb" \
-              "$BUILD_OUTPUT/mte-${RELEASE_VERSION}-1.x86_64.rpm" build/release/
-          fi
           shopt -s nullglob
-          for delta in "$BUILD_OUTPUT"/*.delta; do
-            cp "$delta" build/release/
+          IFS=',' read -ra platforms <<< "$BUILD_PLATFORMS"
+          for platform in "${platforms[@]}"; do
+            target="${platform/\//-}"
+            output="build/$target"
+            cp "$output/update-$target.json" \
+              "$output/mte-$RELEASE_VERSION-$target.tar.gz" build/release/
+            if [[ "$RUNNER_OS" == 'macOS' ]]; then
+              arch="${platform#*/}"
+              cp "$output/mte-$RELEASE_VERSION-$arch.dmg" \
+                "$output/mte-$RELEASE_VERSION-macos-$arch.zip" build/release/
+              # The installer supports macOS and Linux; publish one shared copy.
+              if [[ "$platform" == 'darwin/arm64' ]]; then
+                cp "$output/install.sh" build/release/
+              fi
+            elif [[ "$RUNNER_OS" == 'Windows' ]]; then
+              cp "$output/install.ps1" \
+                "$output/mte-setup-$RELEASE_VERSION-amd64.exe" build/release/
+            elif [[ "$RUNNER_OS" == 'Linux' ]]; then
+              cp "$output/mte_${RELEASE_VERSION}_amd64.deb" \
+                "$output/mte-${RELEASE_VERSION}-1.x86_64.rpm" build/release/
+            fi
+            for delta in "$output"/*.delta; do
+              cp "$delta" build/release/
+            done
           done
+          go run ./.github/scripts/releasecheck \
+            -dir build/release -version "$RELEASE_VERSION" -platforms "$BUILD_PLATFORMS"
 
       - name: Upload release package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
