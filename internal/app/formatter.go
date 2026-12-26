@@ -291,7 +291,8 @@ func (a *app) formatDocumentRange(d *document, rangeStart, rangeEnd int, done fu
 				return
 
 			case formatPlanExternal:
-				if plan.requiresApproval() && !a.formatter.isApproved(plan) {
+				trusted := a.isWorkspaceTrusted(plan.root)
+				if plan.requiresApprovalFor(trusted) && !a.formatter.isApproved(plan) {
 					cancel()
 					a.formatter.approval.Set(&formatApprovalRequest{
 						plan: plan,
@@ -562,7 +563,7 @@ func (a *app) fixDocumentOnSaveWithLSP(d *document, done func()) {
 				if cand.action.Edit == nil || cand.server == nil {
 					continue
 				}
-				if _, err := a.applyLSPWorkspaceEdit(*cand.action.Edit, cand.server.caps.PositionEncoding); err == nil {
+				if _, err := a.applyLSPWorkspaceEdit(*cand.action.Edit, cand.server.caps.PositionEncoding, cand.server.spec.root); err == nil {
 					d.edit.Buffer.NameStep(loc.LspCodeActions())
 				}
 			}
@@ -576,9 +577,13 @@ func (a *app) formatApprovalDialog() {
 	confirmDialog(a.formatter.approval, func(req *formatApprovalRequest) confirmation {
 		return confirmation{
 			body: func() confirmBody {
+				detail := loc.FormatApproveDetail(req.plan.displayCommand(), shortenHomePath(req.plan.root))
+				if !req.plan.fromProject && !req.plan.fromWorkspaceConfig && req.plan.configFile != "" {
+					detail = loc.FormatApproveConfigDetail(req.plan.displayCommand(), shortenHomePath(req.plan.configFile), shortenHomePath(req.plan.root))
+				}
 				return confirmBody{
 					message: loc.FormatApproveTitle(req.plan.toolName),
-					detail:  loc.FormatApproveDetail(req.plan.displayCommand(), shortenHomePath(req.plan.root)),
+					detail:  detail,
 					warning: true,
 				}
 			},

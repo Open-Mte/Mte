@@ -173,19 +173,21 @@ func findNativeTypeScript7(projectRoot, workspaceRoot string, env []string) (str
 
 // vueTypeScriptInitOptions returns initializationOptions that attach
 // @vue/typescript-plugin to typescript-language-server when root depends on
-// Vue and @vue/language-server is installed.
-func vueTypeScriptInitOptions(root, workspaceRoot string, env []string) map[string]any {
+// Vue and @vue/language-server is installed, along with whether the plugin
+// package was resolved from inside the project/workspace directory.
+func vueTypeScriptInitOptions(root, workspaceRoot string, env []string) (map[string]any, bool) {
 	if !projectDependsOnVue(root) {
-		return nil
+		return nil, false
 	}
-	vueProg, _, ok := findExecutableWithOrigin(vueServerProgram, root, workspaceRoot, []string{"node_modules/.bin/vue-language-server"}, env)
+	vueProg, vueFromProject, ok := findExecutableWithOrigin(vueServerProgram, root, workspaceRoot, []string{"node_modules/.bin/vue-language-server"}, env)
 	if !ok {
-		return nil
+		return nil, false
 	}
 	pkgDir := vueLanguageServerPackageDir(vueProg)
 	if pkgDir == "" {
-		return nil
+		return nil, false
 	}
+	fromProj := vueFromProject || isInsideProjectRoots(pkgDir, root, workspaceRoot)
 	return map[string]any{
 		"plugins": []map[string]any{
 			{
@@ -194,7 +196,7 @@ func vueTypeScriptInitOptions(root, workspaceRoot string, env []string) map[stri
 				"languages": []string{"vue"},
 			},
 		},
-	}
+	}, fromProj
 }
 
 func vueLanguageServerPackageDir(vueServerPath string) string {

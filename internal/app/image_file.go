@@ -1,7 +1,12 @@
 package app
 
 import (
+	"bytes"
 	"crypto/sha256"
+	"image"
+	_ "image/gif"
+	_ "image/jpeg"
+	_ "image/png"
 	"path/filepath"
 	"strings"
 
@@ -12,6 +17,14 @@ import (
 	"mte/internal/loc"
 	"mte/internal/textfile"
 	"mte/internal/workspace"
+)
+
+const (
+	maxLocalImageBytes   = 64 << 20 // 64 MiB raw file cap for local/Git previews
+	maxRemoteImageBytes  = 16 << 20 // 16 MiB cap for remote Markdown image responses
+	maxDataURIImageBytes = 16 << 20 // 16 MiB cap for inline data: URI images
+	maxImageDimension    = 16384    // Max single side in pixels
+	maxImagePixels       = 64_000_000
 )
 
 type imagePreview struct {
@@ -38,7 +51,7 @@ func isNonTextPreviewable(path string) bool {
 }
 
 func readImage(path string) (*imagePreview, error) {
-	data, err := textfile.ReadAllBytes(path)
+	data, err := textfile.ReadBoundedBytes(path, maxLocalImageBytes)
 	if err != nil {
 		return nil, err
 	}
@@ -58,7 +71,17 @@ func readWorkspaceImage(root, path string) (*imagePreview, error) {
 	return readImage(path)
 }
 
+func imageDimensionsAllowed(w, h int) bool {
+	if w <= 0 || h <= 0 || w > maxImageDimension || h > maxImageDimension {
+		return false
+	}
+	return int64(w)*int64(h) <= maxImagePixels
+}
+
 func decodeImagePreview(path string, data []byte) (*imagePreview, error) {
+	if len(data) == 0 || len(data) > maxLocalImageBytes {
+		return nil, loc.Error(loc.FilesInvalidImage)
+	}
 	sum := sha256.Sum256(data)
 	if isSVG(path) {
 		svg, err := ui.ParseSVG(data)
@@ -72,10 +95,20 @@ func decodeImagePreview(path string, data []byte) (*imagePreview, error) {
 		return &imagePreview{svg, len(data), max(1, int(w+0.5)), max(1, int(h+0.5)), sum}, nil
 	}
 
+	// Inspect header dimensions before allocating full pixel buffers so
+	// highly compressed decompression bombs are rejected cheaply.
+	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil || !imageDimensionsAllowed(cfg.Width, cfg.Height) {
+		return nil, loc.Error(loc.FilesInvalidImage)
+	}
+
 	bitmap, err := ui.DecodeBitmap(data)
 	if err != nil {
 		return nil, loc.Error(loc.FilesInvalidImage)
 	}
 	w, h := bitmap.Size() // JPEG orientation can swap width and height.
+	if !imageDimensionsAllowed(w, h) {
+		return nil, loc.Error(loc.FilesInvalidImage)
+	}
 	return &imagePreview{bitmap, len(data), w, h, sum}, nil
 }

@@ -178,9 +178,11 @@ exec git-upload-pack "$BARE_REPO"
 	}
 
 	git("remote", "add", "origin", "git@example.invalid:org/repo.git")
-	git("config", "core.sshCommand", script)
+	globalCfg := filepath.Join(base, "gitconfig")
+	t.Setenv("GIT_CONFIG_GLOBAL", globalCfg)
+	git("config", "--global", "core.sshCommand", script)
 
-	// 1. Integrated askpass preserves core.sshCommand and invokes SSH_ASKPASS.
+	// 1. Integrated askpass preserves global core.sshCommand and invokes SSH_ASKPASS.
 	ctx := WithAskpass(t.Context(), func(_ context.Context, req AskpassRequest) (string, bool) {
 		if req.Kind != AskpassSecret || req.KeyPath != "/tmp/id_test" {
 			t.Errorf("unexpected ssh askpass request: %+v", req)

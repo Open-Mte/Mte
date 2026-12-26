@@ -138,7 +138,7 @@ func resolveVueCompanionTSServer(root, workspaceRoot, vueProg string, env []stri
 		},
 	}
 	srv := buildResolvedServer(tsServerProgram, root, []string{prog, "--stdio"}, env, initOpts, nil, "")
-	srv.fromProject = fromProject
+	srv.fromProject = fromProject || isInsideProjectRoots(pkgDir, root, workspaceRoot)
 	srv.autoSelected = true
 	return srv, ""
 }

@@ -640,18 +640,19 @@ func resolveLSPServerDetailed(
 		cmd := append([]string{prog}, cfg.Command[1:]...)
 		mergedEnv := mergeEnv(env, cfg.Env)
 		initOpts := cfg.InitOptions
-		if len(initOpts) == 0 && strings.TrimSuffix(filepath.Base(prog), ".exe") == tsServerProgram {
-			initOpts = vueTypeScriptInitOptions(root, workspaceRoot, mergedEnv)
+		vueFromProject := false
+		if len(initOpts) == 0 && strings.EqualFold(stripExecutableExt(prog), tsServerProgram) {
+			initOpts, vueFromProject = vueTypeScriptInitOptions(root, workspaceRoot, mergedEnv)
 		}
 		srv := buildResolvedServer(filepath.Base(prog), root, cmd, mergedEnv, initOpts, cfg.Settings, sectionForProgram(prog, langID))
-		srv.fromProject = fromProject
+		srv.fromProject = fromProject || vueFromProject
 		srv.fromWorkspaceConfig = fromWorkspace
 		srv.autoSelected = false
 		res := lspResolveResult{
 			server:     srv,
 			auxServers: resolveAuxiliaryLSPServers(workspaceRoot, filePath, langID, cfg, hasCfg, fromWorkspace, mergedEnv, &srv.key, failedPrograms),
 		}
-		if langID == "vue" && strings.TrimSuffix(filepath.Base(prog), ".exe") == vueServerProgram {
+		if langID == "vue" && strings.EqualFold(stripExecutableExt(prog), vueServerProgram) {
 			res.companion, res.companionErr = resolveVueCompanionTSServer(root, workspaceRoot, prog, mergedEnv)
 		}
 		return res
@@ -692,11 +693,12 @@ func resolveLSPServerDetailed(
 		}
 		cmd := append([]string{prog}, cand.command[1:]...)
 		candInitOpts := initOpts
+		vueFromProject := false
 		if len(candInitOpts) == 0 && cand.name == tsServerProgram {
-			candInitOpts = vueTypeScriptInitOptions(root, workspaceRoot, mergedEnv)
+			candInitOpts, vueFromProject = vueTypeScriptInitOptions(root, workspaceRoot, mergedEnv)
 		}
 		srv := buildResolvedServer(cand.name, root, cmd, mergedEnv, candInitOpts, srvSettings, cand.section)
-		srv.fromProject = fromProject
+		srv.fromProject = fromProject || vueFromProject
 		srv.fromWorkspaceConfig = fromWorkspace
 		srv.autoSelected = true
 		if failedPrograms[pathutil.Spelling(prog)] {

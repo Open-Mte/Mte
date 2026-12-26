@@ -272,7 +272,7 @@ func (a *app) commitLSPRename(state *lspRenameState, newName string) {
 				a.lspToast(loc.LspRenameFailed(err.Error()))
 				return
 			}
-			summary, applyErr := a.applyLSPWorkspaceEdit(edit, enc)
+			summary, applyErr := a.applyLSPWorkspaceEdit(edit, enc, srv.spec.root)
 			if applyErr != nil {
 				a.lspToast(loc.LspRenameFailed(applyErr.Error()))
 				return
@@ -719,7 +719,7 @@ func (a *app) executeLSPCodeAction(cand lspCodeActionCandidate) {
 
 	applyAction := func(resolved lsp.CodeAction) {
 		if resolved.Edit != nil {
-			if _, err := a.applyLSPWorkspaceEdit(*resolved.Edit, enc); err != nil {
+			if _, err := a.applyLSPWorkspaceEdit(*resolved.Edit, enc, srv.spec.root); err != nil {
 				a.lspToast(loc.LspCodeActionFailed(err.Error()))
 				return
 			}

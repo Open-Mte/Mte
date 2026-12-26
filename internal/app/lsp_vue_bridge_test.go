@@ -59,6 +59,7 @@ func TestVueCompanionStartForwardingAndProcessSharing(t *testing.T) {
 		"#!/bin/sh\nMTE_VUE_BRIDGE_ROLE=ts exec \""+os.Args[0]+"\" -test.run=TestVueBridgeHelperProcess\n")
 
 	a := newApp(ws)
+	a.trustWorkspace(ws)
 	events := make(chan func(), 128)
 	a.lsp.postFunc = func(fn func()) { events <- fn }
 	a.lsp.envFunc = func() []string {
@@ -141,6 +142,7 @@ func TestVueTsserverRequestRepliesNullWithoutCompanion(t *testing.T) {
 		"#!/bin/sh\nMTE_VUE_BRIDGE_ROLE=vue exec \""+os.Args[0]+"\" -test.run=TestVueBridgeHelperProcess\n")
 
 	a := newApp(ws)
+	a.trustWorkspace(ws)
 	events := make(chan func(), 64)
 	a.lsp.postFunc = func(fn func()) { events <- fn }
 	a.lsp.envFunc = func() []string {

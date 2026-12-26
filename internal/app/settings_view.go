@@ -263,6 +263,8 @@ func preferenceSearchIndex(def preference) string {
 		terms = append(terms, "format formatter onSave fixOnSave onSaveExclude commands prettier rustfmt biome gofmt ruff stylua 格式化 保存时格式化 自动修复 排除语言 格式化工具 外部命令")
 	case terminalDefaultProfile:
 		terms = append(terms, "terminal shell profile bash zsh fish powershell cmd 终端 配置文件 默认")
+	case workspaceTrustEnabled:
+		terms = append(terms, "security workspace trust restricted mode untrusted safe 安全 工作区信任 受限模式 信任")
 	case updateAutoCheck, updateAutoDownload:
 		terms = append(terms, "update auto check download install 更新 自动检查 自动下载 自动安装 升级")
 	}

@@ -116,6 +116,7 @@ func TestLSPVSCodeFeaturesEndToEnd(t *testing.T) {
 		"#!/bin/sh\nMTE_VSCODE_LSP=1 MTE_WATCHED_LOG=\""+watchedLog+"\" exec \""+os.Args[0]+"\" -test.run=TestVSCodeLSPHelperProcess\n")
 
 	a := newApp(ws)
+	a.trustWorkspace(ws)
 	events := make(chan func(), 128)
 	a.lsp.postFunc = func(fn func()) { events <- fn }
 	a.lsp.envFunc = func() []string { return []string{"PATH=" + binDir} }
