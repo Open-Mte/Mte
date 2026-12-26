@@ -351,7 +351,10 @@ func extractModuleZip(zipPath, stripPrefix, dstDir string) error {
 }
 
 func applyPatch(targetDir, relPatch string, patchBytes []byte) error {
-	cmd := exec.Command("git", "apply", "--no-index", "--whitespace=nowarn", "-p1", "-")
+	patchBytes = []byte(strings.ReplaceAll(string(patchBytes), "\r\n", "\n"))
+	cmd := exec.Command("git", "-c", "core.autocrlf=false", "-c", "core.eol=lf",
+		"apply", "--no-index", "--whitespace=nowarn", "--ignore-space-change",
+		"--ignore-whitespace", "--recount", "-p1", "-")
 	cmd.Dir = targetDir
 	cmd.Stdin = bytes.NewReader(patchBytes)
 	// Isolate git apply from the enclosing MTE repository.

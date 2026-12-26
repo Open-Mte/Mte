@@ -135,6 +135,24 @@ func TestPrepareAppliesPatchesCachesAndDetectsTamper(t *testing.T) {
 	}
 }
 
+func TestPrepareNormalizesPatchLineEndings(t *testing.T) {
+	patch := "diff --git a/hello.txt b/hello.txt\r\n--- a/hello.txt\r\n+++ b/hello.txt\r\n@@ -1,3 +1,3 @@\r\n line1\r\n-old\r\n+new\r\n line3\r\n"
+	root, zipPath := setupTestRepo(t, "v1.0.0-beta.16", "h1:testsum=", "third_party/001-hello.patch", patch)
+	dl := func(_, _, _ string) (string, string, error) { return zipPath, "h1:testsum=", nil }
+
+	res, err := Prepare(Options{RootDir: root, Download: dl})
+	if err != nil {
+		t.Fatalf("Prepare failed for CRLF patch: %v", err)
+	}
+	got, err := os.ReadFile(filepath.Join(res.Dir, "hello.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "line1\nnew\nline3\n" {
+		t.Fatalf("patched hello.txt = %q", got)
+	}
+}
+
 func TestPrepareRefusesCustomGoWorkAndVersionMismatch(t *testing.T) {
 	const (
 		ver = "v1.0.0-beta.16"

@@ -733,7 +733,7 @@ func (a *app) problemsPanelView() {
 					}
 					relLoc := relName + formatProblemPosition(rel.Line, rel.Column)
 					double := false
-					rowEl := ui.ButtonBase().KeepFocus().Label(relLoc + ": " + rel.Message).
+					rowEl := ui.ButtonBase().KeepFocus().Label(relLoc+": "+rel.Message).
 						Style(s.Width(s.Fill), s.MinHeight(22), s.Direction(s.Horizontal), s.Align(s.Start), s.Justify(s.Start),
 							s.Padding(2, 12, 2, 46),
 							a.themeStyle(tpHoverBG),
@@ -858,6 +858,25 @@ type lspLanguageOption struct {
 	label string
 }
 
+var lspLanguageMenuPriority = map[string]int{
+	"markdown":   0,
+	"typescript": 1,
+	"javascript": 2,
+	"go":         3,
+	"python":     4,
+	"rust":       5,
+	"ruby":       6,
+	"c":          7,
+	"cpp":        8,
+	"java":       9,
+	"php":        10,
+	"swift":      11,
+	"html":       12,
+	"css":        13,
+	"json":       14,
+	"yaml":       15,
+}
+
 func (a *app) lspLanguageOptions() []lspLanguageOption {
 	seen := make(map[string]string)
 	if reg := a.registry(); reg != nil {
@@ -888,6 +907,20 @@ func (a *app) lspLanguageOptions() []lspLanguageOption {
 		out = append(out, lspLanguageOption{id: id, label: label})
 	}
 	slices.SortFunc(out, func(x, y lspLanguageOption) int {
+		xPriority, xPinned := lspLanguageMenuPriority[x.id]
+		yPriority, yPinned := lspLanguageMenuPriority[y.id]
+		if xPinned != yPinned {
+			if xPinned {
+				return -1
+			}
+			return 1
+		}
+		if xPinned && yPinned && xPriority != yPriority {
+			if xPriority < yPriority {
+				return -1
+			}
+			return 1
+		}
 		if c := strings.Compare(strings.ToLower(x.label), strings.ToLower(y.label)); c != 0 {
 			return c
 		}

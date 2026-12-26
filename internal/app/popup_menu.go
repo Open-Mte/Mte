@@ -8,7 +8,8 @@ import (
 )
 
 var (
-	popupMenuPanelStyle = s.Of(s.MinWidth(200), s.Padding(4), s.Radius(6))
+	popupMenuShadow     = s.BoxShadow{Y: 6, Blur: 26, Color: s.RGBA(0, 0, 0, 0.24)}
+	popupMenuPanelStyle = s.Of(s.MinWidth(200), s.Padding(4), s.Radius(6), s.Shadow(popupMenuShadow))
 	popupMenuItemStyle  = s.Of(s.Height(26), s.Padding(0, 10), s.Gap(16), s.Radius(4), s.FontSize(13))
 	popupMenuSepStyle   = s.Of(s.Margin(4, 0))
 )
