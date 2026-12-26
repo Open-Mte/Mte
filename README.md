@@ -9,9 +9,9 @@
 <p align="center">A lightweight, responsive native code editor for macOS, Windows, and Linux.</p>
 
 <p align="center">
-  <a href="mygo.json"><img src="https://img.shields.io/badge/MTE-0.1.0-4F6EF7" alt="MTE 0.1.0"></a>
+  <a href="mygo.json"><img src="https://img.shields.io/badge/MTE-0.1.4-4F6EF7" alt="MTE 0.1.4"></a>
   <a href="go.mod"><img src="https://img.shields.io/badge/Go-1.27.3-00ADD8" alt="Go 1.27.3"></a>
-  <a href="https://github.com/egoist/mygo/releases/tag/v1.0.0-beta.14"><img src="https://img.shields.io/badge/MyGo-v1.0.0--beta.14-6E40C9" alt="MyGo v1.0.0-beta.14"></a>
+  <a href="https://github.com/egoist/mygo/releases/tag/v1.0.0-beta.16"><img src="https://img.shields.io/badge/MyGo-v1.0.0--beta.16-6E40C9" alt="MyGo v1.0.0-beta.16"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue" alt="GNU GPL v3.0"></a>
 </p>
 
@@ -39,23 +39,15 @@ go run .              # Restore the last workspace
 
 | Area | Features |
 | --- | --- |
-| Code editing | Syntax highlighting, multiple cursors, bracket matching, line and block comments, folding, word wrap, minimap |
-| Editing assistance | Word and keyword completion, snippets with linked placeholders |
-| Text tools | Move, copy, sort, or deduplicate lines. Convert case and naming styles. Trim trailing whitespace. |
-| Quick Open | Fuzzy file search, `:` line and column, `@` file symbols, `#` workspace symbols, `%` text search, `>` commands |
-| Navigation | Breadcrumbs, file outline, declaration lookup by name, back and forward navigation |
-| Find and replace | Selection and folder search, search history, path filters, whole words, regex, case preservation, cross-file replace previews |
-| Workspace | Drag and drop, recent files and folders, exclusion rules, session restore with split panes, tabs, and drafts |
-| Files | Create, copy, move, rename, or trash files. Copy paths, save under a new name, or enable auto save. |
-| Previews | Reusable preview tabs, Markdown rendering, image previews, SVG source editing |
-| Local history | Compare and restore versions from the file timeline. Recover deleted files with saved history. |
-| Integrated terminal | Open sessions in any project folder, split panes, search output, and follow file links to a line and column |
-| Status bar | File size, line and column navigation, indentation detection and conversion, encoding, line endings, language mode |
-| Git operations | Repository setup, staging, commits, branches, fetch, pull, push, sync |
-| Git diffs | Inline and side-by-side diffs, gutter markers, staging, unstaging, and reverting by line or hunk |
-| Merge conflicts | Three-way comparison, per-conflict resolution, editing and staging the result |
-| Repositories and history | Multiple repositories, worktrees, submodules, commit timeline, branch graph, historical diffs |
-| Preferences | Display language, theme, font size, line numbers, key bindings, user and workspace settings |
+| Code editing | Large-file editing and incremental syntax highlighting, multiple cursors, bracket matching, line and block comments, folding, word wrap, minimap; word and keyword completion, snippets with linked placeholders; line move, copy, sort, deduplicate, case and naming style conversion, trailing whitespace trim; document, selection, and format/fix-on-save via external formatters or LSP |
+| Language services | Auto-detection and switching for local LSP servers (including TypeScript/Vue bridging) with completion, hover, signature help, semantic tokens, inlay hints, symbol highlights, go to definition/type definition/references, inline Peek, rename, and code actions; diagnostic hover cards, Problems panel, and multi-channel Output panel |
+| Navigation and search | Quick Open (fuzzy file search, `:` line/column, `@` file symbols, `#` workspace symbols, `%` text, `>` commands), breadcrumbs, file outline (sorting and filtering), same-name declaration lookup, back/forward, and go to last edit location; file, selection, and folder find and replace, search history, path filters, whole words, regex, case preservation, cross-file replace diff preview, and per-file undo |
+| Workspace and files | Drag and drop, recent files and folders, live file watching, exclusion rules, Workspace Trust, multi-window and session restore (tabs, drafts, and layout); multi-select explorer actions, file comparison, auto-reveal active file, untitled files, create/copy/move/rename/trash, copy paths, save as, auto save, and external-change checks; local history timeline (diff, restore, and recover deleted files) |
+| Workbench and previews | Split editor groups, dockable views, secondary sidebar, horizontal and vertical layouts; pinned tabs, reopen closed tabs, reusable preview tabs, Markdown rendering, image previews, SVG source editing; status bar (file size, line/column, indentation detection and conversion, encoding, line endings, language mode) |
+| Git source control | Repository init, staging, commits, branches, fetch/pull/push/sync, auto-fetch, multiple repositories, worktrees, submodules, persisted change list sorting/views, and built-in credential/SSH prompts; inline and side-by-side diffs (with collapsible unchanged regions and image previews), gutter markers, line or hunk staging and reverting, three-way merge conflict editor; inline and status-bar Blame, commit timeline, branch graph, commit detail cards, and historical diffs |
+| Integrated terminal | Multiple sessions, split panes with resizable list, Shell profiles and default shell, launch in any project folder, one-shot command execution with exit codes, output search, and clickable file links to a line and column |
+| CLI and system integration | Cross-platform `mte` CLI with PATH installation supporting file/folder launch, line/column goto, two-file diff, new/reused windows, wait mode, and stdin; OS context menu integration and file type associations |
+| Preferences and updates | Display language, built-in and custom color themes, font size, line numbers, key bindings, custom language extensions, categorized user and workspace settings, and in-app automatic updates |
 
 ## Build and test
 
