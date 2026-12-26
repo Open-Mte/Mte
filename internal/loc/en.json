@@ -1303,5 +1303,21 @@
   "formatApproveDetail": "This formatter comes from the project directory or workspace settings and may execute project code.\n\nCommand: {command}\nDirectory: {root}",
   "formatApproveAllow": "Allow and Format",
   "formatSelectTool": "Select {language} Formatter",
-  "formatSelection": "Format Selection"
+  "formatSelection": "Format Selection",
+  "settingsApplicationSecurity": "Security",
+  "workspaceTrustEnabled": "Enable Workspace Trust",
+  "workspaceTrustEnabledDescription": "Open untrusted folders in Restricted Mode, blocking automatic language server startup, project formatter config execution, and remote Markdown images.",
+  "workspaceTrustManage": "Manage Workspace Trust…",
+  "workspaceTrustRestricted": "Restricted Mode",
+  "workspaceTrustRestrictedTooltip": "This workspace is not trusted. Automatic language servers, project formatter configs, and remote Markdown images are paused. Click to manage trust.",
+  "workspaceTrustTitle": "Do you trust the files in \"{folder}\"?",
+  "workspaceTrustDetail": "Trusting this folder allows MTE to automatically start language servers, load project formatter configurations, and fetch remote images in Markdown previews.\n\nIf you are not sure about the source of these files, stay in Restricted Mode.\n\nFolder: {path}",
+  "workspaceTrustAllow": "Trust Workspace",
+  "workspaceTrustRevokeTitle": "Revoke trust for \"{folder}\"?",
+  "workspaceTrustRevokeDetail": "This workspace will return to Restricted Mode and running language servers will be stopped.\n\nFolder: {path}",
+  "workspaceTrustRevoke": "Revoke Trust",
+  "workspaceTrustBannerMarkdown": "Restricted Mode: remote images are blocked.",
+  "workspaceTrustEnableAction": "Trust Workspace",
+  "lspEditOutsideWorkspace": "Language server attempted to edit a file outside the project root: {path}",
+  "formatApproveConfigDetail": "This formatter may load and execute configuration files or plugins from this project.\n\nCommand: {command}\nConfig: {config}\nDirectory: {root}"
 }

@@ -59,7 +59,9 @@ var builtinFormatters = []builtinFormatter{
 		command:   []string{"oxfmt", "--stdin-filepath", "{file}"},
 		languages: []string{"typescript", "typescriptreact", "javascript", "javascriptreact", "vue", "html", "css", "scss", "less", "json", "yaml", "markdown", "graphql"},
 		configMarkers: []string{
-			".oxfmtrc.json", ".oxfmtrc.jsonc", "oxfmt.config.ts", "oxfmt.config.js",
+			".oxfmtrc.json", ".oxfmtrc.jsonc",
+			"oxfmt.config.ts", "oxfmt.config.mts", "oxfmt.config.cts",
+			"oxfmt.config.js", "oxfmt.config.mjs", "oxfmt.config.cjs",
 		},
 		localPaths:  []string{"node_modules/.bin/oxfmt"},
 		rootMarkers: []string{".oxfmtrc.json", ".oxfmtrc.jsonc", "package.json"},
@@ -71,8 +73,9 @@ var builtinFormatters = []builtinFormatter{
 		configMarkers: []string{
 			".prettierrc", ".prettierrc.json", ".prettierrc.yml", ".prettierrc.yaml",
 			".prettierrc.json5", ".prettierrc.js", ".prettierrc.cjs", ".prettierrc.mjs",
+			".prettierrc.ts", ".prettierrc.cts", ".prettierrc.mts",
 			".prettierrc.toml", "prettier.config.js", "prettier.config.cjs",
-			"prettier.config.mjs", "prettier.config.ts",
+			"prettier.config.mjs", "prettier.config.ts", "prettier.config.cts", "prettier.config.mts",
 		},
 		packageJSONKey: "prettier",
 		localPaths:     []string{"node_modules/.bin/prettier"},
@@ -180,28 +183,97 @@ type formatPlan struct {
 	configFile          string // Detected project config file, if any.
 	fromProject         bool   // Executable resolved inside project/workspace directory.
 	fromWorkspaceConfig bool   // Command came from workspace settings.
+	executableConfig    bool   // Project config file or tool may execute workspace scripts/plugins.
 	lspServerName       string
 	errText             string
 }
 
 // requiresApproval reports whether executing this plan needs explicit user
-// authorization because it runs a project-local binary or a workspace-defined
-// command.
+// authorization under the default (untrusted workspace) security boundary.
 func (p *formatPlan) requiresApproval() bool {
-	return p != nil && p.kind == formatPlanExternal && (p.fromProject || p.fromWorkspaceConfig)
+	return p.requiresApprovalFor(false)
 }
 
-// approvalRecord uniquely binds approval to (root, executable, unexpanded args)
-// so approving a project formatter once authorizes it across all files in that
-// project while re-prompting if the binary or flags change.
+// requiresApprovalFor reports whether executing this plan needs explicit user
+// authorization given whether the workspace is trusted.
+//
+//   - Project-local binaries and workspace-defined commands always require
+//     explicit approval bound to the command template.
+//   - In an untrusted workspace, any formatter that loads executable project
+//     config files or workspace plugins (such as prettier, oxfmt, dprint,
+//     biome, or JS/TS config scripts) also requires explicit approval even when
+//     the binary itself comes from global PATH.
+func (p *formatPlan) requiresApprovalFor(workspaceTrusted bool) bool {
+	if p == nil || p.kind != formatPlanExternal {
+		return false
+	}
+	if p.fromProject || p.fromWorkspaceConfig {
+		return true
+	}
+	if !workspaceTrusted && (p.executableConfig || formatterMayLoadWorkspaceCode(p.toolName)) {
+		return true
+	}
+	return false
+}
+
+func isExecutableFormatterConfigFile(path string) bool {
+	if path == "" {
+		return false
+	}
+	if strings.EqualFold(filepath.Base(path), "package.json") {
+		return true
+	}
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".js", ".cjs", ".mjs", ".ts", ".cts", ".mts":
+		return true
+	default:
+		return false
+	}
+}
+
+// stripExecutableExt removes common Windows executable wrapper extensions
+// (.exe, .cmd, .bat, .com, .ps1) case-insensitively so tool matching works
+// identically on Windows, Linux, and macOS.
+func stripExecutableExt(name string) string {
+	base := filepath.Base(name)
+	lower := strings.ToLower(base)
+	for _, ext := range []string{".exe", ".cmd", ".bat", ".com", ".ps1"} {
+		if strings.HasSuffix(lower, ext) {
+			return base[:len(base)-len(ext)]
+		}
+	}
+	return base
+}
+
+// formatterMayLoadWorkspaceCode reports whether toolName automatically discovers
+// and executes workspace JS/TS config scripts or plugin modules (including via
+// JSON/YAML/TOML "plugins" arrays) when invoked inside a project directory.
+func formatterMayLoadWorkspaceCode(toolName string) bool {
+	switch strings.ToLower(stripExecutableExt(toolName)) {
+	case "prettier", "oxfmt", "dprint", "biome",
+		"eslint", "eslint_d", "stylelint",
+		"deno", "bun", "npx", "pnpm", "yarn", "node":
+		return true
+	default:
+		return false
+	}
+}
+
+// approvalRecord uniquely binds approval to (root, executable, unexpanded args,
+// optional configFile) so approving a project formatter once authorizes it
+// across all files in that project while re-prompting if the binary, flags, or
+// config file changes.
 func (p *formatPlan) approvalRecord() string {
 	if p == nil || p.program == "" {
 		return ""
 	}
-	fields := make([]string, 0, len(p.templateArgs)+2)
+	fields := make([]string, 0, len(p.templateArgs)+3)
 	fields = append(fields, pathutil.Spelling(p.root))
 	fields = append(fields, pathutil.Spelling(p.program))
 	fields = append(fields, p.templateArgs...)
+	if p.configFile != "" {
+		fields = append(fields, "config:"+pathutil.Spelling(p.configFile))
+	}
 	b, _ := json.Marshal(fields)
 	return string(b)
 }
@@ -291,7 +363,7 @@ func resolveFormatPlan(in formatResolveInput) formatPlan {
 		return formatPlan{
 			kind:                formatPlanExternal,
 			source:              formatSourceCommand,
-			toolName:            strings.TrimSuffix(filepath.Base(prog), ".exe"),
+			toolName:            stripExecutableExt(prog),
 			program:             prog,
 			args:                args,
 			templateArgs:        tmplArgs,
@@ -322,17 +394,18 @@ func resolveFormatPlan(in formatResolveInput) formatPlan {
 		tmplArgs := slices.Clone(cand.command[1:])
 		args := expandFormatArgs(tmplArgs, in.filePath, candRoot, in.tabSize)
 		return formatPlan{
-			kind:         formatPlanExternal,
-			source:       formatSourceProjectConfig,
-			toolName:     cand.name,
-			program:      prog,
-			args:         args,
-			templateArgs: tmplArgs,
-			rawCommand:   settings.JoinCommandArgs(cand.command),
-			workDir:      formatWorkDir(candRoot, in.filePath),
-			root:         candRoot,
-			configFile:   cfgFile,
-			fromProject:  fromProject,
+			kind:             formatPlanExternal,
+			source:           formatSourceProjectConfig,
+			toolName:         cand.name,
+			program:          prog,
+			args:             args,
+			templateArgs:     tmplArgs,
+			rawCommand:       settings.JoinCommandArgs(cand.command),
+			workDir:          formatWorkDir(candRoot, in.filePath),
+			root:             candRoot,
+			configFile:       cfgFile,
+			fromProject:      fromProject,
+			executableConfig: isExecutableFormatterConfigFile(cfgFile) || formatterMayLoadWorkspaceCode(cand.name),
 		}
 	}
 
@@ -359,16 +432,17 @@ func resolveFormatPlan(in formatResolveInput) formatPlan {
 		tmplArgs := slices.Clone(cand.command[1:])
 		args := expandFormatArgs(tmplArgs, in.filePath, candRoot, in.tabSize)
 		return formatPlan{
-			kind:         formatPlanExternal,
-			source:       formatSourceAutoDetect,
-			toolName:     cand.name,
-			program:      prog,
-			args:         args,
-			templateArgs: tmplArgs,
-			rawCommand:   settings.JoinCommandArgs(cand.command),
-			workDir:      formatWorkDir(candRoot, in.filePath),
-			root:         candRoot,
-			fromProject:  fromProject,
+			kind:             formatPlanExternal,
+			source:           formatSourceAutoDetect,
+			toolName:         cand.name,
+			program:          prog,
+			args:             args,
+			templateArgs:     tmplArgs,
+			rawCommand:       settings.JoinCommandArgs(cand.command),
+			workDir:          formatWorkDir(candRoot, in.filePath),
+			root:             candRoot,
+			fromProject:      fromProject,
+			executableConfig: formatterMayLoadWorkspaceCode(cand.name),
 		}
 	}
 
@@ -419,7 +493,7 @@ func builtinFormattersForLanguage(langID string) []builtinFormatter {
 }
 
 func localPathsForFormatterProgram(prog, langID string) []string {
-	base := strings.TrimSuffix(filepath.Base(prog), ".exe")
+	base := stripExecutableExt(prog)
 	for _, f := range builtinFormatters {
 		if f.name == base || (len(f.command) > 0 && f.command[0] == base) {
 			return f.localPaths

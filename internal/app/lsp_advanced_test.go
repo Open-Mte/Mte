@@ -306,6 +306,7 @@ func TestLSPMultiServerParallelDiagnosticsCodeActionsRenameAndReferences(t *test
 		"#!/bin/sh\nMTE_ADV_LSP_ROLE=oxlint exec \""+os.Args[0]+"\" -test.run=TestAdvancedLSPHelperProcess\n")
 
 	a := newApp(ws)
+	a.trustWorkspace(ws)
 	events := make(chan func(), 128)
 	a.lsp.postFunc = func(fn func()) { events <- fn }
 	a.lsp.envFunc = func() []string {

@@ -174,6 +174,12 @@ func readSession(store settings.Store, root string) (*workspaceSession, error) {
 			return l.Percent > 0 && l.Percent < 100 && valid(l.First) && valid(l.Second)
 		}
 		for _, t := range l.Tabs {
+			if t.PanelView != "" {
+				if t.File != -1 {
+					return false
+				}
+				continue
+			}
 			if t.File < 0 || t.File >= len(s.Files) {
 				return false
 			}

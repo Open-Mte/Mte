@@ -377,10 +377,18 @@ func (m *lspManager) mayAutoStart(a *app, spec *resolvedLSPServer) bool {
 	if m.policy.IsApproved(spec.root, spec.approvalRecord()) {
 		return true
 	}
-	// Security boundary (Scheme B): never silently execute binaries located
-	// inside the project directory (e.g. node_modules/.bin, .venv/bin) or
-	// commands overridden by workspace settings without explicit approval.
+	// Security boundary:
+	// 1. Never silently execute binaries or plugins located inside the project
+	//    directory (e.g. node_modules/.bin, .venv/bin, project Vue plugins) or
+	//    commands overridden by workspace settings without explicit approval.
 	if spec.fromProject || spec.fromWorkspaceConfig {
+		return false
+	}
+	// 2. Never silently start even a global PATH language server in an
+	//    untrusted workspace, because global servers (e.g. rust-analyzer,
+	//    typescript-language-server, vtsls, svelteserver) execute workspace
+	//    build scripts, proc-macros, plugins, or project tsserver.js.
+	if !a.isWorkspaceTrusted(spec.root) {
 		return false
 	}
 	return m.autoStartEnabled(a)
@@ -458,6 +466,94 @@ func (m *lspManager) onAutoStartChanged(a *app) {
 	}
 	if started {
 		m.bump()
+	}
+}
+
+func (m *lspManager) onWorkspaceTrustChanged(a *app) {
+	if a == nil || !m.enabled(a) {
+		return
+	}
+	changed := false
+	hadDiags := m.hasDiagnostics()
+
+	// 1. Stop any running servers whose root is no longer trusted (unless
+	//    explicitly approved per-command in lsp-policy.json).
+	for key, srv := range m.servers {
+		if srv.spec == nil || m.mayAutoStart(a, srv.spec) || m.policy.IsApproved(srv.spec.root, srv.spec.approvalRecord()) {
+			continue
+		}
+		for _, b := range m.models {
+			if b.companionServer == srv {
+				delete(srv.companionHolders, b)
+				b.companionServer = nil
+				b.pendingCompanion = srv.spec
+			}
+			if idx := slices.Index(b.auxServers, srv); idx >= 0 {
+				b.auxServers = slices.Delete(b.auxServers, idx, idx+1)
+				b.pendingAux = append(b.pendingAux, srv.spec)
+			}
+			if b.server == srv {
+				b.server = nil
+				b.pendingSpec = srv.spec
+				b.needsApproval = true
+				for d := range a.tabs.views {
+					if d.textModel == b.model && d.edit != nil {
+						applyEditorDiagnostics(d, nil)
+					}
+				}
+			}
+		}
+		m.stopServerAsync(srv)
+		delete(m.servers, key)
+		changed = true
+	}
+
+	// 2. Wake pending models that are now permitted under the updated trust state.
+	for _, b := range m.models {
+		if b.server == nil && b.pendingSpec != nil && b.needsApproval {
+			if m.mayAutoStart(a, b.pendingSpec) && (b.pendingCompanion == nil || m.mayAutoStart(a, b.pendingCompanion)) {
+				spec := b.pendingSpec
+				comp := b.pendingCompanion
+				auxSpecs := b.pendingAux
+				b.pendingSpec = nil
+				b.pendingCompanion = nil
+				b.pendingAux = nil
+				b.needsApproval = false
+				srv := m.ensureServer(a, spec)
+				b.server = srv
+				m.attachModelToServer(a, b, srv)
+				if comp != nil {
+					m.attachCompanionToBinding(a, b, comp)
+				}
+				for _, aux := range auxSpecs {
+					if m.mayAutoStart(a, aux) {
+						m.attachAuxToBinding(a, b, aux)
+					} else {
+						b.pendingAux = append(b.pendingAux, aux)
+					}
+				}
+				changed = true
+				continue
+			}
+		}
+		if len(b.pendingAux) > 0 {
+			var remaining []*resolvedLSPServer
+			for _, aux := range b.pendingAux {
+				if m.mayAutoStart(a, aux) {
+					m.attachAuxToBinding(a, b, aux)
+					changed = true
+				} else {
+					remaining = append(remaining, aux)
+				}
+			}
+			b.pendingAux = remaining
+		}
+	}
+	if changed {
+		m.bump()
+		if hadDiags {
+			m.bumpDiagnostics()
+		}
 	}
 }
 
@@ -913,10 +1009,16 @@ func (m *lspManager) probeBinding(a *app, b *lspModelBinding) {
 
 			if res.server == nil {
 				// Even if no primary server is installed, attach any already-installed
-				// auxiliary servers (e.g. oxlint, ruff) that are allowed to auto-start.
+				// auxiliary servers (e.g. oxlint, ruff) that are allowed to auto-start,
+				// and retain gated ones so trusting the workspace wakes them immediately.
 				for _, aux := range res.auxServers {
+					if m.policy.IsDisabled(aux.root) {
+						continue
+					}
 					if m.mayAutoStart(a, aux) {
 						m.attachAuxToBinding(a, cur, aux)
+					} else {
+						cur.pendingAux = append(cur.pendingAux, aux)
 					}
 				}
 				m.offerMissingOrUnsupported(a, cur, wsRoot)
@@ -1247,7 +1349,7 @@ func (m *lspManager) makeServerRequestHandler(a *app, srv *lspManagedServer, fol
 					done <- applyResult{applied: false, reason: "language server session changed"}
 					return
 				}
-				_, err := a.applyLSPWorkspaceEdit(req.Edit, srv.caps.PositionEncoding)
+				_, err := a.applyLSPWorkspaceEdit(req.Edit, srv.caps.PositionEncoding, srv.spec.root)
 				if err != nil {
 					done <- applyResult{applied: false, reason: err.Error()}
 					return

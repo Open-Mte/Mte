@@ -35,6 +35,7 @@ func TestLSPIncrementalSyncAndLargeFileGuard(t *testing.T) {
 	}
 
 	a := newApp(root)
+	a.trustWorkspace(root)
 	events := make(chan func(), 128)
 	a.lsp.postFunc = func(fn func()) { events <- fn }
 	a.lsp.toastFunc = func(ui.Toast) {}

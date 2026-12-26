@@ -347,6 +347,7 @@ func TestLSPCandidateFallbackAndInstallRecovery(t *testing.T) {
 	writeExecutableStub(t, filepath.Join(binDir, "pyright-langserver"), "#!/bin/sh\nexec \""+os.Args[0]+"\" -test.run=TestAppLSPHelperProcess\n")
 
 	a := newApp(ws)
+	a.trustWorkspace(ws)
 	events := make(chan func(), 64)
 	a.lsp.postFunc = func(fn func()) { events <- fn }
 	a.lsp.envFunc = func() []string {
@@ -387,6 +388,7 @@ func TestLSPCandidateFallbackAndInstallRecovery(t *testing.T) {
 	write(t, goWS, "main.go", "package main\nfunc main() {}\n")
 
 	a2 := newApp(goWS)
+	a2.trustWorkspace(goWS)
 	events2 := make(chan func(), 64)
 	a2.lsp.postFunc = func(fn func()) { events2 <- fn }
 	var toasts []ui.Toast

@@ -77,7 +77,11 @@ func (a *app) previewPage(d *document) {
 	c := ui.Current()
 	ctx, cancel := context.WithCancel(context.Background())
 	ui.OnCleanup(cancel)
-	cache := newMarkdownImageCache(ctx, a.root.Peek(), filepath.Dir(d.path))
+	previewRoot := a.root.Peek()
+	if previewRoot == "" && d.path != "" {
+		previewRoot = filepath.Dir(d.path)
+	}
+	remoteBlocked := ui.NewSignal(false)
 	var mdView *markdown.ViewElement
 	onLink := func(dest string) { a.openMarkdownLink(c, d, &mdView, dest) }
 	handleLink := func(dest string) bool {
@@ -85,9 +89,44 @@ func (a *app) previewPage(d *document) {
 		return true
 	}
 	ext := parser.Default | parser.ExtDollarMath | parser.ExtFrontmatter
+	type previewState struct {
+		palette *themePalette
+		trusted bool
+	}
 	ui.Column().Label(loc.FilesMarkdownPreview()).Style(fill, s.Height(0), s.Overflow(s.Scroll)).Children(func() {
-		ui.DynamicOn(a.currentPalette, func(p *themePalette) {
-			mdTheme := &markdown.Theme{FontSize: 15, Link: p.link, Strong: p.bright, CodeColors: hoverMarkdownCodeColorsFor(p.codeTheme)}
+		ui.Show(func() bool {
+			return !a.isWorkspaceTrustedReactive(previewRoot) && remoteBlocked.Get()
+		}, func() {
+			ui.Row().Style(fixedRow, s.Width(s.Fill), s.Padding(8, 18, 8, 28), s.Gap(10),
+				a.bg(tpPanelBG), s.BorderWidth(0, 0, 1, 0), a.border(tpLine)).Children(func() {
+				icon(lockIcon, 14).Style(s.TextColor(func() s.Color { return a.theme.sig.Get().amber }))
+				ui.Text(loc.WorkspaceTrustBannerMarkdown()).Style(flex, s.FontSize(12), s.TextColor(ink))
+				ui.ButtonBase().Label(loc.WorkspaceTrustEnableAction()).KeepFocus().
+					Style(fixedRow, s.Height(24), s.PaddingX(10), s.Radius(4), s.FontSize(12),
+						s.Background(blue), s.TextColor(s.Palette.AccentText), s.Hover(s.Background(s.Palette.AccentHover))).
+					OnClick(func() { a.promptWorkspaceTrust(previewRoot) }).
+					Children(func() {
+						ui.Text(loc.WorkspaceTrustEnableAction()).Style(single)
+					})
+			})
+		})
+		ui.DynamicOn(func() previewState {
+			return previewState{
+				palette: a.currentPalette(),
+				trusted: a.isWorkspaceTrustedReactive(previewRoot),
+			}
+		}, func(st previewState) {
+			cache := newMarkdownImageCache(ctx, a.root.Peek(), filepath.Dir(d.path))
+			if a.markdownClient != nil {
+				cache.client = a.markdownClient
+			}
+			cache.allowRemote = st.trusted
+			if !st.trusted {
+				cache.onRemoteBlocked = func() {
+					c.Post(func() { remoteBlocked.Set(true) })
+				}
+			}
+			mdTheme := &markdown.Theme{FontSize: 15, Link: st.palette.link, Strong: st.palette.bright, CodeColors: hoverMarkdownCodeColorsFor(st.palette.codeTheme)}
 			opts := &markdown.Options{
 				Theme:      mdTheme,
 				Extensions: ext,

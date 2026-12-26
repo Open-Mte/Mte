@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -8,10 +9,12 @@ import (
 
 	"github.com/egoist/mygo/ui/editor"
 
+	"mte/internal/loc"
 	"mte/internal/lsp"
 	"mte/internal/osutil"
 	"mte/internal/pathutil"
 	"mte/internal/textfile"
+	"mte/internal/workspace"
 )
 
 type workspaceEditSummary struct {
@@ -20,15 +23,59 @@ type workspaceEditSummary struct {
 	SkippedOps   int
 }
 
+// validateLSPWorkspaceEditTarget ensures path resolves to a regular non-symlink
+// file strictly inside allowedRoot (and outside .git), blocking directory
+// traversal and symlink escapes. When allowedRoot itself sits beneath a
+// symlinked parent directory (e.g. /tmp -> /private/tmp on macOS) and an LSP
+// server returns the canonicalized realpath URI, the resolved realpath root is
+// accepted as long as every component beneath it passes workspace.CheckEntry.
+func validateLSPWorkspaceEditTarget(path, allowedRoot string) (root, rel string, err error) {
+	if allowedRoot == "" || path == "" {
+		return "", "", errors.New(loc.LspEditOutsideWorkspace(shortenHomePath(path)))
+	}
+	absRoot, err := filepath.Abs(allowedRoot)
+	if err != nil {
+		return "", "", errors.New(loc.LspEditOutsideWorkspace(shortenHomePath(path)))
+	}
+	absPath, err := filepath.Abs(path)
+	if err != nil {
+		return "", "", errors.New(loc.LspEditOutsideWorkspace(shortenHomePath(path)))
+	}
+	root = pathutil.Spelling(filepath.Clean(absRoot))
+	cleanPath := pathutil.Spelling(filepath.Clean(absPath))
+
+	candidates := []string{root}
+	if realRoot, evalErr := filepath.EvalSymlinks(root); evalErr == nil && realRoot != "" {
+		realRoot = pathutil.Spelling(filepath.Clean(realRoot))
+		if realRoot != root {
+			candidates = append(candidates, realRoot)
+		}
+	}
+	for _, base := range candidates {
+		rel, err = filepath.Rel(base, cleanPath)
+		if err != nil || rel == "." || !filepath.IsLocal(rel) {
+			continue
+		}
+		if err := workspace.CheckEntry(base, workspace.Entry{Path: rel, Dir: false}); err == nil {
+			return base, rel, nil
+		}
+	}
+	return "", "", errors.New(loc.LspEditOutsideWorkspace(shortenHomePath(cleanPath)))
+}
+
 // applyLSPWorkspaceEdit applies a multi-file LSP WorkspaceEdit across open
 // editor buffers (preserving undo history and dirty state) and unopened files
-// on disk (preserving original encoding and line endings). Must run on the UI
-// thread.
-func (a *app) applyLSPWorkspaceEdit(edit lsp.WorkspaceEdit, encoding lsp.PositionEncoding) (workspaceEditSummary, error) {
+// on disk (preserving original encoding and line endings). Every target must
+// reside within allowedRoot (defaulting to the active workspace root) without
+// traversing symlinks or .git metadata. Must run on the UI thread.
+func (a *app) applyLSPWorkspaceEdit(edit lsp.WorkspaceEdit, encoding lsp.PositionEncoding, allowedRoot string) (workspaceEditSummary, error) {
 	fileEdits, skippedOps := lsp.FlattenWorkspaceEdit(edit)
 	summary := workspaceEditSummary{SkippedOps: skippedOps}
 	if len(fileEdits) == 0 {
 		return summary, nil
+	}
+	if allowedRoot == "" && a != nil {
+		allowedRoot = a.root.Peek()
 	}
 
 	// Build a lookup from canonical file path to open document.
@@ -44,6 +91,8 @@ func (a *app) applyLSPWorkspaceEdit(edit lsp.WorkspaceEdit, encoding lsp.Positio
 	}
 
 	type preparedDiskWrite struct {
+		root string
+		rel  string
 		path string
 		file *textfile.File
 		text string
@@ -58,11 +107,15 @@ func (a *app) applyLSPWorkspaceEdit(edit lsp.WorkspaceEdit, encoding lsp.Positio
 	var diskOps []preparedDiskWrite
 
 	// Validate every target before mutating any buffer or file on disk so an
-	// invalid range fails atomically without half-applied renames.
+	// out-of-bounds target or invalid range fails atomically without partial edits.
 	for _, fe := range fileEdits {
 		path, ok := lsp.URIPath(fe.URI)
 		if !ok || path == "" {
 			return summary, fmt.Errorf("unsupported URI in workspace edit: %s", fe.URI)
+		}
+		checkedRoot, rel, err := validateLSPWorkspaceEditTarget(path, allowedRoot)
+		if err != nil {
+			return summary, err
 		}
 		if d, isOpen := openByPath[pathutil.Spelling(path)]; isOpen {
 			if d.edit.ReadOnly {
@@ -87,6 +140,8 @@ func (a *app) applyLSPWorkspaceEdit(edit lsp.WorkspaceEdit, encoding lsp.Positio
 			return summary, fmt.Errorf("%s: %w", filepath.Base(path), err)
 		}
 		diskOps = append(diskOps, preparedDiskWrite{
+			root: checkedRoot,
+			rel:  rel,
 			path: path,
 			file: tf,
 			text: buf.String(),
@@ -107,8 +162,12 @@ func (a *app) applyLSPWorkspaceEdit(edit lsp.WorkspaceEdit, encoding lsp.Positio
 		summary.EditsApplied += len(op.edits)
 	}
 
-	// Write unopened files back to disk atomically, preserving encoding & EOL.
+	// Write unopened files back to disk atomically, re-checking the workspace
+	// boundary immediately before each write to mitigate symlink races.
 	for _, op := range diskOps {
+		if err := workspace.CheckEntry(op.root, workspace.Entry{Path: op.rel, Dir: false}); err != nil {
+			return summary, errors.New(loc.LspEditOutsideWorkspace(shortenHomePath(op.path)))
+		}
 		if err := writeTextFilePreservingMeta(op.path, op.text, op.file); err != nil {
 			return summary, fmt.Errorf("%s: %w", filepath.Base(op.path), err)
 		}
@@ -120,6 +179,13 @@ func (a *app) applyLSPWorkspaceEdit(edit lsp.WorkspaceEdit, encoding lsp.Positio
 }
 
 func writeTextFilePreservingMeta(path, text string, meta *textfile.File) error {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() {
+		return errors.New(loc.FilesTypeChanged())
+	}
 	if meta != nil {
 		if err := meta.Save(strings.NewReader(text)); err == nil {
 			return nil

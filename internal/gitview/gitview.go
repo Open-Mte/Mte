@@ -23,7 +23,10 @@ import (
 var ErrNotRepository = loc.Error(loc.GitNotRepository)
 var errTooLarge = loc.Error(loc.GitDiffTooLarge)
 
-const maxBytes = 8 << 20
+const (
+	maxBytes        = 8 << 20
+	maxPreviewBytes = 64 << 20
+)
 
 type Change struct {
 	Path, OldPath, Status string
@@ -435,7 +438,11 @@ func diskBytes(root, path string, limit bool) ([]byte, error) {
 	if !info.Mode().IsRegular() {
 		return nil, errors.New(loc.GitRegularFileDiff())
 	}
-	if limit && info.Size() > maxBytes {
+	capBytes := int64(maxPreviewBytes)
+	if limit {
+		capBytes = maxBytes
+	}
+	if info.Size() > capBytes {
 		return nil, errTooLarge
 	}
 	f, err := base.Open(path)
@@ -455,14 +462,15 @@ func disk(root, path string) (string, error) {
 }
 
 func readBytes(r io.Reader, limit bool) ([]byte, error) {
-	if !limit {
-		return io.ReadAll(r)
+	capBytes := int64(maxPreviewBytes)
+	if limit {
+		capBytes = maxBytes
 	}
-	data, err := io.ReadAll(io.LimitReader(r, maxBytes+1))
+	data, err := io.ReadAll(io.LimitReader(r, capBytes+1))
 	if err != nil {
 		return nil, err
 	}
-	if len(data) > maxBytes {
+	if int64(len(data)) > capBytes {
 		return nil, errTooLarge
 	}
 	return data, nil

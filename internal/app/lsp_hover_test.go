@@ -299,6 +299,7 @@ func TestHoverQuickFixRequestsDiagnosticRangeAndOnlyQuickFix(t *testing.T) {
 		"#!/bin/sh\nMTE_HOVER_QF_LSP=1 MTE_QF_REQ_LOG=\""+reqLog+"\" exec \""+os.Args[0]+"\" -test.run=TestHoverQuickFixLSPHelperProcess\n")
 
 	a := newApp(ws)
+	a.trustWorkspace(ws)
 	events := make(chan func(), 128)
 	a.lsp.postFunc = func(fn func()) { events <- fn }
 	a.lsp.envFunc = func() []string { return []string{"PATH=" + binDir} }

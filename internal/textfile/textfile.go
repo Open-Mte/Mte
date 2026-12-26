@@ -122,18 +122,37 @@ func ReadBytes(path string) ([]byte, error) {
 	return b, nil
 }
 
-// ReadAllBytes reads a regular file without a size limit (used for image previews).
-func ReadAllBytes(path string) ([]byte, error) {
-	in, _, err := openRegular(path)
+// maxImageBytes caps single image preview reads to protect against OOM while
+// accommodating large high-resolution assets.
+const maxImageBytes = 64 << 20
+
+// ReadBoundedBytes reads a regular file up to limit bytes.
+func ReadBoundedBytes(path string, limit int64) ([]byte, error) {
+	in, current, err := openRegular(path)
 	if err != nil {
 		return nil, fmt.Errorf("%s%w", loc.FilesOpenFailed(), err)
 	}
 	defer in.Close()
-	b, err := io.ReadAll(in)
+	if limit > 0 && current.Size() > limit {
+		return nil, fmt.Errorf("%s%w", loc.FilesOpenFailed(), errTooLarge)
+	}
+	r := io.Reader(in)
+	if limit > 0 {
+		r = io.LimitReader(in, limit+1)
+	}
+	b, err := io.ReadAll(r)
 	if err != nil {
 		return nil, fmt.Errorf("%s%w", loc.FilesOpenFailed(), err)
 	}
+	if limit > 0 && int64(len(b)) > limit {
+		return nil, fmt.Errorf("%s%w", loc.FilesOpenFailed(), errTooLarge)
+	}
 	return b, nil
+}
+
+// ReadAllBytes reads a regular image file up to maxImageBytes.
+func ReadAllBytes(path string) ([]byte, error) {
+	return ReadBoundedBytes(path, maxImageBytes)
 }
 
 // SameDigest reports whether path is still a regular file with the given
