@@ -4,8 +4,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"errors"
 	"io"
+	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -30,18 +33,144 @@ import (
 
 const (
 	remoteImageTimeout    = 10 * time.Second
+	maxRemoteImageHops    = 5
 	maxMarkdownImageDim   = 1e5
 	maxHTMLNestDepth      = 4
 	defaultDetailsSummary = "Details"
 )
 
-var markdownHTTPClient = &http.Client{Timeout: remoteImageTimeout}
+var (
+	errRemoteImagesBlocked = errors.New("remote images blocked in untrusted workspace")
+	errRemoteImageHost     = errors.New("remote image address not allowed")
+	cgnatPrefix            = netip.MustParsePrefix("100.64.0.0/10")
+	markdownHTTPClient     = newSafeRemoteImageClient()
+)
+
+type safeRemoteImageRoundTripper struct {
+	direct *http.Transport
+	proxy  *http.Transport
+}
+
+func (rt *safeRemoteImageRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
+	if err := validateRemoteImageURL(req.URL); err != nil {
+		return nil, err
+	}
+	if proxyURL, err := http.ProxyFromEnvironment(req); err == nil && proxyURL != nil {
+		return rt.proxy.RoundTrip(req)
+	}
+	return rt.direct.RoundTrip(req)
+}
+
+func newSafeRemoteImageClient() *http.Client {
+	dialer := &net.Dialer{Timeout: remoteImageTimeout}
+	direct := &http.Transport{
+		Proxy:               nil,
+		DialContext:         safeRemoteImageDialContext(dialer),
+		ForceAttemptHTTP2:   true,
+		MaxIdleConns:        16,
+		IdleConnTimeout:     30 * time.Second,
+		TLSHandshakeTimeout: remoteImageTimeout,
+	}
+	proxy := &http.Transport{
+		Proxy:               http.ProxyFromEnvironment,
+		DialContext:         dialer.DialContext,
+		ForceAttemptHTTP2:   true,
+		MaxIdleConns:        16,
+		IdleConnTimeout:     30 * time.Second,
+		TLSHandshakeTimeout: remoteImageTimeout,
+	}
+	return &http.Client{
+		Timeout:   remoteImageTimeout,
+		Transport: &safeRemoteImageRoundTripper{direct: direct, proxy: proxy},
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) >= maxRemoteImageHops {
+				return errors.New("too many redirects")
+			}
+			return validateRemoteImageURL(req.URL)
+		},
+	}
+}
+
+func validateRemoteImageURL(u *url.URL) error {
+	if u == nil {
+		return errRemoteImageHost
+	}
+	scheme := strings.ToLower(u.Scheme)
+	if scheme != "http" && scheme != "https" {
+		return errRemoteImageHost
+	}
+	host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
+	if host == "" || host == "localhost" || strings.HasSuffix(host, ".localhost") {
+		return errRemoteImageHost
+	}
+	if ip := net.ParseIP(host); ip != nil && isBlockedRemoteImageIP(ip) {
+		return errRemoteImageHost
+	}
+	return nil
+}
+
+func isBlockedRemoteImageIP(ip net.IP) bool {
+	addr, ok := netip.AddrFromSlice(ip)
+	if !ok {
+		return true
+	}
+	addr = addr.Unmap()
+	return !addr.IsValid() ||
+		addr.IsLoopback() ||
+		addr.IsLinkLocalUnicast() ||
+		addr.IsLinkLocalMulticast() ||
+		addr.IsInterfaceLocalMulticast() ||
+		addr.IsMulticast() ||
+		addr.IsUnspecified() ||
+		addr.IsPrivate() ||
+		cgnatPrefix.Contains(addr)
+}
+
+func safeRemoteImageDialContext(dialer *net.Dialer) func(ctx context.Context, network, address string) (net.Conn, error) {
+	return func(ctx context.Context, network, address string) (net.Conn, error) {
+		host, port, err := net.SplitHostPort(address)
+		if err != nil || host == "" || port == "" {
+			return nil, errRemoteImageHost
+		}
+		if ip := net.ParseIP(host); ip != nil {
+			if isBlockedRemoteImageIP(ip) {
+				return nil, errRemoteImageHost
+			}
+			return dialer.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
+		}
+		ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+		if err != nil || len(ips) == 0 {
+			return nil, errRemoteImageHost
+		}
+		var allowed []net.IP
+		for _, ipAddr := range ips {
+			if isBlockedRemoteImageIP(ipAddr.IP) {
+				return nil, errRemoteImageHost
+			}
+			allowed = append(allowed, ipAddr.IP)
+		}
+		var lastErr error
+		for _, ip := range allowed {
+			conn, dialErr := dialer.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
+			if dialErr == nil {
+				return conn, nil
+			}
+			lastErr = dialErr
+		}
+		if lastErr != nil {
+			return nil, lastErr
+		}
+		return nil, errRemoteImageHost
+	}
+}
 
 type markdownImageCache struct {
-	ctx    context.Context
-	root   string
-	dir    string
-	client *http.Client
+	ctx             context.Context
+	root            string
+	dir             string
+	client          *http.Client
+	allowRemote     bool
+	onRemoteBlocked func()
 
 	mu       sync.Mutex
 	loaded   map[string]ui.ImageSource
@@ -59,12 +188,13 @@ func newMarkdownImageCache(ctx context.Context, root, dir string) *markdownImage
 		root = dir
 	}
 	return &markdownImageCache{
-		ctx:      ctx,
-		root:     root,
-		dir:      dir,
-		client:   markdownHTTPClient,
-		loaded:   make(map[string]ui.ImageSource),
-		inflight: make(map[string]*imageFetch),
+		ctx:         ctx,
+		root:        root,
+		dir:         dir,
+		client:      markdownHTTPClient,
+		allowRemote: true,
+		loaded:      make(map[string]ui.ImageSource),
+		inflight:    make(map[string]*imageFetch),
 	}
 }
 
@@ -153,6 +283,12 @@ func (c *markdownImageCache) load(dest string) (ui.ImageSource, error) {
 }
 
 func (c *markdownImageCache) fetchRemote(dest string) (ui.ImageSource, error) {
+	if !c.allowRemote {
+		if c.onRemoteBlocked != nil {
+			c.onRemoteBlocked()
+		}
+		return nil, errRemoteImagesBlocked
+	}
 	req, err := http.NewRequestWithContext(c.ctx, http.MethodGet, dest, nil)
 	if err != nil {
 		return nil, err
@@ -163,6 +299,11 @@ func (c *markdownImageCache) fetchRemote(dest string) (ui.ImageSource, error) {
 	if client == nil {
 		client = markdownHTTPClient
 	}
+	if client == markdownHTTPClient {
+		if err := validateRemoteImageURL(req.URL); err != nil {
+			return nil, err
+		}
+	}
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err
@@ -171,11 +312,14 @@ func (c *markdownImageCache) fetchRemote(dest string) (ui.ImageSource, error) {
 	if resp.StatusCode != http.StatusOK {
 		return nil, os.ErrNotExist
 	}
-	data, err := io.ReadAll(resp.Body)
+	if resp.ContentLength > maxRemoteImageBytes {
+		return nil, os.ErrNotExist
+	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxRemoteImageBytes+1))
 	if err != nil {
 		return nil, err
 	}
-	if len(data) == 0 {
+	if len(data) == 0 || len(data) > maxRemoteImageBytes {
 		return nil, os.ErrNotExist
 	}
 	u, _ := url.Parse(dest)
@@ -199,6 +343,10 @@ func decodeDataURIImage(uri string) (ui.ImageSource, error) {
 	if !strings.HasPrefix(lowerMeta, "image/") {
 		return nil, os.ErrNotExist
 	}
+	// Reject oversized inline payloads before allocating decoded buffers.
+	if len(payload) > maxDataURIImageBytes*3 {
+		return nil, os.ErrNotExist
+	}
 	var (
 		data []byte
 		err  error
@@ -210,7 +358,7 @@ func decodeDataURIImage(uri string) (ui.ImageSource, error) {
 		unescaped, err = url.PathUnescape(payload)
 		data = []byte(unescaped)
 	}
-	if err != nil || len(data) == 0 {
+	if err != nil || len(data) == 0 || len(data) > maxDataURIImageBytes {
 		return nil, os.ErrNotExist
 	}
 	contentType, _, _ := strings.Cut(meta, ";")

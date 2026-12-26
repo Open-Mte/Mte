@@ -15957,3 +15957,195 @@ func ContextMenuUninstallFailed(detail string) string {
 func (msgs Messages) ContextMenuUninstallFailed(detail string) string {
 	return Catalog.Format(msgs.locale, "contextMenuUninstallFailed", map[string]any{"detail": detail})
 }
+
+// SettingsApplicationSecurity says "安全"
+// in the language the app shows.
+func SettingsApplicationSecurity() string {
+	return Catalog.Say("settingsApplicationSecurity", nil)
+}
+
+// SettingsApplicationSecurity says "安全"
+// in the language of msgs.
+func (msgs Messages) SettingsApplicationSecurity() string {
+	return Catalog.Format(msgs.locale, "settingsApplicationSecurity", nil)
+}
+
+// WorkspaceTrustEnabled says "启用工作区信任"
+// in the language the app shows.
+func WorkspaceTrustEnabled() string {
+	return Catalog.Say("workspaceTrustEnabled", nil)
+}
+
+// WorkspaceTrustEnabled says "启用工作区信任"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustEnabled() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustEnabled", nil)
+}
+
+// WorkspaceTrustEnabledDescription says "…"
+// in the language the app shows.
+func WorkspaceTrustEnabledDescription() string {
+	return Catalog.Say("workspaceTrustEnabledDescription", nil)
+}
+
+// WorkspaceTrustEnabledDescription says "…"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustEnabledDescription() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustEnabledDescription", nil)
+}
+
+// WorkspaceTrustManage says "管理工作区信任…"
+// in the language the app shows.
+func WorkspaceTrustManage() string {
+	return Catalog.Say("workspaceTrustManage", nil)
+}
+
+// WorkspaceTrustManage says "管理工作区信任…"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustManage() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustManage", nil)
+}
+
+// WorkspaceTrustRestricted says "受限模式"
+// in the language the app shows.
+func WorkspaceTrustRestricted() string {
+	return Catalog.Say("workspaceTrustRestricted", nil)
+}
+
+// WorkspaceTrustRestricted says "受限模式"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustRestricted() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustRestricted", nil)
+}
+
+// WorkspaceTrustRestrictedTooltip says "当前工作区尚未受信任，已暂停自动启动语言服务器、项目级格式化配置与 Markdown …"
+// in the language the app shows.
+func WorkspaceTrustRestrictedTooltip() string {
+	return Catalog.Say("workspaceTrustRestrictedTooltip", nil)
+}
+
+// WorkspaceTrustRestrictedTooltip says "当前工作区尚未受信任，已暂停自动启动语言服务器、项目级格式化配置与 Markdown …"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustRestrictedTooltip() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustRestrictedTooltip", nil)
+}
+
+// WorkspaceTrustTitle says "信任“{folder}”中的文件吗？"
+// in the language the app shows.
+func WorkspaceTrustTitle(folder string) string {
+	return Catalog.Say("workspaceTrustTitle", map[string]any{"folder": folder})
+}
+
+// WorkspaceTrustTitle says "信任“{folder}”中的文件吗？"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustTitle(folder string) string {
+	return Catalog.Format(msgs.locale, "workspaceTrustTitle", map[string]any{"folder": folder})
+}
+
+// WorkspaceTrustDetail says "信任此目录后，MTE 将允许自动启动语言服务器、加载项目级格式化配置，并在 Markdown …"
+// in the language the app shows.
+func WorkspaceTrustDetail(path string) string {
+	return Catalog.Say("workspaceTrustDetail", map[string]any{"path": path})
+}
+
+// WorkspaceTrustDetail says "信任此目录后，MTE 将允许自动启动语言服务器、加载项目级格式化配置，并在 Markdown …"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustDetail(path string) string {
+	return Catalog.Format(msgs.locale, "workspaceTrustDetail", map[string]any{"path": path})
+}
+
+// WorkspaceTrustAllow says "信任此工作区"
+// in the language the app shows.
+func WorkspaceTrustAllow() string {
+	return Catalog.Say("workspaceTrustAllow", nil)
+}
+
+// WorkspaceTrustAllow says "信任此工作区"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustAllow() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustAllow", nil)
+}
+
+// WorkspaceTrustRevokeTitle says "撤销“{folder}”的工作区信任吗？"
+// in the language the app shows.
+func WorkspaceTrustRevokeTitle(folder string) string {
+	return Catalog.Say("workspaceTrustRevokeTitle", map[string]any{"folder": folder})
+}
+
+// WorkspaceTrustRevokeTitle says "撤销“{folder}”的工作区信任吗？"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustRevokeTitle(folder string) string {
+	return Catalog.Format(msgs.locale, "workspaceTrustRevokeTitle", map[string]any{"folder": folder})
+}
+
+// WorkspaceTrustRevokeDetail says "撤销后，此工作区将切换回受限模式，并立即停止正在运行的语言服务器。\n\n目录：{path}"
+// in the language the app shows.
+func WorkspaceTrustRevokeDetail(path string) string {
+	return Catalog.Say("workspaceTrustRevokeDetail", map[string]any{"path": path})
+}
+
+// WorkspaceTrustRevokeDetail says "撤销后，此工作区将切换回受限模式，并立即停止正在运行的语言服务器。\n\n目录：{path}"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustRevokeDetail(path string) string {
+	return Catalog.Format(msgs.locale, "workspaceTrustRevokeDetail", map[string]any{"path": path})
+}
+
+// WorkspaceTrustRevoke says "撤销信任"
+// in the language the app shows.
+func WorkspaceTrustRevoke() string {
+	return Catalog.Say("workspaceTrustRevoke", nil)
+}
+
+// WorkspaceTrustRevoke says "撤销信任"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustRevoke() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustRevoke", nil)
+}
+
+// WorkspaceTrustBannerMarkdown says "受限模式：已阻止加载远程图片。"
+// in the language the app shows.
+func WorkspaceTrustBannerMarkdown() string {
+	return Catalog.Say("workspaceTrustBannerMarkdown", nil)
+}
+
+// WorkspaceTrustBannerMarkdown says "受限模式：已阻止加载远程图片。"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustBannerMarkdown() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustBannerMarkdown", nil)
+}
+
+// WorkspaceTrustEnableAction says "信任工作区"
+// in the language the app shows.
+func WorkspaceTrustEnableAction() string {
+	return Catalog.Say("workspaceTrustEnableAction", nil)
+}
+
+// WorkspaceTrustEnableAction says "信任工作区"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustEnableAction() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustEnableAction", nil)
+}
+
+// LspEditOutsideWorkspace says "语言服务器试图修改项目目录之外的文件：{path}"
+// in the language the app shows.
+func LspEditOutsideWorkspace(path string) string {
+	return Catalog.Say("lspEditOutsideWorkspace", map[string]any{"path": path})
+}
+
+// LspEditOutsideWorkspace says "语言服务器试图修改项目目录之外的文件：{path}"
+// in the language of msgs.
+func (msgs Messages) LspEditOutsideWorkspace(path string) string {
+	return Catalog.Format(msgs.locale, "lspEditOutsideWorkspace", map[string]any{"path": path})
+}
+
+// FormatApproveConfigDetail says "此格式化工具可能会加载并执行当前项目中的配置文件或插件。\n\n命令：{command}\n配置：{co…"
+// in the language the app shows.
+func FormatApproveConfigDetail(command string, config string, root string) string {
+	return Catalog.Say("formatApproveConfigDetail", map[string]any{"command": command, "config": config, "root": root})
+}
+
+// FormatApproveConfigDetail says "此格式化工具可能会加载并执行当前项目中的配置文件或插件。\n\n命令：{command}\n配置：{co…"
+// in the language of msgs.
+func (msgs Messages) FormatApproveConfigDetail(command string, config string, root string) string {
+	return Catalog.Format(msgs.locale, "formatApproveConfigDetail", map[string]any{"command": command, "config": config, "root": root})
+}

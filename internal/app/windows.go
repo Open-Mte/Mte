@@ -830,6 +830,19 @@ func (m *windowManager) syncKeymap(source *app, id string, list []hotkey, overri
 	}
 }
 
+func (m *windowManager) syncWorkspaceTrust(source *app, policy settings.WorkspaceTrustPolicy) {
+	for _, w := range m.windows {
+		if w == source {
+			continue
+		}
+		target := w
+		snapshot := policy.Clone()
+		m.runOnWindow(target, func() {
+			target.applyRemoteWorkspaceTrust(snapshot)
+		})
+	}
+}
+
 func (a *app) isEmptyReusable() bool {
 	return a.root.Peek() == "" && len(a.tabs.Peek()) == 0
 }

@@ -1325,5 +1325,21 @@
   "contextMenuUninstalled": "已移除“通过 MTE 打开”右键菜单。",
   "contextMenuNotInstalled": "当前未注册“通过 MTE 打开”右键菜单。",
   "contextMenuInstallFailed": "添加右键菜单失败：{detail}",
-  "contextMenuUninstallFailed": "移除右键菜单失败：{detail}"
+  "contextMenuUninstallFailed": "移除右键菜单失败：{detail}",
+  "settingsApplicationSecurity": "安全",
+  "workspaceTrustEnabled": "启用工作区信任",
+  "workspaceTrustEnabledDescription": "打开未信任的文件夹时默认进入受限模式，禁止自动启动语言服务器、运行项目级可执行格式化配置以及加载 Markdown 远程图片。",
+  "workspaceTrustManage": "管理工作区信任…",
+  "workspaceTrustRestricted": "受限模式",
+  "workspaceTrustRestrictedTooltip": "当前工作区尚未受信任，已暂停自动启动语言服务器、项目级格式化配置与 Markdown 远程图片加载。点击管理信任状态。",
+  "workspaceTrustTitle": "信任“{folder}”中的文件吗？",
+  "workspaceTrustDetail": "信任此目录后，MTE 将允许自动启动语言服务器、加载项目级格式化配置，并在 Markdown 预览中加载远程图片。\n\n如果不确定此目录的代码来源，请保持受限模式。\n\n目录：{path}",
+  "workspaceTrustAllow": "信任此工作区",
+  "workspaceTrustRevokeTitle": "撤销“{folder}”的工作区信任吗？",
+  "workspaceTrustRevokeDetail": "撤销后，此工作区将切换回受限模式，并立即停止正在运行的语言服务器。\n\n目录：{path}",
+  "workspaceTrustRevoke": "撤销信任",
+  "workspaceTrustBannerMarkdown": "受限模式：已阻止加载远程图片。",
+  "workspaceTrustEnableAction": "信任工作区",
+  "lspEditOutsideWorkspace": "语言服务器试图修改项目目录之外的文件：{path}",
+  "formatApproveConfigDetail": "此格式化工具可能会加载并执行当前项目中的配置文件或插件。\n\n命令：{command}\n配置：{config}\n目录：{root}"
 }

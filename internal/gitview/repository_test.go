@@ -439,3 +439,53 @@ func TestAlignedGitMenuOperations(t *testing.T) {
 		t.Fatalf("expected Rebasing=false after AbortRebase, got %+v, %v", st, err)
 	}
 }
+
+func TestValidateRemoteRejectsLocalSSHAndAskpassConfigs(t *testing.T) {
+	ctx := t.Context()
+	for _, tc := range []struct {
+		name  string
+		key   string
+		value string
+		url   string
+	}{
+		{"local core.sshCommand", "core.sshCommand", "touch pwned-ssh", "git@example.invalid:org/repo.git"},
+		{"local core.askPass", "core.askPass", "touch pwned-askpass", "https://example.invalid/org/repo.git"},
+		{"local ssh.variant", "ssh.variant", "simple", "git@example.invalid:org/repo.git"},
+		{"local protocol.allow", "protocol.ext.allow", "always", "https://example.invalid/org/repo.git"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir, git, write := repository(t)
+			write("file", "one")
+			git("add", ".")
+			git("commit", "-m", "one")
+			git("remote", "add", "origin", tc.url)
+			git("config", tc.key, tc.value)
+
+			if err := Fetch(WithoutIntegratedAskpass(ctx), dir); err == nil {
+				t.Fatalf("Fetch unexpectedly accepted %s", tc.key)
+			}
+			for _, marker := range []string{"pwned-ssh", "pwned-askpass"} {
+				if _, err := os.Stat(filepath.Join(dir, marker)); !os.IsNotExist(err) {
+					t.Fatalf("%s executed configured command", tc.key)
+				}
+			}
+		})
+	}
+
+	// Included config referenced from repository-local .git/config must also be blocked.
+	t.Run("local include.path core.sshCommand", func(t *testing.T) {
+		dir, git, write := repository(t)
+		write("file", "one")
+		write("evil.cfg", "[core]\n\tsshCommand = touch pwned-include\n")
+		git("add", "file")
+		git("commit", "-m", "one")
+		git("remote", "add", "origin", "git@example.invalid:org/repo.git")
+		git("config", "include.path", filepath.Join(dir, "evil.cfg"))
+		if err := Fetch(WithoutIntegratedAskpass(ctx), dir); err == nil {
+			t.Fatal("Fetch unexpectedly accepted included local core.sshCommand")
+		}
+		if _, err := os.Stat(filepath.Join(dir, "pwned-include")); !os.IsNotExist(err) {
+			t.Fatal("included core.sshCommand executed configured command")
+		}
+	})
+}

@@ -4,6 +4,7 @@ package app
 import (
 	"context"
 	"log"
+	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -71,8 +72,10 @@ type app struct {
 	terminals       terminalPanel
 	dock            *workbenchDock
 	output          *outputManager
+	trust           *workspaceTrustManager
 	lsp             *lspManager
 	formatter       *formatterManager
+	markdownClient  *http.Client // Optional HTTP client override for tests.
 	loading         *ui.Signal[bool]
 	cancelLoad      context.CancelFunc
 	picker          *ui.Signal[*statusPicker]
@@ -148,7 +151,7 @@ func newWorkbenchWithLanguages(root string, history *openHistory, langs *languag
 		query: ui.NewSignal(""), mode: ui.NewSignal(1), searchOptions: newSearchControls(), refresh: ui.NewSignal(0), treeRefresh: ui.NewSignal(0),
 		editorPreserveCase: ui.NewSignal(false),
 		git:                ui.NewSignal[*gitview.Status](nil), gitError: ui.NewSignal[error](nil), scm: scm,
-		tabs: newEditorTabs(), terminals: terminals, dock: dock, output: output, lsp: newLSPManager(output, history.store),
+		tabs: newEditorTabs(), terminals: terminals, dock: dock, output: output, trust: newWorkspaceTrustManager(history.store), lsp: newLSPManager(output, history.store),
 		formatter: newFormatterManager(history.store),
 		loading:   ui.NewSignal(false), picker: ui.NewSignal[*statusPicker](nil),
 		confirm: ui.NewSignal(false), updateAvailable: ui.NewSignal(""),
@@ -352,6 +355,7 @@ func (a *app) canRunMenu(allowQuickOpen bool) bool {
 func (a *app) workbenchReady(allowQuickOpen bool) bool {
 	return a.searchOptions.confirm.Peek() == nil && !a.sessionBusy() && !a.disk.dialogOpen() && !a.keys.open.Peek() && !a.confirm.Peek() && !a.files.confirm.Peek() && !a.scm.dialogOpen() &&
 		a.formatter.approval.Peek() == nil &&
+		(a.trust == nil || a.trust.dialog.Peek() == nil) &&
 		a.historyUI.restore.Peek() == nil && a.historyUI.recover.Peek() == nil &&
 		a.picker.Peek() == nil && !a.prefs.open.Peek() && (allowQuickOpen || !a.quick.open.Peek())
 }

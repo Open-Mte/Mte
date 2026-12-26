@@ -251,3 +251,38 @@ func TestSessionWriteFailureFallsBackToPrompt(t *testing.T) {
 		t.Fatal("failed backup lost edits")
 	}
 }
+
+func TestSessionRestoresPanelViewTabs(t *testing.T) {
+	root, store := t.TempDir(), settings.Store{Dir: t.TempDir()}
+	write(t, root, "note.txt", "hello")
+
+	// Open a file tab alongside a docked panel view tab (e.g. gitTimeline),
+	// close the session, and verify restore succeeds without invalid argument.
+	a, tt, c := sessionApp(t, root, store, "")
+	openPreferenceFile(t, a, tt, "note.txt")
+	c.Post(func() {
+		a.moveViewToEditor(viewGitTimeline, a.tabs.active.Peek(), dropCenter, 0)
+	})
+	tt.Frame()
+	if cur := a.current(); cur == nil || cur.panelView != viewGitTimeline {
+		t.Fatalf("expected active gitTimeline tab, got %+v", cur)
+	}
+	closeSession(t, a, tt, c)
+
+	snap, err := readSession(store, root)
+	if err != nil || snap == nil {
+		t.Fatalf("readSession with panel view tab failed: snap=%+v err=%v", snap, err)
+	}
+
+	b, view, _ := sessionApp(t, root, store, "")
+	if view.HasText("无法恢复上次的编辑会话") {
+		t.Fatalf("unexpected restore error toast: %q", view.Texts())
+	}
+	tabs := b.tabs.Peek()
+	if len(tabs) != 2 {
+		t.Fatalf("expected 2 restored tabs (file + panel), got %d", len(tabs))
+	}
+	if cur := b.current(); cur == nil || cur.panelView != viewGitTimeline {
+		t.Fatalf("expected restored active gitTimeline tab, got %+v", cur)
+	}
+}

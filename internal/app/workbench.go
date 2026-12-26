@@ -79,6 +79,7 @@ func (a *app) view() {
 		a.formatter.reset()
 		a.formatter.bind(nil)
 		a.output.bind(nil)
+		a.trust.wait()
 		a.history.wait()
 		if a.cancelLoad != nil {
 			a.cancelLoad()
@@ -117,6 +118,7 @@ func (a *app) view() {
 	a.settingsView()
 	a.keybindingsView()
 	a.confirmation()
+	a.workspaceTrustDialog()
 	a.formatApprovalDialog()
 	a.gitDialogs()
 	a.localHistoryDialog()
@@ -283,6 +285,9 @@ func (a *app) activityBar() {
 				m.Item(loc.AppSettings()).Trailing(a.keys.text("workbench.settings")).OnClick(a.openSettings)
 				m.Item(loc.KeyboardShortcuts()).Trailing(a.keys.text("workbench.keys")).OnClick(a.openKeybindings)
 				m.Item(loc.ColorTheme()).OnClick(a.openThemePicker)
+				if a.root.Peek() != "" && a.workspaceTrustEnabled() {
+					m.Item(loc.WorkspaceTrustManage()).OnClick(func() { a.promptWorkspaceTrust("") })
+				}
 				m.Separator()
 				check := m.Item(loc.CheckForUpdates()).OnClick(a.checkForUpdates)
 				if ver := formatUpdateVersion(a.updateAvailable.Get()); ver != "" {
@@ -706,6 +711,7 @@ func (a *app) recentList() {
 func (a *app) statusbar() {
 	ui.Row().Style(fixedRow, s.Height(25), s.Padding(0, 13, 0, 10), s.Gap(14), s.FontSize(12),
 		a.bg(tpStatusBarBG), a.fg(tpStatusBarFG), s.BorderWidth(1, 0, 0, 0), a.border(tpLine)).Children(func() {
+		a.statusWorkspaceTrust()
 		a.statusGitView()
 		a.statusDiagnostics()
 		ui.Text(loc.Opening()).Hidden(func() bool { return !a.loading.Get() })

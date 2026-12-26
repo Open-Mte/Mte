@@ -69,11 +69,23 @@ title: Demo
 `, srv.URL, srv.URL, srv.URL, srv.URL, url.PathEscape(badgeSVG)))
 
 	a, tt := testApp(t, root)
+	a.markdownClient = srv.Client()
 	tt.Resize(1280, 900)
 	until(t, tt, func() bool { return tt.HasExactText("README.md") })
 	explorerMenu(t, tt, "README.md")
 	chooseExplorerItem(t, tt, "预览")
 	until(t, tt, func() bool { return tt.HasExactText("Markdown 预览") })
+
+	// In Restricted Mode, remote images are blocked with a trust banner and zero HTTP hits.
+	until(t, tt, func() bool { return tt.HasExactText("受限模式：已阻止加载远程图片。") })
+	if got := hits.Load(); got != 0 {
+		t.Fatalf("expected 0 remote HTTP requests in Restricted Mode, got %d", got)
+	}
+
+	// Trust the workspace from the banner and confirm dialog -> remote badges load immediately.
+	click(t, tt, "信任工作区")
+	until(t, tt, func() bool { return tt.HasExactText("信任此工作区") })
+	click(t, tt, "信任此工作区")
 
 	// Wait for the 3 remote extensionless SVG badges to load and render horizontally.
 	var b1, b2, b3 ui.AccessInfo
@@ -166,12 +178,13 @@ func TestMarkdownImageCacheDeduplicatesRemoteFetch(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	root := t.TempDir()
-	load := markdownImages(t.Context(), root, root)
-	first, err := load(srv.URL + "/badge")
+	cache := newMarkdownImageCache(t.Context(), root, root)
+	cache.client = srv.Client()
+	first, err := cache.load(srv.URL + "/badge")
 	if err != nil || first == nil {
 		t.Fatalf("remote SVG load failed: src=%v err=%v", first, err)
 	}
-	second, err := load(srv.URL + "/badge")
+	second, err := cache.load(srv.URL + "/badge")
 	if err != nil || second != first {
 		t.Fatalf("expected cached image reuse: first=%v second=%v err=%v", first, second, err)
 	}

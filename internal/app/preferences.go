@@ -84,12 +84,13 @@ const (
 	colorTheme             = "workbench.colorTheme"
 	updateAutoCheck        = "update.automaticChecks"
 	updateAutoDownload     = "update.automaticDownloads"
+	workspaceTrustEnabled  = "security.workspace.trust.enabled"
 	previewMode            = "workbench.editor.enablePreview"
 	sidebarVisible         = "window.showSidebar"
 )
 
 func isUserOnlyPreference(key string) bool {
-	return key == displayLanguage || key == updateAutoCheck || key == updateAutoDownload || key == lspAutoStart
+	return key == displayLanguage || key == updateAutoCheck || key == updateAutoDownload || key == lspAutoStart || key == workspaceTrustEnabled
 }
 
 const (
@@ -119,8 +120,9 @@ const (
 	sectionFeaturesLSP        = "features.lsp"
 	sectionFeaturesFormatting = "features.formatting"
 
-	sectionApplication       = "application"
-	sectionApplicationUpdate = "application.update"
+	sectionApplication         = "application"
+	sectionApplicationSecurity = "application.security"
+	sectionApplicationUpdate   = "application.update"
 )
 
 type settingSection struct {
@@ -170,6 +172,7 @@ var settingSections = []settingSection{
 	{
 		id: sectionApplication, name: loc.Messages.SettingsApplication,
 		children: []settingSection{
+			{id: sectionApplicationSecurity, name: loc.Messages.SettingsApplicationSecurity},
 			{id: sectionApplicationUpdate, name: loc.Messages.SettingsApplicationUpdate},
 		},
 	},
@@ -247,6 +250,7 @@ var preferences = []preference{
 	{formatPrefFixOnSave, sectionFeaturesFormatting, false, loc.Messages.FormatFixOnSave, loc.FormatFixOnSaveDescription, "false", nil},
 	{formatPrefOnSaveExclude, sectionFeaturesFormatting, false, loc.Messages.FormatOnSaveExclude, loc.FormatOnSaveExcludeDescription, "", nil},
 	{formatPrefCommands, sectionFeaturesFormatting, false, loc.Messages.FormatTools, loc.FormatToolsDescription, "", nil},
+	{workspaceTrustEnabled, sectionApplicationSecurity, false, loc.Messages.WorkspaceTrustEnabled, loc.WorkspaceTrustEnabledDescription, "true", nil},
 	{updateAutoCheck, sectionApplicationUpdate, false, loc.Messages.UpdateAutoCheck, loc.UpdateAutoCheckDescription, "true", nil},
 	{updateAutoDownload, sectionApplicationUpdate, false, loc.Messages.UpdateAutoDownload, loc.UpdateAutoDownloadDescription, "false", nil},
 }
@@ -526,6 +530,9 @@ func (a *app) changePreference(scope int, key, value string) {
 		a.lsp.reconcile(a)
 	} else if key == lspAutoStart {
 		a.lsp.onAutoStartChanged(a)
+	} else if key == workspaceTrustEnabled {
+		a.trust.bump()
+		a.lsp.onWorkspaceTrustChanged(a)
 	} else if a.pref(key) != before {
 		a.applyPreference(key)
 	}
@@ -601,6 +608,9 @@ func (a *app) applyRemoteUserPreference(key string, next settings.Values) {
 		a.lsp.reconcile(a)
 	} else if key == lspAutoStart {
 		a.lsp.onAutoStartChanged(a)
+	} else if key == workspaceTrustEnabled {
+		a.trust.bump()
+		a.lsp.onWorkspaceTrustChanged(a)
 	} else if key == formatPrefCommands || key == formatPrefOnSave || key == formatPrefFixOnSave || key == formatPrefOnSaveExclude {
 		a.formatter.bump()
 	} else if !isUserOnlyPreference(key) && a.pref(key) != before {
