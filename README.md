@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="resources/icon.png" alt="MTE" width="128" height="128">
+  <img src="packaging/icon.png" alt="MTE" width="128" height="128">
 </p>
 
 <h1 align="center">MTE</h1>
