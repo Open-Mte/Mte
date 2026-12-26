@@ -1316,5 +1316,14 @@
   "cliUninstallFailed": "Failed to uninstall 'mte' command: {detail}",
   "cliSystemManaged": "'mte' at {path} is managed by your system package manager.",
   "cliTargetConflict": "{path} already exists and does not belong to MTE.",
-  "cliSourceMissing": "Could not locate the MTE CLI wrapper. Run this from a packaged MTE app."
+  "cliSourceMissing": "Could not locate the MTE CLI wrapper. Run this from a packaged MTE app.",
+  "cmdSystemMenu": "System Menu",
+  "cmdInstallContextMenu": "Add 'Open with MTE' Context Menu",
+  "cmdUninstallContextMenu": "Remove 'Open with MTE' Context Menu",
+  "contextMenuOpenWithMTE": "Open with MTE",
+  "contextMenuInstalled": "Added 'Open with MTE' context menu.",
+  "contextMenuUninstalled": "Removed 'Open with MTE' context menu.",
+  "contextMenuNotInstalled": "'Open with MTE' context menu is not currently registered.",
+  "contextMenuInstallFailed": "Failed to add context menu: {detail}",
+  "contextMenuUninstallFailed": "Failed to remove context menu: {detail}"
 }

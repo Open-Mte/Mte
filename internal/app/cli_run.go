@@ -37,25 +37,29 @@ type cliRuntimeDeps struct {
 	pollInterval time.Duration
 	unclaimedMax time.Duration
 	signals      <-chan os.Signal
-	installPATH  func() (string, error)
-	uninstallPATH func() (string, error)
+	installPATH          func() (string, error)
+	uninstallPATH        func() (string, error)
+	installContextMenu   func() (string, error)
+	uninstallContextMenu func() (string, error)
 }
 
 func defaultCLIRuntimeDeps() cliRuntimeDeps {
 	return cliRuntimeDeps{
-		stdin:         os.Stdin,
-		stdout:        os.Stdout,
-		stderr:        os.Stderr,
-		executable:    os.Executable,
-		getwd:         os.Getwd,
-		isDev:         mygo.IsDev,
-		isTerminal:    isInteractiveTerminal,
-		spawn:         spawnDetachedGUI,
-		processAlive:  processAlive,
-		pollInterval:  cliWaitPollInterval,
-		unclaimedMax:  cliWaitUnclaimedTimeout,
-		installPATH:   installCLICommand,
-		uninstallPATH: uninstallCLICommand,
+		stdin:                os.Stdin,
+		stdout:               os.Stdout,
+		stderr:               os.Stderr,
+		executable:           os.Executable,
+		getwd:                os.Getwd,
+		isDev:                mygo.IsDev,
+		isTerminal:           isInteractiveTerminal,
+		spawn:                spawnDetachedGUI,
+		processAlive:         processAlive,
+		pollInterval:         cliWaitPollInterval,
+		unclaimedMax:         cliWaitUnclaimedTimeout,
+		installPATH:          installCLICommand,
+		uninstallPATH:        uninstallCLICommand,
+		installContextMenu:   installSystemContextMenu,
+		uninstallContextMenu: uninstallSystemContextMenu,
 	}
 }
 
@@ -116,6 +120,32 @@ func runCLIIfNeeded(args []string) (handled bool, exitCode int) {
 		cleanup := attachCLIStreams()
 		defer cleanup()
 		msg, err := deps.uninstallPATH()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "%s: %v\n", cliCommandName, err)
+			return true, 1
+		}
+		if msg != "" {
+			fmt.Fprintln(os.Stdout, msg)
+		}
+		return true, 0
+	}
+	if req.installContextMenu {
+		cleanup := attachCLIStreams()
+		defer cleanup()
+		msg, err := deps.installContextMenu()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "%s: %v\n", cliCommandName, err)
+			return true, 1
+		}
+		if msg != "" {
+			fmt.Fprintln(os.Stdout, msg)
+		}
+		return true, 0
+	}
+	if req.uninstallContextMenu {
+		cleanup := attachCLIStreams()
+		defer cleanup()
+		msg, err := deps.uninstallContextMenu()
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "%s: %v\n", cliCommandName, err)
 			return true, 1

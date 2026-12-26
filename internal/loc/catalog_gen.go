@@ -15849,3 +15849,111 @@ func CliSourceMissing() string {
 func (msgs Messages) CliSourceMissing() string {
 	return Catalog.Format(msgs.locale, "cliSourceMissing", nil)
 }
+
+// CmdSystemMenu says "系统菜单"
+// in the language the app shows.
+func CmdSystemMenu() string {
+	return Catalog.Say("cmdSystemMenu", nil)
+}
+
+// CmdSystemMenu says "系统菜单"
+// in the language of msgs.
+func (msgs Messages) CmdSystemMenu() string {
+	return Catalog.Format(msgs.locale, "cmdSystemMenu", nil)
+}
+
+// CmdInstallContextMenu says "添加“通过 MTE 打开”右键菜单"
+// in the language the app shows.
+func CmdInstallContextMenu() string {
+	return Catalog.Say("cmdInstallContextMenu", nil)
+}
+
+// CmdInstallContextMenu says "添加“通过 MTE 打开”右键菜单"
+// in the language of msgs.
+func (msgs Messages) CmdInstallContextMenu() string {
+	return Catalog.Format(msgs.locale, "cmdInstallContextMenu", nil)
+}
+
+// CmdUninstallContextMenu says "移除“通过 MTE 打开”右键菜单"
+// in the language the app shows.
+func CmdUninstallContextMenu() string {
+	return Catalog.Say("cmdUninstallContextMenu", nil)
+}
+
+// CmdUninstallContextMenu says "移除“通过 MTE 打开”右键菜单"
+// in the language of msgs.
+func (msgs Messages) CmdUninstallContextMenu() string {
+	return Catalog.Format(msgs.locale, "cmdUninstallContextMenu", nil)
+}
+
+// ContextMenuOpenWithMTE says "通过 MTE 打开"
+// in the language the app shows.
+func ContextMenuOpenWithMTE() string {
+	return Catalog.Say("contextMenuOpenWithMTE", nil)
+}
+
+// ContextMenuOpenWithMTE says "通过 MTE 打开"
+// in the language of msgs.
+func (msgs Messages) ContextMenuOpenWithMTE() string {
+	return Catalog.Format(msgs.locale, "contextMenuOpenWithMTE", nil)
+}
+
+// ContextMenuInstalled says "已添加“通过 MTE 打开”右键菜单。"
+// in the language the app shows.
+func ContextMenuInstalled() string {
+	return Catalog.Say("contextMenuInstalled", nil)
+}
+
+// ContextMenuInstalled says "已添加“通过 MTE 打开”右键菜单。"
+// in the language of msgs.
+func (msgs Messages) ContextMenuInstalled() string {
+	return Catalog.Format(msgs.locale, "contextMenuInstalled", nil)
+}
+
+// ContextMenuUninstalled says "已移除“通过 MTE 打开”右键菜单。"
+// in the language the app shows.
+func ContextMenuUninstalled() string {
+	return Catalog.Say("contextMenuUninstalled", nil)
+}
+
+// ContextMenuUninstalled says "已移除“通过 MTE 打开”右键菜单。"
+// in the language of msgs.
+func (msgs Messages) ContextMenuUninstalled() string {
+	return Catalog.Format(msgs.locale, "contextMenuUninstalled", nil)
+}
+
+// ContextMenuNotInstalled says "当前未注册“通过 MTE 打开”右键菜单。"
+// in the language the app shows.
+func ContextMenuNotInstalled() string {
+	return Catalog.Say("contextMenuNotInstalled", nil)
+}
+
+// ContextMenuNotInstalled says "当前未注册“通过 MTE 打开”右键菜单。"
+// in the language of msgs.
+func (msgs Messages) ContextMenuNotInstalled() string {
+	return Catalog.Format(msgs.locale, "contextMenuNotInstalled", nil)
+}
+
+// ContextMenuInstallFailed says "添加右键菜单失败：{detail}"
+// in the language the app shows.
+func ContextMenuInstallFailed(detail string) string {
+	return Catalog.Say("contextMenuInstallFailed", map[string]any{"detail": detail})
+}
+
+// ContextMenuInstallFailed says "添加右键菜单失败：{detail}"
+// in the language of msgs.
+func (msgs Messages) ContextMenuInstallFailed(detail string) string {
+	return Catalog.Format(msgs.locale, "contextMenuInstallFailed", map[string]any{"detail": detail})
+}
+
+// ContextMenuUninstallFailed says "移除右键菜单失败：{detail}"
+// in the language the app shows.
+func ContextMenuUninstallFailed(detail string) string {
+	return Catalog.Say("contextMenuUninstallFailed", map[string]any{"detail": detail})
+}
+
+// ContextMenuUninstallFailed says "移除右键菜单失败：{detail}"
+// in the language of msgs.
+func (msgs Messages) ContextMenuUninstallFailed(detail string) string {
+	return Catalog.Format(msgs.locale, "contextMenuUninstallFailed", map[string]any{"detail": detail})
+}

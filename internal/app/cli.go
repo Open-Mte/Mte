@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -11,13 +12,15 @@ import (
 )
 
 const (
-	cliCommandName        = "mte"
-	cliFlagMode           = "--mte-cli"
-	cliFlagLaunched       = "--mte-launched"
-	cliFlagStdinFile      = "--mte-stdin-file"
-	cliFlagWaitFile       = "--mte-wait-file"
-	cliFlagInstallPath    = "--mte-install-path"
-	cliFlagUninstallPath  = "--mte-uninstall-path"
+	cliCommandName             = "mte"
+	cliFlagMode                = "--mte-cli"
+	cliFlagLaunched            = "--mte-launched"
+	cliFlagStdinFile           = "--mte-stdin-file"
+	cliFlagWaitFile            = "--mte-wait-file"
+	cliFlagInstallPath         = "--mte-install-path"
+	cliFlagUninstallPath       = "--mte-uninstall-path"
+	cliFlagInstallContextMenu  = "--mte-install-context-menu"
+	cliFlagUninstallContextMenu = "--mte-uninstall-context-menu"
 )
 
 type cliWindowMode int
@@ -40,13 +43,15 @@ type cliDiffTarget struct {
 }
 
 type cliRequest struct {
-	cliMode       bool
-	launched      bool
-	showHelp      bool
-	showVersion   bool
-	installPath   bool
-	uninstallPath bool
-	windowMode    cliWindowMode
+	cliMode              bool
+	launched             bool
+	showHelp             bool
+	showVersion          bool
+	installPath          bool
+	uninstallPath        bool
+	installContextMenu   bool
+	uninstallContextMenu bool
+	windowMode           cliWindowMode
 	gotoMode      bool
 	wait          bool
 	readStdin     bool
@@ -112,6 +117,12 @@ func parseCLIArgsWithStat(args []string, workingDir string, statFn func(string) 
 			continue
 		case arg == cliFlagUninstallPath:
 			req.uninstallPath = true
+			continue
+		case arg == cliFlagInstallContextMenu:
+			req.installContextMenu = true
+			continue
+		case arg == cliFlagUninstallContextMenu:
+			req.uninstallContextMenu = true
 			continue
 		case arg == cliFlagStdinFile:
 			if i+1 >= len(args) {
@@ -257,6 +268,9 @@ func parseCombinedShortFlags(cluster string, rest []string, workingDir string, r
 
 func resolveCLIPath(raw, workingDir string) string {
 	p := raw
+	if decoded, ok := decodeFileURI(p); ok {
+		p = decoded
+	}
 	if !filepath.IsAbs(p) && !looksLikeWindowsAbsPath(p) {
 		if workingDir != "" {
 			p = filepath.Join(workingDir, p)
@@ -265,6 +279,30 @@ func resolveCLIPath(raw, workingDir string) string {
 		}
 	}
 	return filepath.Clean(p)
+}
+
+// decodeFileURI converts local file:// URIs (e.g. from Linux .desktop %U or
+// Nautilus NAUTILUS_SCRIPT_CURRENT_URI) into local filesystem paths.
+func decodeFileURI(raw string) (string, bool) {
+	if !strings.HasPrefix(strings.ToLower(raw), "file://") {
+		return raw, false
+	}
+	u, err := url.Parse(raw)
+	if err != nil || !strings.EqualFold(u.Scheme, "file") {
+		return raw, false
+	}
+	if u.Host != "" && !strings.EqualFold(u.Host, "localhost") {
+		return raw, false
+	}
+	p, err := url.PathUnescape(u.Path)
+	if err != nil || p == "" {
+		return raw, false
+	}
+	// Handle file:///C:/Users/... on Windows.
+	if len(p) >= 3 && p[0] == '/' && isASCIIAlpha(p[1]) && p[2] == ':' {
+		p = p[1:]
+	}
+	return p, true
 }
 
 func looksLikeWindowsAbsPath(p string) bool {

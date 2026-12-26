@@ -541,3 +541,89 @@ func TestCLICommandPaletteIncludesInstallAndUninstall(t *testing.T) {
 		t.Fatalf("expected Shell Command install/uninstall entries in command palette: install=%v uninstall=%v", foundInstall, foundUninstall)
 	}
 }
+
+func TestDecodeFileURIAndContextMenuHelpers(t *testing.T) {
+	// file:// URI decoding (Linux .desktop %U & Nautilus).
+	if got, ok := decodeFileURI("file:///home/user/my%20project/%E4%B8%AD%E6%96%87.go"); !ok || got != "/home/user/my project/中文.go" {
+		t.Fatalf("unexpected decoded Unix file URI: ok=%v got=%q", ok, got)
+	}
+	if got, ok := decodeFileURI("file://localhost/tmp/a%20b.txt"); !ok || got != "/tmp/a b.txt" {
+		t.Fatalf("unexpected decoded localhost file URI: ok=%v got=%q", ok, got)
+	}
+	if got, ok := decodeFileURI("file:///C:/Users/me/app%20dir/main.go"); !ok || got != "C:/Users/me/app dir/main.go" {
+		t.Fatalf("unexpected decoded Windows file URI: ok=%v got=%q", ok, got)
+	}
+	if _, ok := decodeFileURI("https://example.com/a.txt"); ok {
+		t.Fatal("non-file URI should not decode as local path")
+	}
+	// Context menu internal CLI flags.
+	reqInstall, err := parseCLIArgs([]string{cliFlagInstallContextMenu}, "")
+	if err != nil || !reqInstall.installContextMenu {
+		t.Fatalf("expected installContextMenu=true, got %+v err=%v", reqInstall, err)
+	}
+	reqUninstall, err := parseCLIArgs([]string{cliFlagUninstallContextMenu}, "")
+	if err != nil || !reqUninstall.uninstallContextMenu {
+		t.Fatalf("expected uninstallContextMenu=true, got %+v err=%v", reqUninstall, err)
+	}
+
+	// Windows context menu registry entries (file, directory, background).
+	entries := windowsContextMenuEntries(`C:\Apps\MTE\MTE.exe`, "通过 MTE 打开")
+	if len(entries) != 3 {
+		t.Fatalf("expected 3 Windows context menu entries, got %d", len(entries))
+	}
+	if entries[0].keyPath != `Software\Classes\*\shell\MTE` || entries[0].command != `"C:\Apps\MTE\MTE.exe" "%1"` {
+		t.Fatalf("unexpected file entry: %+v", entries[0])
+	}
+	if entries[1].keyPath != `Software\Classes\Directory\shell\MTE` || entries[1].command != `"C:\Apps\MTE\MTE.exe" "%V"` {
+		t.Fatalf("unexpected directory entry: %+v", entries[1])
+	}
+	if entries[2].keyPath != `Software\Classes\Directory\Background\shell\MTE` || entries[2].command != `"C:\Apps\MTE\MTE.exe" "%V"` {
+		t.Fatalf("unexpected background entry: %+v", entries[2])
+	}
+	if entries[0].icon != `C:\Apps\MTE\MTE.exe,0` || entries[0].label != "通过 MTE 打开" {
+		t.Fatalf("unexpected icon/label: %+v", entries[0])
+	}
+
+	// Linux KDE ServiceMenu + Nautilus script install and safe uninstall.
+	dataHome := t.TempDir()
+	written, err := installLinuxContextMenuIn(dataHome, "/opt/mte/bin/mte", true)
+	if err != nil || len(written) != 2 {
+		t.Fatalf("installLinuxContextMenuIn failed: written=%v err=%v", written, err)
+	}
+	kdeBytes, err := os.ReadFile(filepath.Join(dataHome, "kio", "servicemenus", linuxKDEServiceMenuFilename))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(kdeBytes), "MimeType=all/allfiles;inode/directory;") ||
+		!strings.Contains(string(kdeBytes), `Exec="/opt/mte/bin/mte" %F`) ||
+		!strings.Contains(string(kdeBytes), "Name[zh_CN]=通过 MTE 打开") {
+		t.Fatalf("unexpected KDE service menu content:\n%s", string(kdeBytes))
+	}
+	nautilusPath := filepath.Join(dataHome, "nautilus", "scripts", linuxNautilusScriptFilename)
+	nautilusBytes, err := os.ReadFile(nautilusPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(nautilusBytes), "NAUTILUS_SCRIPT_CURRENT_URI") ||
+		!strings.Contains(string(nautilusBytes), `exec '/opt/mte/bin/mte'`) {
+		t.Fatalf("unexpected Nautilus script content:\n%s", string(nautilusBytes))
+	}
+
+	// Uninstall removes managed files.
+	removed, err := uninstallLinuxContextMenuIn(dataHome)
+	if err != nil || len(removed) != 2 {
+		t.Fatalf("uninstallLinuxContextMenuIn failed: removed=%v err=%v", removed, err)
+	}
+
+	// Uninstall must never delete an unmanaged user script without our marker.
+	if err := os.WriteFile(nautilusPath, []byte("#!/bin/sh\necho custom\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	removed2, err := uninstallLinuxContextMenuIn(dataHome)
+	if err != nil || len(removed2) != 0 {
+		t.Fatalf("expected unmanaged script to be preserved, removed=%v err=%v", removed2, err)
+	}
+	if _, err := os.Stat(nautilusPath); err != nil {
+		t.Fatalf("unmanaged script should still exist: %v", err)
+	}
+}

@@ -1316,5 +1316,14 @@
   "cliUninstallFailed": "卸载“mte”命令失败：{detail}",
   "cliSystemManaged": "“mte”命令位于 {path}，由系统包管理器管理，请通过包管理器卸载。",
   "cliTargetConflict": "{path} 已存在且不属于 MTE，为避免覆盖已取消操作。",
-  "cliSourceMissing": "未找到 MTE 命令行入口脚本，请从打包后的应用运行此命令。"
+  "cliSourceMissing": "未找到 MTE 命令行入口脚本，请从打包后的应用运行此命令。",
+  "cmdSystemMenu": "系统菜单",
+  "cmdInstallContextMenu": "添加“通过 MTE 打开”右键菜单",
+  "cmdUninstallContextMenu": "移除“通过 MTE 打开”右键菜单",
+  "contextMenuOpenWithMTE": "通过 MTE 打开",
+  "contextMenuInstalled": "已添加“通过 MTE 打开”右键菜单。",
+  "contextMenuUninstalled": "已移除“通过 MTE 打开”右键菜单。",
+  "contextMenuNotInstalled": "当前未注册“通过 MTE 打开”右键菜单。",
+  "contextMenuInstallFailed": "添加右键菜单失败：{detail}",
+  "contextMenuUninstallFailed": "移除右键菜单失败：{detail}"
 }
