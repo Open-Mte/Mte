@@ -4,8 +4,87 @@
   "identifier": "com.example.mte",
   "version": "0.1.3",
   "license": "GPL-3.0-only",
-  "icon": "resources/icon.png",
+  "icon": "packaging/icon.png",
   "out": "build",
+  "fileAssociations": [
+    {
+      "ext": ["txt", "log", "ini", "cfg", "conf", "env", "go", "rs", "py", "rb", "java", "kt", "c", "h", "cpp", "hpp", "cc", "cs", "swift", "php", "sh", "bash", "zsh", "sql", "ts", "tsx", "jsx", "scss", "less", "vue", "svelte"],
+      "name": "Text and Source Code",
+      "mimeType": "text/plain",
+      "role": "Editor",
+      "platforms": ["darwin", "windows", "linux"]
+    },
+    {
+      "ext": ["md", "markdown"],
+      "name": "Markdown Document",
+      "mimeType": "text/markdown",
+      "role": "Editor",
+      "platforms": ["darwin", "windows", "linux"]
+    },
+    {
+      "ext": ["json", "jsonc"],
+      "name": "JSON Document",
+      "mimeType": "application/json",
+      "role": "Editor",
+      "platforms": ["darwin", "windows", "linux"]
+    },
+    {
+      "ext": ["yaml", "yml"],
+      "name": "YAML Document",
+      "mimeType": "application/yaml",
+      "role": "Editor",
+      "platforms": ["darwin", "windows", "linux"]
+    },
+    {
+      "ext": ["toml"],
+      "name": "TOML Document",
+      "mimeType": "application/toml",
+      "role": "Editor",
+      "platforms": ["darwin", "windows", "linux"]
+    },
+    {
+      "ext": ["html", "htm"],
+      "name": "HTML Document",
+      "mimeType": "text/html",
+      "role": "Editor",
+      "platforms": ["darwin", "windows", "linux"]
+    },
+    {
+      "ext": ["css"],
+      "name": "CSS Stylesheet",
+      "mimeType": "text/css",
+      "role": "Editor",
+      "platforms": ["darwin", "windows", "linux"]
+    },
+    {
+      "ext": ["js", "mjs", "cjs"],
+      "name": "JavaScript File",
+      "mimeType": "text/javascript",
+      "role": "Editor",
+      "platforms": ["darwin", "windows", "linux"]
+    },
+    {
+      "ext": ["xml", "svg"],
+      "name": "XML Document",
+      "mimeType": "application/xml",
+      "role": "Editor",
+      "platforms": ["darwin", "windows", "linux"]
+    },
+    {
+      "ext": ["csv"],
+      "name": "CSV File",
+      "mimeType": "text/csv",
+      "role": "Editor",
+      "platforms": ["darwin", "windows", "linux"]
+    },
+    {
+      "ext": ["directory"],
+      "name": "Folder",
+      "mimeType": "inode/directory",
+      "role": "Editor",
+      "platforms": ["linux"]
+    }
+  ],
   "i18n": { "dir": "internal/loc", "source": "zh-Hans" },
   "updates": {
     "github": "Open-Mte/Mte",
@@ -14,10 +93,14 @@
   "macos": {
     "signingIdentity": "-"
   },
+  "windows": {
+    "installerInclude": "packaging/windows/installer.nsh"
+  },
   "linux": {
     "comment": "A lightweight, responsive native code editor",
     "categories": ["Development", "TextEditor"],
     "webview": false,
+    "command": ["mte"],
     "formats": ["deb", "rpm"]
   },
   "ios": { "minimumSystemVersion": "17.0" },

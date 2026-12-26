@@ -296,3 +296,28 @@ func TestPreviewBytes(t *testing.T) {
 		}
 	}
 }
+
+func TestIsRebasingBoundsGitDirFile(t *testing.T) {
+	// Valid worktree .git pointer file still detects rebase-merge.
+	realGitDir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(realGitDir, "rebase-merge"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	validRoot := t.TempDir()
+	if err := os.WriteFile(filepath.Join(validRoot, ".git"), []byte("gitdir: "+realGitDir+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !isRebasing(validRoot) {
+		t.Fatal("valid .git worktree pointer file should report rebasing=true")
+	}
+
+	// Oversized .git pointer file must be rejected without reading unbounded bytes.
+	oversizedRoot := t.TempDir()
+	payload := "gitdir: " + realGitDir + "\n" + strings.Repeat(" ", maxGitDirFileBytes)
+	if err := os.WriteFile(filepath.Join(oversizedRoot, ".git"), []byte(payload), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if isRebasing(oversizedRoot) {
+		t.Fatal("oversized .git pointer file must return rebasing=false")
+	}
+}

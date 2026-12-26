@@ -15694,6 +15694,270 @@ func (msgs Messages) FormatSelection() string {
 	return Catalog.Format(msgs.locale, "formatSelection", nil)
 }
 
+// CmdShellCommand says "Shell 命令"
+// in the language the app shows.
+func CmdShellCommand() string {
+	return Catalog.Say("cmdShellCommand", nil)
+}
+
+// CmdShellCommand says "Shell 命令"
+// in the language of msgs.
+func (msgs Messages) CmdShellCommand() string {
+	return Catalog.Format(msgs.locale, "cmdShellCommand", nil)
+}
+
+// CmdInstallCLI says "在 PATH 中安装“mte”命令"
+// in the language the app shows.
+func CmdInstallCLI() string {
+	return Catalog.Say("cmdInstallCLI", nil)
+}
+
+// CmdInstallCLI says "在 PATH 中安装“mte”命令"
+// in the language of msgs.
+func (msgs Messages) CmdInstallCLI() string {
+	return Catalog.Format(msgs.locale, "cmdInstallCLI", nil)
+}
+
+// CmdUninstallCLI says "从 PATH 中卸载“mte”命令"
+// in the language the app shows.
+func CmdUninstallCLI() string {
+	return Catalog.Say("cmdUninstallCLI", nil)
+}
+
+// CmdUninstallCLI says "从 PATH 中卸载“mte”命令"
+// in the language of msgs.
+func (msgs Messages) CmdUninstallCLI() string {
+	return Catalog.Format(msgs.locale, "cmdUninstallCLI", nil)
+}
+
+// CliInstalled says "已在 {path} 中安装“mte”命令。"
+// in the language the app shows.
+func CliInstalled(path string) string {
+	return Catalog.Say("cliInstalled", map[string]any{"path": path})
+}
+
+// CliInstalled says "已在 {path} 中安装“mte”命令。"
+// in the language of msgs.
+func (msgs Messages) CliInstalled(path string) string {
+	return Catalog.Format(msgs.locale, "cliInstalled", map[string]any{"path": path})
+}
+
+// CliInstalledNeedPath says "已在 {path} 中安装“mte”命令，请将 {dir} 添加到 PATH 环境变量。"
+// in the language the app shows.
+func CliInstalledNeedPath(path string, dir string) string {
+	return Catalog.Say("cliInstalledNeedPath", map[string]any{"path": path, "dir": dir})
+}
+
+// CliInstalledNeedPath says "已在 {path} 中安装“mte”命令，请将 {dir} 添加到 PATH 环境变量。"
+// in the language of msgs.
+func (msgs Messages) CliInstalledNeedPath(path string, dir string) string {
+	return Catalog.Format(msgs.locale, "cliInstalledNeedPath", map[string]any{"path": path, "dir": dir})
+}
+
+// CliUninstalled says "已从 {path} 卸载“mte”命令。"
+// in the language the app shows.
+func CliUninstalled(path string) string {
+	return Catalog.Say("cliUninstalled", map[string]any{"path": path})
+}
+
+// CliUninstalled says "已从 {path} 卸载“mte”命令。"
+// in the language of msgs.
+func (msgs Messages) CliUninstalled(path string) string {
+	return Catalog.Format(msgs.locale, "cliUninstalled", map[string]any{"path": path})
+}
+
+// CliNotInstalled says "未在 {path} 找到已安装的“mte”命令。"
+// in the language the app shows.
+func CliNotInstalled(path string) string {
+	return Catalog.Say("cliNotInstalled", map[string]any{"path": path})
+}
+
+// CliNotInstalled says "未在 {path} 找到已安装的“mte”命令。"
+// in the language of msgs.
+func (msgs Messages) CliNotInstalled(path string) string {
+	return Catalog.Format(msgs.locale, "cliNotInstalled", map[string]any{"path": path})
+}
+
+// CliInstallCanceled says "已取消安装或卸载“mte”命令。"
+// in the language the app shows.
+func CliInstallCanceled() string {
+	return Catalog.Say("cliInstallCanceled", nil)
+}
+
+// CliInstallCanceled says "已取消安装或卸载“mte”命令。"
+// in the language of msgs.
+func (msgs Messages) CliInstallCanceled() string {
+	return Catalog.Format(msgs.locale, "cliInstallCanceled", nil)
+}
+
+// CliInstallFailed says "安装“mte”命令失败：{detail}"
+// in the language the app shows.
+func CliInstallFailed(detail string) string {
+	return Catalog.Say("cliInstallFailed", map[string]any{"detail": detail})
+}
+
+// CliInstallFailed says "安装“mte”命令失败：{detail}"
+// in the language of msgs.
+func (msgs Messages) CliInstallFailed(detail string) string {
+	return Catalog.Format(msgs.locale, "cliInstallFailed", map[string]any{"detail": detail})
+}
+
+// CliUninstallFailed says "卸载“mte”命令失败：{detail}"
+// in the language the app shows.
+func CliUninstallFailed(detail string) string {
+	return Catalog.Say("cliUninstallFailed", map[string]any{"detail": detail})
+}
+
+// CliUninstallFailed says "卸载“mte”命令失败：{detail}"
+// in the language of msgs.
+func (msgs Messages) CliUninstallFailed(detail string) string {
+	return Catalog.Format(msgs.locale, "cliUninstallFailed", map[string]any{"detail": detail})
+}
+
+// CliSystemManaged says "“mte”命令位于 {path}，由系统包管理器管理，请通过包管理器卸载。"
+// in the language the app shows.
+func CliSystemManaged(path string) string {
+	return Catalog.Say("cliSystemManaged", map[string]any{"path": path})
+}
+
+// CliSystemManaged says "“mte”命令位于 {path}，由系统包管理器管理，请通过包管理器卸载。"
+// in the language of msgs.
+func (msgs Messages) CliSystemManaged(path string) string {
+	return Catalog.Format(msgs.locale, "cliSystemManaged", map[string]any{"path": path})
+}
+
+// CliTargetConflict says "{path} 已存在且不属于 MTE，为避免覆盖已取消操作。"
+// in the language the app shows.
+func CliTargetConflict(path string) string {
+	return Catalog.Say("cliTargetConflict", map[string]any{"path": path})
+}
+
+// CliTargetConflict says "{path} 已存在且不属于 MTE，为避免覆盖已取消操作。"
+// in the language of msgs.
+func (msgs Messages) CliTargetConflict(path string) string {
+	return Catalog.Format(msgs.locale, "cliTargetConflict", map[string]any{"path": path})
+}
+
+// CliSourceMissing says "未找到 MTE 命令行入口脚本，请从打包后的应用运行此命令。"
+// in the language the app shows.
+func CliSourceMissing() string {
+	return Catalog.Say("cliSourceMissing", nil)
+}
+
+// CliSourceMissing says "未找到 MTE 命令行入口脚本，请从打包后的应用运行此命令。"
+// in the language of msgs.
+func (msgs Messages) CliSourceMissing() string {
+	return Catalog.Format(msgs.locale, "cliSourceMissing", nil)
+}
+
+// CmdSystemMenu says "系统菜单"
+// in the language the app shows.
+func CmdSystemMenu() string {
+	return Catalog.Say("cmdSystemMenu", nil)
+}
+
+// CmdSystemMenu says "系统菜单"
+// in the language of msgs.
+func (msgs Messages) CmdSystemMenu() string {
+	return Catalog.Format(msgs.locale, "cmdSystemMenu", nil)
+}
+
+// CmdInstallContextMenu says "添加“通过 MTE 打开”右键菜单"
+// in the language the app shows.
+func CmdInstallContextMenu() string {
+	return Catalog.Say("cmdInstallContextMenu", nil)
+}
+
+// CmdInstallContextMenu says "添加“通过 MTE 打开”右键菜单"
+// in the language of msgs.
+func (msgs Messages) CmdInstallContextMenu() string {
+	return Catalog.Format(msgs.locale, "cmdInstallContextMenu", nil)
+}
+
+// CmdUninstallContextMenu says "移除“通过 MTE 打开”右键菜单"
+// in the language the app shows.
+func CmdUninstallContextMenu() string {
+	return Catalog.Say("cmdUninstallContextMenu", nil)
+}
+
+// CmdUninstallContextMenu says "移除“通过 MTE 打开”右键菜单"
+// in the language of msgs.
+func (msgs Messages) CmdUninstallContextMenu() string {
+	return Catalog.Format(msgs.locale, "cmdUninstallContextMenu", nil)
+}
+
+// ContextMenuOpenWithMTE says "通过 MTE 打开"
+// in the language the app shows.
+func ContextMenuOpenWithMTE() string {
+	return Catalog.Say("contextMenuOpenWithMTE", nil)
+}
+
+// ContextMenuOpenWithMTE says "通过 MTE 打开"
+// in the language of msgs.
+func (msgs Messages) ContextMenuOpenWithMTE() string {
+	return Catalog.Format(msgs.locale, "contextMenuOpenWithMTE", nil)
+}
+
+// ContextMenuInstalled says "已添加“通过 MTE 打开”右键菜单。"
+// in the language the app shows.
+func ContextMenuInstalled() string {
+	return Catalog.Say("contextMenuInstalled", nil)
+}
+
+// ContextMenuInstalled says "已添加“通过 MTE 打开”右键菜单。"
+// in the language of msgs.
+func (msgs Messages) ContextMenuInstalled() string {
+	return Catalog.Format(msgs.locale, "contextMenuInstalled", nil)
+}
+
+// ContextMenuUninstalled says "已移除“通过 MTE 打开”右键菜单。"
+// in the language the app shows.
+func ContextMenuUninstalled() string {
+	return Catalog.Say("contextMenuUninstalled", nil)
+}
+
+// ContextMenuUninstalled says "已移除“通过 MTE 打开”右键菜单。"
+// in the language of msgs.
+func (msgs Messages) ContextMenuUninstalled() string {
+	return Catalog.Format(msgs.locale, "contextMenuUninstalled", nil)
+}
+
+// ContextMenuNotInstalled says "当前未注册“通过 MTE 打开”右键菜单。"
+// in the language the app shows.
+func ContextMenuNotInstalled() string {
+	return Catalog.Say("contextMenuNotInstalled", nil)
+}
+
+// ContextMenuNotInstalled says "当前未注册“通过 MTE 打开”右键菜单。"
+// in the language of msgs.
+func (msgs Messages) ContextMenuNotInstalled() string {
+	return Catalog.Format(msgs.locale, "contextMenuNotInstalled", nil)
+}
+
+// ContextMenuInstallFailed says "添加右键菜单失败：{detail}"
+// in the language the app shows.
+func ContextMenuInstallFailed(detail string) string {
+	return Catalog.Say("contextMenuInstallFailed", map[string]any{"detail": detail})
+}
+
+// ContextMenuInstallFailed says "添加右键菜单失败：{detail}"
+// in the language of msgs.
+func (msgs Messages) ContextMenuInstallFailed(detail string) string {
+	return Catalog.Format(msgs.locale, "contextMenuInstallFailed", map[string]any{"detail": detail})
+}
+
+// ContextMenuUninstallFailed says "移除右键菜单失败：{detail}"
+// in the language the app shows.
+func ContextMenuUninstallFailed(detail string) string {
+	return Catalog.Say("contextMenuUninstallFailed", map[string]any{"detail": detail})
+}
+
+// ContextMenuUninstallFailed says "移除右键菜单失败：{detail}"
+// in the language of msgs.
+func (msgs Messages) ContextMenuUninstallFailed(detail string) string {
+	return Catalog.Format(msgs.locale, "contextMenuUninstallFailed", map[string]any{"detail": detail})
+}
+
 // SettingsApplicationSecurity says "安全"
 // in the language the app shows.
 func SettingsApplicationSecurity() string {

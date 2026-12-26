@@ -92,10 +92,9 @@ type updateBackend struct {
 	enabled      func() bool
 	check        func(ctx context.Context) (*updateRelease, error)
 	relaunch     func()
-	appVersion   func() string
-	stateDir     func() (string, error)
-	resourcesDir func() (string, error)
-	now          func() time.Time
+	appVersion  func() string
+	stateDir    func() (string, error)
+	now         func() time.Time
 	afterFunc    func(time.Duration, func()) *time.Timer
 	runOnMain    func(func())
 	onPowerWake  func(func()) func()
@@ -117,11 +116,10 @@ func defaultUpdateBackend() updateBackend {
 				install: up.Install,
 			}, nil
 		},
-		relaunch:     func() { mygo.App.Relaunch() },
-		appVersion:   mygo.App.Version,
-		stateDir:     func() (string, error) { return mygo.App.Path(mygo.PathUserData) },
-		resourcesDir: func() (string, error) { return mygo.App.Path(mygo.PathResources) },
-		now:          time.Now,
+		relaunch:    func() { mygo.App.Relaunch() },
+		appVersion:  mygo.App.Version,
+		stateDir:    func() (string, error) { return mygo.App.Path(mygo.PathUserData) },
+		now:         time.Now,
 		afterFunc:    time.AfterFunc,
 		runOnMain:    mygo.RunOnMain,
 		onPowerWake:  mygo.Power.OnResume,

@@ -9,7 +9,8 @@ import (
 )
 
 func diskPath(name string) string {
-	fd, err := unix.Open(name, unix.O_EVTONLY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+	// Include O_NONBLOCK so opening a FIFO on macOS never blocks waiting for a writer.
+	fd, err := unix.Open(name, unix.O_EVTONLY|unix.O_NOFOLLOW|unix.O_CLOEXEC|unix.O_NONBLOCK, 0)
 	if err != nil {
 		return ""
 	}

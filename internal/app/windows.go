@@ -23,12 +23,16 @@ import (
 type windowLaunch struct {
 	root           string
 	files          []string
+	fileTargets    []cliFileTarget
+	diffs          []cliDiffTarget
+	stdinFiles     []string
 	restoreSession bool
 }
 
 type windowManager struct {
 	store             settings.Store
 	history           *openHistory
+	wait              *waitTracker
 	windows           []*app
 	active            *app
 	emptySessionOwner *app
@@ -72,6 +76,7 @@ func newWindowManager(store settings.Store, history *openHistory) *windowManager
 	m := &windowManager{
 		store:          store,
 		history:        history,
+		wait:           newWaitTracker(),
 		goos:           runtime.GOOS,
 		setLocale:      mygo.App.SetLocale,
 		setAppMenu:     mygo.App.SetMenu,
@@ -105,7 +110,7 @@ func newWindowManager(store settings.Store, history *openHistory) *windowManager
 		a.win.OnClosed(func() { m.onClosed(a) })
 		m.syncTheme(a)
 		m.syncMenuFor(a)
-		if restoreSession || len(files) > 0 {
+		if restoreSession || len(files) > 0 || len(a.pendingInitialTasks) > 0 {
 			a.win.Update(func() {
 				a.startInitialFiles(restoreSession, files)
 			})
@@ -163,111 +168,16 @@ func windowTitle(root string) string {
 }
 
 func parseLaunchArgs(args []string, workingDir string) (paths []string, newWindow bool) {
-	literal := false
-	for _, arg := range args {
-		if arg == "" {
-			continue
-		}
-		if !literal {
-			if arg == "--" {
-				literal = true
-				continue
-			}
-			if arg == "-n" || arg == "--new-window" {
-				newWindow = true
-				continue
-			}
-			if strings.HasPrefix(arg, "-") {
-				continue
-			}
-		}
-		p := arg
-		if !filepath.IsAbs(p) {
-			if workingDir != "" {
-				p = filepath.Join(workingDir, p)
-			} else if abs, err := filepath.Abs(p); err == nil {
-				p = abs
-			}
-		}
-		paths = append(paths, filepath.Clean(p))
+	req, _ := parseCLIArgs(args, workingDir)
+	for _, t := range req.targets {
+		paths = append(paths, t.path)
 	}
-	return paths, newWindow
+	return paths, req.windowMode == cliWindowNew
 }
 
 func (h *openHistory) startWindows(args []string, workingDir string) []windowLaunch {
-	paths, newWindow := parseLaunchArgs(args, workingDir)
-	if len(paths) > 0 {
-		var launches []windowLaunch
-		findLaunch := func(root string) int {
-			for i, l := range launches {
-				if l.root != "" && pathutil.Same(l.root, root) {
-					return i
-				}
-			}
-			return -1
-		}
-		for _, p := range paths {
-			stat, err := os.Stat(p)
-			if err != nil {
-				launches = append(launches, windowLaunch{files: []string{p}, restoreSession: true})
-				continue
-			}
-			if stat.IsDir() {
-				root := pathutil.Spelling(p)
-				h.remember(root, true)
-				if findLaunch(root) < 0 {
-					launches = append(launches, windowLaunch{root: root, restoreSession: true})
-				}
-				continue
-			}
-			file := pathutil.Spelling(p)
-			matched := -1
-			for i, l := range launches {
-				if l.root != "" && pathInside(file, l.root) {
-					if matched < 0 || len(l.root) > len(launches[matched].root) {
-						matched = i
-					}
-				}
-			}
-			if matched >= 0 {
-				launches[matched].files = append(launches[matched].files, file)
-				continue
-			}
-			dir := pathutil.Spelling(filepath.Dir(file))
-			if i := findLaunch(dir); i >= 0 {
-				launches[i].files = append(launches[i].files, file)
-				continue
-			}
-			launches = append(launches, windowLaunch{root: dir, files: []string{file}, restoreSession: true})
-		}
-		return launches
-	}
-	if newWindow {
-		return []windowLaunch{{restoreSession: false}}
-	}
-	if len(h.windows) > 0 {
-		var launches []windowLaunch
-		restoredEmpty := false
-		for _, root := range h.windows {
-			if root == "" {
-				launches = append(launches, windowLaunch{restoreSession: !restoredEmpty})
-				restoredEmpty = true
-				continue
-			}
-			if stat, err := os.Stat(root); err == nil && stat.IsDir() {
-				launches = append(launches, windowLaunch{root: pathutil.Spelling(root), restoreSession: true})
-			}
-		}
-		if len(launches) > 0 {
-			return launches
-		}
-	}
-	root, file := h.startPath(nil)
-	var files []string
-	if file != "" {
-		files = []string{file}
-	}
-	return []windowLaunch{{root: root, files: files, restoreSession: true}}
+	req, _ := parseCLIArgs(args, workingDir)
+	return h.startWindowsFromRequest(req)
 }
 
 func (m *windowManager) windowOptions(root string) mygo.WindowOptions {
@@ -351,16 +261,20 @@ func (m *windowManager) releaseEmptySession(a *app) {
 }
 
 func (m *windowManager) open(root string, files []string, restoreSession bool) *app {
+	tasks := make([]cliOpenTask, len(files))
+	for i, f := range files {
+		tasks[i] = cliOpenTask{file: cliFileTarget{path: f}}
+	}
+	return m.openWithTasks(root, tasks, restoreSession)
+}
+
+func (m *windowManager) openWithTasks(root string, tasks []cliOpenTask, restoreSession bool) *app {
 	if root != "" {
 		root = pathutil.Spelling(filepath.Clean(root))
 		if existing := m.findByRoot(root); existing != nil {
 			m.focus(existing)
-			if len(files) > 0 {
-				m.runOnWindow(existing, func() {
-					for _, file := range files {
-						existing.openPath(file)
-					}
-				})
+			if len(tasks) > 0 {
+				m.dispatchCLITasks(existing, tasks)
 			}
 			return existing
 		}
@@ -385,37 +299,45 @@ func (m *windowManager) open(root string, files []string, restoreSession bool) *
 	}
 	m.windows = append(m.windows, a)
 	m.active = a
-	if root != "" || len(files) > 0 || len(m.history.recent.Peek()) > 0 {
+	if root != "" || len(tasks) > 0 || len(m.history.recent.Peek()) > 0 {
 		go material()
 	}
-	restoreSession, files = m.applyReadyBootPreload(a, root, restoreSession, files)
+	restoreSession, tasks = m.applyReadyBootPreloadTasks(a, root, restoreSession, tasks)
+	a.pendingInitialTasks = tasks
+	files := make([]string, 0, len(tasks))
+	for _, t := range tasks {
+		if t.file.path != "" {
+			files = append(files, t.file.path)
+		}
+	}
 	m.openWindow(a, opts, restoreSession, files)
 	return a
 }
 
-// applyReadyBootPreload consumes already-finished boot session/file preloads
+// applyReadyBootPreloadTasks consumes already-finished boot session/file preloads
 // before window mount so the very first rendered frame displays the target
 // file directly without flashing the welcome screen or an "Opening..." dialog.
-func (m *windowManager) applyReadyBootPreload(a *app, root string, restoreSession bool, files []string) (bool, []string) {
+func (m *windowManager) applyReadyBootPreloadTasks(a *app, root string, restoreSession bool, tasks []cliOpenTask) (bool, []cliOpenTask) {
 	if m.bootPreload == nil {
-		return restoreSession, files
+		return restoreSession, tasks
 	}
 	if restoreSession && a.sessionEnabled() && a.session.pending == nil {
 		bs, ok := m.bootPreload.tryTakeReadySession(root)
 		if !ok || bs.err != nil || bs.snapshot != nil {
-			return restoreSession, files
+			return restoreSession, tasks
 		}
 		if root == a.gitRoot() && a.git.Peek() == nil && a.gitError.Peek() == nil {
 			a.gitHint = bs.maybeGit
 		}
 		restoreSession = false
 	}
-	if restoreSession || len(files) != 1 {
-		return restoreSession, files
+	if restoreSession || len(tasks) != 1 || tasks[0].file.path == "" || tasks[0].diff.left != "" || tasks[0].stdinFile != "" {
+		return restoreSession, tasks
 	}
-	pre := m.bootPreload.takeFile(files[0], a.preferredEncoding(), true)
+	task := tasks[0]
+	pre := m.bootPreload.takeFile(task.file.path, a.preferredEncoding(), true)
 	if pre == nil || pre.err != nil || pre.buffer == nil || pre.file == nil {
-		return restoreSession, files
+		return restoreSession, tasks
 	}
 	if a.isStandaloneFile(pre.path) {
 		a.history.remember(pre.path, false)
@@ -428,8 +350,13 @@ func (m *windowManager) applyReadyBootPreload(a *app, root string, restoreSessio
 		edit:      a.textEditor(pre.path, pre.buffer),
 	}
 	a.initTextDocument(doc, nil)
-	doc.rendered.Set(isSVG(pre.path))
-	a.addTab(doc, 0, 0, false, nil)
+	doc.rendered.Set(isSVG(pre.path) && task.file.line == 0)
+	pos := filePosition{line: task.file.line, characterColumn: task.file.col}
+	a.addTab(doc, pos.line, pos.column(pre.buffer), false, nil)
+	if task.wait != nil {
+		task.wait.trackDoc(a, doc)
+		task.wait.donePending()
+	}
 	a.reclaimAfterFileLoad(doc.file, docMemoryBytes(doc))
 	return false, nil
 }
@@ -549,22 +476,11 @@ func (m *windowManager) openExternalPath(path string) {
 }
 
 func (m *windowManager) handleSecondInstance(args []string, workingDir string) {
-	paths, newWindow := parseLaunchArgs(args, workingDir)
-	if len(paths) == 0 {
-		if newWindow || m.active == nil {
-			m.openNewWindow()
-		} else {
-			m.focus(m.active)
-		}
+	req, err := parseCLIArgs(args, workingDir)
+	if err != nil {
 		return
 	}
-	for _, p := range paths {
-		if newWindow {
-			m.openInNewWindow(p)
-		} else {
-			m.openExternalPath(p)
-		}
-	}
+	m.handleCLIRequest(req)
 }
 
 func (m *windowManager) onActivate(hasVisibleWindows bool) {
@@ -614,6 +530,7 @@ func (m *windowManager) onQuitCanceled() {
 }
 
 func (m *windowManager) onClosed(a *app) {
+	m.wait.onWindowClosed(a)
 	// If the last window closed individually (not via Cmd+Q), remember it so
 	// the next launch restores that workspace instead of an empty list.
 	if !m.continuingQuit && len(m.windows) == 1 && m.windows[0] == a {
@@ -648,6 +565,7 @@ func (m *windowManager) onClosed(a *app) {
 }
 
 func (m *windowManager) onQuit() {
+	m.wait.releaseAll()
 	if m.reclaimer != nil {
 		m.reclaimer.Stop()
 	}
@@ -930,6 +848,12 @@ func (a *app) isEmptyReusable() bool {
 }
 
 func (a *app) startInitialFiles(restoreSession bool, files []string) {
+	if len(a.pendingInitialTasks) > 0 {
+		tasks := a.pendingInitialTasks
+		a.pendingInitialTasks = nil
+		a.startInitialLaunch(restoreSession, tasks)
+		return
+	}
 	if restoreSession {
 		initial := ""
 		if len(files) > 0 {

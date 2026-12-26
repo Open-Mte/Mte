@@ -507,7 +507,9 @@ func (a *app) openHoverLink(dest string) {
 			a.openFileAt(path, line, col)
 		}
 	case "http", "https", "mailto":
-		ui.Current().OpenURL(dest)
+		if ui.SafeToOpen(dest) {
+			ui.Current().OpenURL(dest)
+		}
 	}
 }
 

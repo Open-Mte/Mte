@@ -880,3 +880,14 @@ func TestUpdateDialogAutoDownloadPreservesScrollPosition(t *testing.T) {
 		t.Fatalf("untracked=%v staticEffects=%v", tt.Untracked(), tt.StaticEffects())
 	}
 }
+
+func TestUpdateWindowLoadEmbeddedIcon(t *testing.T) {
+	win := newNativeUpdateWindow(nil)
+	bmp := win.loadIcon()
+	if bmp == nil {
+		t.Fatal("expected embedded update dialog icon to decode")
+	}
+	if got := win.loadIcon(); got != bmp {
+		t.Fatal("expected embedded update dialog icon to be cached")
+	}
+}

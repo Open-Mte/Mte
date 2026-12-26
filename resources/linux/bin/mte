@@ -1,0 +1,23 @@
+#!/bin/sh
+set -eu
+
+target="$0"
+while [ -L "$target" ]; do
+	dir="$(CDPATH= cd -- "$(dirname -- "$target")" && pwd -P)"
+	link="$(readlink "$target")"
+	case "$link" in
+	/*) target="$link" ;;
+	*) target="$dir/$link" ;;
+	esac
+done
+
+bin_dir="$(CDPATH= cd -- "$(dirname -- "$target")" && pwd -P)"
+app_dir="$(CDPATH= cd -- "$bin_dir/.." && pwd -P)"
+app_bin="$app_dir/mte"
+
+if [ ! -x "$app_bin" ]; then
+	echo "mte: MTE executable not found at $app_bin" >&2
+	exit 1
+fi
+
+exec "$app_bin" --mte-cli "$@"

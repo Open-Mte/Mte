@@ -80,10 +80,11 @@ type app struct {
 	cancelLoad      context.CancelFunc
 	picker          *ui.Signal[*statusPicker]
 	quick           quickOpenState
-	confirm         *ui.Signal[bool]
-	pending         []*document
-	pendingGuard    []*document
-	saveDialog      func(string) (string, error)
+	confirm             *ui.Signal[bool]
+	pending             []*document
+	pendingGuard        []*document
+	pendingInitialTasks []cliOpenTask
+	saveDialog          func(string) (string, error)
 	session         sessionState
 	nav             navigationHistory
 	disk            diskMonitor
@@ -510,6 +511,12 @@ func Run() {
 	if gitview.RunAskpass(os.Args[1:]) {
 		return
 	}
+	if handled, code := runCLIIfNeeded(os.Args[1:]); handled {
+		if code != 0 {
+			os.Exit(code)
+		}
+		return
+	}
 	configureGC()
 	if !mygo.App.RequestSingleInstanceLock() {
 		return
@@ -563,9 +570,15 @@ func Run() {
 		})
 	}
 	mygo.App.WhenReady(func() {
-		launches := history.startWindows(os.Args[1:], "")
+		req, _ := parseCLIArgs(os.Args[1:], "")
+		waitSess := mgr.wait.start(req.waitFile)
+		defer waitSess.donePending()
+		if req.cliMode || req.launched {
+			mygo.App.Focus()
+		}
+		launches := history.startWindowsFromRequest(req)
 		for _, launch := range launches {
-			mgr.open(launch.root, launch.files, launch.restoreSession)
+			mgr.openLaunch(launch, waitSess)
 		}
 		if runtime.GOOS == "darwin" {
 			history.dock = &dockHistory{

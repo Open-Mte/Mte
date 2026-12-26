@@ -17,6 +17,7 @@ type sessionState struct {
 	pending                   chan struct{}
 	blocked, working, closing bool
 	queued                    []string
+	queuedTasks               []cliOpenTask
 }
 
 func (a *app) sessionBusy() bool { return a.session.working }
@@ -153,6 +154,10 @@ func (a *app) resumeSession(initial string) {
 				for _, path := range paths {
 					a.openPath(path)
 				}
+			}
+			if tasks := s.queuedTasks; len(tasks) > 0 {
+				s.queuedTasks = nil
+				a.openCLITasks(tasks)
 			}
 		})
 	}()

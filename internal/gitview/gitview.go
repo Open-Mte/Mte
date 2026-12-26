@@ -24,8 +24,9 @@ var ErrNotRepository = loc.Error(loc.GitNotRepository)
 var errTooLarge = loc.Error(loc.GitDiffTooLarge)
 
 const (
-	maxBytes        = 8 << 20
-	maxPreviewBytes = 64 << 20
+	maxBytes           = 8 << 20
+	maxPreviewBytes    = 64 << 20
+	maxGitDirFileBytes = 64 << 10
 )
 
 type Change struct {
@@ -248,8 +249,20 @@ func isRebasing(root string) bool {
 		return false
 	}
 	if !info.IsDir() {
-		data, err := os.ReadFile(gitDir)
+		if !info.Mode().IsRegular() || info.Size() > maxGitDirFileBytes {
+			return false
+		}
+		f, err := os.Open(gitDir)
 		if err != nil {
+			return false
+		}
+		defer f.Close()
+		fInfo, err := f.Stat()
+		if err != nil || !fInfo.Mode().IsRegular() || fInfo.Size() > maxGitDirFileBytes {
+			return false
+		}
+		data, err := io.ReadAll(io.LimitReader(f, maxGitDirFileBytes+1))
+		if err != nil || int64(len(data)) > maxGitDirFileBytes {
 			return false
 		}
 		line := strings.TrimSpace(string(data))

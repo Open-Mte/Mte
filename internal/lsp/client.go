@@ -39,7 +39,12 @@ type Options struct {
 // result is valid for a request and is encoded as JSON null.
 type Handler func(method string, params json.RawMessage) (result any, err error)
 
-const maxStderrBytes = 64 * 1024
+const (
+	maxStderrBytes     = 64 * 1024
+	maxMessageBytes    = 64 << 20
+	maxHeaderLines     = 64
+	maxHeaderLineBytes = 8 << 10
+)
 
 type Client struct {
 	cmd          *exec.Cmd
@@ -507,10 +512,35 @@ func (b *lockedBuffer) Write(p []byte) (int, error) {
 	return b.buffer.Write(p)
 }
 
+func readHeaderLine(r *bufio.Reader, maxLen int) (string, error) {
+	var buf []byte
+	for {
+		chunk, err := r.ReadSlice('\n')
+		if len(buf)+len(chunk) > maxLen {
+			return "", fmt.Errorf("%w: header line too long", ErrProtocol)
+		}
+		if err == nil {
+			if len(buf) == 0 {
+				return string(chunk), nil
+			}
+			buf = append(buf, chunk...)
+			return string(buf), nil
+		}
+		if errors.Is(err, bufio.ErrBufferFull) {
+			buf = append(buf, chunk...)
+			continue
+		}
+		return "", err
+	}
+}
+
 func readMessage(r *bufio.Reader) ([]byte, error) {
 	length := -1
-	for {
-		line, err := r.ReadString('\n')
+	for lines := 0; ; lines++ {
+		if lines >= maxHeaderLines {
+			return nil, fmt.Errorf("%w: too many headers", ErrProtocol)
+		}
+		line, err := readHeaderLine(r, maxHeaderLineBytes)
 		if err != nil {
 			return nil, err
 		}
@@ -523,6 +553,9 @@ func readMessage(r *bufio.Reader) ([]byte, error) {
 			value, err := strconv.Atoi(strings.TrimSpace(line[len(prefix):]))
 			if err != nil || value < 0 {
 				return nil, fmt.Errorf("%w: bad content length", ErrProtocol)
+			}
+			if value > maxMessageBytes {
+				return nil, fmt.Errorf("%w: content length %d exceeds limit", ErrProtocol, value)
 			}
 			length = value
 		}

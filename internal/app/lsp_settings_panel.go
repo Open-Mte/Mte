@@ -192,8 +192,8 @@ func probeCandidateLSPHealth(
 		}
 		cand.programPath = prog
 		cand.fromProject = fromProject
-		tmp := lspHealthEntry{langID: langID}
-		fillHealthVersion(ctx, &tmp, prog, srvDef, root, env)
+		tmp := lspHealthEntry{langID: langID, fromProject: fromProject}
+		fillHealthVersion(ctx, &tmp, prog, srvDef, root, wsRoot, env, false)
 		cand.kind = tmp.kind
 		cand.version = tmp.version
 		cand.detail = tmp.detail
@@ -223,8 +223,8 @@ func probeCandidateLSPHealth(
 		}
 	}
 
-	tmp := lspHealthEntry{langID: langID}
-	fillHealthVersion(ctx, &tmp, prog, srvDef, root, env)
+	tmp := lspHealthEntry{langID: langID, fromProject: fromProject}
+	fillHealthVersion(ctx, &tmp, prog, srvDef, root, wsRoot, env, false)
 	cand.kind = tmp.kind
 	cand.version = tmp.version
 	cand.detail = tmp.detail
@@ -338,12 +338,14 @@ func probeSingleLSPHealth(
 	entry.programPath = res.server.command[0]
 	entry.fromProject = res.server.fromProject
 	srvDef, _ := builtinServerNamed(res.server.name)
-	fillHealthVersion(ctx, &entry, res.server.command[0], srvDef, res.server.root, res.server.env)
+	fillHealthVersion(ctx, &entry, res.server.command[0], srvDef, res.server.root, wsRoot, res.server.env, res.server.fromWorkspaceConfig)
 	return entry
 }
 
-func fillHealthVersion(ctx context.Context, entry *lspHealthEntry, prog string, def builtinLSPServer, root string, env []string) {
-	if len(def.versionArgs) == 0 {
+func fillHealthVersion(ctx context.Context, entry *lspHealthEntry, prog string, def builtinLSPServer, root, wsRoot string, env []string, fromWorkspaceConfig bool) {
+	// Security boundary: never execute project-local binaries or workspace-defined
+	// commands/env during passive Settings health probing.
+	if len(def.versionArgs) == 0 || entry.fromProject || fromWorkspaceConfig || isInsideProjectRoots(prog, root, wsRoot) {
 		entry.kind = lspHealthReady
 		return
 	}
@@ -518,7 +520,10 @@ func (a *app) lspHealthStatusPanel(scope int, onEditCustom func(langID string)) 
 		checking.Set(true)
 		wsRoot := a.root.Peek()
 		configs := a.prefs.lspServersFor(scope)
-		wsConfigs := a.prefs.lspServerLayer(workspaceScope)
+		var wsConfigs map[string]settings.LSPServerConfig
+		if scope == workspaceScope {
+			wsConfigs = a.prefs.lspServerLayer(workspaceScope)
+		}
 		go func() {
 			env := a.lsp.env()
 			res := probeAllLSPHealth(ctx, wsRoot, configs, wsConfigs, env)

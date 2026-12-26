@@ -365,6 +365,9 @@ type fileOpen struct {
 	merge     *mergeEditor
 	// History may restore the file to a different group or tab position.
 	loaded func(*document)
+	// onReady fires once the file is activated (existing tab or newly loaded)
+	// or with nil if loading failed or was canceled.
+	onReady func(*document)
 }
 
 func (a *app) showFile(path string, opt fileOpen) {
@@ -393,6 +396,9 @@ func (a *app) showFile(path string, opt fileOpen) {
 			}
 			g, i := a.tabs.locate(d)
 			a.activateWithFocus(g, i, opt.pos.line, col, !opt.keepFocus)
+			if opt.onReady != nil {
+				opt.onReady(d)
+			}
 			return
 		}
 	}
@@ -459,6 +465,10 @@ func (a *app) openFilesToSide(paths []string) {
 }
 
 func (a *app) openFileCompare(leftPath, rightPath string) {
+	a.openFileCompareWith(leftPath, rightPath, nil)
+}
+
+func (a *app) openFileCompareWith(leftPath, rightPath string, onReady func(*document)) {
 	root := a.root.Peek()
 	leftPath = pathutil.Spelling(filepath.Clean(leftPath))
 	rightPath = pathutil.Spelling(filepath.Clean(rightPath))
@@ -508,13 +518,22 @@ func (a *app) openFileCompare(leftPath, rightPath string) {
 		}, nil
 	}, func(loaded *document, err error) {
 		if root != a.root.Peek() {
+			if onReady != nil {
+				onReady(nil)
+			}
 			return
 		}
 		if err != nil {
 			ui.Current().Toast(err.Error())
+			if onReady != nil {
+				onReady(nil)
+			}
 			return
 		}
 		a.addTab(loaded, 0, 0, false, nil)
+		if onReady != nil {
+			onReady(loaded)
+		}
 	})
 }
 
@@ -569,6 +588,9 @@ func (a *app) initTextDocument(doc, old *document) {
 func (a *app) readDocument(path string, opt fileOpen, enc textfile.Encoding, old *document) {
 	if a.files.savingTo != "" && pathutil.Same(path, a.files.savingTo) {
 		ui.Current().Toast(loc.SavingBusy())
+		if opt.onReady != nil {
+			opt.onReady(nil)
+		}
 		return
 	}
 	preferred := a.preferredEncoding()
@@ -626,6 +648,9 @@ func (a *app) readDocument(path string, opt fileOpen, enc textfile.Encoding, old
 		return a.textDocument(path, text, f), nil
 	}, func(doc *document, err error) {
 		if enc == "" && errors.Is(err, textfile.ErrEncoding) {
+			if opt.onReady != nil {
+				opt.onReady(nil)
+			}
 			a.pickEncoding(loc.FilesChooseEncoding(filepath.Base(path)), "", func(chosen textfile.Encoding) {
 				a.readDocument(path, opt, chosen, nil)
 			})
@@ -636,6 +661,9 @@ func (a *app) readDocument(path string, opt fileOpen, enc textfile.Encoding, old
 			if opt.loaded != nil {
 				opt.loaded(nil)
 			}
+			if opt.onReady != nil {
+				opt.onReady(nil)
+			}
 			return
 		}
 		if doc.image != nil {
@@ -644,12 +672,18 @@ func (a *app) readDocument(path string, opt fileOpen, enc textfile.Encoding, old
 			} else {
 				a.addTab(doc, 0, 0, opt.temporary, nil)
 			}
+			if opt.onReady != nil {
+				opt.onReady(doc)
+			}
 			a.reclaimAfterFileLoad(nil, docMemoryBytes(doc))
 			return
 		}
 		if old != nil {
 			if a.current() != old || old.saving.Peek() || old.edit.Buffer.Version() != version || old.ending.Peek() != ending {
 				ui.Current().Toast(loc.FilesReopenCanceled())
+				if opt.onReady != nil {
+					opt.onReady(nil)
+				}
 				return
 			}
 			doc.edit.SoftWrap = old.edit.SoftWrap
@@ -669,6 +703,9 @@ func (a *app) readDocument(path string, opt fileOpen, enc textfile.Encoding, old
 			opt.loaded(doc)
 		} else {
 			a.addTab(doc, opt.pos.line, opt.pos.column(doc.edit.Buffer), opt.temporary, old)
+		}
+		if opt.onReady != nil {
+			opt.onReady(doc)
 		}
 		a.reclaimAfterFileLoad(doc.file, docMemoryBytes(doc))
 	})

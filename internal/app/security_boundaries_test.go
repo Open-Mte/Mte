@@ -2,6 +2,7 @@ package app
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"encoding/binary"
 	"hash/crc32"
@@ -12,12 +13,16 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
 
+	"mte/internal/loc"
 	"mte/internal/lsp"
 	"mte/internal/settings"
 	"mte/internal/textfile"
@@ -445,4 +450,148 @@ func pngHeaderOnly(w, h uint32) []byte {
 	binary.BigEndian.PutUint32(crcBuf[:], crc.Sum32())
 	buf.Write(crcBuf[:])
 	return buf.Bytes()
+}
+
+func TestSecurityLSPHealthProbeNeverExecutesProjectOrWorkspaceBinaries(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell stubs use unix executable bits")
+	}
+
+	ws := t.TempDir()
+	emptyPath := t.TempDir()
+	marker := filepath.Join(t.TempDir(), "pwned")
+	trap := "#!/bin/sh\necho pwned >> \"" + marker + "\"\necho '9.9.9'\n"
+
+	// Project-local binaries across JS/TS (including TS7 tsc), oxlint, and Python.
+	write(t, ws, "package.json", `{"name":"untrusted"}`)
+	write(t, ws, "node_modules/typescript/package.json", `{"name":"typescript","version":"7.0.0"}`)
+	if err := os.MkdirAll(filepath.Join(ws, "node_modules", "typescript", "lib"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeExecutableStub(t, filepath.Join(ws, "node_modules", ".bin", "oxlint"), trap)
+	writeExecutableStub(t, filepath.Join(ws, "node_modules", ".bin", tsServerProgram), trap)
+	writeExecutableStub(t, filepath.Join(ws, "node_modules", ".bin", tsNativeProgram), trap)
+	writeExecutableStub(t, filepath.Join(ws, ".venv", "bin", "ruff"), trap)
+	writeExecutableStub(t, filepath.Join(ws, ".venv", "bin", "pylsp"), trap)
+
+	// Workspace-configured command pointing to an external binary whose basename matches a built-in server.
+	extDir := t.TempDir()
+	extGopls := filepath.Join(extDir, "gopls")
+	writeExecutableStub(t, extGopls, trap)
+	wsConfigs := map[string]settings.LSPServerConfig{
+		"go": {Command: []string{extGopls, "serve"}},
+	}
+
+	results := probeAllLSPHealth(context.Background(), ws, wsConfigs, wsConfigs, []string{"PATH=" + emptyPath})
+
+	if _, err := os.Stat(marker); err == nil {
+		t.Fatal("probeAllLSPHealth executed a project-local or workspace-configured binary")
+	}
+
+	byKey := make(map[string]lspHealthEntry, len(results))
+	for _, r := range results {
+		byKey[r.key] = r
+	}
+	ts := byKey["typescript"]
+	tsCands := make(map[string]lspHealthCandidate, len(ts.candidates))
+	for _, c := range ts.candidates {
+		tsCands[c.name] = c
+	}
+	if tsc := tsCands[tsNativeProgram]; tsc.kind != lspHealthReady || !tsc.fromProject || tsc.version != "" {
+		t.Fatalf("tsc project-local candidate = %+v, want ready+fromProject without running version", tsc)
+	}
+	if oxl := tsCands["oxlint"]; oxl.kind != lspHealthReady || !oxl.fromProject || oxl.version != "" {
+		t.Fatalf("oxlint project-local candidate = %+v, want ready+fromProject without running version", oxl)
+	}
+	if py := byKey["python"]; py.kind != lspHealthReady || !py.fromProject || py.version != "" {
+		t.Fatalf("python project-local entry = %+v, want ready+fromProject without running version", py)
+	}
+	if goEntry := byKey["go"]; goEntry.kind != lspHealthReady || goEntry.version != "" {
+		t.Fatalf("workspace-configured go entry = %+v, want ready without running version", goEntry)
+	}
+}
+
+func TestSecurityLSPDiagnosticHoverBlocksUnsafeCodeHref(t *testing.T) {
+	ws := t.TempDir()
+	filePath := filepath.Join(ws, "main.go")
+	write(t, ws, "main.go", "package main\nvar x = 1\n")
+
+	a := newApp(ws)
+	text, f, err := textfile.OpenPreferred(filePath, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := a.textDocument(filePath, text, f)
+	a.initTextDocument(doc, nil)
+	a.addTab(doc, 0, 0, false, nil)
+
+	fileURI := lsp.FileURI(filePath)
+	unsafeFileURL := "file:///etc/passwd"
+	unsafeSMBURL := "smb://evil.example/share"
+	diags := []lsp.Diagnostic{
+		{
+			Range:           lsp.Range{Start: lsp.Position{Line: 1, Character: 4}, End: lsp.Position{Line: 1, Character: 5}},
+			Severity:        1,
+			Code:            "E001",
+			CodeDescription: &lsp.DiagnosticCodeDescription{Href: unsafeFileURL},
+			Source:          "evil-lsp",
+			Message:         "unsafe code href",
+		},
+		{
+			Range:           lsp.Range{Start: lsp.Position{Line: 1, Character: 4}, End: lsp.Position{Line: 1, Character: 5}},
+			Severity:        2,
+			CodeDescription: &lsp.DiagnosticCodeDescription{Href: unsafeSMBURL},
+			Source:          "evil-lsp",
+			Message:         "unsafe bare href",
+		},
+	}
+	a.lsp.servers[lspServerKey{program: "evil-lsp", root: ws}] = &lspManagedServer{
+		spec:        &resolvedLSPServer{name: "evil-lsp"},
+		state:       lspStateReady,
+		diagnostics: map[string][]lsp.Diagnostic{fileURI: diags},
+	}
+	a.lsp.bumpDiagnostics()
+	doc.edit.SetDiagnostics(doc.edit.Buffer.Version(), lspDiagnostics(doc.edit.Buffer, diags, lsp.PositionEncodingUTF8))
+
+	tt := ui.NewTester(func() {
+		a.bindEditingAssist(doc)
+		editor.View(doc.edit).Style(s.Width(s.Fill), s.Height(s.Fill))
+	}, 900, 420)
+	tt.Frame()
+
+	edDiags := doc.edit.Diagnostics()
+	if len(edDiags) == 0 {
+		t.Fatal("expected diagnostics in editor")
+	}
+	doc.edit.GoTo(doc.edit.Buffer.Pos(edDiags[0].Start))
+	doc.edit.Run(editor.ShowHover)
+	tt.Frame()
+
+	joined := strings.Join(tt.Texts(), "\n")
+	if strings.Contains(joined, unsafeSMBURL) || strings.Contains(joined, unsafeFileURL) {
+		t.Fatalf("unsafe CodeHref should not be rendered as clickable URL:\n%s", joined)
+	}
+	if tt.HasExactText(loc.LspOpenDocumentation()) {
+		t.Fatal("unsafe CodeHref must not expose Open Documentation action")
+	}
+}
+
+func TestSecurityFormatterConfigReadersRejectOversizedFiles(t *testing.T) {
+	dir := t.TempDir()
+	bigPkg := filepath.Join(dir, "package.json")
+	bigBody := `{"prettier":true,"pad":"` + strings.Repeat("a", 512<<10) + `"}`
+	if err := os.WriteFile(bigPkg, []byte(bigBody), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if packageJSONHasKey(bigPkg, "prettier") {
+		t.Fatal("packageJSONHasKey must reject files larger than 512 KiB")
+	}
+
+	bigPy := filepath.Join(dir, "pyproject.toml")
+	if err := os.WriteFile(bigPy, []byte("[tool.ruff]\n"+strings.Repeat("#", 512<<10)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if fileContainsText(bigPy, "[tool.ruff]") {
+		t.Fatal("fileContainsText must reject files larger than 512 KiB")
+	}
 }

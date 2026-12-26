@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -92,6 +93,27 @@ func TestReadMessage(t *testing.T) {
 	}
 	if string(body) != `{"x":1}` {
 		t.Fatalf("body = %q", body)
+	}
+}
+
+func TestReadMessageRejectsOversizedFramesAndHeaders(t *testing.T) {
+	oversized := fmt.Sprintf("Content-Length: %d\r\n\r\n{}", maxMessageBytes+1)
+	if _, err := readMessage(bufio.NewReader(strings.NewReader(oversized))); !errors.Is(err, ErrProtocol) {
+		t.Fatalf("oversized Content-Length err = %v, want ErrProtocol", err)
+	}
+
+	hugeHeader := "X-Pad: " + strings.Repeat("a", maxHeaderLineBytes+16) + "\r\nContent-Length: 2\r\n\r\n{}"
+	if _, err := readMessage(bufio.NewReader(strings.NewReader(hugeHeader))); !errors.Is(err, ErrProtocol) {
+		t.Fatalf("oversized header line err = %v, want ErrProtocol", err)
+	}
+
+	var manyHeaders strings.Builder
+	for range maxHeaderLines + 1 {
+		manyHeaders.WriteString("X-Test: 1\r\n")
+	}
+	manyHeaders.WriteString("Content-Length: 2\r\n\r\n{}")
+	if _, err := readMessage(bufio.NewReader(strings.NewReader(manyHeaders.String()))); !errors.Is(err, ErrProtocol) {
+		t.Fatalf("too many headers err = %v, want ErrProtocol", err)
 	}
 }
 

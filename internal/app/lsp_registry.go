@@ -1022,11 +1022,7 @@ func chooseLSPProjectRoot(langID string, marked []string) string {
 
 func cargoWorkspaceExcludes(dir string) ([]string, bool) {
 	path := filepath.Join(dir, "Cargo.toml")
-	info, err := os.Stat(path)
-	if err != nil || info.IsDir() || info.Size() > 1<<20 {
-		return nil, false
-	}
-	data, err := os.ReadFile(path)
+	data, _, err := readRegularFileLimited(path, 1<<20)
 	if err != nil {
 		return nil, false
 	}

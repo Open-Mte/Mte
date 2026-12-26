@@ -1,10 +1,9 @@
 package app
 
 import (
+	_ "embed"
 	"fmt"
 	"net/url"
-	"os"
-	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
@@ -18,6 +17,9 @@ import (
 
 	"mte/internal/loc"
 )
+
+//go:embed assets/app-icon.png
+var embeddedAppIconPNG []byte
 
 type updateDialogActions struct {
 	install         func()
@@ -62,14 +64,7 @@ func (w *nativeUpdateWindow) loadIcon() *ui.Bitmap {
 	}
 	w.mu.Unlock()
 
-	var bmp *ui.Bitmap
-	if w.svc != nil && w.svc.backend.resourcesDir != nil {
-		if dir, err := w.svc.backend.resourcesDir(); err == nil && dir != "" {
-			if data, err := os.ReadFile(filepath.Join(dir, "icon.png")); err == nil {
-				bmp, _ = ui.DecodeBitmap(data)
-			}
-		}
-	}
+	bmp, _ := ui.DecodeBitmap(embeddedAppIconPNG)
 
 	w.mu.Lock()
 	w.icon = bmp

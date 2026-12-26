@@ -279,7 +279,7 @@ func buildLSPPeekLocations(
 			return snap, true
 		}
 		info, err := os.Stat(path)
-		if err != nil || info.IsDir() || info.Size() > lspPeekMaxFileBytes {
+		if err != nil || !info.Mode().IsRegular() || info.Size() > lspPeekMaxFileBytes {
 			return editor.Snapshot{}, false
 		}
 		if buf, ok := cache.get(key, info.ModTime(), info.Size()); ok {
@@ -288,13 +288,13 @@ func buildLSPPeekLocations(
 			preloaded[key] = buf
 			return snap, true
 		}
-		data, err := os.ReadFile(path)
+		data, fInfo, err := readOpenedRegularFileLimited(path, lspPeekMaxFileBytes)
 		if err != nil {
 			return editor.Snapshot{}, false
 		}
 		text := string(data)
 		buf := makePeekBuffer(path, text, reg, cache)
-		cache.put(key, info.ModTime(), info.Size(), buf)
+		cache.put(key, fInfo.ModTime(), fInfo.Size(), buf)
 		snap := buf.Snapshot()
 		fileSnaps[key] = snap
 		if len(preloaded) < lspPeekPreloadMaxFiles && preloadedBytes+len(text) <= lspPeekPreloadMaxTotal {
@@ -746,15 +746,15 @@ func (p *lspPeek) showLocation(idx int) {
 		var buf *editor.Buffer
 		var loadErr string
 		info, err := os.Stat(path)
-		if err != nil || info.IsDir() || info.Size() > lspPeekMaxFileBytes {
+		if err != nil || !info.Mode().IsRegular() || info.Size() > lspPeekMaxFileBytes {
 			loadErr = loc.LspPeekLoadFailed()
 		} else if cached, ok := cache.get(spell, info.ModTime(), info.Size()); ok {
 			buf = cached
-		} else if data, err := os.ReadFile(path); err != nil {
+		} else if data, fInfo, err := readOpenedRegularFileLimited(path, lspPeekMaxFileBytes); err != nil {
 			loadErr = loc.LspPeekLoadFailed()
 		} else {
 			buf = makePeekBuffer(path, string(data), reg, cache)
-			cache.put(spell, info.ModTime(), info.Size(), buf)
+			cache.put(spell, fInfo.ModTime(), fInfo.Size(), buf)
 		}
 		c.Post(func() {
 			if p.closed || p.loadSeq != seq || p.doc.lspPeek != p {
