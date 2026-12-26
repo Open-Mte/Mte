@@ -60,9 +60,13 @@ type bootPreload struct {
 // startBootPreload overlaps initial CLI file reading, buffer building, and
 // session metadata lookup with macOS/desktop AppKit and NSWindow startup.
 func startBootPreload(store settings.Store, args []string, preferred textfile.Encoding) *bootPreload {
-	paths, _ := parseLaunchArgs(args, "")
-	if len(paths) == 0 {
+	req, _ := parseCLIArgs(args, "")
+	if len(req.targets) == 0 {
 		return nil
+	}
+	paths := make([]string, len(req.targets))
+	for i, t := range req.targets {
+		paths[i] = t.path
 	}
 	bp := &bootPreload{
 		ready:       make(chan struct{}),

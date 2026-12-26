@@ -25,6 +25,10 @@ func (a *app) untitledDocument(name, text string, enc textfile.Encoding) *docume
 }
 
 func (a *app) newUntitled() {
+	a.newUntitledWithText("")
+}
+
+func (a *app) newUntitledWithText(text string) *document {
 	a.stopLoad()
 	used := make(map[string]bool)
 	for _, d := range a.tabs.Peek() {
@@ -35,10 +39,10 @@ func (a *app) newUntitled() {
 	for n := 1; ; n++ {
 		name := loc.UntitledName(strconv.Itoa(n))
 		if !used[name] {
-			d := a.untitledDocument(name, "", a.preferredEncoding())
+			d := a.untitledDocument(name, text, a.preferredEncoding())
 			a.initTextDocument(d, nil)
 			a.addTab(d, 0, 0, false, nil)
-			return
+			return d
 		}
 	}
 }

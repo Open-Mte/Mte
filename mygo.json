@@ -14,10 +14,14 @@
   "macos": {
     "signingIdentity": "-"
   },
+  "windows": {
+    "installerInclude": "packaging/windows/installer.nsh"
+  },
   "linux": {
     "comment": "A lightweight, responsive native code editor",
     "categories": ["Development", "TextEditor"],
     "webview": false,
+    "command": ["mte"],
     "formats": ["deb", "rpm"]
   },
   "ios": { "minimumSystemVersion": "17.0" },

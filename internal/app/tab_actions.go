@@ -152,6 +152,9 @@ func (a *app) closeViews(docs []*document) {
 				a.rememberClosed(g, i, d)
 				g.remove(i)
 				a.tabs.closeEmpty(g)
+				if a.manager != nil {
+					a.manager.wait.onDocClosed(a, d)
+				}
 			}
 		}
 		if releasedBytes > 0 {

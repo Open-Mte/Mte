@@ -1303,5 +1303,18 @@
   "formatApproveDetail": "This formatter comes from the project directory or workspace settings and may execute project code.\n\nCommand: {command}\nDirectory: {root}",
   "formatApproveAllow": "Allow and Format",
   "formatSelectTool": "Select {language} Formatter",
-  "formatSelection": "Format Selection"
+  "formatSelection": "Format Selection",
+  "cmdShellCommand": "Shell Command",
+  "cmdInstallCLI": "Install 'mte' command in PATH",
+  "cmdUninstallCLI": "Uninstall 'mte' command from PATH",
+  "cliInstalled": "Shell command 'mte' installed in {path}.",
+  "cliInstalledNeedPath": "Shell command 'mte' installed in {path}. Add {dir} to your PATH to use it.",
+  "cliUninstalled": "Shell command 'mte' uninstalled from {path}.",
+  "cliNotInstalled": "Shell command 'mte' is not installed in {path}.",
+  "cliInstallCanceled": "Canceled updating the 'mte' shell command.",
+  "cliInstallFailed": "Failed to install 'mte' command: {detail}",
+  "cliUninstallFailed": "Failed to uninstall 'mte' command: {detail}",
+  "cliSystemManaged": "'mte' at {path} is managed by your system package manager.",
+  "cliTargetConflict": "{path} already exists and does not belong to MTE.",
+  "cliSourceMissing": "Could not locate the MTE CLI wrapper. Run this from a packaged MTE app."
 }

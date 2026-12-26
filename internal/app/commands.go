@@ -34,6 +34,10 @@ func (a *app) availableCommands() commandList {
 	cmds.add(loc.CmdPreferences(), loc.LspConfigureServers(), "Configure Language Servers LSP 语言服务器配置", "", func() { a.openSettingsAt(lspServers) })
 	cmds.add(loc.CmdPreferences(), loc.ColorTheme(), "color theme 切换主题 配色", "", a.openThemePicker)
 	cmds.add(loc.CmdPreferences(), loc.CheckForUpdates(), "check for updates auto update 检查更新 自动更新", "", a.checkForUpdates)
+	if supportsCLIInstallCommand() {
+		cmds.add(loc.CmdShellCommand(), loc.CmdInstallCLI(), "shell command install mte cli path terminal 安装命令行", "", a.installCLICommandUI)
+		cmds.add(loc.CmdShellCommand(), loc.CmdUninstallCLI(), "shell command uninstall remove mte cli path terminal 卸载命令行", "", a.uninstallCLICommandUI)
+	}
 	cmds.add(loc.File(), loc.OpenFileMenu(), "open file", a.keys.text("workbench.openFile"), func() { a.choosePath(false) })
 	cmds.add(loc.File(), loc.OpenFolderMenu(), "open folder workspace 打开工作区", a.keys.text("workbench.openFolder"), func() { a.choosePath(true) })
 	if a.manager != nil {
