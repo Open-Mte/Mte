@@ -17,39 +17,54 @@ type pickItem struct {
 }
 
 type statusPicker struct {
-	title  string
-	items  []pickItem
-	choose func(string)
+	title     string
+	items     []pickItem
+	choose    func(string)
+	initial   string
+	onPreview func(string)
+	onCancel  func()
 }
 
 func (a *app) pick(title string, items []pickItem, choose func(string)) {
-	a.picker.Set(&statusPicker{title, items, choose})
+	a.picker.Set(&statusPicker{title: title, items: items, choose: choose})
 }
 
 var (
-	pickMuted    = themed("#767676", "#ababab")
-	pickBorder   = themed("#e3e3e3", "#414141")
-	pickSelected = themed("#e8e8e8", "#04395e")
-	pickStrong   = themed("#101010", "#f1f1f1")
-	pickPanel = s.Of(s.Width(602), s.MaxWidth(s.Fill), s.Background(themed("#f8f8f8", "#252526")),
+	pickMuted       = s.Palette.TextMuted
+	pickBorder      = s.Palette.Border
+	pickSelected    = s.Palette.Selection
+	pickStrong      = s.Palette.Text
+	pickPanelShadow = s.BoxShadow{Y: 6, Blur: 26, Color: s.RGBA(0, 0, 0, 0.24)}
+	pickPanel       = s.Of(s.Width(602), s.MaxWidth(s.Fill), s.Background(s.Palette.Inverse),
 		s.Radius(6), s.Overflow(s.Clip), s.BorderWidth(1), s.BorderColor(pickBorder),
-		s.Shadow(s.BoxShadow{Y: 6, Blur: 26, Color: s.RGBA(0, 0, 0, 0.24)}))
+		s.Shadow(pickPanelShadow))
 	pickInputBox = s.Of(s.Width(s.Fill), s.Padding(6, 6, 4, 6), s.NoShrink(true))
-	pickInput    = s.Of(s.Width(s.Fill), s.Height(26), s.PaddingX(6), s.Radius(3),
-		s.FontSize(13), s.TextColor(ink), s.PlaceholderColor(pickMuted), s.Background(s.Palette.Surface),
+	pickInput = s.Of(s.Width(s.Fill), s.Height(26), s.PaddingX(6), s.Radius(3),
+		s.FontSize(13), s.TextColor(ink), s.Background(s.Palette.Surface),
 		s.BorderWidth(1), s.BorderColor(s.Palette.Focus), s.NoShrink(true))
-	pickRow = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.PaddingX(10), s.Gap(6),
-		s.Radius(0), s.TextColor(ink), s.Hover(s.Background(themed("#efefef", "#303033"))))
-	pickScrollbar = ui.ScrollbarStyle{TrackWidth: 6, ThumbWidth: 6, Flush: true}
+	pickRowLayout = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.PaddingX(8), s.Gap(6),
+		s.Radius(3), s.TextColor(ink))
+	pickListPad      = s.Padding(2, 6, 6, 6)
+	pickListUnderPad = s.Padding(0, 6, 6, 6)
+	pickScrollbar    = ui.ScrollbarStyle{TrackWidth: 6, ThumbWidth: 6, Flush: true}
 )
 
-// Center navigation and settings pickers below the window controls,
-// independent of the editor's position and the sidebar width.
+func (a *app) pickEmptyRow(text func() string) {
+	ui.Box().Style(s.Width(s.Fill), pickListPad, s.NoShrink(true)).Children(func() {
+		ui.Row().Style(fixedRow, s.Width(s.Fill), s.Height(24), s.PaddingX(8), s.Radius(3), s.FontSize(13),
+			a.themeStyle(tpListActiveSel)).Children(func() {
+			ui.Text(text).Role(ui.RoleStatus).Style(single)
+		})
+	})
+}
+
+const pickPanelTop float32 = 6
+
+// Center navigation and settings pickers near the top of the window over the
+// command center, independent of the editor's position and the sidebar width.
 func quickPickPanel(open *ui.Signal[bool], title string, content func()) {
-	bar := ui.Current().TitleBar()
 	ui.DialogBase(open, func(back, panel ui.Element) {
-		back.Style(s.Justify(s.Start), s.Align(s.Center), s.Padding(0, 12, 10, 12),
-			s.PaddingTop(func() float32 { return max(38, bar.Get().Height) + 6 }))
+		back.Style(s.Justify(s.Start), s.Align(s.Center), s.Padding(pickPanelTop, 12, 10, 12))
 		panel.Label(title).Style(pickPanel)
 		ui.Column().Style(s.Width(s.Fill), s.FontSize(13), s.TextColor(ink)).Children(content)
 	})
@@ -61,14 +76,19 @@ func (a *app) pickerView() {
 			return
 		}
 		open := ui.NewSignal(true)
+		committed := false
 		quickPickPanel(open, p.title, func() {
-			p.content(func(id string) {
+			p.content(a, func(id string) {
+				committed = true
 				open.Set(false)
 				p.choose(id)
 			})
 		})
 		ui.Watch(open.Get, func(shown, _ bool) {
 			if !shown && a.picker.Peek() == p {
+				if !committed && p.onCancel != nil {
+					p.onCancel()
+				}
 				a.picker.Set(nil)
 				if !a.confirm.Peek() && !a.scm.dialogOpen() {
 					a.activeEditor().Focus()
@@ -116,7 +136,7 @@ func (p *statusPicker) filter(query string) []pickItem {
 	return append(append(exact, matches...), fuzzy...)
 }
 
-func (p *statusPicker) content(choose func(string)) {
+func (p *statusPicker) content(a *app, choose func(string)) {
 	query := ui.NewSignal("")
 	results := ui.NewMemoFunc(func() []pickItem { return p.filter(query.Get()) }, slices.Equal)
 	chosen := ui.NewSignal("")
@@ -137,11 +157,11 @@ func (p *statusPicker) content(choose func(string)) {
 		}).OnTextKey(func(k ui.TextKey) bool {
 			return movePick(k, results.Peek(), key, chosen, list)
 		})
-		input.Label(p.title).Role(ui.RoleComboBox).Style(pickInput).FocusRing(false).Focus()
+		input.Label(p.title).Role(ui.RoleComboBox).Style(a.themeStyle(tpPickInput)).FocusRing(false).Focus()
 		input.AutoComplete(ui.AutoCompleteList).HasPopup(ui.PopupListBox)
 	})
 	list = ui.List(results, key, func(it pickItem, row ui.ListRow) {
-		r := row.Element().Style(s.When(row.Selected, s.Hover())).OnClick(func() { choose(it.ID) })
+		r := row.Element().Style(a.listRowStyle(row.Selected)).OnClick(func() { choose(it.ID) })
 		if twoLine {
 			if it.Subtitle != "" {
 				r.Style(s.Height(richHeight))
@@ -193,47 +213,74 @@ func (p *statusPicker) content(choose func(string)) {
 		if it.Hint != "" {
 			ui.Text(it.Hint).Style(s.FontSize(12), s.NoShrink(true), s.TextColor(pickMuted), s.When(row.Selected, s.TextColor(pickStrong)))
 		}
-	}).Select(chosen).KeepFocus().SelectionColor(pickSelected).SelectionTextColor(pickStrong).
-		RowStyle(pickRow).RowLabel(func(it pickItem) string { return it.Title }).Label(loc.QuickChoices())
+	}).Select(chosen).KeepFocus().SelectionColor(s.Transparent).SelectionTextColor(ink).
+		RowStyle(pickRowLayout).
+		RowLabel(func(it pickItem) string { return it.Title }).Label(loc.QuickChoices())
 	if !twoLine {
 		list.RowHeight(compactHeight)
 	}
-	size, bar := ui.Current().Size(), ui.Current().TitleBar()
-	list.ScrollbarStyle(pickScrollbar).Style(s.Width(s.Fill), s.PaddingBottom(4), s.Height(func() float32 {
-		available := size.Get().Height - max(38, bar.Get().Height) - 64
-		items := results.Get()
-		if len(items) == 0 {
-			return 0
-		}
-		if !twoLine {
-			return min(max(0, available), float32(min(16, len(items)))*compactHeight+4)
-		}
-		var total float32 = 4
-		for _, it := range items {
-			if it.Subtitle != "" {
-				total += richHeight
-			} else {
-				total += actionHeight
+	size := ui.Current().Size()
+	list.ScrollbarStyle(pickScrollbar).Style(s.Width(s.Fill),
+		s.When(func() bool { return len(results.Get()) > 0 }, pickListPad),
+		s.Height(func() float32 {
+			available := size.Get().Height - pickPanelTop - 64
+			items := results.Get()
+			if len(items) == 0 {
+				return 0
 			}
-			if total >= 420 {
-				total = 420
-				break
+			if !twoLine {
+				return min(max(0, available), float32(min(16, len(items)))*compactHeight+8)
 			}
-		}
-		return min(max(0, available), total)
-	}))
+			var total float32 = 8
+			for _, it := range items {
+				if it.Subtitle != "" {
+					total += richHeight
+				} else {
+					total += actionHeight
+				}
+				if total >= 420 {
+					total = 420
+					break
+				}
+			}
+			return min(max(0, available), total)
+		}))
 	input.Controls(list.Element)
+	firstRun := true
+	previewReady := false
 	ui.Watch(query.Get, func(_, _ string) {
-		if items := results.Peek(); len(items) > 0 {
+		items := results.Peek()
+		if firstRun {
+			firstRun = false
+			if p.initial != "" {
+				for i, it := range items {
+					if it.ID == p.initial {
+						chosen.Set(it.ID)
+						list.ScrollTo(i, s.Center)
+						previewReady = true
+						return
+					}
+				}
+			}
+		}
+		if len(items) > 0 {
 			chosen.Set(items[0].ID)
 			list.ScrollTo(0, s.Start)
 		} else {
 			chosen.Set("")
 			input.ActiveDescendant(ui.Element{})
 		}
+		previewReady = true
 	})
+	if p.onPreview != nil {
+		ui.Watch(chosen.Get, func(id, prev string) {
+			if previewReady && id != "" && id != prev {
+				p.onPreview(id)
+			}
+		})
+	}
 	ui.Show(func() bool { return len(results.Get()) == 0 }, func() {
-		ui.Text(loc.QuickNoChoices()).Role(ui.RoleStatus).Style(s.Padding(6, 11), s.TextColor(pickMuted))
+		a.pickEmptyRow(loc.QuickNoChoices)
 	})
 }
 

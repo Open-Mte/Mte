@@ -38,7 +38,7 @@ func (a *app) snippetEditor(scope int) {
 			if index == i {
 				continue
 			}
-			ui.Row().Group().Style(fixedRow, s.Height(26), s.Gap(6), s.PaddingX(4), s.Hover(s.Background(hover))).Children(func() {
+			ui.Row().Group().Style(fixedRow, s.Height(26), s.Gap(6), s.PaddingX(4), a.themeStyle(tpHoverBG)).Children(func() {
 				ui.Text(tmpl.Prefix).Style(single, s.Font("monospace"), s.MaxWidth(s.Percent(40)))
 				ui.Text(snippetModeName(tmpl.Language)).Style(small, single, flex)
 				if index < 0 {
@@ -90,12 +90,12 @@ func (a *app) snippetEditor(scope int) {
 		form.Children(func() {
 			ui.Row().Style(fixedRow, s.Gap(8)).Children(func() {
 				in := ui.TextInputBase(prefix).Placeholder(loc.SnippetPrefix())
-				in.Label(loc.SnippetPrefix()).Style(pickInput, flex, s.Width(0), s.Radius(3)).Focus()
+				in.Label(loc.SnippetPrefix()).Style(a.themeStyle(tpPickInput), flex, s.Width(0), s.Radius(3)).Focus()
 				ui.SelectNamed(mode, append([]string{"*"}, languageOptions(a.registry())...), snippetModeName).
 					Label(loc.StatusLanguage()).Style(s.Width(156), s.Height(26))
 			})
 			ui.TextArea(body).Lines(3, 6).Placeholder("print(${1:value})$0").Label(loc.SnippetBody()).
-				Style(s.Width(s.Fill), s.Font("monospace"), s.FontSize(13))
+				Style(s.Width(s.Fill), s.Font("monospace"), s.FontSize(13), a.themeStyle(tpPlaceholder))
 			ui.Text(problem).Role(ui.RoleAlert).Style(small, s.TextColor(red)).Hidden(func() bool { return problem.Get() == "" })
 			ui.Row().Style(fixedRow, s.Gap(6)).Children(func() {
 				ui.PrimaryButton(loc.Save()).Style(s.Height(26), s.PaddingX(10), s.Radius(3)).OnClick(apply)

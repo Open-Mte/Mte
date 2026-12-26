@@ -67,7 +67,7 @@ func TestExcludeSettingsList(t *testing.T) {
 	if err != nil || !maps.Equal(rules, map[string]bool{"**/tmp": true, "**/node_modules": false}) {
 		t.Fatal(got, err)
 	}
-	p := newPreferences(store, root, languages.Default())
+	p := newPreferences(store, root, languages.Default(), nil)
 	if !p.exclusions.Peek().Hidden("dir/tmp", true) || p.searchExclusions.Peek().Hidden("node_modules/lib.js", false) {
 		t.Fatal("restart lost exclusions")
 	}
@@ -104,7 +104,7 @@ func TestExcludeWorkspaceOverrides(t *testing.T) {
 	tt.Type("!node_modules/@types")
 	tt.Key(0, ui.KeyEnter)
 	a.prefs.wait()
-	p := newPreferences(store, root, languages.Default())
+	p := newPreferences(store, root, languages.Default(), nil)
 	for _, rules := range []*preferenceState{a.prefs, p} {
 		x := rules.exclusions.Peek()
 		if x.Hidden("tmp", true) || !x.Hidden("log", true) || x.Hidden("node_modules/@types/index.ts", false) || !x.Hidden("node_modules/other", true) {

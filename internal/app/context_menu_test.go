@@ -267,8 +267,8 @@ func TestContextMenuPresentationByPlatform(t *testing.T) {
 				t.Fatalf("%s editor context menu used SystemMenu instead of drawn menu", goos)
 			}
 			edLabels := openMenuLabels(tt)
-			if !slices.Contains(edLabels, loc.GitPeekChange()) {
-				t.Fatalf("%s editor context menu missing git action %q: %q", goos, loc.GitPeekChange(), edLabels)
+			if !slices.Contains(edLabels, loc.GitChanges()) {
+				t.Fatalf("%s editor context menu missing git submenu %q: %q", goos, loc.GitChanges(), edLabels)
 			}
 			for i := 1; i < len(edLabels); i++ {
 				if edLabels[i-1] == "-" && edLabels[i] == "-" {

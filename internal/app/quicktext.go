@@ -14,8 +14,6 @@ import (
 	"mte/internal/workspace"
 )
 
-var textHitStyle = s.Of(s.Background(themed("#ffe39b", "#73511c")), s.TextColor(themed("#402e00", "#fff4ce")), s.Radius(2), s.FontWeight(s.Semibold))
-
 func (a *app) textInput(query *ui.Signal[string], input *ui.TextInputElement) {
 	c := ui.Current()
 	root := a.root.Peek()
@@ -39,9 +37,15 @@ func (a *app) textInput(query *ui.Signal[string], input *ui.TextInputElement) {
 	input.OnSubmit(func() { accept(selected.Peek()) }).OnTextKey(func(k ui.TextKey) bool {
 		return movePick(k, results.Peek(), key, selected, list)
 	})
-	ui.Text(summary).Role(ui.RoleStatus).Style(single, small, s.Padding(2, 10))
+	ui.Show(func() bool { return len(results.Get()) == 0 }, func() {
+		ui.Show(func() bool { return summary.Get() != "" }, func() {
+			a.pickEmptyRow(summary.Get)
+		})
+	}, func() {
+		ui.Text(summary).Role(ui.RoleStatus).Style(single, small, s.Padding(2, 10))
+	})
 	list = ui.List(results, key, func(hit workspace.ContentMatch, row ui.ListRow) {
-		item := row.Element().Style(s.When(row.Selected, s.Hover())).OnClick(func() { accept(hit) }).Tooltip(hit.Path)
+		item := row.Element().Style(a.listRowStyle(row.Selected)).OnClick(func() { accept(hit) }).Tooltip(hit.Path)
 		ui.Effect(func() {
 			if row.Selected() {
 				input.ActiveDescendant(item)
@@ -61,25 +65,28 @@ func (a *app) textInput(query *ui.Signal[string], input *ui.TextInputElement) {
 			})
 			ui.Spans([]ui.Span{
 				{Text: hit.Text[:hit.Start]},
-				{Text: hit.Text[hit.Start:hit.End], Style: textHitStyle},
+				{Text: hit.Text[hit.Start:hit.End], Style: a.palette().textHitStyle},
 				{Text: hit.Text[hit.End:]},
 			}).Style(single, s.PaddingLeft(22), s.FontSize(12))
 		})
-	}).Select(selected).KeepFocus().SelectionColor(pickSelected).SelectionTextColor(pickStrong).
-		RowStyle(s.Of(pickRow, s.PaddingRight(17))).RowHeight(43).RowLabel(func(hit workspace.ContentMatch) string {
+	}).Select(selected).KeepFocus().SelectionColor(s.Transparent).SelectionTextColor(ink).
+		RowStyle(s.Of(pickRowLayout, s.PaddingRight(17))).
+		RowHeight(43).RowLabel(func(hit workspace.ContentMatch) string {
 		return fmt.Sprintf("%s:%d:%d %s", hit.Path, hit.Line, hit.DisplayColumn, hit.Text)
 	}).Label(loc.QuickContentResults())
 	input.Controls(list.Element)
 	ui.OnCleanup(func() { input.ActiveDescendant(ui.Element{}); input.Controls(ui.Element{}) })
-	size, bar := c.Size(), c.TitleBar()
-	list.ScrollbarStyle(pickScrollbar).Style(s.Width(s.Fill), s.PaddingBottom(4), s.Height(func() float32 {
-		available := size.Get().Height - max(38, bar.Get().Height) - 100
-		n := min(8, len(results.Get()), max(0, int(available/43)))
-		if n == 0 {
-			return 0
-		}
-		return 43*float32(n) + 4
-	}))
+	size := c.Size()
+	list.ScrollbarStyle(pickScrollbar).Style(s.Width(s.Fill),
+		s.When(func() bool { return len(results.Get()) > 0 }, pickListUnderPad),
+		s.Height(func() float32 {
+			available := size.Get().Height - pickPanelTop - 100
+			n := min(8, len(results.Get()), max(0, int(available/43)))
+			if n == 0 {
+				return 0
+			}
+			return 43*float32(n) + 6
+		}))
 	watchSearch(a, root, func() searchQuery {
 		return searchQuery{text: strings.TrimPrefix(strings.TrimPrefix(query.Get(), "%"), " "), quick: true}
 	}, func(batch searchBatch) {

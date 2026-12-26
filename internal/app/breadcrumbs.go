@@ -21,13 +21,6 @@ const (
 	crumbMaxRows   = 13
 )
 
-var (
-	crumbStyle   = s.Of(fixedRow, s.Justify(s.Center), s.Height(22), s.MaxWidth(185), s.Gap(4), s.PaddingX(3), s.FontSize(12), s.TextColor(muted), s.Hover(s.TextColor(bright)))
-	crumbOpen    = s.Of(s.TextColor(bright))
-	crumbPanel   = s.Of(s.Width(300), s.Padding(0), s.Gap(0), s.Radius(6), s.Overflow(s.Clip), s.Background(themed("#f8f8f8", "#252526")), s.BorderColor(pickBorder))
-	crumbTreeRow = s.Of(s.Radius(0), s.Padding(0, 8, 0, 4), s.Gap(5), s.BorderWidth(1), s.BorderColor(s.Transparent), s.Hover(s.Background(hover)))
-)
-
 func crumbSeparator() {
 	icon(rightIcon, 12).Style(s.TextColor(muted))
 }
@@ -96,18 +89,18 @@ func (a *app) symbolCrumb(g *editorGroup, d *document, data *ui.Signal[*fileOutl
 	open := ui.NewSignal(false)
 	mark := symbolMark(sym.Kind)
 	button := ui.ButtonBase().Label(sym.Name).Tooltip(mark.label() + " · " + sym.Name).KeepFocus().
-		Style(crumbStyle, s.TextColor(ink), s.When(open, crumbOpen)).OnClick(func() {
+		Style(a.themeStyle(tpCrumbStyle), s.TextColor(ink), a.whenTheme(open.Get, tpFGBright)).OnClick(func() {
 		a.selectGroup(g)
 		g.focus()
 		open.Set(!open.Peek())
 	})
 	button.Children(func() {
-		icon(mark.icon, 15).Style(s.TextColor(mark.color))
+		icon(mark.icon, 15).Style(a.fg(mark.color))
 		ui.Text(sym.Name).Style(single)
 	})
 	button.ScrollIntoView(ui.ScrollIntoViewOptions{NearestContainer: true})
 	ui.Popover(button, open, func(panel ui.Element) {
-		panel.Style(crumbPanel)
+		panel.Style(a.themeStyle(tpCrumbPanel))
 		a.symbolCrumbPicker(g, d, open, data, sym)
 	}, ui.Placement{Side: ui.SideBottom, Align: s.Start, Offset: 2, SwallowOutside: true})
 }
@@ -166,18 +159,19 @@ func (a *app) symbolCrumbPicker(g *editorGroup, d *document, open *ui.Signal[boo
 				mark := symbolMark(sym.Kind)
 				line := strconv.Itoa(sym.Line + 1)
 				r.Element().Tooltip(mark.label() + " · " + sym.Name + " · " + loc.QuickSymbolLine(line)).
-					Style(s.When(r.Selected, s.BorderColor(s.Palette.Focus), s.Hover())).
+					Style(a.listFocusRowStyle(r.Selected)).
 					OnClick(func() { jump(sym) })
-				icon(mark.icon, 15).Style(s.TextColor(mark.color))
+				icon(mark.icon, 15).Style(a.fg(mark.color))
 				ui.Text(sym.Name).Style(single, flex, s.FontSize(13))
 			},
 		).Expanded(expanded).Select(selected).Indent(14).RowHeight(crumbRowHeight).
+			RowStyle(s.Of(s.Radius(0), s.Padding(0, 8, 0, 4), s.Gap(5), s.BorderWidth(1), s.BorderColor(s.Transparent))).
 			OnActivate(jump).RowLabel(func(sym symbols.Symbol) string { return sym.Name }).
 			Label(loc.QuickFileSymbols()).Style(s.Width(s.Fill), s.Padding(0), s.Height(func() float32 {
 			return crumbRowHeight * float32(min(crumbMaxRows, len(visibleSymbols.Get())))
 		}))
-		tree.SelectionColor(chosen).SelectionTextColor(bright).RowStyle(crumbTreeRow).
-			ScrollbarStyle(ui.ScrollbarStyle{TrackWidth: 6, ThumbWidth: 6, Flush: true})
+		tree.SelectionColor(s.Transparent).SelectionTextColor(ink)
+		tree.ScrollbarStyle(ui.ScrollbarStyle{TrackWidth: 6, ThumbWidth: 6, Flush: true})
 		if idx := slices.Index(visibleSymbols.Peek(), selected.Peek()); idx >= 0 {
 			tree.ScrollTo(idx, s.Center)
 		}
@@ -191,11 +185,11 @@ func (a *app) fileCrumb(g *editorGroup, root, path string, file bool) {
 	open := ui.NewSignal(false)
 	name := filepath.Base(path)
 	attrs := make([]s.Attr, 0, 3)
-	attrs = append(attrs, crumbStyle)
+	attrs = append(attrs, a.themeStyle(tpCrumbStyle))
 	if file {
 		attrs = append(attrs, s.TextColor(ink))
 	}
-	attrs = append(attrs, s.When(open, crumbOpen))
+	attrs = append(attrs, a.whenTheme(open.Get, tpFGBright))
 	button := ui.ButtonBase().Label(name).Tooltip(filepath.Join(root, path)).KeepFocus().Style(attrs...).
 		OnClick(func() {
 			a.selectGroup(g)
@@ -212,7 +206,7 @@ func (a *app) fileCrumb(g *editorGroup, root, path string, file bool) {
 		button.ScrollIntoView(ui.ScrollIntoViewOptions{NearestContainer: true})
 	}
 	ui.Popover(button, open, func(panel ui.Element) {
-		panel.Style(crumbPanel)
+		panel.Style(a.themeStyle(tpCrumbPanel))
 		a.fileCrumbPicker(g, open, root, filepath.Dir(path), path)
 	}, ui.Placement{Side: ui.SideBottom, Align: s.Start, Offset: 2, SwallowOutside: true})
 }
@@ -347,7 +341,7 @@ func (a *app) fileCrumbPicker(g *editorGroup, open *ui.Signal[bool], root, baseD
 					children,
 					func(e workspace.Entry, r ui.TreeRow) {
 						double := false
-						r.Element().Style(s.When(r.Selected, s.BorderColor(s.Palette.Focus), s.Hover())).
+						r.Element().Style(a.listFocusRowStyle(r.Selected)).
 							OnPointer(func(ev ui.PointerEvent) {
 								if ev.Kind == ui.PointerPress {
 									double = ev.Clicks == 2
@@ -365,15 +359,16 @@ func (a *app) fileCrumbPicker(g *editorGroup, open *ui.Signal[bool], root, baseD
 						}
 						isIgnored := func() bool { return ignored.Get()[e.Path] && !r.Selected() }
 						ui.Text(filepath.Base(e.Path)).Style(single, flex, s.FontSize(13),
-							s.When(isIgnored, s.TextColor(themed("#8c8c8c", "#858585"))))
+							a.whenTheme(isIgnored, tpFGDisabled))
 					},
 				).Expanded(expanded).Select(selected).Indent(14).RowHeight(crumbRowHeight).
+					RowStyle(s.Of(s.Radius(0), s.Padding(0, 8, 0, 4), s.Gap(5), s.BorderWidth(1), s.BorderColor(s.Transparent))).
 					OnActivate(activate).RowLabel(func(e workspace.Entry) string { return filepath.Base(e.Path) }).
 					Label(loc.QuickFiles()).Style(s.Width(s.Fill), s.Padding(0), s.Height(func() float32 {
 					return crumbRowHeight * float32(min(crumbMaxRows, visibleCount.Get()))
 				}))
-				tree.SelectionColor(chosen).SelectionTextColor(bright).RowStyle(crumbTreeRow).
-					ScrollbarStyle(ui.ScrollbarStyle{TrackWidth: 6, ThumbWidth: 6, Flush: true})
+				tree.SelectionColor(s.Transparent).SelectionTextColor(ink)
+				tree.ScrollbarStyle(ui.ScrollbarStyle{TrackWidth: 6, ThumbWidth: 6, Flush: true})
 				if target := selected.Peek(); target != "" {
 					if idx := slices.IndexFunc(files.Peek()[baseDir], func(e workspace.Entry) bool { return e.Path == target }); idx >= 0 {
 						tree.ScrollTo(idx, s.Center)

@@ -1,6 +1,8 @@
 package app
 
 import (
+	"strconv"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
@@ -37,7 +39,7 @@ func (a *app) dismissComparison() {
 func comparisonTab(title, path string, width func() float32, closeTab, focus func()) {
 	tab := ui.ButtonBase().Role(ui.RoleTab).Label(title).Tooltip(path).Checked(true).
 		Style(fixedRow, s.Height(s.Fill), s.Padding(0, 8, 0, 12), s.Gap(7), s.MaxWidth(width),
-			s.TextColor(bright), s.Background(canvas), s.BorderWidth(0, 1, 0, 0), s.BorderColor(line)).
+			s.TextColor(ink), s.Background(canvas), s.BorderWidth(0, 1, 0, 0), s.BorderColor(s.Palette.Border)).
 		OnClick(focus)
 	tab.Children(func() {
 		ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(1), s.Background(blue))
@@ -140,6 +142,18 @@ func (a *app) moveDiff(diff *editor.DiffState, step int) {
 	diff.Focus()
 }
 
+func (a *app) setDiffHideUnchanged(hide bool) {
+	a.diffUI.collapse.Set(hide)
+	if a.prefs == nil {
+		return
+	}
+	scope := userScope
+	if a.root.Peek() != "" && a.prefs.layers[workspaceScope].Peek()[diffHideUnchanged] != "" {
+		scope = workspaceScope
+	}
+	a.changePreference(scope, diffHideUnchanged, strconv.FormatBool(hide))
+}
+
 func (a *app) diffActions(current func() *editor.DiffState, compact func() bool, extra func(), menu func(*ui.Menu)) {
 	f := &a.diffUI
 	disabled := func() bool {
@@ -147,11 +161,11 @@ func (a *app) diffActions(current func() *editor.DiffState, compact func() bool,
 		return diff == nil || diff.Old == nil
 	}
 	toggleSpaces := func() { f.ignoreWhitespace.Set(!f.ignoreWhitespace.Peek()) }
-	toggleFold := func() { f.collapse.Set(!f.collapse.Peek()) }
+	toggleFold := func() { a.setDiffHideUnchanged(!f.collapse.Peek()) }
 	iconButton(diffArrowIcon, loc.CmdPrevChange(), func() { a.moveDiff(current(), -1) }).Disabled(disabled)
 	iconButton(diffArrowIcon, loc.CmdNextChange(), func() { a.moveDiff(current(), 1) }).Disabled(disabled).Style(s.Rotate(180))
-	iconButton(diffSpaceIcon, loc.SearchPreviewSpaces(), toggleSpaces).Checked(f.ignoreWhitespace).Style(s.Checked(s.Background(chosen))).Hidden(compact).Disabled(disabled)
-	iconButton(diffFoldIcon, loc.SearchPreviewFold(), toggleFold).Checked(f.collapse).Style(s.Checked(s.Background(chosen))).Hidden(compact).Disabled(disabled)
+	iconButton(diffSpaceIcon, loc.SearchPreviewSpaces(), toggleSpaces).Checked(f.ignoreWhitespace).Style(s.Checked(s.Background(s.Palette.Selection))).Hidden(compact).Disabled(disabled)
+	iconButton(diffFoldIcon, loc.SearchPreviewFold(), toggleFold).Checked(f.collapse).Style(s.Checked(s.Background(s.Palette.Selection))).Hidden(compact).Disabled(disabled)
 	if extra != nil {
 		extra()
 	}

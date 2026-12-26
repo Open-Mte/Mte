@@ -318,13 +318,13 @@ func (a *app) openLSPRenamePrompt(state *lspRenameState) {
 		}
 		panel.Style(
 			s.Width(280), s.Padding(8), s.Gap(6), s.Radius(4),
-			s.Background(hoverCardBG), s.BorderWidth(1), s.BorderColor(hoverCardBorder),
+			a.bg(tpHoverCardBG), s.BorderWidth(1), a.border(tpElevatedBorder),
 			s.Shadow(s.BoxShadow{Y: 4, Blur: 16, Color: s.RGBA(0, 0, 0, 0.22)}),
 		)
 		ui.Column().Style(s.Width(s.Fill), s.Gap(5)).
 			OnShortcut(0, ui.KeyEscape, closePopup).Children(func() {
 			in := ui.TextInputBase(draft).Placeholder(loc.LspRenamePlaceholder()).OnSubmit(submit)
-			in.Label(loc.LspRenameSymbol()).FocusRing(false).Style(pickInput, s.Height(25), s.Font("monospace"))
+			in.Label(loc.LspRenameSymbol()).FocusRing(false).Style(a.themeStyle(tpPickInput), s.Height(25), s.Font("monospace"))
 			in.Focus()
 			ui.Text(loc.LspRenameInlineHint()).Style(s.FontSize(11), s.TextColor(pickMuted))
 		})
@@ -352,7 +352,7 @@ func (a *app) renameDialogView() {
 				OnShortcut(0, ui.KeyEscape, func() { open.Set(false) }).Children(func() {
 				ui.Text(loc.LspRenamePrompt()).Style(s.FontSize(12), s.TextColor(pickMuted))
 				in := ui.TextInputBase(draft).Placeholder(loc.LspRenamePlaceholder()).OnSubmit(submit)
-				in.Label(loc.LspRenameSymbol()).FocusRing(false).Style(pickInput, s.Font("monospace"))
+				in.Label(loc.LspRenameSymbol()).FocusRing(false).Style(a.themeStyle(tpPickInput), s.Font("monospace"))
 				in.Focus()
 				ui.Row().Style(fixedRow, s.Width(s.Fill), s.Gap(8)).Children(func() {
 					ui.Box().Style(flex)
@@ -566,7 +566,7 @@ func (a *app) showLSPCodeActionsPopup(d *document, offset int, candidates []lspC
 		}
 		panel.Style(
 			s.MinWidth(280), s.MaxWidth(460), s.Padding(4, 0), s.Radius(4), s.Overflow(s.Clip),
-			s.Background(hoverCardBG), s.BorderWidth(1), s.BorderColor(hoverCardBorder),
+			a.bg(tpHoverCardBG), s.BorderWidth(1), a.border(tpElevatedBorder),
 			s.Shadow(s.BoxShadow{Y: 4, Blur: 16, Color: s.RGBA(0, 0, 0, 0.24)}),
 		)
 		var box ui.Element
@@ -602,7 +602,7 @@ func (a *app) showLSPCodeActionsPopup(d *document, offset int, candidates []lspC
 						}
 						ui.ButtonBase().KeepFocus().Label(cand.action.Title).
 							Style(fixedRow, s.Width(s.Fill), s.MinHeight(26), s.Padding(4, 10), s.Gap(8),
-								s.Justify(s.Start), s.Hover(s.Background(hover)),
+								s.Justify(s.Start), a.themeStyle(tpHoverBG),
 								s.When(isSel, s.Background(pickSelected))).
 							OnHover(func(on bool) {
 								if on {
@@ -632,17 +632,23 @@ func (a *app) appendLSPEditorMenu(m *ui.Menu, d *document) bool {
 	if a == nil || d == nil || d.edit == nil {
 		return false
 	}
-	var hasDef, hasTypeDef, hasRef, hasRename, hasActions, hasFormat bool
+	var hasDef, hasTypeDef, hasRef, hasRename, hasFormat bool
 	for _, t := range a.lsp.readyServersFor(d) {
 		c := t.server.caps
 		hasDef = hasDef || c.Definition
 		hasTypeDef = hasTypeDef || c.TypeDefinition
 		hasRef = hasRef || c.References
 		hasRename = hasRename || c.Rename
-		hasActions = hasActions || c.CodeAction
-		hasFormat = hasFormat || c.Formatting
+		hasFormat = hasFormat || c.Formatting || c.RangeFormatting
 	}
-	if !hasDef && !hasTypeDef && !hasRef && !hasRename && !hasActions && !hasFormat {
+	if !hasFormat && !d.edit.ReadOnly {
+		if langID := a.documentFormatLangID(d); langID != "" {
+			if cmd, ok := lookupFormatCommand(a.effectiveFormatConfig().Commands, langID); ok && !strings.EqualFold(strings.TrimSpace(cmd), "off") {
+				hasFormat = true
+			}
+		}
+	}
+	if !hasDef && !hasTypeDef && !hasRef && !hasRename && !hasFormat {
 		return false
 	}
 	navAdded := false
@@ -664,7 +670,7 @@ func (a *app) appendLSPEditorMenu(m *ui.Menu, d *document) bool {
 		})
 		navAdded = true
 	}
-	if !d.edit.ReadOnly && (hasRename || hasActions || hasFormat) {
+	if !d.edit.ReadOnly && (hasRename || hasFormat) {
 		if navAdded {
 			m.Separator()
 		}
@@ -673,15 +679,15 @@ func (a *app) appendLSPEditorMenu(m *ui.Menu, d *document) bool {
 				a.startLSPRename(d)
 			})
 		}
-		if hasActions {
-			a.scopedMenuItem(m, loc.LspCodeActions(), "workbench.lsp.codeActions").OnClick(func() {
-				a.requestLSPCodeActions(d)
-			})
-		}
 		if hasFormat {
 			m.Item(loc.LspFormatDocument()).OnClick(func() {
-				a.formatDocumentWithLSP(d, nil)
+				a.formatDocument(d, nil)
 			})
+			if sel := d.edit.Selection(); sel.Start() != sel.End() {
+				m.Item(loc.FormatSelection()).OnClick(func() {
+					a.formatSelection(d)
+				})
+			}
 		}
 	}
 	return true

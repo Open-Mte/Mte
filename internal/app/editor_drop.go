@@ -259,7 +259,7 @@ func (a *app) tabDropTarget(list ui.Element, g *editorGroup, tabs map[*document]
 			// An overflowing tab strip can scroll under a stationary pointer.
 			if before, edge := tabDropAt(drag.at.X, g.tabs.Peek(), tabs, drag.doc); before >= 0 {
 				left := max(r.X, min(r.X+r.W-2, edge-1))
-				p.Fill(ui.Rect{X: left, Y: r.Y + 3, W: 2, H: r.H - 6}, link, 1)
+				p.Fill(ui.Rect{X: left, Y: r.Y + 3, W: 2, H: r.H - 6}, a.palette().link, 1)
 				drag.markCopy(p, ui.Point{X: max(r.X+8, min(r.X+r.W-8, edge)), Y: r.Y + 10})
 			}
 			return
@@ -268,7 +268,7 @@ func (a *app) tabDropTarget(list ui.Element, g *editorGroup, tabs map[*document]
 			docs := g.tabs.Peek()
 			if before, edge := tabDropAt(vdrag.at.X, docs, tabs, viewDoc(docs, vdrag.view)); before >= 0 {
 				left := max(r.X, min(r.X+r.W-2, edge-1))
-				p.Fill(ui.Rect{X: left, Y: r.Y + 3, W: 2, H: r.H - 6}, link, 1)
+				p.Fill(ui.Rect{X: left, Y: r.Y + 3, W: 2, H: r.H - 6}, a.palette().link, 1)
 			}
 		}
 	})

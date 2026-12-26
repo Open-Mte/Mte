@@ -26,7 +26,7 @@ func (a *app) exclusionEditor(scope int, key string) {
 					continue
 				}
 				ui.Row().Group().Style(fixedRow, s.Width(s.Fill), s.Height(25), s.PaddingX(5), s.Gap(3),
-					s.Hover(s.Background(hover)), s.FocusWithin(s.Background(hover))).Children(func() {
+					a.themeStyle(tpHoverFocusBG)).Children(func() {
 					label := ui.Text(pattern).Style(single, flex, s.Font("monospace"), s.FontSize(13)).Tooltip(pattern)
 					if key == filesExclude && pattern == gitMetadata {
 						label.Tooltip(loc.ExcludeFixed())
@@ -69,7 +69,7 @@ func (a *app) exclusionInput(scope int, key, previous string, rules map[string]b
 	}
 	ui.Row().Style(fixedRow, s.Width(s.Fill), s.PaddingY(3), s.Gap(6)).OnShortcut(0, ui.KeyEscape, cancel).Children(func() {
 		in := ui.TextInputBase(text).Placeholder(loc.ExcludeExample()).OnSubmit(apply).OnChange(func() { problem.Set("") })
-		in.Label(loc.ExcludeInput()).Error(problem).FocusRing(false).Style(pickInput, flex, s.Width(0), s.Radius(2), s.Font("monospace"),
+		in.Label(loc.ExcludeInput()).Error(problem).FocusRing(false).Style(a.themeStyle(tpPickInput), flex, s.Width(0), s.Radius(2), s.Font("monospace"),
 			s.When(func() bool { return problem.Get() != "" }, s.BorderColor(red)))
 		in.SetTextSelection(0, utf8.RuneCountInString(previous)).Focus()
 		in.ScrollIntoView(ui.ScrollIntoViewOptions{NearestContainer: true})

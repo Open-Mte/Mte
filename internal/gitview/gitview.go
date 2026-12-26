@@ -31,11 +31,11 @@ type Change struct {
 }
 
 type Status struct {
-	Branch, Upstream            string
-	Hash, Tag                   string // exact revision for a detached HEAD
-	Ahead, Behind               int
-	Detached, Unborn, Subfolder bool
-	Changes                     []Change
+	Branch, Upstream                      string
+	Hash, Tag                             string // exact revision for a detached HEAD
+	Ahead, Behind                         int
+	Detached, Unborn, Subfolder, Rebasing bool
+	Changes                               []Change
 }
 
 type rootOnly struct{}
@@ -188,6 +188,7 @@ func Read(ctx context.Context, root string) (Status, error) {
 	header, entries, _ := strings.Cut(string(out), "\x00")
 	result := branchStatus(header)
 	result.Subfolder = dir != ""
+	result.Rebasing = isRebasing(root)
 	if result.Detached {
 		result.Hash, result.Tag = DetachedHead(ctx, root)
 	}
@@ -232,6 +233,39 @@ func Read(ctx context.Context, root string) (Status, error) {
 		}
 	}
 	return result, nil
+}
+
+func isRebasing(root string) bool {
+	if root == "" {
+		return false
+	}
+	gitDir := filepath.Join(root, ".git")
+	info, err := os.Stat(gitDir)
+	if err != nil {
+		return false
+	}
+	if !info.IsDir() {
+		data, err := os.ReadFile(gitDir)
+		if err != nil {
+			return false
+		}
+		line := strings.TrimSpace(string(data))
+		target, ok := strings.CutPrefix(line, "gitdir:")
+		if !ok {
+			return false
+		}
+		target = strings.TrimSpace(target)
+		if !filepath.IsAbs(target) {
+			target = filepath.Join(root, target)
+		}
+		gitDir = target
+	}
+	for _, name := range []string{"rebase-merge", "rebase-apply"} {
+		if _, err := os.Stat(filepath.Join(gitDir, name)); err == nil {
+			return true
+		}
+	}
+	return false
 }
 
 func branchStatus(header string) Status {

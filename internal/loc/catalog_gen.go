@@ -2602,6 +2602,102 @@ func (msgs Messages) FollowSystem() string {
 	return Catalog.Format(msgs.locale, "followSystem", nil)
 }
 
+// ThemePickerTitle says "选择颜色主题（上/下键预览）"
+// in the language the app shows.
+func ThemePickerTitle() string {
+	return Catalog.Say("themePickerTitle", nil)
+}
+
+// ThemePickerTitle says "选择颜色主题（上/下键预览）"
+// in the language of msgs.
+func (msgs Messages) ThemePickerTitle() string {
+	return Catalog.Format(msgs.locale, "themePickerTitle", nil)
+}
+
+// ThemeGroupLight says "浅色主题"
+// in the language the app shows.
+func ThemeGroupLight() string {
+	return Catalog.Say("themeGroupLight", nil)
+}
+
+// ThemeGroupLight says "浅色主题"
+// in the language of msgs.
+func (msgs Messages) ThemeGroupLight() string {
+	return Catalog.Format(msgs.locale, "themeGroupLight", nil)
+}
+
+// ThemeGroupDark says "深色主题"
+// in the language the app shows.
+func ThemeGroupDark() string {
+	return Catalog.Say("themeGroupDark", nil)
+}
+
+// ThemeGroupDark says "深色主题"
+// in the language of msgs.
+func (msgs Messages) ThemeGroupDark() string {
+	return Catalog.Format(msgs.locale, "themeGroupDark", nil)
+}
+
+// ThemeGroupHighContrast says "高对比度主题"
+// in the language the app shows.
+func ThemeGroupHighContrast() string {
+	return Catalog.Say("themeGroupHighContrast", nil)
+}
+
+// ThemeGroupHighContrast says "高对比度主题"
+// in the language of msgs.
+func (msgs Messages) ThemeGroupHighContrast() string {
+	return Catalog.Format(msgs.locale, "themeGroupHighContrast", nil)
+}
+
+// ThemeGroupCustom says "自定义主题"
+// in the language the app shows.
+func ThemeGroupCustom() string {
+	return Catalog.Say("themeGroupCustom", nil)
+}
+
+// ThemeGroupCustom says "自定义主题"
+// in the language of msgs.
+func (msgs Messages) ThemeGroupCustom() string {
+	return Catalog.Format(msgs.locale, "themeGroupCustom", nil)
+}
+
+// ThemeDefaultLight says "默认浅色主题"
+// in the language the app shows.
+func ThemeDefaultLight() string {
+	return Catalog.Say("themeDefaultLight", nil)
+}
+
+// ThemeDefaultLight says "默认浅色主题"
+// in the language of msgs.
+func (msgs Messages) ThemeDefaultLight() string {
+	return Catalog.Format(msgs.locale, "themeDefaultLight", nil)
+}
+
+// ThemeDefaultDark says "默认深色主题"
+// in the language the app shows.
+func ThemeDefaultDark() string {
+	return Catalog.Say("themeDefaultDark", nil)
+}
+
+// ThemeDefaultDark says "默认深色主题"
+// in the language of msgs.
+func (msgs Messages) ThemeDefaultDark() string {
+	return Catalog.Format(msgs.locale, "themeDefaultDark", nil)
+}
+
+// ThemeCurrent says "当前"
+// in the language the app shows.
+func ThemeCurrent() string {
+	return Catalog.Say("themeCurrent", nil)
+}
+
+// ThemeCurrent says "当前"
+// in the language of msgs.
+func (msgs Messages) ThemeCurrent() string {
+	return Catalog.Format(msgs.locale, "themeCurrent", nil)
+}
+
 // Spaces says "空格"
 // in the language the app shows.
 func Spaces() string {
@@ -3250,6 +3346,18 @@ func (msgs Messages) DoNotAskAgain() string {
 	return Catalog.Format(msgs.locale, "doNotAskAgain", nil)
 }
 
+// DoNotRemindAgain says "不再提醒"
+// in the language the app shows.
+func DoNotRemindAgain() string {
+	return Catalog.Say("doNotRemindAgain", nil)
+}
+
+// DoNotRemindAgain says "不再提醒"
+// in the language of msgs.
+func (msgs Messages) DoNotRemindAgain() string {
+	return Catalog.Format(msgs.locale, "doNotRemindAgain", nil)
+}
+
 // ConfirmDelete says "确认删除"
 // in the language the app shows.
 func ConfirmDelete() string {
@@ -3272,6 +3380,30 @@ func ConfirmDeleteDescription() string {
 // in the language of msgs.
 func (msgs Messages) ConfirmDeleteDescription() string {
 	return Catalog.Format(msgs.locale, "confirmDeleteDescription", nil)
+}
+
+// ExplorerAutoReveal says "自动显示活动文件"
+// in the language the app shows.
+func ExplorerAutoReveal() string {
+	return Catalog.Say("explorerAutoReveal", nil)
+}
+
+// ExplorerAutoReveal says "自动显示活动文件"
+// in the language of msgs.
+func (msgs Messages) ExplorerAutoReveal() string {
+	return Catalog.Format(msgs.locale, "explorerAutoReveal", nil)
+}
+
+// ExplorerAutoRevealDescription says "控制在编辑区打开或切换文件时，资源管理器是否自动展开并滚动到该文件。"
+// in the language the app shows.
+func ExplorerAutoRevealDescription() string {
+	return Catalog.Say("explorerAutoRevealDescription", nil)
+}
+
+// ExplorerAutoRevealDescription says "控制在编辑区打开或切换文件时，资源管理器是否自动展开并滚动到该文件。"
+// in the language of msgs.
+func (msgs Messages) ExplorerAutoRevealDescription() string {
+	return Catalog.Format(msgs.locale, "explorerAutoRevealDescription", nil)
 }
 
 // FilesRecoverable says "{count, plural, =1 {您可以从回收站还原此文件。} other {您可以从回收站还原这些文件。}}"
@@ -8446,6 +8578,66 @@ func (msgs Messages) GitCopySubject() string {
 	return Catalog.Format(msgs.locale, "gitCopySubject", nil)
 }
 
+// GitCommitDateLayout says "2006年1月2日 15:04"
+// in the language the app shows.
+func GitCommitDateLayout() string {
+	return Catalog.Say("gitCommitDateLayout", nil)
+}
+
+// GitCommitDateLayout says "2006年1月2日 15:04"
+// in the language of msgs.
+func (msgs Messages) GitCommitDateLayout() string {
+	return Catalog.Format(msgs.locale, "gitCommitDateLayout", nil)
+}
+
+// GitCommitChangedFiles says "已更改 {count, number} 个文件"
+// in the language the app shows.
+func GitCommitChangedFiles(count int) string {
+	return Catalog.Say("gitCommitChangedFiles", map[string]any{"count": count})
+}
+
+// GitCommitChangedFiles says "已更改 {count, number} 个文件"
+// in the language of msgs.
+func (msgs Messages) GitCommitChangedFiles(count int) string {
+	return Catalog.Format(msgs.locale, "gitCommitChangedFiles", map[string]any{"count": count})
+}
+
+// GitCommitInsertions says "{count, number} 行插入(+)"
+// in the language the app shows.
+func GitCommitInsertions(count int) string {
+	return Catalog.Say("gitCommitInsertions", map[string]any{"count": count})
+}
+
+// GitCommitInsertions says "{count, number} 行插入(+)"
+// in the language of msgs.
+func (msgs Messages) GitCommitInsertions(count int) string {
+	return Catalog.Format(msgs.locale, "gitCommitInsertions", map[string]any{"count": count})
+}
+
+// GitCommitDeletions says "{count, number} 行删除(-)"
+// in the language the app shows.
+func GitCommitDeletions(count int) string {
+	return Catalog.Say("gitCommitDeletions", map[string]any{"count": count})
+}
+
+// GitCommitDeletions says "{count, number} 行删除(-)"
+// in the language of msgs.
+func (msgs Messages) GitCommitDeletions(count int) string {
+	return Catalog.Format(msgs.locale, "gitCommitDeletions", map[string]any{"count": count})
+}
+
+// GitOpenOnRemote says "在 {provider} 上打开"
+// in the language the app shows.
+func GitOpenOnRemote(provider string) string {
+	return Catalog.Say("gitOpenOnRemote", map[string]any{"provider": provider})
+}
+
+// GitOpenOnRemote says "在 {provider} 上打开"
+// in the language of msgs.
+func (msgs Messages) GitOpenOnRemote(provider string) string {
+	return Catalog.Format(msgs.locale, "gitOpenOnRemote", map[string]any{"provider": provider})
+}
+
 // GitChooseParent says "选择父提交"
 // in the language the app shows.
 func GitChooseParent() string {
@@ -8698,6 +8890,150 @@ func (msgs Messages) GitCommitAmend() string {
 	return Catalog.Format(msgs.locale, "gitCommitAmend", nil)
 }
 
+// GitCommitAmendStaged says "提交已暂存文件（修改）"
+// in the language the app shows.
+func GitCommitAmendStaged() string {
+	return Catalog.Say("gitCommitAmendStaged", nil)
+}
+
+// GitCommitAmendStaged says "提交已暂存文件（修改）"
+// in the language of msgs.
+func (msgs Messages) GitCommitAmendStaged() string {
+	return Catalog.Format(msgs.locale, "gitCommitAmendStaged", nil)
+}
+
+// GitCommitAmendAll says "全部提交（修改）"
+// in the language the app shows.
+func GitCommitAmendAll() string {
+	return Catalog.Say("gitCommitAmendAll", nil)
+}
+
+// GitCommitAmendAll says "全部提交（修改）"
+// in the language of msgs.
+func (msgs Messages) GitCommitAmendAll() string {
+	return Catalog.Format(msgs.locale, "gitCommitAmendAll", nil)
+}
+
+// GitCommitSignedOff says "提交（已签收）"
+// in the language the app shows.
+func GitCommitSignedOff() string {
+	return Catalog.Say("gitCommitSignedOff", nil)
+}
+
+// GitCommitSignedOff says "提交（已签收）"
+// in the language of msgs.
+func (msgs Messages) GitCommitSignedOff() string {
+	return Catalog.Format(msgs.locale, "gitCommitSignedOff", nil)
+}
+
+// GitCommitStagedSignedOff says "提交已暂存文件（已签收）"
+// in the language the app shows.
+func GitCommitStagedSignedOff() string {
+	return Catalog.Say("gitCommitStagedSignedOff", nil)
+}
+
+// GitCommitStagedSignedOff says "提交已暂存文件（已签收）"
+// in the language of msgs.
+func (msgs Messages) GitCommitStagedSignedOff() string {
+	return Catalog.Format(msgs.locale, "gitCommitStagedSignedOff", nil)
+}
+
+// GitCommitAllSignedOff says "全部提交（已签收）"
+// in the language the app shows.
+func GitCommitAllSignedOff() string {
+	return Catalog.Say("gitCommitAllSignedOff", nil)
+}
+
+// GitCommitAllSignedOff says "全部提交（已签收）"
+// in the language of msgs.
+func (msgs Messages) GitCommitAllSignedOff() string {
+	return Catalog.Format(msgs.locale, "gitCommitAllSignedOff", nil)
+}
+
+// GitAbortRebase says "中止变基"
+// in the language the app shows.
+func GitAbortRebase() string {
+	return Catalog.Say("gitAbortRebase", nil)
+}
+
+// GitAbortRebase says "中止变基"
+// in the language of msgs.
+func (msgs Messages) GitAbortRebase() string {
+	return Catalog.Format(msgs.locale, "gitAbortRebase", nil)
+}
+
+// GitAbortRebaseQuestion says "确定要中止当前变基操作吗?"
+// in the language the app shows.
+func GitAbortRebaseQuestion() string {
+	return Catalog.Say("gitAbortRebaseQuestion", nil)
+}
+
+// GitAbortRebaseQuestion says "确定要中止当前变基操作吗?"
+// in the language of msgs.
+func (msgs Messages) GitAbortRebaseQuestion() string {
+	return Catalog.Format(msgs.locale, "gitAbortRebaseQuestion", nil)
+}
+
+// GitClone says "克隆…"
+// in the language the app shows.
+func GitClone() string {
+	return Catalog.Say("gitClone", nil)
+}
+
+// GitClone says "克隆…"
+// in the language of msgs.
+func (msgs Messages) GitClone() string {
+	return Catalog.Format(msgs.locale, "gitClone", nil)
+}
+
+// GitCloneUrlTitle says "克隆存储库"
+// in the language the app shows.
+func GitCloneUrlTitle() string {
+	return Catalog.Say("gitCloneUrlTitle", nil)
+}
+
+// GitCloneUrlTitle says "克隆存储库"
+// in the language of msgs.
+func (msgs Messages) GitCloneUrlTitle() string {
+	return Catalog.Format(msgs.locale, "gitCloneUrlTitle", nil)
+}
+
+// GitCloneUrlHint says "输入要克隆的存储库 URL（https://、http:// 或 ssh://）"
+// in the language the app shows.
+func GitCloneUrlHint() string {
+	return Catalog.Say("gitCloneUrlHint", nil)
+}
+
+// GitCloneUrlHint says "输入要克隆的存储库 URL（https://、http:// 或 ssh://）"
+// in the language of msgs.
+func (msgs Messages) GitCloneUrlHint() string {
+	return Catalog.Format(msgs.locale, "gitCloneUrlHint", nil)
+}
+
+// GitCloneParentTitle says "选择克隆目标文件夹"
+// in the language the app shows.
+func GitCloneParentTitle() string {
+	return Catalog.Say("gitCloneParentTitle", nil)
+}
+
+// GitCloneParentTitle says "选择克隆目标文件夹"
+// in the language of msgs.
+func (msgs Messages) GitCloneParentTitle() string {
+	return Catalog.Format(msgs.locale, "gitCloneParentTitle", nil)
+}
+
+// GitCloneDirExists says "目标目录“{name}”已存在"
+// in the language the app shows.
+func GitCloneDirExists(name string) string {
+	return Catalog.Say("gitCloneDirExists", map[string]any{"name": name})
+}
+
+// GitCloneDirExists says "目标目录“{name}”已存在"
+// in the language of msgs.
+func (msgs Messages) GitCloneDirExists(name string) string {
+	return Catalog.Format(msgs.locale, "gitCloneDirExists", map[string]any{"name": name})
+}
+
 // GitCommitAmendHint says "输入修改后的提交消息，按 Enter 提交"
 // in the language the app shows.
 func GitCommitAmendHint() string {
@@ -8758,6 +9094,90 @@ func (msgs Messages) GitPullRebase() string {
 	return Catalog.Format(msgs.locale, "gitPullRebase", nil)
 }
 
+// GitPullFrom says "拉取自…"
+// in the language the app shows.
+func GitPullFrom() string {
+	return Catalog.Say("gitPullFrom", nil)
+}
+
+// GitPullFrom says "拉取自…"
+// in the language of msgs.
+func (msgs Messages) GitPullFrom() string {
+	return Catalog.Format(msgs.locale, "gitPullFrom", nil)
+}
+
+// GitPullFromTitle says "选择要从中拉取的远程存储库"
+// in the language the app shows.
+func GitPullFromTitle() string {
+	return Catalog.Say("gitPullFromTitle", nil)
+}
+
+// GitPullFromTitle says "选择要从中拉取的远程存储库"
+// in the language of msgs.
+func (msgs Messages) GitPullFromTitle() string {
+	return Catalog.Format(msgs.locale, "gitPullFromTitle", nil)
+}
+
+// GitPullFromBranchTitle says "选择要从“{remote}”拉取的分支"
+// in the language the app shows.
+func GitPullFromBranchTitle(remote string) string {
+	return Catalog.Say("gitPullFromBranchTitle", map[string]any{"remote": remote})
+}
+
+// GitPullFromBranchTitle says "选择要从“{remote}”拉取的分支"
+// in the language of msgs.
+func (msgs Messages) GitPullFromBranchTitle(remote string) string {
+	return Catalog.Format(msgs.locale, "gitPullFromBranchTitle", map[string]any{"remote": remote})
+}
+
+// GitPullFromBranchHint says "输入远程分支名称，按 Enter 拉取"
+// in the language the app shows.
+func GitPullFromBranchHint() string {
+	return Catalog.Say("gitPullFromBranchHint", nil)
+}
+
+// GitPullFromBranchHint says "输入远程分支名称，按 Enter 拉取"
+// in the language of msgs.
+func (msgs Messages) GitPullFromBranchHint() string {
+	return Catalog.Format(msgs.locale, "gitPullFromBranchHint", nil)
+}
+
+// GitPushTo says "推送到…"
+// in the language the app shows.
+func GitPushTo() string {
+	return Catalog.Say("gitPushTo", nil)
+}
+
+// GitPushTo says "推送到…"
+// in the language of msgs.
+func (msgs Messages) GitPushTo() string {
+	return Catalog.Format(msgs.locale, "gitPushTo", nil)
+}
+
+// GitPushToTitle says "选择要推送到的远程存储库"
+// in the language the app shows.
+func GitPushToTitle() string {
+	return Catalog.Say("gitPushToTitle", nil)
+}
+
+// GitPushToTitle says "选择要推送到的远程存储库"
+// in the language of msgs.
+func (msgs Messages) GitPushToTitle() string {
+	return Catalog.Format(msgs.locale, "gitPushToTitle", nil)
+}
+
+// GitPushToQuestion says "将本地分支“{branch}”推送到“{remote}”?"
+// in the language the app shows.
+func GitPushToQuestion(branch string, remote string) string {
+	return Catalog.Say("gitPushToQuestion", map[string]any{"branch": branch, "remote": remote})
+}
+
+// GitPushToQuestion says "将本地分支“{branch}”推送到“{remote}”?"
+// in the language of msgs.
+func (msgs Messages) GitPushToQuestion(branch string, remote string) string {
+	return Catalog.Format(msgs.locale, "gitPushToQuestion", map[string]any{"branch": branch, "remote": remote})
+}
+
 // GitFetchPrune says "提取（修剪）"
 // in the language the app shows.
 func GitFetchPrune() string {
@@ -8768,6 +9188,18 @@ func GitFetchPrune() string {
 // in the language of msgs.
 func (msgs Messages) GitFetchPrune() string {
 	return Catalog.Format(msgs.locale, "gitFetchPrune", nil)
+}
+
+// GitFetchAll says "从所有远程存储库中提取"
+// in the language the app shows.
+func GitFetchAll() string {
+	return Catalog.Say("gitFetchAll", nil)
+}
+
+// GitFetchAll says "从所有远程存储库中提取"
+// in the language of msgs.
+func (msgs Messages) GitFetchAll() string {
+	return Catalog.Format(msgs.locale, "gitFetchAll", nil)
 }
 
 // GitRenameBranch says "重命名分支…"
@@ -8888,6 +9320,54 @@ func GitDeleteBranchQuestion(branch string) string {
 // in the language of msgs.
 func (msgs Messages) GitDeleteBranchQuestion(branch string) string {
 	return Catalog.Format(msgs.locale, "gitDeleteBranchQuestion", map[string]any{"branch": branch})
+}
+
+// GitDeleteRemoteBranch says "删除远程分支…"
+// in the language the app shows.
+func GitDeleteRemoteBranch() string {
+	return Catalog.Say("gitDeleteRemoteBranch", nil)
+}
+
+// GitDeleteRemoteBranch says "删除远程分支…"
+// in the language of msgs.
+func (msgs Messages) GitDeleteRemoteBranch() string {
+	return Catalog.Format(msgs.locale, "gitDeleteRemoteBranch", nil)
+}
+
+// GitDeleteRemoteBranchTitle says "选择要删除的远程分支"
+// in the language the app shows.
+func GitDeleteRemoteBranchTitle() string {
+	return Catalog.Say("gitDeleteRemoteBranchTitle", nil)
+}
+
+// GitDeleteRemoteBranchTitle says "选择要删除的远程分支"
+// in the language of msgs.
+func (msgs Messages) GitDeleteRemoteBranchTitle() string {
+	return Catalog.Format(msgs.locale, "gitDeleteRemoteBranchTitle", nil)
+}
+
+// GitDeleteRemoteBranchQuestion says "确定要删除远程分支“{branch}”吗?"
+// in the language the app shows.
+func GitDeleteRemoteBranchQuestion(branch string) string {
+	return Catalog.Say("gitDeleteRemoteBranchQuestion", map[string]any{"branch": branch})
+}
+
+// GitDeleteRemoteBranchQuestion says "确定要删除远程分支“{branch}”吗?"
+// in the language of msgs.
+func (msgs Messages) GitDeleteRemoteBranchQuestion(branch string) string {
+	return Catalog.Format(msgs.locale, "gitDeleteRemoteBranchQuestion", map[string]any{"branch": branch})
+}
+
+// GitNoRemoteBranches says "没有可选择的远程分支"
+// in the language the app shows.
+func GitNoRemoteBranches() string {
+	return Catalog.Say("gitNoRemoteBranches", nil)
+}
+
+// GitNoRemoteBranches says "没有可选择的远程分支"
+// in the language of msgs.
+func (msgs Messages) GitNoRemoteBranches() string {
+	return Catalog.Format(msgs.locale, "gitNoRemoteBranches", nil)
 }
 
 // GitNoOtherBranches says "没有其他可选择的本地分支"
@@ -9022,6 +9502,18 @@ func (msgs Messages) GitStashIncludeUntracked() string {
 	return Catalog.Format(msgs.locale, "gitStashIncludeUntracked", nil)
 }
 
+// GitStashStaged says "储藏暂存"
+// in the language the app shows.
+func GitStashStaged() string {
+	return Catalog.Say("gitStashStaged", nil)
+}
+
+// GitStashStaged says "储藏暂存"
+// in the language of msgs.
+func (msgs Messages) GitStashStaged() string {
+	return Catalog.Format(msgs.locale, "gitStashStaged", nil)
+}
+
 // GitStashMessageTitle says "储藏消息"
 // in the language the app shows.
 func GitStashMessageTitle() string {
@@ -9118,6 +9610,78 @@ func (msgs Messages) GitStashDropQuestion(stash string) string {
 	return Catalog.Format(msgs.locale, "gitStashDropQuestion", map[string]any{"stash": stash})
 }
 
+// GitStashDropAll says "删除所有储藏…"
+// in the language the app shows.
+func GitStashDropAll() string {
+	return Catalog.Say("gitStashDropAll", nil)
+}
+
+// GitStashDropAll says "删除所有储藏…"
+// in the language of msgs.
+func (msgs Messages) GitStashDropAll() string {
+	return Catalog.Format(msgs.locale, "gitStashDropAll", nil)
+}
+
+// GitStashDropAllQuestion says "确定要删除所有储藏条目吗?"
+// in the language the app shows.
+func GitStashDropAllQuestion() string {
+	return Catalog.Say("gitStashDropAllQuestion", nil)
+}
+
+// GitStashDropAllQuestion says "确定要删除所有储藏条目吗?"
+// in the language of msgs.
+func (msgs Messages) GitStashDropAllQuestion() string {
+	return Catalog.Format(msgs.locale, "gitStashDropAllQuestion", nil)
+}
+
+// GitStashDropAllMessage says "此操作将永久清除仓库中的全部储藏记录，无法撤销。"
+// in the language the app shows.
+func GitStashDropAllMessage() string {
+	return Catalog.Say("gitStashDropAllMessage", nil)
+}
+
+// GitStashDropAllMessage says "此操作将永久清除仓库中的全部储藏记录，无法撤销。"
+// in the language of msgs.
+func (msgs Messages) GitStashDropAllMessage() string {
+	return Catalog.Format(msgs.locale, "gitStashDropAllMessage", nil)
+}
+
+// GitStashView says "查看储藏条目…"
+// in the language the app shows.
+func GitStashView() string {
+	return Catalog.Say("gitStashView", nil)
+}
+
+// GitStashView says "查看储藏条目…"
+// in the language of msgs.
+func (msgs Messages) GitStashView() string {
+	return Catalog.Format(msgs.locale, "gitStashView", nil)
+}
+
+// GitStashViewTitle says "选择要查看的储藏条目"
+// in the language the app shows.
+func GitStashViewTitle() string {
+	return Catalog.Say("gitStashViewTitle", nil)
+}
+
+// GitStashViewTitle says "选择要查看的储藏条目"
+// in the language of msgs.
+func (msgs Messages) GitStashViewTitle() string {
+	return Catalog.Format(msgs.locale, "gitStashViewTitle", nil)
+}
+
+// GitStashViewFilesTitle says "储藏“{stash}”中的更改文件"
+// in the language the app shows.
+func GitStashViewFilesTitle(stash string) string {
+	return Catalog.Say("gitStashViewFilesTitle", map[string]any{"stash": stash})
+}
+
+// GitStashViewFilesTitle says "储藏“{stash}”中的更改文件"
+// in the language of msgs.
+func (msgs Messages) GitStashViewFilesTitle(stash string) string {
+	return Catalog.Format(msgs.locale, "gitStashViewFilesTitle", map[string]any{"stash": stash})
+}
+
 // GitNoStashes says "仓库中没有储藏记录"
 // in the language the app shows.
 func GitNoStashes() string {
@@ -9200,6 +9764,78 @@ func GitDeleteTagQuestion(tag string) string {
 // in the language of msgs.
 func (msgs Messages) GitDeleteTagQuestion(tag string) string {
 	return Catalog.Format(msgs.locale, "gitDeleteTagQuestion", map[string]any{"tag": tag})
+}
+
+// GitDeleteRemoteTag says "删除远程标记…"
+// in the language the app shows.
+func GitDeleteRemoteTag() string {
+	return Catalog.Say("gitDeleteRemoteTag", nil)
+}
+
+// GitDeleteRemoteTag says "删除远程标记…"
+// in the language of msgs.
+func (msgs Messages) GitDeleteRemoteTag() string {
+	return Catalog.Format(msgs.locale, "gitDeleteRemoteTag", nil)
+}
+
+// GitDeleteRemoteTagRemoteTitle says "选择要从中删除标记的远程存储库"
+// in the language the app shows.
+func GitDeleteRemoteTagRemoteTitle() string {
+	return Catalog.Say("gitDeleteRemoteTagRemoteTitle", nil)
+}
+
+// GitDeleteRemoteTagRemoteTitle says "选择要从中删除标记的远程存储库"
+// in the language of msgs.
+func (msgs Messages) GitDeleteRemoteTagRemoteTitle() string {
+	return Catalog.Format(msgs.locale, "gitDeleteRemoteTagRemoteTitle", nil)
+}
+
+// GitDeleteRemoteTagTitle says "选择要从“{remote}”删除的远程标记"
+// in the language the app shows.
+func GitDeleteRemoteTagTitle(remote string) string {
+	return Catalog.Say("gitDeleteRemoteTagTitle", map[string]any{"remote": remote})
+}
+
+// GitDeleteRemoteTagTitle says "选择要从“{remote}”删除的远程标记"
+// in the language of msgs.
+func (msgs Messages) GitDeleteRemoteTagTitle(remote string) string {
+	return Catalog.Format(msgs.locale, "gitDeleteRemoteTagTitle", map[string]any{"remote": remote})
+}
+
+// GitDeleteRemoteTagQuestion says "确定要删除远程“{remote}”上的标记“{tag}”吗?"
+// in the language the app shows.
+func GitDeleteRemoteTagQuestion(remote string, tag string) string {
+	return Catalog.Say("gitDeleteRemoteTagQuestion", map[string]any{"remote": remote, "tag": tag})
+}
+
+// GitDeleteRemoteTagQuestion says "确定要删除远程“{remote}”上的标记“{tag}”吗?"
+// in the language of msgs.
+func (msgs Messages) GitDeleteRemoteTagQuestion(remote string, tag string) string {
+	return Catalog.Format(msgs.locale, "gitDeleteRemoteTagQuestion", map[string]any{"remote": remote, "tag": tag})
+}
+
+// GitPushTags says "推送标记"
+// in the language the app shows.
+func GitPushTags() string {
+	return Catalog.Say("gitPushTags", nil)
+}
+
+// GitPushTags says "推送标记"
+// in the language of msgs.
+func (msgs Messages) GitPushTags() string {
+	return Catalog.Format(msgs.locale, "gitPushTags", nil)
+}
+
+// GitPushTagsQuestion says "将所有本地标记推送到远程存储库?"
+// in the language the app shows.
+func GitPushTagsQuestion() string {
+	return Catalog.Say("gitPushTagsQuestion", nil)
+}
+
+// GitPushTagsQuestion says "将所有本地标记推送到远程存储库?"
+// in the language of msgs.
+func (msgs Messages) GitPushTagsQuestion() string {
+	return Catalog.Format(msgs.locale, "gitPushTagsQuestion", nil)
 }
 
 // GitNoTags says "仓库中没有标记"
@@ -10750,6 +11386,30 @@ func (msgs Messages) SearchPreviewFold() string {
 	return Catalog.Format(msgs.locale, "searchPreviewFold", nil)
 }
 
+// DiffHideUnchanged says "折叠差异中未更改的区域"
+// in the language the app shows.
+func DiffHideUnchanged() string {
+	return Catalog.Say("diffHideUnchanged", nil)
+}
+
+// DiffHideUnchanged says "折叠差异中未更改的区域"
+// in the language of msgs.
+func (msgs Messages) DiffHideUnchanged() string {
+	return Catalog.Format(msgs.locale, "diffHideUnchanged", nil)
+}
+
+// DiffHideUnchangedDescription says "在差异编辑器中默认折叠未更改的代码区域，仅保留变更附近的上下文行。"
+// in the language the app shows.
+func DiffHideUnchangedDescription() string {
+	return Catalog.Say("diffHideUnchangedDescription", nil)
+}
+
+// DiffHideUnchangedDescription says "在差异编辑器中默认折叠未更改的代码区域，仅保留变更附近的上下文行。"
+// in the language of msgs.
+func (msgs Messages) DiffHideUnchangedDescription() string {
+	return Catalog.Format(msgs.locale, "diffHideUnchangedDescription", nil)
+}
+
 // SearchPreviewSpaces says "忽略空白差异"
 // in the language the app shows.
 func SearchPreviewSpaces() string {
@@ -12286,13 +12946,13 @@ func (msgs Messages) FormatOnSave() string {
 	return Catalog.Format(msgs.locale, "formatOnSave", nil)
 }
 
-// FormatOnSaveDescription says "手动保存文件时自动调用当前语言服务器格式化文档。"
+// FormatOnSaveDescription says "保存前自动格式化当前文件。"
 // in the language the app shows.
 func FormatOnSaveDescription() string {
 	return Catalog.Say("formatOnSaveDescription", nil)
 }
 
-// FormatOnSaveDescription says "手动保存文件时自动调用当前语言服务器格式化文档。"
+// FormatOnSaveDescription says "保存前自动格式化当前文件。"
 // in the language of msgs.
 func (msgs Messages) FormatOnSaveDescription() string {
 	return Catalog.Format(msgs.locale, "formatOnSaveDescription", nil)
@@ -12586,13 +13246,13 @@ func (msgs Messages) LspLanguageRequired() string {
 	return Catalog.Format(msgs.locale, "lspLanguageRequired", nil)
 }
 
-// LspCommandRequired says "请输入外部 LSP 启动命令，或勾选禁用。"
+// LspCommandRequired says "请输入外部 LSP 启动命令。"
 // in the language the app shows.
 func LspCommandRequired() string {
 	return Catalog.Say("lspCommandRequired", nil)
 }
 
-// LspCommandRequired says "请输入外部 LSP 启动命令，或勾选禁用。"
+// LspCommandRequired says "请输入外部 LSP 启动命令。"
 // in the language of msgs.
 func (msgs Messages) LspCommandRequired() string {
 	return Catalog.Format(msgs.locale, "lspCommandRequired", nil)
@@ -12610,13 +13270,13 @@ func (msgs Messages) LspNoDefinition() string {
 	return Catalog.Format(msgs.locale, "lspNoDefinition", nil)
 }
 
-// LspFormatterUnavailable says "当前文件没有可用的语言服务器格式化程序。"
+// LspFormatterUnavailable says "当前文件没有可用的格式化程序。"
 // in the language the app shows.
 func LspFormatterUnavailable() string {
 	return Catalog.Say("lspFormatterUnavailable", nil)
 }
 
-// LspFormatterUnavailable says "当前文件没有可用的语言服务器格式化程序。"
+// LspFormatterUnavailable says "当前文件没有可用的格式化程序。"
 // in the language of msgs.
 func (msgs Messages) LspFormatterUnavailable() string {
 	return Catalog.Format(msgs.locale, "lspFormatterUnavailable", nil)
@@ -13198,6 +13858,18 @@ func (msgs Messages) LspNotInstalled(server string) string {
 	return Catalog.Format(msgs.locale, "lspNotInstalled", map[string]any{"server": server})
 }
 
+// LspUnavailable says "{server}（无法运行）"
+// in the language the app shows.
+func LspUnavailable(server string) string {
+	return Catalog.Say("lspUnavailable", map[string]any{"server": server})
+}
+
+// LspUnavailable says "{server}（无法运行）"
+// in the language of msgs.
+func (msgs Messages) LspUnavailable(server string) string {
+	return Catalog.Format(msgs.locale, "lspUnavailable", map[string]any{"server": server})
+}
+
 // LspInstallButton says "安装"
 // in the language the app shows.
 func LspInstallButton() string {
@@ -13208,6 +13880,54 @@ func LspInstallButton() string {
 // in the language of msgs.
 func (msgs Messages) LspInstallButton() string {
 	return Catalog.Format(msgs.locale, "lspInstallButton", nil)
+}
+
+// LspSelectServer says "选择 {language} 语言服务器"
+// in the language the app shows.
+func LspSelectServer(language string) string {
+	return Catalog.Say("lspSelectServer", map[string]any{"language": language})
+}
+
+// LspSelectServer says "选择 {language} 语言服务器"
+// in the language of msgs.
+func (msgs Messages) LspSelectServer(language string) string {
+	return Catalog.Format(msgs.locale, "lspSelectServer", map[string]any{"language": language})
+}
+
+// LspChooseLanguage says "选择语言"
+// in the language the app shows.
+func LspChooseLanguage() string {
+	return Catalog.Say("lspChooseLanguage", nil)
+}
+
+// LspChooseLanguage says "选择语言"
+// in the language of msgs.
+func (msgs Messages) LspChooseLanguage() string {
+	return Catalog.Format(msgs.locale, "lspChooseLanguage", nil)
+}
+
+// LspCustomCommand says "自定义命令…"
+// in the language the app shows.
+func LspCustomCommand() string {
+	return Catalog.Say("lspCustomCommand", nil)
+}
+
+// LspCustomCommand says "自定义命令…"
+// in the language of msgs.
+func (msgs Messages) LspCustomCommand() string {
+	return Catalog.Format(msgs.locale, "lspCustomCommand", nil)
+}
+
+// LspDisableServer says "禁用"
+// in the language the app shows.
+func LspDisableServer() string {
+	return Catalog.Say("lspDisableServer", nil)
+}
+
+// LspDisableServer says "禁用"
+// in the language of msgs.
+func (msgs Messages) LspDisableServer() string {
+	return Catalog.Format(msgs.locale, "lspDisableServer", nil)
 }
 
 // LspGoToTypeDefinition says "转到类型定义"
@@ -13978,6 +14698,42 @@ func (msgs Messages) GitAutofetchPeriodDescription() string {
 	return Catalog.Format(msgs.locale, "gitAutofetchPeriodDescription", nil)
 }
 
+// GitAutofetchPromptDescription says "要开启“Git 自动提取”，定期从远端更新提交状态吗？"
+// in the language the app shows.
+func GitAutofetchPromptDescription() string {
+	return Catalog.Say("gitAutofetchPromptDescription", nil)
+}
+
+// GitAutofetchPromptDescription says "要开启“Git 自动提取”，定期从远端更新提交状态吗？"
+// in the language of msgs.
+func (msgs Messages) GitAutofetchPromptDescription() string {
+	return Catalog.Format(msgs.locale, "gitAutofetchPromptDescription", nil)
+}
+
+// GitEnableAutofetch says "开启自动提取"
+// in the language the app shows.
+func GitEnableAutofetch() string {
+	return Catalog.Say("gitEnableAutofetch", nil)
+}
+
+// GitEnableAutofetch says "开启自动提取"
+// in the language of msgs.
+func (msgs Messages) GitEnableAutofetch() string {
+	return Catalog.Format(msgs.locale, "gitEnableAutofetch", nil)
+}
+
+// GitAutofetchEnabled says "已开启 Git 自动提取"
+// in the language the app shows.
+func GitAutofetchEnabled() string {
+	return Catalog.Say("gitAutofetchEnabled", nil)
+}
+
+// GitAutofetchEnabled says "已开启 Git 自动提取"
+// in the language of msgs.
+func (msgs Messages) GitAutofetchEnabled() string {
+	return Catalog.Format(msgs.locale, "gitAutofetchEnabled", nil)
+}
+
 // GitAutorefresh says "Git 自动刷新"
 // in the language the app shows.
 func GitAutorefresh() string {
@@ -14000,6 +14756,138 @@ func GitAutorefreshDescription() string {
 // in the language of msgs.
 func (msgs Messages) GitAutorefreshDescription() string {
 	return Catalog.Format(msgs.locale, "gitAutorefreshDescription", nil)
+}
+
+// GitConfirmSync says "确认同步"
+// in the language the app shows.
+func GitConfirmSync() string {
+	return Catalog.Say("gitConfirmSync", nil)
+}
+
+// GitConfirmSync says "确认同步"
+// in the language of msgs.
+func (msgs Messages) GitConfirmSync() string {
+	return Catalog.Format(msgs.locale, "gitConfirmSync", nil)
+}
+
+// GitConfirmSyncDescription says "在同步 Git 仓库前进行确认。"
+// in the language the app shows.
+func GitConfirmSyncDescription() string {
+	return Catalog.Say("gitConfirmSyncDescription", nil)
+}
+
+// GitConfirmSyncDescription says "在同步 Git 仓库前进行确认。"
+// in the language of msgs.
+func (msgs Messages) GitConfirmSyncDescription() string {
+	return Catalog.Format(msgs.locale, "gitConfirmSyncDescription", nil)
+}
+
+// GitDefaultViewMode says "更改视图模式"
+// in the language the app shows.
+func GitDefaultViewMode() string {
+	return Catalog.Say("gitDefaultViewMode", nil)
+}
+
+// GitDefaultViewMode says "更改视图模式"
+// in the language of msgs.
+func (msgs Messages) GitDefaultViewMode() string {
+	return Catalog.Format(msgs.locale, "gitDefaultViewMode", nil)
+}
+
+// GitDefaultViewModeDescription says "控制源代码管理中更改列表的默认显示方式（平铺视图或树形视图）。"
+// in the language the app shows.
+func GitDefaultViewModeDescription() string {
+	return Catalog.Say("gitDefaultViewModeDescription", nil)
+}
+
+// GitDefaultViewModeDescription says "控制源代码管理中更改列表的默认显示方式（平铺视图或树形视图）。"
+// in the language of msgs.
+func (msgs Messages) GitDefaultViewModeDescription() string {
+	return Catalog.Format(msgs.locale, "gitDefaultViewModeDescription", nil)
+}
+
+// GitViewModeList says "平铺视图"
+// in the language the app shows.
+func GitViewModeList() string {
+	return Catalog.Say("gitViewModeList", nil)
+}
+
+// GitViewModeList says "平铺视图"
+// in the language of msgs.
+func (msgs Messages) GitViewModeList() string {
+	return Catalog.Format(msgs.locale, "gitViewModeList", nil)
+}
+
+// GitViewModeTree says "树形视图"
+// in the language the app shows.
+func GitViewModeTree() string {
+	return Catalog.Say("gitViewModeTree", nil)
+}
+
+// GitViewModeTree says "树形视图"
+// in the language of msgs.
+func (msgs Messages) GitViewModeTree() string {
+	return Catalog.Format(msgs.locale, "gitViewModeTree", nil)
+}
+
+// GitDefaultViewSortKey says "更改排序方式"
+// in the language the app shows.
+func GitDefaultViewSortKey() string {
+	return Catalog.Say("gitDefaultViewSortKey", nil)
+}
+
+// GitDefaultViewSortKey says "更改排序方式"
+// in the language of msgs.
+func (msgs Messages) GitDefaultViewSortKey() string {
+	return Catalog.Format(msgs.locale, "gitDefaultViewSortKey", nil)
+}
+
+// GitDefaultViewSortKeyDescription says "控制源代码管理中更改文件的默认排序方式。"
+// in the language the app shows.
+func GitDefaultViewSortKeyDescription() string {
+	return Catalog.Say("gitDefaultViewSortKeyDescription", nil)
+}
+
+// GitDefaultViewSortKeyDescription says "控制源代码管理中更改文件的默认排序方式。"
+// in the language of msgs.
+func (msgs Messages) GitDefaultViewSortKeyDescription() string {
+	return Catalog.Format(msgs.locale, "gitDefaultViewSortKeyDescription", nil)
+}
+
+// GitSortOrderPath says "路径"
+// in the language the app shows.
+func GitSortOrderPath() string {
+	return Catalog.Say("gitSortOrderPath", nil)
+}
+
+// GitSortOrderPath says "路径"
+// in the language of msgs.
+func (msgs Messages) GitSortOrderPath() string {
+	return Catalog.Format(msgs.locale, "gitSortOrderPath", nil)
+}
+
+// GitSortOrderName says "名称"
+// in the language the app shows.
+func GitSortOrderName() string {
+	return Catalog.Say("gitSortOrderName", nil)
+}
+
+// GitSortOrderName says "名称"
+// in the language of msgs.
+func (msgs Messages) GitSortOrderName() string {
+	return Catalog.Format(msgs.locale, "gitSortOrderName", nil)
+}
+
+// GitSortOrderStatus says "状态"
+// in the language the app shows.
+func GitSortOrderStatus() string {
+	return Catalog.Say("gitSortOrderStatus", nil)
+}
+
+// GitSortOrderStatus says "状态"
+// in the language of msgs.
+func (msgs Messages) GitSortOrderStatus() string {
+	return Catalog.Format(msgs.locale, "gitSortOrderStatus", nil)
 }
 
 // SettingsFeatures says "功能"
@@ -14456,4 +15344,352 @@ func DockSwitchToTabs() string {
 // in the language of msgs.
 func (msgs Messages) DockSwitchToTabs() string {
 	return Catalog.Format(msgs.locale, "dockSwitchToTabs", nil)
+}
+
+// SettingsFeaturesFormatting says "格式化"
+// in the language the app shows.
+func SettingsFeaturesFormatting() string {
+	return Catalog.Say("settingsFeaturesFormatting", nil)
+}
+
+// SettingsFeaturesFormatting says "格式化"
+// in the language of msgs.
+func (msgs Messages) SettingsFeaturesFormatting() string {
+	return Catalog.Format(msgs.locale, "settingsFeaturesFormatting", nil)
+}
+
+// FormatSettings says "代码格式化"
+// in the language the app shows.
+func FormatSettings() string {
+	return Catalog.Say("formatSettings", nil)
+}
+
+// FormatSettings says "代码格式化"
+// in the language of msgs.
+func (msgs Messages) FormatSettings() string {
+	return Catalog.Format(msgs.locale, "formatSettings", nil)
+}
+
+// FormatSettingsDescription says "配置保存时格式化、自动修复、排除语言及格式化工具。"
+// in the language the app shows.
+func FormatSettingsDescription() string {
+	return Catalog.Say("formatSettingsDescription", nil)
+}
+
+// FormatSettingsDescription says "配置保存时格式化、自动修复、排除语言及格式化工具。"
+// in the language of msgs.
+func (msgs Messages) FormatSettingsDescription() string {
+	return Catalog.Format(msgs.locale, "formatSettingsDescription", nil)
+}
+
+// FormatFixOnSave says "保存时修复问题"
+// in the language the app shows.
+func FormatFixOnSave() string {
+	return Catalog.Say("formatFixOnSave", nil)
+}
+
+// FormatFixOnSave says "保存时修复问题"
+// in the language of msgs.
+func (msgs Messages) FormatFixOnSave() string {
+	return Catalog.Format(msgs.locale, "formatFixOnSave", nil)
+}
+
+// FormatFixOnSaveDescription says "保存前自动修复可修复的问题与导入。"
+// in the language the app shows.
+func FormatFixOnSaveDescription() string {
+	return Catalog.Say("formatFixOnSaveDescription", nil)
+}
+
+// FormatFixOnSaveDescription says "保存前自动修复可修复的问题与导入。"
+// in the language of msgs.
+func (msgs Messages) FormatFixOnSaveDescription() string {
+	return Catalog.Format(msgs.locale, "formatFixOnSaveDescription", nil)
+}
+
+// FormatOnSaveExclude says "排除语言"
+// in the language the app shows.
+func FormatOnSaveExclude() string {
+	return Catalog.Say("formatOnSaveExclude", nil)
+}
+
+// FormatOnSaveExclude says "排除语言"
+// in the language of msgs.
+func (msgs Messages) FormatOnSaveExclude() string {
+	return Catalog.Format(msgs.locale, "formatOnSaveExclude", nil)
+}
+
+// FormatOnSaveExcludeDescription says "保存这些语言的文件时跳过修复和格式化。"
+// in the language the app shows.
+func FormatOnSaveExcludeDescription() string {
+	return Catalog.Say("formatOnSaveExcludeDescription", nil)
+}
+
+// FormatOnSaveExcludeDescription says "保存这些语言的文件时跳过修复和格式化。"
+// in the language of msgs.
+func (msgs Messages) FormatOnSaveExcludeDescription() string {
+	return Catalog.Format(msgs.locale, "formatOnSaveExcludeDescription", nil)
+}
+
+// FormatOnSaveExcludeEmpty says "无"
+// in the language the app shows.
+func FormatOnSaveExcludeEmpty() string {
+	return Catalog.Say("formatOnSaveExcludeEmpty", nil)
+}
+
+// FormatOnSaveExcludeEmpty says "无"
+// in the language of msgs.
+func (msgs Messages) FormatOnSaveExcludeEmpty() string {
+	return Catalog.Format(msgs.locale, "formatOnSaveExcludeEmpty", nil)
+}
+
+// FormatAddExclude says "添加语言"
+// in the language the app shows.
+func FormatAddExclude() string {
+	return Catalog.Say("formatAddExclude", nil)
+}
+
+// FormatAddExclude says "添加语言"
+// in the language of msgs.
+func (msgs Messages) FormatAddExclude() string {
+	return Catalog.Format(msgs.locale, "formatAddExclude", nil)
+}
+
+// FormatTools says "格式化工具"
+// in the language the app shows.
+func FormatTools() string {
+	return Catalog.Say("formatTools", nil)
+}
+
+// FormatTools says "格式化工具"
+// in the language of msgs.
+func (msgs Messages) FormatTools() string {
+	return Catalog.Format(msgs.locale, "formatTools", nil)
+}
+
+// FormatToolsDescription says "按语言自动探测或指定格式化工具，未配置时回退至语言服务器。"
+// in the language the app shows.
+func FormatToolsDescription() string {
+	return Catalog.Say("formatToolsDescription", nil)
+}
+
+// FormatToolsDescription says "按语言自动探测或指定格式化工具，未配置时回退至语言服务器。"
+// in the language of msgs.
+func (msgs Messages) FormatToolsDescription() string {
+	return Catalog.Format(msgs.locale, "formatToolsDescription", nil)
+}
+
+// FormatDetectedTools says "语言格式化工具"
+// in the language the app shows.
+func FormatDetectedTools() string {
+	return Catalog.Say("formatDetectedTools", nil)
+}
+
+// FormatDetectedTools says "语言格式化工具"
+// in the language of msgs.
+func (msgs Messages) FormatDetectedTools() string {
+	return Catalog.Format(msgs.locale, "formatDetectedTools", nil)
+}
+
+// FormatSourceCommand says "自定义"
+// in the language the app shows.
+func FormatSourceCommand() string {
+	return Catalog.Say("formatSourceCommand", nil)
+}
+
+// FormatSourceCommand says "自定义"
+// in the language of msgs.
+func (msgs Messages) FormatSourceCommand() string {
+	return Catalog.Format(msgs.locale, "formatSourceCommand", nil)
+}
+
+// FormatSourceProjectConfig says "项目配置"
+// in the language the app shows.
+func FormatSourceProjectConfig() string {
+	return Catalog.Say("formatSourceProjectConfig", nil)
+}
+
+// FormatSourceProjectConfig says "项目配置"
+// in the language of msgs.
+func (msgs Messages) FormatSourceProjectConfig() string {
+	return Catalog.Format(msgs.locale, "formatSourceProjectConfig", nil)
+}
+
+// FormatSourceLsp says "LSP"
+// in the language the app shows.
+func FormatSourceLsp() string {
+	return Catalog.Say("formatSourceLsp", nil)
+}
+
+// FormatSourceLsp says "LSP"
+// in the language of msgs.
+func (msgs Messages) FormatSourceLsp() string {
+	return Catalog.Format(msgs.locale, "formatSourceLsp", nil)
+}
+
+// FormatSourceAutoDetect says "自动探测"
+// in the language the app shows.
+func FormatSourceAutoDetect() string {
+	return Catalog.Say("formatSourceAutoDetect", nil)
+}
+
+// FormatSourceAutoDetect says "自动探测"
+// in the language of msgs.
+func (msgs Messages) FormatSourceAutoDetect() string {
+	return Catalog.Format(msgs.locale, "formatSourceAutoDetect", nil)
+}
+
+// FormatUseLsp says "使用 LSP"
+// in the language the app shows.
+func FormatUseLsp() string {
+	return Catalog.Say("formatUseLsp", nil)
+}
+
+// FormatUseLsp says "使用 LSP"
+// in the language of msgs.
+func (msgs Messages) FormatUseLsp() string {
+	return Catalog.Format(msgs.locale, "formatUseLsp", nil)
+}
+
+// FormatNotFound says "未检测到工具"
+// in the language the app shows.
+func FormatNotFound() string {
+	return Catalog.Say("formatNotFound", nil)
+}
+
+// FormatNotFound says "未检测到工具"
+// in the language of msgs.
+func (msgs Messages) FormatNotFound() string {
+	return Catalog.Format(msgs.locale, "formatNotFound", nil)
+}
+
+// FormatMissingCommand says "未找到：{command}"
+// in the language the app shows.
+func FormatMissingCommand(command string) string {
+	return Catalog.Say("formatMissingCommand", map[string]any{"command": command})
+}
+
+// FormatMissingCommand says "未找到：{command}"
+// in the language of msgs.
+func (msgs Messages) FormatMissingCommand(command string) string {
+	return Catalog.Format(msgs.locale, "formatMissingCommand", map[string]any{"command": command})
+}
+
+// FormatAddCommand says "添加自定义命令"
+// in the language the app shows.
+func FormatAddCommand() string {
+	return Catalog.Say("formatAddCommand", nil)
+}
+
+// FormatAddCommand says "添加自定义命令"
+// in the language of msgs.
+func (msgs Messages) FormatAddCommand() string {
+	return Catalog.Format(msgs.locale, "formatAddCommand", nil)
+}
+
+// FormatCommandPlaceholder says "prettier --stdin-filepath {file}  /  rustfmt --edition 2024"
+// in the language the app shows.
+func FormatCommandPlaceholder(file string) string {
+	return Catalog.Say("formatCommandPlaceholder", map[string]any{"file": file})
+}
+
+// FormatCommandPlaceholder says "prettier --stdin-filepath {file}  /  rustfmt --edition 2024"
+// in the language of msgs.
+func (msgs Messages) FormatCommandPlaceholder(file string) string {
+	return Catalog.Format(msgs.locale, "formatCommandPlaceholder", map[string]any{"file": file})
+}
+
+// FormatCommandInput says "格式化命令模板"
+// in the language the app shows.
+func FormatCommandInput() string {
+	return Catalog.Say("formatCommandInput", nil)
+}
+
+// FormatCommandInput says "格式化命令模板"
+// in the language of msgs.
+func (msgs Messages) FormatCommandInput() string {
+	return Catalog.Format(msgs.locale, "formatCommandInput", nil)
+}
+
+// FormatCommandRequired says "请输入格式化命令，例如 rustfmt --edition 2024 或 prettier --stdin-filepath {file}。"
+// in the language the app shows.
+func FormatCommandRequired(file string) string {
+	return Catalog.Say("formatCommandRequired", map[string]any{"file": file})
+}
+
+// FormatCommandRequired says "请输入格式化命令，例如 rustfmt --edition 2024 或 prettier --stdin-filepath {file}。"
+// in the language of msgs.
+func (msgs Messages) FormatCommandRequired(file string) string {
+	return Catalog.Format(msgs.locale, "formatCommandRequired", map[string]any{"file": file})
+}
+
+// FormatDisabledForLanguage says "已对 {language} 禁用格式化。"
+// in the language the app shows.
+func FormatDisabledForLanguage(language string) string {
+	return Catalog.Say("formatDisabledForLanguage", map[string]any{"language": language})
+}
+
+// FormatDisabledForLanguage says "已对 {language} 禁用格式化。"
+// in the language of msgs.
+func (msgs Messages) FormatDisabledForLanguage(language string) string {
+	return Catalog.Format(msgs.locale, "formatDisabledForLanguage", map[string]any{"language": language})
+}
+
+// FormatApproveTitle says "允许在当前项目运行格式化工具 {tool} 吗？"
+// in the language the app shows.
+func FormatApproveTitle(tool string) string {
+	return Catalog.Say("formatApproveTitle", map[string]any{"tool": tool})
+}
+
+// FormatApproveTitle says "允许在当前项目运行格式化工具 {tool} 吗？"
+// in the language of msgs.
+func (msgs Messages) FormatApproveTitle(tool string) string {
+	return Catalog.Format(msgs.locale, "formatApproveTitle", map[string]any{"tool": tool})
+}
+
+// FormatApproveDetail says "此格式化工具来自项目目录或工作区配置，执行时可能运行项目代码。\n\n命令：{command}\n…"
+// in the language the app shows.
+func FormatApproveDetail(command string, root string) string {
+	return Catalog.Say("formatApproveDetail", map[string]any{"command": command, "root": root})
+}
+
+// FormatApproveDetail says "此格式化工具来自项目目录或工作区配置，执行时可能运行项目代码。\n\n命令：{command}\n…"
+// in the language of msgs.
+func (msgs Messages) FormatApproveDetail(command string, root string) string {
+	return Catalog.Format(msgs.locale, "formatApproveDetail", map[string]any{"command": command, "root": root})
+}
+
+// FormatApproveAllow says "允许并格式化"
+// in the language the app shows.
+func FormatApproveAllow() string {
+	return Catalog.Say("formatApproveAllow", nil)
+}
+
+// FormatApproveAllow says "允许并格式化"
+// in the language of msgs.
+func (msgs Messages) FormatApproveAllow() string {
+	return Catalog.Format(msgs.locale, "formatApproveAllow", nil)
+}
+
+// FormatSelectTool says "选择 {language} 格式化程序"
+// in the language the app shows.
+func FormatSelectTool(language string) string {
+	return Catalog.Say("formatSelectTool", map[string]any{"language": language})
+}
+
+// FormatSelectTool says "选择 {language} 格式化程序"
+// in the language of msgs.
+func (msgs Messages) FormatSelectTool(language string) string {
+	return Catalog.Format(msgs.locale, "formatSelectTool", map[string]any{"language": language})
+}
+
+// FormatSelection says "格式化选择"
+// in the language the app shows.
+func FormatSelection() string {
+	return Catalog.Say("formatSelection", nil)
+}
+
+// FormatSelection says "格式化选择"
+// in the language of msgs.
+func (msgs Messages) FormatSelection() string {
+	return Catalog.Format(msgs.locale, "formatSelection", nil)
 }

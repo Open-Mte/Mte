@@ -1,0 +1,81 @@
+diff --git a/internal/gpu/metal/metal.go b/internal/gpu/metal/metal.go
+index 1683cf0..00930e0 100644
+--- a/internal/gpu/metal/metal.go
++++ b/internal/gpu/metal/metal.go
+@@ -522,6 +522,7 @@ type Renderer struct {
+ 	// trimAt), and trimmed is whether it did. occluded tells that nothing
+ 	// of the window shows (SetOccluded): the while is shorter then.
+ 	lastRender         time.Time
++	fastFrames         int
+ 	trimTimer          uintptr
+ 	trimHandle         uintptr
+ 	trimAt             time.Time
+@@ -2039,19 +2040,38 @@ func (r *Renderer) render(s *scene.Scene) error {
+ 		send(cb, "commit")
+ 		send(cb, "waitUntilScheduled")
+ 		send(drawable, "present")
++		r.noteRender(time.Now())
+ 	} else {
+ 		send(cb, "presentDrawable:", drawable)
+ 		send(cb, "commit")
+-		// The next frame's drawable, while this one is shown.
+-		r.pre.start(r.layer)
++		// Prefetch the next frame's drawable only when frames arrive
++		// continuously (scrolling/animation), avoiding extra full-size
++		// IOSurfaces on idle/startup frames and slow 2 FPS caret blinks.
++		if r.noteRender(time.Now()) {
++			r.pre.start(r.layer)
++		}
+ 	}
+ 	r.track(cb)
+-	r.lastRender = time.Now()
+ 	r.armTrim()
+ 	r.sweepIfDue()
+ 	return nil
+ }
+ 
++const prefetchCadence = 100 * time.Millisecond
++
++func (r *Renderer) noteRender(now time.Time) bool {
++	if !r.lastRender.IsZero() && now.Sub(r.lastRender) < prefetchCadence {
++		r.fastFrames++
++	} else {
++		r.fastFrames = 0
++	}
++	r.lastRender = now
++	if !withTransactions {
++		return true
++	}
++	return r.fastFrames >= 1
++}
++
+ // withTransactions tells whether a frame changing the layer presents with
+ // the Core Animation transaction (render): not on iOS, where frames draw
+ // on Go's thread, apart from UIKit's, which has no run loop to commit a
+@@ -2374,6 +2394,7 @@ func (r *Renderer) trim() {
+ 		flushTransactions()
+ 	})
+ 	r.pre.start(r.layer)
++	r.fastFrames = 0
+ 	r.trimmed = true
+ }
+ 
+diff --git a/internal/gpu/metal/present.go b/internal/gpu/metal/present.go
+index b8e034d..7dfee2e 100644
+--- a/internal/gpu/metal/present.go
++++ b/internal/gpu/metal/present.go
+@@ -260,12 +260,12 @@ func (r *Renderer) finishPending(prefetch bool) error {
+ 	}
+ 	send(p.cb, "presentDrawable:", drawable)
+ 	send(p.cb, "commit")
+-	if prefetch {
++	shouldPrefetch := r.noteRender(time.Now())
++	if prefetch && shouldPrefetch {
+ 		r.pre.start(r.layer)
+ 	}
+ 	r.track(p.cb)
+ 	release(&p.cb)
+-	r.lastRender = time.Now()
+ 	r.armTrim()
+ 	r.sweepIfDue()
+ 	return nil

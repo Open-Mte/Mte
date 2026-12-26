@@ -168,9 +168,9 @@ func TestCommandPaletteKeyboardAndTheme(t *testing.T) {
 	tt.Key(ui.Cmd, ui.KeyP)
 	tt.Type(">主题")
 	tt.Key(0, ui.KeyEnter)
-	until(t, tt, func() bool { return a.prefs.open.Peek() })
-	if !tt.HasExactText("颜色主题") || tt.HasExactText("字体大小") {
-		t.Fatal("theme setting not focused", tt.Texts())
+	until(t, tt, func() bool { return a.picker.Peek() != nil })
+	if !tt.HasExactText("Dark Modern") || !tt.HasExactText("Light Modern") {
+		t.Fatal("theme picker did not open", tt.Texts())
 	}
 	tt.Key(0, ui.KeyEscape)
 	tt.Key(ui.Cmd|ui.Shift, ui.KeyP)

@@ -13,31 +13,46 @@ const (
 	toastBottomOffset float32 = 33 // 25px status bar + 8px gap
 )
 
-var (
-	toastBG            = themed("#f8f8f8", "#252526")
-	toastBorder        = themed("#dcdcdc", "#3c3c3c")
-	toastInfoColor     = themed("#1a85ff", "#3794ff")
-	toastWarningColor  = themed("#bf8803", "#cca700")
-	toastErrorColor    = themed("#e51400", "#f14c4c")
-	toastSuccessColor  = green
-	toastActionHover   = themed("#0258a8", "#026ec1")
-	toastActionPressed = themed("#004c94", "#005fa3")
-	toastShadow        = s.Shadow(
-		s.BoxShadow{Y: 4, Blur: 16, Color: themed("#00000024", "#00000066")},
-		s.BoxShadow{Y: 1, Blur: 4, Color: themed("#00000014", "#00000040")},
-	)
-)
+type toastSecondaryAction struct {
+	label string
+	run   func()
+}
 
-func toastSeverity(kind string) (uiIcon, s.Color) {
+type toastActionSet struct {
+	actions []toastSecondaryAction
+}
+
+func (a *app) addToastWithActions(c *ui.Context, t ui.Toast, secondary ...toastSecondaryAction) string {
+	if len(secondary) > 0 && t.ID != "" {
+		if a.toastActions == nil {
+			a.toastActions = make(map[string]*toastActionSet)
+		}
+		entry := &toastActionSet{actions: secondary}
+		a.toastActions[t.ID] = entry
+		prevClose := t.OnClose
+		id := t.ID
+		t.OnClose = func() {
+			if a.toastActions[id] == entry {
+				delete(a.toastActions, id)
+			}
+			if prevClose != nil {
+				prevClose()
+			}
+		}
+	}
+	return c.AddToast(t)
+}
+
+func (a *app) toastSeverity(kind string) (uiIcon, func() s.Color) {
 	switch kind {
 	case "error":
-		return diagErrorIcon, toastErrorColor
+		return diagErrorIcon, func() s.Color { return s.Palette.Danger }
 	case "warning":
-		return diagWarningIcon, toastWarningColor
+		return diagWarningIcon, func() s.Color { return s.Palette.Warning }
 	case "success":
-		return toastSuccessIcon, toastSuccessColor
+		return toastSuccessIcon, func() s.Color { return s.Palette.Success }
 	default:
-		return diagInfoIcon, toastInfoColor
+		return diagInfoIcon, a.themeColor(tpInfo)
 	}
 }
 
@@ -64,22 +79,19 @@ func (a *app) toastViewport() {
 			s.Gap(8),
 			s.Radius(6),
 			s.Overflow(s.Clip),
-			s.Background(toastBG),
-			s.BorderWidth(1),
-			s.BorderColor(toastBorder),
+			a.themeStyle(tpToastPanel),
 			s.TextColor(ink),
 			s.FontSize(13),
-			toastShadow,
 		)
 
-		severityIcon, severityColor := toastSeverity(t.Type)
+		severityIcon, severityColor := a.toastSeverity(t.Type)
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.Start), s.Gap(8)).Children(func() {
 			icon(severityIcon, 16).Style(s.AlignSelf(s.Start), s.TextColor(severityColor), s.MarginTop(2))
 			ui.Column().Style(flex, s.MinWidth(0), s.Gap(3)).Children(func() {
 				if t.Title != "" {
 					titleStyle := s.Of(s.Width(s.Fill), s.FontSize(13), s.TextColor(ink), s.FixedLineHeight(20))
 					if t.Description != "" {
-						titleStyle = s.Of(titleStyle, s.FontWeight(s.Medium), s.TextColor(bright))
+						titleStyle = s.Of(titleStyle, s.FontWeight(s.Medium), a.fg(tpBright))
 					}
 					ui.Text(t.Title).Style(titleStyle)
 				}
@@ -96,28 +108,56 @@ func (a *app) toastViewport() {
 				Style(
 					fixedRow, s.Width(20), s.Height(20), s.Justify(s.Center), s.Radius(4),
 					s.TextColor(muted),
-					s.Hover(s.Background(hover), s.TextColor(bright)),
-					s.Pressed(s.Background(themed("#d9d9d9", "#45454b"))),
+					s.Hover(s.Background(s.Palette.SurfaceHover), s.TextColor(ink)),
+					s.Pressed(s.Background(s.Palette.SurfacePressed)),
 				).
 				Children(func() {
 					icon(closeIcon, 12)
 				})
 		})
 
-		if t.Action != "" {
+		var extras []toastSecondaryAction
+		if entry := a.toastActions[t.ID]; entry != nil {
+			extras = entry.actions
+		}
+		if t.Action != "" || len(extras) > 0 {
 			ui.Row().Style(fixedRow, s.Width(s.Fill), s.Justify(s.End), s.Gap(8), s.PaddingRight(2)).Children(func() {
-				active := s.Background(toastActionHover)
-				t.ActionButton().KeepFocus().FocusRingColor(blue).FocusRingOffset(1).
-					Style(
-						fixedRow, s.Height(24), s.Padding(0, 10), s.Radius(4), s.MaxWidth(s.Fill),
-						s.Background(blue), s.TextColor(s.Hex("#ffffff")),
-						s.FontSize(12), s.FontWeight(s.Medium), s.FixedLineHeight(16),
-						s.Hover(active), s.Focused(active),
-						s.Pressed(s.Background(toastActionPressed)),
-					).
-					Children(func() {
-						ui.Text(t.Action).Style(single)
-					})
+				for _, extra := range extras {
+					action := extra
+					active := s.Background(s.Palette.SurfaceHover)
+					ui.ButtonBase().Label(action.label).KeepFocus().FocusRingColor(blue).FocusRingOffset(1).
+						Style(
+							fixedRow, s.Height(24), s.Padding(0, 10), s.Radius(4), s.MaxWidth(s.Fill),
+							s.Background(s.Palette.Surface), s.TextColor(ink),
+							s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+							s.FontSize(12), s.FontWeight(s.Medium), s.FixedLineHeight(16),
+							s.Hover(active), s.Focused(active),
+							s.Pressed(s.Background(s.Palette.SurfacePressed)),
+						).
+						OnClick(func() {
+							t.Dismiss()
+							if action.run != nil {
+								action.run()
+							}
+						}).
+						Children(func() {
+							ui.Text(action.label).Style(single)
+						})
+				}
+				if t.Action != "" {
+					active := s.Background(s.Palette.AccentHover)
+					t.ActionButton().KeepFocus().FocusRingColor(blue).FocusRingOffset(1).
+						Style(
+							fixedRow, s.Height(24), s.Padding(0, 10), s.Radius(4), s.MaxWidth(s.Fill),
+							s.Background(blue), s.TextColor(s.Palette.AccentText),
+							s.FontSize(12), s.FontWeight(s.Medium), s.FixedLineHeight(16),
+							s.Hover(active), s.Focused(active),
+							s.Pressed(s.Background(s.Palette.AccentPressed)),
+						).
+						Children(func() {
+							ui.Text(t.Action).Style(single)
+						})
+				}
 			})
 		}
 	})

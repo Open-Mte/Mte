@@ -9,6 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
@@ -212,12 +213,19 @@ func (a *app) requestLSPHover(d *document, req editor.HoverRequest) {
 }
 
 // hoverMarkdownCodeColors derives markdown syntax colors directly from MTE's
-// editor codeTheme so hover code blocks match the editor's VS Code Dark+/Light+
-// palette across all languages.
+// editor codeTheme so hover code blocks match the editor's active palette
+// across all languages.
 func hoverMarkdownCodeColors() *markdown.CodeColors {
-	cc := &markdown.CodeColors{Text: codeTheme.Text}
+	return hoverMarkdownCodeColorsFor(defaultPaletteFor(mygo.ThemeSystem).codeTheme)
+}
+
+func hoverMarkdownCodeColorsFor(ct *editor.Theme) *markdown.CodeColors {
+	if ct == nil {
+		ct = defaultPaletteFor(mygo.ThemeSystem).codeTheme
+	}
+	cc := &markdown.CodeColors{Text: ct.Text}
 	for i := range cc.Tokens {
-		ts := codeTheme.Tokens[i]
+		ts := ct.Tokens[i]
 		cc.Tokens[i] = markdown.TokenStyle{
 			Color:  ts.Color,
 			Bold:   ts.Bold,
@@ -240,8 +248,8 @@ func hoverCodeCopyButton(b *markdown.CodeBlockView) ui.Element {
 		s.Radius(4), s.Cursor(s.CursorPointer),
 		s.Background(s.Transparent), s.BorderWidth(1), s.BorderColor(s.Transparent),
 		s.TextColor(muted),
-		s.Hover(s.Background(hoverCopyHoverBG), s.BorderColor(hoverCopyBorder), s.TextColor(bright)),
-		s.Pressed(s.Background(hoverCopyPressedBG), s.BorderColor(hoverCopyBorder), s.TextColor(bright)),
+		s.Hover(s.Background(s.Palette.SurfaceHover), s.BorderColor(s.Palette.Border), s.TextColor(ink)),
+		s.Pressed(s.Background(s.Palette.SurfacePressed), s.BorderColor(s.Palette.Border), s.TextColor(ink)),
 	).OnClick(func() {
 		code := strings.TrimRight(b.Code(), "\r\n")
 		if code == "" {
@@ -406,13 +414,14 @@ func (a *app) renderLSPHoverMarkdownOptions(content string, allowCodeCopy bool) 
 	if content == "" {
 		return
 	}
+	p := a.palette()
 	var headings [6]markdown.HeadingStyle
 	sizes := [6]float32{1.15, 1.1, 1.05, 1.0, 0.95, 0.9}
 	for i := range headings {
 		headings[i] = markdown.HeadingStyle{
 			Size:   sizes[i],
 			Weight: s.Semibold,
-			Color:  bright,
+			Color:  p.bright,
 			Top:    0.45,
 			Bottom: 0.25,
 		}
@@ -426,18 +435,18 @@ func (a *app) renderLSPHoverMarkdownOptions(content string, allowCodeCopy bool) 
 		InlineCodeSize:      0.94,
 		Text:                ink,
 		Muted:               muted,
-		Link:                link,
-		Strong:              bright,
-		Code:                bright,
-		CodeBackground:      themed("#e6e6e6", "#313134"),
-		Rule:                hoverCardDivider,
+		Link:                p.link,
+		Strong:              p.bright,
+		Code:                p.bright,
+		CodeBackground:      p.codeInlineBG,
+		Rule:                p.hoverCardDivider,
 		BlockSpacing:        0.35,
 		Headings:            headings,
-		CodeBlockBackground: hoverCardBG,
+		CodeBlockBackground: p.hoverCardBG,
 		CodeBlockBorder:     s.RGBA(0, 0, 0, 0),
 		CodeBlockPadding:    0.001, // non-zero so markdown.Theme resolve does not fall back to 0.85em
 		CodeBlockRadius:     0,
-		CodeColors:          hoverMarkdownCodeColors(),
+		CodeColors:          hoverMarkdownCodeColorsFor(p.codeTheme),
 	}
 	opts := &markdown.Options{
 		Theme:    theme,
@@ -479,7 +488,7 @@ func (a *app) renderLSPHoverPlaintext(content string) {
 
 func (a *app) renderLSPHoverContainer(body func()) {
 	if a.lsp.hoverInDiagCard {
-		ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(hoverCardDivider))
+		ui.Box().Style(s.Width(s.Fill), s.Height(1), a.bg(tpHoverCardDivider))
 		ui.Box().Style(s.Width(s.Fill), s.Padding(6, 10), s.MaxWidth(600), s.MaxHeight(360), s.Overflow(s.Scroll)).Children(body)
 		return
 	}
@@ -761,6 +770,15 @@ func (a *app) openLSPLocations(locs []lsp.Location) {
 // edits as a single undo step. When done is non-nil (e.g., format-on-save),
 // done is always invoked once formatting completes or is skipped.
 func (a *app) formatDocumentWithLSP(d *document, done func()) {
+	a.formatRangeWithLSP(d, -1, -1, done)
+}
+
+// formatRangeWithLSP formats either the whole document (when rangeStart < 0)
+// or the selected byte range [rangeStart, rangeEnd). When formatting a
+// selection, it uses textDocument/rangeFormatting if supported by the server,
+// and falls back to textDocument/formatting filtered strictly to the selected
+// line range (e.g., for gopls which only advertises full-document formatting).
+func (a *app) formatRangeWithLSP(d *document, rangeStart, rangeEnd int, done func()) {
 	finish := func() {
 		if done != nil {
 			done()
@@ -770,7 +788,22 @@ func (a *app) formatDocumentWithLSP(d *document, done func()) {
 		finish()
 		return
 	}
-	b, srv, od := a.lsp.readyServerWithCap(d, func(c lsp.ServerCapabilities) bool { return c.Formatting })
+	isSelection := rangeStart >= 0 && rangeEnd > rangeStart
+	var (
+		b   *lspModelBinding
+		srv *lspManagedServer
+		od  *lspOpenDoc
+	)
+	useRangeMethod := false
+	if isSelection {
+		b, srv, od = a.lsp.readyServerWithCap(d, func(c lsp.ServerCapabilities) bool { return c.RangeFormatting })
+		if srv != nil {
+			useRangeMethod = true
+		}
+	}
+	if srv == nil {
+		b, srv, od = a.lsp.readyServerWithCap(d, func(c lsp.ServerCapabilities) bool { return c.Formatting })
+	}
 	if srv == nil {
 		if done == nil {
 			ui.Current().Toast(loc.LspFormatterUnavailable())
@@ -780,6 +813,7 @@ func (a *app) formatDocumentWithLSP(d *document, done func()) {
 	}
 	snap := d.edit.Buffer.Snapshot()
 	ver := snap.Version()
+	snapText := snap.String()
 	ind := d.indent.Peek()
 	tabSize := ind.Width
 	if tabSize <= 0 {
@@ -805,15 +839,53 @@ func (a *app) formatDocumentWithLSP(d *document, done func()) {
 			})
 			return
 		}
-		var edits []lsp.TextEdit
-		params := lsp.DocumentFormattingParams{
-			TextDocument: lsp.TextDocumentIdentifier{URI: uri},
-			Options: lsp.FormattingOptions{
-				"tabSize":      tabSize,
-				"insertSpaces": insertSpaces,
-			},
+		opts := lsp.FormattingOptions{
+			"tabSize":      tabSize,
+			"insertSpaces": insertSpaces,
 		}
-		err := sess.Request(ctx, "textDocument/formatting", params, &edits)
+		var (
+			edits []lsp.TextEdit
+			err   error
+		)
+		if useRangeMethod {
+			startPos, posErr := lsp.OffsetToPosition(snapText, rangeStart, enc)
+			var endPos lsp.Position
+			if posErr == nil {
+				endPos, posErr = lsp.OffsetToPosition(snapText, rangeEnd, enc)
+			}
+			if posErr != nil {
+				err = posErr
+			} else {
+				params := lsp.DocumentRangeFormattingParams{
+					TextDocument: lsp.TextDocumentIdentifier{URI: uri},
+					Range:        lsp.Range{Start: startPos, End: endPos},
+					Options:      opts,
+				}
+				err = sess.Request(ctx, "textDocument/rangeFormatting", params, &edits)
+			}
+		} else {
+			params := lsp.DocumentFormattingParams{
+				TextDocument: lsp.TextDocumentIdentifier{URI: uri},
+				Options:      opts,
+			}
+			err = sess.Request(ctx, "textDocument/formatting", params, &edits)
+		}
+
+		// When falling back to full-document formatting for a selection, apply
+		// the server edits to an off-thread buffer copy and slice the diff
+		// strictly to [rangeStart, rangeEnd] so unselected lines never change.
+		var filteredEdits []editor.Edit
+		useFiltered := false
+		if err == nil && isSelection && !useRangeMethod && len(edits) > 0 {
+			probe := editor.NewBuffer(snapText)
+			if applyErr := applyLSPTextEdits(probe, edits, enc); applyErr == nil {
+				filteredEdits = computeFormatSelectionEdits(snapText, probe.String(), rangeStart, rangeEnd)
+				useFiltered = true
+			} else {
+				err = applyErr
+			}
+		}
+
 		a.lsp.post(func() {
 			if !a.lsp.laneActive(lspLaneFormat, gen) || a.lsp.epoch != epoch || srv.wake != wake {
 				finish()
@@ -830,13 +902,26 @@ func (a *app) formatDocumentWithLSP(d *document, done func()) {
 				finish()
 				return
 			}
-			if len(edits) > 0 {
+			stepName := loc.LspFormatDocument()
+			if isSelection {
+				stepName = loc.FormatSelection()
+			}
+			if useFiltered {
+				if len(filteredEdits) > 0 {
+					d.edit.Buffer.Edit(filteredEdits...)
+					d.edit.Buffer.NameStep(stepName)
+					for _, v := range a.tabs.viewsOf(d) {
+						v.refreshBuffer()
+					}
+					a.lsp.notifyBufferChanged(a, d)
+				}
+			} else if len(edits) > 0 {
 				if applyErr := applyLSPTextEdits(d.edit.Buffer, edits, enc); applyErr != nil {
 					if done == nil {
 						ui.Current().Toast(loc.LspFormatFailed(applyErr.Error()))
 					}
 				} else {
-					d.edit.Buffer.NameStep(loc.LspFormatDocument())
+					d.edit.Buffer.NameStep(stepName)
 					for _, v := range a.tabs.viewsOf(d) {
 						v.refreshBuffer()
 					}

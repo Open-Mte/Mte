@@ -1,0 +1,36 @@
+diff --git a/ui/caret.go b/ui/caret.go
+--- a/ui/caret.go
++++ b/ui/caret.go
+@@ -8,7 +8,7 @@ const blinkInterval = 530 * time.Millisecond
+ 
+ // blinkFor is how long the caret blinks after a key typed, a move of the
+ // caret or the focus coming: then it stays shown, and the window sleeps.
+-const blinkFor = 30 * time.Second
++const blinkFor = 5 * time.Second
+ 
+ // caretBlink is the blinking of the caret of the text input with the
+ // focus: on says it shows, cancel stops the timer of its next turn. It
+diff --git a/ui/editor/mount.go b/ui/editor/mount.go
+--- a/ui/editor/mount.go
++++ b/ui/editor/mount.go
+@@ -1239,7 +1239,7 @@ const blinkInterval = 500 * time.Millisecond
+ 
+ // blinkFor is how long the carets blink after a key typed, a move of the
+ // caret or the focus coming: then they stay shown, and the window sleeps.
+-const blinkFor = 30 * time.Second
++const blinkFor = 5 * time.Second
+ 
+ // startBlink shows the carets, and blinks them from now on for blinkFor
+ // while the editor has the keyboard, then leaves them shown so the window
+diff --git a/ui/richtext/caret.go b/ui/richtext/caret.go
+--- a/ui/richtext/caret.go
++++ b/ui/richtext/caret.go
+@@ -15,7 +15,7 @@ const blinkInterval = 530 * time.Millisecond
+ // blinkFor is how long the caret blinks after a key typed, a move of the
+ // caret or the focus coming, as ui's text inputs: then it stays shown, and
+ // the window sleeps.
+-const blinkFor = 30 * time.Second
++const blinkFor = 5 * time.Second
+ 
+ // restartBlink shows the caret for a whole blink from now, as after a key
+ // typed or a move of the caret, and blinks it on the window's clock while

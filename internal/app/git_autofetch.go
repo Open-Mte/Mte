@@ -8,9 +8,13 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"mte/internal/gitview"
+	"mte/internal/loc"
 )
 
-const defaultGitAutofetchPeriod = 180 * time.Second
+const (
+	defaultGitAutofetchPeriod = 180 * time.Second
+	gitAutofetchPromptToastID = "git-autofetch-prompt"
+)
 
 func gitAutofetchInterval(raw string) time.Duration {
 	secs, err := strconv.Atoi(raw)
@@ -122,5 +126,40 @@ func (a *app) watchGitAutofetch() {
 			stopTimer = c.After(scope.period, runOnce)
 		}
 		schedule()
+	})
+}
+
+// Prompt the user to enable periodic background git fetch after a manual fetch
+// succeeds while git.autofetch is disabled and the prompt has not been silenced.
+func (a *app) onGitFetchSucceeded(allRemotes bool) {
+	c := ui.Current()
+	if a.pref(gitAutofetch) != "false" || a.pref(gitAutofetchPrompt) == "false" {
+		c.Toast(loc.GitFetched())
+		return
+	}
+	mode := "true"
+	if allRemotes {
+		mode = "all"
+	}
+	a.addToastWithActions(c, ui.Toast{
+		ID:          gitAutofetchPromptToastID,
+		Title:       loc.GitFetched(),
+		Description: loc.GitAutofetchPromptDescription(),
+		Type:        "info",
+		Action:      loc.GitEnableAutofetch(),
+		Timeout:     15 * time.Second,
+		OnAction: func() {
+			scope := userScope
+			if a.prefs.layers[workspaceScope].Peek()[gitAutofetch] != "" {
+				scope = workspaceScope
+			}
+			a.changePreference(scope, gitAutofetch, mode)
+			c.Toast(loc.GitAutofetchEnabled())
+		},
+	}, toastSecondaryAction{
+		label: loc.DoNotRemindAgain(),
+		run: func() {
+			a.changePreference(userScope, gitAutofetchPrompt, "false")
+		},
 	})
 }

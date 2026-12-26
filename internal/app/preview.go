@@ -75,7 +75,6 @@ func (a *app) previewPage(d *document) {
 	}
 
 	c := ui.Current()
-	theme := &markdown.Theme{FontSize: 15, Link: link, Strong: bright}
 	ctx, cancel := context.WithCancel(context.Background())
 	ui.OnCleanup(cancel)
 	cache := newMarkdownImageCache(ctx, a.root.Peek(), filepath.Dir(d.path))
@@ -86,31 +85,34 @@ func (a *app) previewPage(d *document) {
 		return true
 	}
 	ext := parser.Default | parser.ExtDollarMath | parser.ExtFrontmatter
-	opts := &markdown.Options{
-		Theme:      theme,
-		Extensions: ext,
-		LoadImage:  cache.load,
-		OnLink:     handleLink,
-		OnTask:     func(line int, checked bool) { toggleMarkdownTask(d, line, checked) },
-	}
-	// README headers and docs often use HTML for badges, sized logos, tables,
-	// and <details>. Render them as native widgets without executing scripts.
-	inner := &markdown.Options{
-		Theme:          theme,
-		Extensions:     ext,
-		LoadImage:      cache.load,
-		OnLink:         handleLink,
-		ShareSelection: true,
-	}
-	renderer := &markdownHTMLRenderer{app: a, cache: cache, inner: inner, onLink: onLink}
-	opts.HTML = renderer.renderFragment
-	opts.Block = renderer.renderBlock
 	ui.Column().Label(loc.FilesMarkdownPreview()).Style(fill, s.Height(0), s.Overflow(s.Scroll)).Children(func() {
-		mdView = markdown.View(func() string {
-			d.contentVersion()
-			return d.edit.Buffer.String()
-		}, opts)
-		mdView.Style(s.Width(s.Fill), s.NoShrink(true), s.Padding(18, 28, 40, 28))
+		ui.DynamicOn(a.currentPalette, func(p *themePalette) {
+			mdTheme := &markdown.Theme{FontSize: 15, Link: p.link, Strong: p.bright, CodeColors: hoverMarkdownCodeColorsFor(p.codeTheme)}
+			opts := &markdown.Options{
+				Theme:      mdTheme,
+				Extensions: ext,
+				LoadImage:  cache.load,
+				OnLink:     handleLink,
+				OnTask:     func(line int, checked bool) { toggleMarkdownTask(d, line, checked) },
+			}
+			// README headers and docs often use HTML for badges, sized logos, tables,
+			// and <details>. Render them as native widgets without executing scripts.
+			inner := &markdown.Options{
+				Theme:          mdTheme,
+				Extensions:     ext,
+				LoadImage:      cache.load,
+				OnLink:         handleLink,
+				ShareSelection: true,
+			}
+			renderer := &markdownHTMLRenderer{app: a, cache: cache, inner: inner, onLink: onLink}
+			opts.HTML = renderer.renderFragment
+			opts.Block = renderer.renderBlock
+			mdView = markdown.View(func() string {
+				d.contentVersion()
+				return d.edit.Buffer.String()
+			}, opts)
+			mdView.Style(s.Width(s.Fill), s.NoShrink(true), s.Padding(18, 28, 40, 28))
+		})
 	})
 }
 

@@ -88,8 +88,11 @@ const (
 
 	exclusionEditIcon uiIcon = "exclusion-edit"
 
-	commitIcon   uiIcon = "commit"
-	moreGitIcon  uiIcon = "more-git"
+	commitIcon    uiIcon = "commit"
+	gitCommitIcon uiIcon = "git-commit"
+	accountIcon   uiIcon = "account"
+	githubIcon    uiIcon = "github"
+	moreGitIcon   uiIcon = "more-git"
 	syncGitIcon  uiIcon = "sync-git"
 	publishIcon  uiIcon = "publish"
 	worktreeIcon uiIcon = "worktree"

@@ -19,6 +19,7 @@ import (
 	"mte/internal/pathutil"
 	"mte/internal/settings"
 	"mte/internal/textfile"
+	"mte/internal/theme"
 )
 
 type panel int
@@ -32,12 +33,14 @@ const (
 type app struct {
 	keys               *keymapState
 	langs              *languages.Registry
+	theme              *themeState
 	prefs              *preferenceState
 	history            *openHistory
 	localHistory       *ui.Signal[*historyComparison]
 	diffUI             diffControls
 	historyUI          historyState
 	manager            *windowManager
+	reclaimer          *memoryReclaimer
 	goos               string
 	win                *mygo.Window
 	setLocale          func(string)
@@ -58,6 +61,7 @@ type app struct {
 	gitError           *ui.Signal[error]
 	gitHint            bool
 	scm                gitControls
+	commitCards        commitCardCache
 	cancelGit          context.CancelFunc
 	refresh            *ui.Signal[int]
 	treeRefresh        *ui.Signal[int]
@@ -68,6 +72,7 @@ type app struct {
 	dock            *workbenchDock
 	output          *outputManager
 	lsp             *lspManager
+	formatter       *formatterManager
 	loading         *ui.Signal[bool]
 	cancelLoad      context.CancelFunc
 	picker          *ui.Signal[*statusPicker]
@@ -79,6 +84,7 @@ type app struct {
 	session         sessionState
 	nav             navigationHistory
 	disk            diskMonitor
+	toastActions    map[string]*toastActionSet
 	proceed         func()
 	allowClose      bool
 	updateAvailable *ui.Signal[string]
@@ -108,22 +114,31 @@ func newWorkbenchWithLanguages(root string, history *openHistory, langs *languag
 		log.Printf("language override: %v", err)
 		output.log(outputChannelApp, outputLevelWarning, "language override: "+err.Error())
 	}
-	prefs := newPreferences(history.store, root, langs)
+	themes, themeErrs := theme.New(history.store.Dir)
+	for _, err := range themeErrs {
+		log.Printf("theme load: %v", err)
+		output.log(outputChannelApp, outputLevelWarning, "theme load: "+err.Error())
+	}
+	prefs := newPreferences(history.store, root, langs, themes)
 	root = pathutil.Spelling(root)
 	if root != "" {
 		output.log(outputChannelApp, outputLevelInfo, "workspace: "+root)
 	}
 	timelineFolded := ui.NewSignal(true)
 	scm := newGitControls()
+	scm.treeView.Set(prefs.value(scmDefaultViewMode, workspaceScope) == scmViewTree)
+	scm.changeSort.Set(parseChangeSort(prefs.value(scmDefaultViewSortKey, workspaceScope)))
+	diffUI := newDiffControls()
+	diffUI.collapse.Set(prefs.value(diffHideUnchanged, workspaceScope) == "true")
 	dock := newWorkbenchDock(history.store, timelineFolded, &scm)
 	terminals := newTerminalPanel()
 	if tab, ok := bottomTabForView(dock.bottomActive.Peek()); ok {
 		terminals.tab.Set(tab)
 	}
-	return &app{
+	a := &app{
 		keys: newKeymap(history.store), langs: langs, prefs: prefs, history: history, quick: newQuickOpenState(),
 		localHistory: ui.NewSignal[*historyComparison](nil),
-		diffUI:       newDiffControls(),
+		diffUI:       diffUI,
 		historyUI:    historyState{recover: ui.NewSignal[*historyRecovery](nil), restore: ui.NewSignal[*historyComparison](nil)},
 		root:         ui.NewSignal(root), panel: ui.NewSignal(explorer), hidden: ui.NewSignal(prefs.value(sidebarVisible, workspaceScope) == "false"),
 		timelineFolded: timelineFolded,
@@ -133,9 +148,13 @@ func newWorkbenchWithLanguages(root string, history *openHistory, langs *languag
 		editorPreserveCase: ui.NewSignal(false),
 		git:                ui.NewSignal[*gitview.Status](nil), gitError: ui.NewSignal[error](nil), scm: scm,
 		tabs: newEditorTabs(), terminals: terminals, dock: dock, output: output, lsp: newLSPManager(output, history.store),
-		loading: ui.NewSignal(false), picker: ui.NewSignal[*statusPicker](nil),
+		formatter: newFormatterManager(history.store),
+		loading:   ui.NewSignal(false), picker: ui.NewSignal[*statusPicker](nil),
 		confirm: ui.NewSignal(false), updateAvailable: ui.NewSignal(""),
 	}
+	cc, tc := a.effectiveThemeCustomizations()
+	a.theme = newThemeState(themes, a.pref(colorTheme), cc, tc)
+	return a
 }
 
 func (a *app) registry() *languages.Registry {
@@ -263,10 +282,12 @@ func (a *app) openPath(path string) {
 // Only a workspace change resets Quick Open history and Git state.
 // The same workbench can be mounted again when its language changes.
 func (a *app) switchWorkspace(path string) {
+	prevRoot := a.root.Peek()
 	if a.manager != nil && path != "" {
 		a.manager.releaseEmptySession(a)
 	}
 	a.lsp.reset(a)
+	a.formatter.reset()
 	a.output.resetWorkspace()
 	a.terminals.closeAll()
 	root := pathutil.Spelling(path)
@@ -288,6 +309,9 @@ func (a *app) switchWorkspace(path string) {
 	a.scm.creating.Set(false)
 	a.cancelGitAskpass()
 	a.switchPreferences(path)
+	if prevRoot != "" && !pathutil.Same(prevRoot, root) {
+		a.reclaimWorkspaceMemory()
+	}
 }
 
 func (a *app) showPanel(p panel) {
@@ -326,6 +350,7 @@ func (a *app) canRunMenu(allowQuickOpen bool) bool {
 
 func (a *app) workbenchReady(allowQuickOpen bool) bool {
 	return a.searchOptions.confirm.Peek() == nil && !a.sessionBusy() && !a.disk.dialogOpen() && !a.keys.open.Peek() && !a.confirm.Peek() && !a.files.confirm.Peek() && !a.scm.dialogOpen() &&
+		a.formatter.approval.Peek() == nil &&
 		a.historyUI.restore.Peek() == nil && a.historyUI.recover.Peek() == nil &&
 		a.picker.Peek() == nil && !a.prefs.open.Peek() && (allowQuickOpen || !a.quick.open.Peek())
 }
@@ -481,6 +506,7 @@ func Run() {
 	if gitview.RunAskpass(os.Args[1:]) {
 		return
 	}
+	configureGC()
 	if !mygo.App.RequestSingleInstanceLock() {
 		return
 	}
@@ -490,14 +516,16 @@ func Run() {
 	}
 	history := newHistory(store)
 	mgr := newWindowManager(store, history)
+	mgr.reclaimer = newDefaultMemoryReclaimer()
 	mgr.preloadBootLanguages(store.Dir)
-	bootPrefs := newPreferences(store, "", nil)
+	bootThemes, _ := theme.New(store.Dir)
+	bootPrefs := newPreferences(store, "", nil, bootThemes)
 	bootPreferredEnc := textfile.Encoding(bootPrefs.value(fileEncoding, userScope))
 	if bootPreferredEnc == "auto" {
 		bootPreferredEnc = ""
 	}
 	mgr.bootPreload = startBootPreload(store, os.Args[1:], bootPreferredEnc)
-	bootTheme := mygo.ThemeSource(bootPrefs.value(colorTheme, userScope))
+	bootTheme := themeSourceFor(bootThemes, bootPrefs.value(colorTheme, userScope))
 	mgr.themeSource = bootTheme
 	mgr.themeSourceSet = true
 	mygo.Theme.SetSource(bootTheme)

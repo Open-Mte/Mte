@@ -50,6 +50,7 @@ type treeActions struct {
 	files              func() map[string][]workspace.Entry
 	creating           *ui.Signal[*createDraft]
 	created            string
+	pendingReveal      string
 	deleting           []workspace.Entry
 }
 

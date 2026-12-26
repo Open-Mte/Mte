@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"mte/internal/loc"
+	"mte/internal/settings"
 )
 
 func TestGitChangesViewSwitchAndStage(t *testing.T) {
@@ -156,7 +157,7 @@ func TestGitChangesTreeSelectionStyle(t *testing.T) {
 		want color.RGBA
 	}{
 		{true, color.RGBA{0x37, 0x37, 0x3d, 0xff}},
-		{false, color.RGBA{0xe4, 0xe8, 0xf2, 0xff}},
+		{false, color.RGBA{0xe4, 0xe6, 0xf1, 0xff}},
 	} {
 		tt.SetDark(tc.dark)
 		img := tt.Image()
@@ -167,5 +168,90 @@ func TestGitChangesTreeSelectionStyle(t *testing.T) {
 	}
 	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
 		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
+	}
+}
+
+func TestGitChangesViewAndSortPersistence(t *testing.T) {
+	root, git := gitWorkspace(t)
+	write(t, root, "src/ui/z.txt", "before")
+	git("add", ".")
+	git("commit", "-m", "init")
+	write(t, root, "src/ui/z.txt", "after")
+	write(t, root, "src/ui/a.txt", "untracked")
+
+	store := settings.Store{Dir: t.TempDir()}
+	openSource := func(dir string) (*app, *ui.Tester, *ui.Context) {
+		t.Helper()
+		a, tt, c := preferenceApp(t, dir, store)
+		tt.Key(ui.Cmd|ui.Shift, ui.KeyG)
+		until(t, tt, func() bool { return tt.HasText("提交消息") && tt.HasExactText("z.txt") && tt.HasExactText("a.txt") })
+		return a, tt, c
+	}
+
+	// Switch to tree view via the header toggle button and change sort via menu.
+	a1, tt1, _ := openSource(root)
+	flatDir := filepath.Dir("src/ui/z.txt")
+	if a1.scm.treeView.Peek() || !tt1.HasExactText(flatDir) {
+		t.Fatalf("expected default flat view: tree=%v texts=%q", a1.scm.treeView.Peek(), tt1.Texts())
+	}
+	click(t, tt1, loc.GitShowTree())
+	until(t, tt1, func() bool { return tt1.HasExactText("src / ui") })
+	click(t, tt1, loc.GitMoreChangesActions())
+	chooseMenuItem(t, tt1, loc.GitViewAndSort(), loc.GitSortByName())
+	a1.prefs.wait()
+
+	// Restarting restores both tree view (with folders expanded) and name sort.
+	a2, tt2, _ := openSource(root)
+	if !a2.scm.treeView.Peek() || a2.scm.changeSort.Peek() != changeSortName {
+		t.Fatalf("restarted state not restored: tree=%v sort=%v", a2.scm.treeView.Peek(), a2.scm.changeSort.Peek())
+	}
+	if !tt2.HasExactText("src / ui") || tt2.HasExactText(flatDir) {
+		t.Fatalf("restarted UI did not render tree view: %q", tt2.Texts())
+	}
+	aPos, okA := tt2.Find("a.txt")
+	zPos, okZ := tt2.Find("z.txt")
+	if !okA || !okZ || aPos.Y >= zPos.Y {
+		t.Fatalf("restarted UI did not preserve name sort: a=%v z=%v", aPos.Y, zPos.Y)
+	}
+
+	// Switching back to flat list via the header toggle persists across restart.
+	click(t, tt2, loc.GitShowList())
+	until(t, tt2, func() bool { return tt2.HasExactText(flatDir) && !tt2.HasExactText("src / ui") })
+	a2.prefs.wait()
+
+	a3, tt3, c3 := openSource(root)
+	if a3.scm.treeView.Peek() || !tt3.HasExactText(flatDir) || tt3.HasExactText("src / ui") {
+		t.Fatalf("flat view did not survive restart: tree=%v texts=%q", a3.scm.treeView.Peek(), tt3.Texts())
+	}
+
+	// Workspace override takes precedence and follows workspace switches.
+	second, _ := gitWorkspace(t)
+	write(t, second, "dir/file.txt", "new")
+	c3.Post(func() { a3.changePreference(workspaceScope, scmDefaultViewMode, scmViewTree) })
+	tt3.Frame()
+	if !a3.scm.treeView.Peek() {
+		t.Fatal("workspace override did not enable tree view")
+	}
+	c3.Post(func() { a3.switchWorkspace(second) })
+	tt3.Frame()
+	if a3.scm.treeView.Peek() {
+		t.Fatal("workspace without override did not fall back to user list view")
+	}
+	c3.Post(func() { a3.switchWorkspace(root) })
+	until(t, tt3, func() bool { return tt3.HasExactText("src / ui") })
+	if !a3.scm.treeView.Peek() {
+		t.Fatal("switching back did not restore workspace tree view override")
+	}
+	// Toggling the button while a workspace override exists updates that override.
+	click(t, tt3, loc.GitShowList())
+	a3.prefs.wait()
+	if a3.scm.treeView.Peek() || a3.pref(scmDefaultViewMode) != scmViewList {
+		t.Fatalf("toggling button did not update workspace override: tree=%v pref=%q", a3.scm.treeView.Peek(), a3.pref(scmDefaultViewMode))
+	}
+
+	for _, tt := range []*ui.Tester{tt1, tt2, tt3} {
+		if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
+			t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
+		}
 	}
 }

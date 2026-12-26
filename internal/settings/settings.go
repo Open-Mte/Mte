@@ -22,6 +22,8 @@ type Values map[string]string
 const FilesExclude = "files.exclude"
 const HistoryExclude = "workbench.localHistory.exclude"
 const Snippets = "editor.snippets"
+const ColorCustomizations = "workbench.colorCustomizations"
+const TokenColorCustomizations = "editor.tokenColorCustomizations"
 
 // Preference layers use comparable strings, including JSON for structured
 // values. A false pattern disables an inherited exclusion.
@@ -105,6 +107,15 @@ func (s Store) Load(root string) (Values, error) {
 			values[key] = string(data)
 			continue
 		}
+		if key == ColorCustomizations || key == TokenColorCustomizations {
+			var obj map[string]any
+			if err := json.Unmarshal(data, &obj); err != nil || obj == nil {
+				return nil, errors.New(loc.SettingsObject())
+			}
+			canonical, _ := json.Marshal(obj)
+			values[key] = string(canonical)
+			continue
+		}
 		if key == LSPServers {
 			servers, err := ParseLSPServers(string(data))
 			if err != nil {
@@ -114,6 +125,33 @@ func (s Store) Load(root string) (Values, error) {
 				values[key] = encoded
 			}
 			continue
+		}
+		if key == FormatOnSaveExclude {
+			excludes, err := ParseFormatOnSaveExclude(string(data))
+			if err != nil {
+				return nil, err
+			}
+			if encoded := FormatFormatOnSaveExclude(excludes); encoded != "" {
+				values[key] = encoded
+			}
+			continue
+		}
+		if key == FormatCommands {
+			cmds, err := ParseFormatCommands(string(data))
+			if err != nil {
+				return nil, err
+			}
+			if encoded := FormatFormatCommands(cmds); encoded != "" {
+				values[key] = encoded
+			}
+			continue
+		}
+		if key == FormatOnSave || key == FormatFixOnSave {
+			var b bool
+			if err := json.Unmarshal(data, &b); err == nil {
+				values[key] = strconv.FormatBool(b)
+				continue
+			}
 		}
 		if key == FilesExclude || key == HistoryExclude {
 			rules, err := ParseExclusions(string(data))
@@ -181,7 +219,7 @@ func (s Store) Save(root string, values Values) error {
 				return err
 			}
 			object[k] = rules
-		case Snippets:
+		case Snippets, ColorCustomizations, TokenColorCustomizations:
 			object[k] = json.RawMessage(v)
 		case LSPServers:
 			servers, err := ParseLSPServers(v)
@@ -190,6 +228,22 @@ func (s Store) Save(root string, values Values) error {
 			}
 			if len(servers) > 0 {
 				object[k] = servers
+			}
+		case FormatOnSaveExclude:
+			excludes, err := ParseFormatOnSaveExclude(v)
+			if err != nil {
+				return err
+			}
+			if len(excludes) > 0 {
+				object[k] = excludes
+			}
+		case FormatCommands:
+			cmds, err := ParseFormatCommands(v)
+			if err != nil {
+				return err
+			}
+			if len(cmds) > 0 {
+				object[k] = cmds
 			}
 		default:
 			object[k] = v

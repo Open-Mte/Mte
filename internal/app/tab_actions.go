@@ -132,6 +132,7 @@ func (a *app) closeViews(docs []*document) {
 	}
 	a.guardMany(last, func() {
 		a.stopLoad()
+		var releasedBytes int64
 		// Remove from right to left so reopen can restore the original order.
 		for _, target := range slices.Backward(docs) {
 			d := a.currentViewOf(target)
@@ -145,10 +146,16 @@ func (a *app) closeViews(docs []*document) {
 					a.returnEditorView(d.panelView)
 					continue
 				}
+				if d.textModel == nil || len(a.tabs.viewsOf(d)) == 1 {
+					releasedBytes += docMemoryBytes(d)
+				}
 				a.rememberClosed(g, i, d)
 				g.remove(i)
 				a.tabs.closeEmpty(g)
 			}
+		}
+		if releasedBytes > 0 {
+			a.reclaimMemory(releasedBytes)
 		}
 	})
 }

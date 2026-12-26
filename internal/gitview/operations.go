@@ -148,6 +148,39 @@ func CommitAmend(ctx context.Context, root, message string) error {
 	return runGitObserved(ctx, root, commitArgs, cmd)
 }
 
+func CommitAmendStaged(ctx context.Context, root, message string, staged []Change) error {
+	if err := checkCommit(ctx, root, message); err != nil {
+		return err
+	}
+	paths, err := checkedPaths(ctx, root, staged, true)
+	if err != nil {
+		return err
+	}
+	if err := checkIndex(ctx, root, paths); err != nil {
+		return err
+	}
+	return CommitAmend(ctx, root, message)
+}
+
+func CommitAmendAll(ctx context.Context, root, message string, work []Change) error {
+	if err := checkCommit(ctx, root, message); err != nil {
+		return err
+	}
+	if len(work) > 0 {
+		if err := Stage(ctx, root, work); err != nil {
+			return err
+		}
+	}
+	return CommitAmend(ctx, root, message)
+}
+
+func AbortRebase(ctx context.Context, root string) error {
+	if err := requireRoot(ctx, root); err != nil {
+		return err
+	}
+	return updateTree(ctx, root, "", "rebase", "--abort")
+}
+
 func UndoLastCommit(ctx context.Context, root string) error {
 	if err := requireRoot(ctx, root); err != nil {
 		return err
@@ -283,6 +316,52 @@ func StashPush(ctx context.Context, root, message string, includeUntracked bool)
 		args = append(args, "-m", msg)
 	}
 	return updateTree(ctx, root, "", args...)
+}
+
+func StashPushStaged(ctx context.Context, root, message string) error {
+	if err := requireRoot(ctx, root); err != nil {
+		return err
+	}
+	args := []string{"stash", "push", "--staged"}
+	if msg := strings.TrimSpace(message); msg != "" {
+		args = append(args, "-m", msg)
+	}
+	return updateTree(ctx, root, "", args...)
+}
+
+func StashClear(ctx context.Context, root string) error {
+	if err := requireRoot(ctx, root); err != nil {
+		return err
+	}
+	args := []string{"stash", "clear"}
+	return runGitObserved(ctx, root, args, command(ctx, root, args...))
+}
+
+func StashFiles(ctx context.Context, root, ref string) (Commit, string, []Change, error) {
+	if root == "" {
+		return Commit{}, "", nil, ErrNotRepository
+	}
+	if ref == "" || validStashRef(ref) != nil {
+		return Commit{}, "", nil, errors.New(loc.GitInvalidStash())
+	}
+	out, err := outputCommand(ctx, root, "show", "--no-patch", "--no-color", "--format=%H%x00%P%x00%s", ref, "--")
+	if err != nil {
+		return Commit{}, "", nil, err
+	}
+	parts := strings.SplitN(gitLines(out), "\x00", 3)
+	if len(parts) < 3 || !commitID(parts[0]) {
+		return Commit{}, "", nil, errors.New(loc.GitInvalidStash())
+	}
+	parents := strings.Fields(parts[1])
+	parent := ""
+	if len(parents) > 0 && commitID(parents[0]) {
+		parent = parents[0]
+	}
+	changes, err := CommitFiles(ctx, root, parts[0], parent)
+	if err != nil {
+		return Commit{}, "", nil, err
+	}
+	return Commit{Hash: parts[0], Parents: parents, Subject: parts[2]}, parent, changes, nil
 }
 
 func StashPop(ctx context.Context, root, ref string) error {

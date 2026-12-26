@@ -101,24 +101,24 @@ func (g *gitEditor) conflictView() {
 		if r == nil {
 			return
 		}
-		ui.Row().Style(fixedRow, s.Height(31), s.PaddingX(8), s.Gap(5), s.Background(panelBG), settingsRule).Children(func() {
-			icon(gitIcon, 15).Style(s.TextColor(amber))
+		ui.Row().Style(fixedRow, s.Height(31), s.PaddingX(8), s.Gap(5), g.a.bg(tpPanelBG), settingsRule).Children(func() {
+			icon(gitIcon, 15).Style(g.a.fg(tpAmber))
 			switch {
 			case len(r.regions) > 0:
 				ui.Text(loc.GitConflictCount(strconv.Itoa(len(r.regions)))).Style(small, single, flex)
-				gitTextButton(loc.MergeOpen(), func() { g.a.openMerge(g.change) }).Disabled(g.a.scm.busy)
+				g.a.gitTextButton(loc.MergeOpen(), func() { g.a.openMerge(g.change) }).Disabled(g.a.scm.busy)
 				iconButton(navBackIcon, loc.GitPreviousConflict(), func() { g.moveConflict(r, -1) })
 				iconButton(navForwardIcon, loc.GitNextConflict(), func() { g.moveConflict(r, 1) })
 			case r.large:
 				ui.Text(loc.GitConflictManual()).Style(small, single, flex)
 			case r.broken:
-				ui.Text(loc.GitCheckMarkers()).Style(single, flex, s.FontSize(12), s.TextColor(amber))
+				ui.Text(loc.GitCheckMarkers()).Style(single, flex, s.FontSize(12), g.a.fg(tpAmber))
 			default:
 				ui.Text(loc.GitConflictsEdited()).Style(single, flex, s.FontSize(12), s.TextColor(green))
 				ui.Show(d.dirty, func() {
-					gitTextButton(loc.GitSaveResolution(), func() { g.a.save(d, nil) }).Disabled(d.saving)
+					g.a.gitTextButton(loc.GitSaveResolution(), func() { g.a.save(d, nil) }).Disabled(d.saving)
 				}, func() {
-					gitTextButton(loc.GitStageChanges(), func() {
+					g.a.gitTextButton(loc.GitStageChanges(), func() {
 						if d.gitEdit == g && d.buffer.Version() == r.snapshot.Version() {
 							g.a.stage([]gitview.Change{g.change})
 						}
@@ -186,14 +186,15 @@ var conflictActions = [...]func() string{
 
 func (g *gitEditor) decorateConflicts(r *conflictScan) {
 	st := g.doc.edit
+	p := g.a.palette()
 	var blocks []editor.Block
 	var backgrounds []editor.LineBackground
 	for _, h := range r.regions {
 		backgrounds = append(backgrounds,
-			editor.LineBackground{First: h.Start, Last: h.CurrentEnd() - 1, Color: themed("#d6f3eb", "#163d35")},
-			editor.LineBackground{First: h.Divider, Last: h.End, Color: themed("#e0edff", "#1b3554")})
+			editor.LineBackground{First: h.Start, Last: h.CurrentEnd() - 1, Color: p.mergeCurrentBG},
+			editor.LineBackground{First: h.Divider, Last: h.End, Color: p.mergeIncomingBG})
 		if h.Base >= 0 {
-			backgrounds = append(backgrounds, editor.LineBackground{First: h.Base, Last: h.Divider - 1, Color: themed("#efefef", "#343434")})
+			backgrounds = append(backgrounds, editor.LineBackground{First: h.Base, Last: h.Divider - 1, Color: p.mergeBaseBG})
 		}
 		if g.doc.merge != nil && g.doc.merge.Peek() != nil {
 			continue
@@ -207,7 +208,7 @@ func (g *gitEditor) decorateConflicts(r *conflictScan) {
 			Content: func(el ui.Element, _ editor.Block) {
 				el.Style(s.Height(25), s.Direction(s.Horizontal), s.Align(s.Center), s.Overflow(s.ScrollX))
 				for choice, label := range conflictActions {
-					gitTextButton(label(), func() { g.resolveConflict(r.snapshot, h, conflictChoice(choice)) }).
+					g.a.gitTextButton(label(), func() { g.resolveConflict(r.snapshot, h, conflictChoice(choice)) }).
 						Disabled(func() bool { return g.doc.saving.Get() || g.a.scm.busy() })
 				}
 			}})

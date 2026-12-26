@@ -13,6 +13,7 @@ import (
 
 	"mte/internal/gitview"
 	"mte/internal/loc"
+	"mte/internal/settings"
 )
 
 func gitWorkspace(t *testing.T) (string, func(...string) string) {
@@ -296,12 +297,6 @@ func TestGitPanelBranchPicker(t *testing.T) {
 	if git("branch", "--show-current") != "main" || a.git.Peek().Branch != "main" {
 		t.Fatalf("branch switch: %q", tt.Texts())
 	}
-	click(t, tt, "更多 Git 操作")
-	chooseMenuItem(t, tt, "拉取，推送", "发布分支…")
-	click(t, tt, "取消")
-	if a.scm.dialogOpen() || a.scm.running.Peek() != "" {
-		t.Fatal("publish cancellation")
-	}
 }
 
 func TestGitPanelInitAndRetry(t *testing.T) {
@@ -500,24 +495,129 @@ func TestGitPanelRemoteStatusAndSyncAnimation(t *testing.T) {
 		return tt.HasExactText("提交") && tt.HasExactText("更多提交操作") && tt.HasExactText("2↓ 0↑")
 	})
 
-	// Unified status bar Git item runs Sync when remote updates exist (2↓ 0↑).
-	// Click it via the Explorer panel so there is no sidebar Sync button with the same label.
+	// Separate status bar branch and sync buttons work independently even when remote updates exist (2↓ 0↑).
+	// Switch to Explorer so only the status bar buttons are present.
 	tt.Key(ui.Cmd|ui.Shift, ui.KeyE)
 	until(t, tt, func() bool { return !tt.HasExactText("提交") })
+	click(t, tt, loc.SwitchGitBranch())
+	until(t, tt, func() bool { return a.picker.Peek() != nil })
+	tt.Key(0, ui.KeyEscape)
+
 	click(t, tt, loc.GitSyncChanges())
 	if a.scm.question.Peek() == nil || a.scm.question.Peek().title != loc.GitSyncQuestion("origin/main") {
-		t.Fatalf("expected unified status bar Git item to trigger sync confirmation when remote has updates: %+v", a.scm.question.Peek())
+		t.Fatalf("expected status bar sync button to trigger sync confirmation: %+v", a.scm.question.Peek())
 	}
 	click(t, tt, "取消")
 
-	// After pulling remote commits (no remote updates left), clicking the same unified status bar item opens branch picker.
+	// After pulling remote commits (0↓ 0↑), the status bar sync button still triggers sync confirmation.
 	git("merge", "--ff-only", "origin/main")
 	tt.SetWindowActive(false)
 	tt.SetWindowActive(true)
 	until(t, tt, func() bool { return a.git.Peek() != nil && a.git.Peek().Behind == 0 && a.git.Peek().Ahead == 0 })
-	click(t, tt, loc.SwitchGitBranch())
-	until(t, tt, func() bool { return a.picker.Peek() != nil })
+	click(t, tt, loc.GitSyncChanges())
+	if a.scm.question.Peek() == nil || a.scm.question.Peek().title != loc.GitSyncQuestion("origin/main") {
+		t.Fatalf("expected status bar sync button to work at 0↓ 0↑: %+v", a.scm.question.Peek())
+	}
+	click(t, tt, "取消")
+	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
+		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
+	}
+}
+
+func TestGitSyncDontRemindPreference(t *testing.T) {
+	root, git := gitWorkspace(t)
+	remote, remoteURL := testHTTPRemote(t, git)
+	git("remote", "add", "origin", remoteURL)
+	git("push", "-u", "origin", "main")
+
+	write(t, root, "one.txt", "first\n")
+	git("add", ".")
+	git("commit", "-m", "local 1")
+
+	store := settings.Store{Dir: t.TempDir()}
+	a, tt, c := preferenceApp(t, root, store)
+	tt.Key(ui.Cmd|ui.Shift, ui.KeyG)
+	until(t, tt, func() bool { return tt.HasExactText("同步更改 1↑") })
+
+	// Checking "不再提醒" and canceling must not persist the preference or sync.
+	click(t, tt, loc.GitSyncChanges())
+	if a.scm.question.Peek() == nil || !tt.Focused(loc.GitOk()) || !tt.HasExactText(loc.DoNotRemindAgain()) || tt.Checked(loc.DoNotRemindAgain()) {
+		t.Fatalf("expected focused sync confirmation with unchecked don't-remind option: %q", tt.Texts())
+	}
+	click(t, tt, loc.DoNotRemindAgain())
+	if !tt.Checked(loc.DoNotRemindAgain()) {
+		t.Fatal("could not check the don't-remind option")
+	}
 	tt.Key(0, ui.KeyEscape)
+	a.prefs.wait()
+	if saved, err := store.Load(""); err != nil || saved[gitConfirmSync] != "" || a.pref(gitConfirmSync) != "true" {
+		t.Fatalf("cancel changed git.confirmSync preference: %v, %v", saved, err)
+	}
+	if got := git("-C", remote, "log", "-1", "--format=%s"); got != "base" {
+		t.Fatalf("cancel pushed commit: remote head = %q", got)
+	}
+
+	// Checking "不再提醒" and confirming persists git.confirmSync=false and runs sync.
+	click(t, tt, loc.GitSyncChanges())
+	if tt.Checked(loc.DoNotRemindAgain()) {
+		t.Fatal("checkbox should reset to unchecked on next prompt")
+	}
+	click(t, tt, loc.DoNotRemindAgain())
+	click(t, tt, loc.GitOk())
+	gitIdle(t, a, tt)
+	until(t, tt, func() bool { return a.git.Peek() != nil && a.git.Peek().Ahead == 0 && a.git.Peek().Behind == 0 })
+	a.prefs.wait()
+	if saved, err := store.Load(""); err != nil || saved[gitConfirmSync] != "false" || a.pref(gitConfirmSync) != "false" {
+		t.Fatalf("confirmation did not persist git.confirmSync=false: %v, %v", saved, err)
+	}
+	if got := git("-C", remote, "log", "-1", "--format=%s"); got != "local 1" {
+		t.Fatalf("sync did not push first commit: remote head = %q", got)
+	}
+
+	// Next click from Source Control sync button runs automatically without confirmation.
+	write(t, root, "two.txt", "second\n")
+	git("add", ".")
+	git("commit", "-m", "local 2")
+	refreshSourceControl(tt)
+	until(t, tt, func() bool { return tt.HasExactText("同步更改 1↑") })
+
+	click(t, tt, loc.GitSyncChanges())
+	if a.scm.question.Peek() != nil {
+		t.Fatalf("sync still prompted after opting out: %+v", a.scm.question.Peek())
+	}
+	gitIdle(t, a, tt)
+	until(t, tt, func() bool { return a.git.Peek() != nil && a.git.Peek().Ahead == 0 })
+	if got := git("-C", remote, "log", "-1", "--format=%s"); got != "local 2" {
+		t.Fatalf("auto sync from panel did not push commit: remote head = %q", got)
+	}
+
+	// Status bar sync (syncGitAt) also runs automatically without confirmation.
+	write(t, root, "three.txt", "third\n")
+	git("add", ".")
+	git("commit", "-m", "local 3")
+	refreshSourceControl(tt)
+	until(t, tt, func() bool { return a.git.Peek() != nil && a.git.Peek().Ahead == 1 })
+	tt.Key(ui.Cmd|ui.Shift, ui.KeyE)
+	until(t, tt, func() bool { return !tt.HasExactText("同步更改 1↑") })
+
+	click(t, tt, loc.GitSyncChanges())
+	if a.scm.question.Peek() != nil {
+		t.Fatalf("status bar sync still prompted after opting out: %+v", a.scm.question.Peek())
+	}
+	gitIdle(t, a, tt)
+	until(t, tt, func() bool { return a.git.Peek() != nil && a.git.Peek().Ahead == 0 })
+	if got := git("-C", remote, "log", "-1", "--format=%s"); got != "local 3" {
+		t.Fatalf("auto sync from status bar did not push commit: remote head = %q", got)
+	}
+
+	// Re-enabling the preference restores the confirmation dialog.
+	c.Post(func() { a.changePreference(userScope, gitConfirmSync, "true") })
+	tt.Frame()
+	click(t, tt, loc.GitSyncChanges())
+	if a.scm.question.Peek() == nil || a.scm.question.Peek().title != loc.GitSyncQuestion("origin/main") {
+		t.Fatalf("re-enabling git.confirmSync did not restore confirmation: %+v", a.scm.question.Peek())
+	}
+	click(t, tt, loc.Cancel())
 	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
 		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
 	}

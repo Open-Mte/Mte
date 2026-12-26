@@ -20,14 +20,17 @@ import (
 //go:embed assets/material-icon-theme-5.41.0.zip
 var materialArchive string
 
+const maxMaterialSVGCache = 128
+
 type iconTheme struct {
 	IconDefinitions                  map[string]struct{ IconPath string }
 	FileNames, FileExtensions        map[string]string
 	FolderNames, FolderNamesExpanded map[string]string
 	File, Folder, FolderExpanded     string
 
-	archive *zip.Reader
-	cache   map[string]*ui.SVG
+	archive    *zip.Reader
+	cache      map[string]*ui.SVG
+	cacheOrder []string
 }
 
 var material = sync.OnceValue(func() *iconTheme {
@@ -92,9 +95,12 @@ func (t *iconTheme) folderID(filename string, expanded bool) string {
 	return fallback
 }
 
-// Only the MyGo UI thread accesses the cache. Decode each visible icon once.
+// Only the MyGo UI thread accesses the cache. Decode each visible icon once,
+// bounding the resident SVG cache so browsing large repositories does not keep
+// hundreds of parsed icons in memory indefinitely.
 func (t *iconTheme) image(id string) *ui.SVG {
 	if svg := t.cache[id]; svg != nil {
+		t.touchCache(id)
 		return svg
 	}
 	name := path.Base(t.IconDefinitions[id].IconPath)
@@ -103,8 +109,29 @@ func (t *iconTheme) image(id string) *ui.SVG {
 		panic(err)
 	}
 	svg := ui.MustParseSVG(data)
+	if len(t.cache) >= maxMaterialSVGCache && len(t.cacheOrder) > 0 {
+		evict := t.cacheOrder[0]
+		copy(t.cacheOrder, t.cacheOrder[1:])
+		t.cacheOrder = t.cacheOrder[:len(t.cacheOrder)-1]
+		delete(t.cache, evict)
+	}
 	t.cache[id] = svg
+	t.cacheOrder = append(t.cacheOrder, id)
 	return svg
+}
+
+func (t *iconTheme) touchCache(id string) {
+	n := len(t.cacheOrder)
+	if n > 0 && t.cacheOrder[n-1] == id {
+		return
+	}
+	for i := n - 2; i >= 0; i-- {
+		if t.cacheOrder[i] == id {
+			copy(t.cacheOrder[i:], t.cacheOrder[i+1:])
+			t.cacheOrder[n-1] = id
+			return
+		}
+	}
 }
 
 var markSize = s.Of(s.Width(16), s.Height(16), s.NoShrink(true))

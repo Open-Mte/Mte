@@ -81,33 +81,35 @@ func (w *nativeUpdateWindow) loadIcon() *ui.Bitmap {
 const (
 	updatePadTop    = 18
 	updatePadSide   = 20
-	updatePadBottom = 18
-	updateIconSize  = 52
+	updatePadBottom = 16
+	updateIconSize  = 40
+	updateIconRad   = 9
 	updateFootGap   = 14
+	updateBtnHeight = 28
 )
 
 func updateWindowSize(v updateViewState) (width, height int) {
 	switch v.phase {
 	case updatePhaseAvailable:
 		if strings.TrimSpace(v.notes) != "" {
-			return 520, 440
+			return 550, 456
 		}
-		return 460, 158
+		return 520, 126
 	case updatePhaseError:
 		if strings.TrimSpace(v.errDetail) != "" {
-			return 460, 218
+			return 480, 232
 		}
-		return 420, 126
+		return 420, 130
 	case updatePhaseDownloading:
-		return 430, 148
+		return 430, 154
 	case updatePhaseChecking, updatePhaseInstalling:
-		return 430, 138
+		return 430, 142
 	case updatePhaseUnavailable:
-		return 440, 144
+		return 440, 148
 	case updatePhaseReady:
-		return 440, 132
+		return 440, 136
 	default:
-		return 420, 126
+		return 420, 130
 	}
 }
 
@@ -175,6 +177,7 @@ func (w *nativeUpdateWindow) show(view updateViewState, prog updateProgress, foc
 		DisableResize:     true,
 		DisableMaximize:   true,
 		DisableFullScreen: true,
+		CornerRadius:      10,
 		BackgroundColor:   "light-dark(#f8f8f8, #181818)",
 		Content:           ui.View(func() { updateDialogView(model) }),
 	})
@@ -299,18 +302,8 @@ func (w *nativeUpdateWindow) close() {
 
 func updateDialogView(m *updateDialogModel) {
 	c := ui.Current()
-	applyUpdateDialogTheme := func(mode mygo.ThemeSource) {
-		switch mode {
-		case mygo.ThemeLight:
-			c.SetTheme(lightUI)
-		case mygo.ThemeDark:
-			c.SetTheme(darkUI)
-		default:
-			c.SetThemes(lightUI, darkUI)
-		}
-	}
 	ui.Effect(func() {
-		applyUpdateDialogTheme(m.theme.Get())
+		applyContextTheme(c, m.theme.Get())
 	})
 
 	ui.Shortcut(0, ui.KeyEscape, func() {
@@ -348,18 +341,45 @@ func updateDialogView(m *updateDialogModel) {
 		s.Width(s.Fill), s.Height(s.Fill),
 		s.Padding(updatePadTop, updatePadSide, updatePadBottom, updatePadSide),
 		s.Gap(updateFootGap),
-		s.Background(panelBG), s.TextColor(ink), s.FontSize(13),
+		s.Background(s.Palette.Inverse), s.TextColor(ink), s.FontSize(13),
 	)
 	if lang := i18n.Locale(); runtime.GOOS == "darwin" && (lang == "" || strings.HasPrefix(lang, "zh")) {
 		root.Style(s.Font("PingFang SC"))
 	}
 
+	layoutView := ui.NewMemo(func() updateViewState {
+		v := m.view.Get()
+		v.autoDownload = false
+		return v
+	})
+	syncedAuto := m.view.Peek().autoDownload
+	autoDownload := ui.NewSignal(syncedAuto)
+	ui.Watch(func() bool { return m.view.Get().autoDownload }, func(on, prev bool) {
+		if on != prev {
+			syncedAuto = on
+			if autoDownload.Peek() != on {
+				autoDownload.Set(on)
+			}
+		}
+	})
+	ui.Watch(autoDownload.Get, func(on, prev bool) {
+		if on != prev {
+			if on == syncedAuto {
+				return
+			}
+			syncedAuto = on
+			if m.actions.setAutoDownload != nil {
+				m.actions.setAutoDownload(on)
+			}
+		}
+	})
+
 	var bodyEl, footerEl ui.Element
 	var lastFitted int
 	root.Children(func() {
-		ui.DynamicOn(m.view.Get, func(v updateViewState) {
+		ui.DynamicOn(layoutView.Get, func(v updateViewState) {
 			lastFitted = 0
-			updateDialogContent(c, m, v, &bodyEl, &footerEl)
+			updateDialogContent(c, m, v, autoDownload, &bodyEl, &footerEl)
 		})
 	})
 	root.Draw(func(*ui.Painter, ui.Rect) {
@@ -381,32 +401,91 @@ func updateDialogView(m *updateDialogModel) {
 	})
 }
 
-func updateDialogContent(c *ui.Context, m *updateDialogModel, v updateViewState, bodyRef, footerRef *ui.Element) {
+func updateDialogContent(c *ui.Context, m *updateDialogModel, v updateViewState, autoDownload *ui.Signal[bool], bodyRef, footerRef *ui.Element) {
 	hasNotes := v.phase == updatePhaseAvailable && strings.TrimSpace(v.notes) != ""
 	hasErrDetail := v.phase == updatePhaseError && strings.TrimSpace(v.errDetail) != ""
+	expanded := hasNotes || hasErrDetail
+	title, subtitle := updateDialogCopy(v)
 
-	bodyStyle := s.Of(fill, s.Gap(16), s.Align(s.Start))
-	if hasNotes || hasErrDetail {
-		bodyStyle = s.Of(bodyStyle, s.Align(s.Stretch))
+	if expanded {
+		ui.Row().Ref(bodyRef).Style(s.Width(s.Fill), s.NoShrink(true), s.Gap(12), s.Align(s.Center)).Children(func() {
+			updateDialogIcon(m.icon, s.Center)
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(3)).Children(func() {
+				ui.Row().Style(s.Width(s.Fill), s.NoShrink(true), s.Align(s.Center), s.Gap(8)).Children(func() {
+					ui.Text(title).Style(
+						s.Grow(1), s.MinWidth(0),
+						s.FontSize(15), s.FontWeight(s.Semibold), s.TextColor(ink), s.FixedLineHeight(21),
+					)
+					if v.phase == updatePhaseAvailable {
+						updateVersionBadge(v.current, v.version)
+					}
+				})
+				if subtitle != "" {
+					ui.Text(subtitle).Style(
+						s.Width(s.Fill), s.NoShrink(true),
+						s.FontSize(12.5), s.TextColor(muted), s.FixedLineHeight(18),
+					)
+				}
+			})
+		})
+
+		if hasNotes {
+			ui.ScrollView().Style(
+				fill,
+				s.Background(canvas),
+				s.Radius(6),
+				s.Padding(12, 16),
+			).Children(func() {
+				markdown.View(v.notes, &markdown.Options{
+					Theme: updateReleaseNotesTheme(),
+					OnLink: func(dest string) bool {
+						if isExternalUpdateLink(dest) {
+							c.OpenURL(dest)
+						}
+						return true
+					},
+				}).Style(s.Width(s.Fill))
+			})
+		} else if hasErrDetail {
+			detail := strings.TrimSpace(v.errDetail)
+			ui.ScrollView().Style(
+				fill,
+				s.Background(canvas),
+				s.Radius(6),
+				s.Padding(10, 12),
+			).Children(func() {
+				ui.Text(detail).Selectable().Style(
+					s.Width(s.Fill), s.FontSize(12), s.TextColor(muted), s.FixedLineHeight(17),
+				)
+			})
+		}
+
+		ui.Row().Ref(footerRef).Style(fixedRow, s.Width(s.Fill), s.Gap(8)).Children(func() {
+			updateDialogFooter(v, autoDownload, m.actions)
+		})
+		return
 	}
 
-	colStyle := s.Of(s.Grow(1), s.MinWidth(0), s.Gap(4))
-	if hasNotes || hasErrDetail {
-		colStyle = s.Of(fill, s.Gap(4))
+	rowAlign := s.Start
+	if v.phase == updatePhaseAvailable {
+		rowAlign = s.Center
 	}
-
-	ui.Row().Style(bodyStyle).Children(func() {
-		updateDialogIcon(m.icon)
-		ui.Column().Ref(bodyRef).Style(colStyle).Children(func() {
-			title, subtitle := updateDialogCopy(v)
-			ui.Text(title).Style(
-				s.Width(s.Fill), s.NoShrink(true),
-				s.FontSize(14), s.FontWeight(s.Semibold), s.TextColor(bright), s.FixedLineHeight(20),
-			)
+	ui.Row().Style(fill, s.Gap(12), s.Align(rowAlign)).Children(func() {
+		updateDialogIcon(m.icon, rowAlign)
+		ui.Column().Ref(bodyRef).Style(s.Grow(1), s.MinWidth(0), s.Gap(3)).Children(func() {
+			ui.Row().Style(s.Width(s.Fill), s.NoShrink(true), s.Align(s.Center), s.Gap(8)).Children(func() {
+				ui.Text(title).Style(
+					s.Grow(1), s.MinWidth(0),
+					s.FontSize(15), s.FontWeight(s.Semibold), s.TextColor(ink), s.FixedLineHeight(21),
+				)
+				if v.phase == updatePhaseAvailable {
+					updateVersionBadge(v.current, v.version)
+				}
+			})
 			if subtitle != "" {
 				ui.Text(subtitle).Style(
 					s.Width(s.Fill), s.NoShrink(true),
-					s.FontSize(13), s.TextColor(ink), s.FixedLineHeight(19),
+					s.FontSize(12.5), s.TextColor(muted), s.FixedLineHeight(18),
 				)
 			}
 
@@ -435,147 +514,168 @@ func updateDialogContent(c *ui.Context, m *updateDialogModel, v updateViewState,
 				ui.Box().Style(s.Width(s.Fill), s.NoShrink(true), s.Padding(6, 0, 0, 0)).Children(func() {
 					ui.ProgressBar(-1.0).Label(title).Style(s.Width(s.Fill), s.Height(6), s.Radius(3))
 				})
-
-			case updatePhaseAvailable:
-				if hasNotes {
-					ui.Column().Style(fill, s.Gap(6), s.Padding(6, 0, 0, 0)).Children(func() {
-						ui.Text(loc.UpdateReleaseNotes()).Style(
-							s.NoShrink(true), s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(muted),
-						)
-						ui.ScrollView().Style(
-							fill,
-							s.Background(canvas),
-							s.BorderWidth(1), s.BorderColor(line), s.Radius(6),
-							s.Padding(10, 14),
-						).Children(func() {
-							markdown.View(v.notes, &markdown.Options{
-								OnLink: func(dest string) bool {
-									if isExternalUpdateLink(dest) {
-										c.OpenURL(dest)
-									}
-									return true
-								},
-							}).Style(s.Width(s.Fill))
-						})
-					})
-				}
-				updateAutoDownloadCheckbox(v.autoDownload, m.actions.setAutoDownload)
-
-			case updatePhaseError:
-				if detail := strings.TrimSpace(v.errDetail); detail != "" {
-					ui.ScrollView().Style(
-						fill, s.MarginTop(4),
-						s.Background(canvas),
-						s.BorderWidth(1), s.BorderColor(line), s.Radius(6),
-						s.Padding(8, 10),
-					).Children(func() {
-						ui.Text(detail).Selectable().Style(
-							s.Width(s.Fill), s.FontSize(12), s.TextColor(muted), s.FixedLineHeight(17),
-						)
-					})
-				}
 			}
 		})
 	})
 
 	ui.Row().Ref(footerRef).Style(fixedRow, s.Width(s.Fill), s.Gap(8)).Children(func() {
-		updateDialogFooter(v, m.actions)
+		updateDialogFooter(v, autoDownload, m.actions)
 	})
 }
 
-func updateDialogIcon(bmp *ui.Bitmap) {
+func updateVersionBadge(currentRaw, latestRaw string) {
+	current := formatUpdateVersion(currentRaw)
+	latest := formatUpdateVersion(latestRaw)
+	if latest == "" {
+		return
+	}
+	ui.Row().Style(
+		fixedRow, s.Gap(5), s.Padding(2, 8), s.Radius(5),
+		s.Background(canvas), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+	).Children(func() {
+		if current != "" && current != latest {
+			ui.Text(current).Style(single, s.FontSize(11.5), s.TextColor(muted), s.FixedLineHeight(16))
+			ui.Text("→").Style(single, s.FontSize(11), s.TextColor(muted), s.FixedLineHeight(16))
+		}
+		ui.Text(latest).Style(single, s.FontSize(11.5), s.FontWeight(s.Semibold), s.TextColor(blue), s.FixedLineHeight(16))
+	})
+}
+
+func updateReleaseNotesTheme() *markdown.Theme {
+	th := &markdown.Theme{
+		FontSize:          12.5,
+		LineHeight:        1.55,
+		Text:              ink,
+		Muted:             muted,
+		Link:              blue,
+		Strong:            ink,
+		StrongWeight:      s.Semibold,
+		Code:              ink,
+		CodeBackground:    s.Palette.Text.Alpha(0.08),
+		CodeSize:          0.9,
+		InlineCodePadding: 0.25,
+		BlockSpacing:      0.65,
+		ItemSpacing:       0.3,
+		ListIndent:        1.3,
+		Rule:              s.Palette.Border,
+		Headings: [6]markdown.HeadingStyle{
+			{Size: 1.24, Weight: s.Semibold, Color: ink, Top: 0.85, Bottom: 0.4},
+			{Size: 1.12, Weight: s.Semibold, Color: ink, Top: 0.95, Bottom: 0.4},
+			{Size: 1.0, Weight: s.Semibold, Color: ink, Top: 0.8, Bottom: 0.35},
+			{Size: 0.96, Weight: s.Semibold, Color: ink, Top: 0.65, Bottom: 0.25},
+			{Size: 0.92, Weight: s.Semibold, Color: muted, Top: 0.55, Bottom: 0.2},
+			{Size: 0.9, Weight: s.Semibold, Color: muted, Top: 0.5, Bottom: 0.2},
+		},
+	}
+	if lang := i18n.Locale(); runtime.GOOS == "darwin" && (lang == "" || strings.HasPrefix(lang, "zh")) {
+		th.Font = "PingFang SC"
+	}
+	return th
+}
+
+func updateDialogIcon(bmp *ui.Bitmap, align s.Alignment) {
 	if bmp != nil {
-		ui.Image(bmp).Style(s.Width(updateIconSize), s.Height(updateIconSize), s.Radius(11), s.NoShrink(true), s.AlignSelf(s.Start))
+		ui.Image(bmp).Style(s.Width(updateIconSize), s.Height(updateIconSize), s.Radius(updateIconRad), s.NoShrink(true), s.AlignSelf(align))
 		return
 	}
 	ui.Box().Style(
-		s.Width(updateIconSize), s.Height(updateIconSize), s.Radius(11), s.NoShrink(true), s.AlignSelf(s.Start),
+		s.Width(updateIconSize), s.Height(updateIconSize), s.Radius(updateIconRad), s.NoShrink(true), s.AlignSelf(align),
 		s.Background(blue), s.Align(s.Center), s.Justify(s.Center),
 	).Children(func() {
-		icon(appIcon, 28).Style(s.TextColor(s.Hex("#ffffff")))
+		icon(appIcon, 22).Style(s.TextColor(s.Hex("#ffffff")))
 	})
 }
 
-func updateAutoDownloadCheckbox(initial bool, onChange func(bool)) {
-	checked := ui.NewSignal(initial)
+func updateAutoDownloadCheckbox(checked *ui.Signal[bool]) {
 	label := loc.UpdateAutoDownload()
 	box := ui.CheckboxBase(checked).Label(label).FocusRing(false).
-		Style(s.NoShrink(true), s.AlignSelf(s.Start), s.Align(s.Center), s.MarginTop(6), s.Gap(8))
+		Style(s.NoShrink(true), s.Align(s.Center), s.Gap(8))
 	box.Children(func() {
 		ui.Box().Style(
-			s.Width(16), s.Height(16), s.Radius(3), s.Align(s.Center), s.Justify(s.Center),
+			s.Width(15), s.Height(15), s.Radius(4), s.Align(s.Center), s.Justify(s.Center),
 			s.BorderWidth(1),
 			s.BorderColor(func() s.Color {
-				if box.Focused() {
+				if box.Focused() || checked.Get() {
 					return blue
 				}
-				return themed("#cecece", "#3c3c3c")
+				return s.Palette.Border
 			}),
-			s.Background(themed("#ffffff", "#313131")),
+			s.Background(func() s.Color {
+				if checked.Get() {
+					return blue
+				}
+				return s.Palette.Surface
+			}),
 		).Children(func() {
-			ui.Show(checked.Get, func() { icon(confirmCheckIcon, 14) })
+			ui.Show(checked.Get, func() {
+				icon(confirmCheckIcon, 12).Style(s.TextColor(s.Palette.AccentText))
+			})
 		})
-		ui.Text(label).Style(single, s.FontSize(12), s.TextColor(ink), s.FixedLineHeight(18))
-	})
-	ui.Watch(checked.Get, func(on, prev bool) {
-		if on != prev && onChange != nil {
-			onChange(on)
-		}
+		ui.Text(label).Style(single, s.FontSize(12), s.TextColor(muted), s.FixedLineHeight(18))
 	})
 }
 
-func updateDialogFooter(v updateViewState, actions updateDialogActions) {
+type updateButtonKind int
+
+const (
+	updateButtonSecondary updateButtonKind = iota
+	updateButtonPrimary
+)
+
+func updateDialogFooter(v updateViewState, autoDownload *ui.Signal[bool], actions updateDialogActions) {
 	switch v.phase {
 	case updatePhaseChecking, updatePhaseDownloading:
 		ui.Spacer()
-		updateDialogButton(loc.Cancel(), false, false, actions.dismiss)
+		updateDialogButton(loc.Cancel(), updateButtonSecondary, false, actions.dismiss)
 
 	case updatePhaseInstalling:
 		ui.Spacer()
-		updateDialogButton(loc.Cancel(), false, true, nil)
+		updateDialogButton(loc.Cancel(), updateButtonSecondary, true, nil)
 
 	case updatePhaseUpToDate, updatePhaseUnavailable:
 		ui.Spacer()
-		updateDialogButton(loc.UpdateOK(), true, false, actions.dismiss)
+		updateDialogButton(loc.UpdateOK(), updateButtonPrimary, false, actions.dismiss)
 
 	case updatePhaseAvailable:
-		updateDialogButton(loc.UpdateSkipVersion(), false, false, actions.skip)
+		updateAutoDownloadCheckbox(autoDownload)
 		ui.Spacer()
-		updateDialogButton(loc.UpdateRemindLater(), false, false, actions.dismiss)
-		updateDialogButton(loc.UpdateInstall(), true, false, actions.install)
+		updateDialogButton(loc.UpdateSkipVersion(), updateButtonSecondary, false, actions.skip)
+		updateDialogButton(loc.UpdateInstall(), updateButtonPrimary, false, actions.install)
 
 	case updatePhaseReady:
 		ui.Spacer()
-		updateDialogButton(loc.UpdateRelaunchLater(), false, false, actions.dismiss)
-		updateDialogButton(loc.UpdateRelaunchNow(), true, false, actions.relaunch)
+		updateDialogButton(loc.UpdateRelaunchLater(), updateButtonSecondary, false, actions.dismiss)
+		updateDialogButton(loc.UpdateRelaunchNow(), updateButtonPrimary, false, actions.relaunch)
 
 	case updatePhaseError:
 		ui.Spacer()
-		updateDialogButton(loc.Close(), false, false, actions.dismiss)
-		updateDialogButton(loc.UpdateRetry(), true, false, actions.retry)
+		updateDialogButton(loc.Close(), updateButtonSecondary, false, actions.dismiss)
+		updateDialogButton(loc.UpdateRetry(), updateButtonPrimary, false, actions.retry)
 	}
 }
 
-func updateDialogButton(label string, primary, disabled bool, onClick func()) ui.Element {
+func updateDialogButton(label string, kind updateButtonKind, disabled bool, onClick func()) ui.Element {
 	btn := ui.ButtonBase().Label(label).FocusRingColor(blue).FocusRingOffset(1).
 		Style(
-			s.Height(26), s.NoShrink(true), s.MinWidth(60), s.Padding(0, 14), s.Radius(5),
-			s.FontSize(12), s.FontWeight(s.Medium), s.FixedLineHeight(16), s.BorderWidth(1),
+			s.Height(updateBtnHeight), s.NoShrink(true), s.MinWidth(64), s.Padding(0, 14), s.Radius(5),
+			s.FontSize(12.5), s.FontWeight(s.Medium), s.FixedLineHeight(16),
 			s.Disabled(s.Opacity(.5)),
 		)
-	if primary {
-		active := s.Background(themed("#0258a8", "#026ec1"))
+	if kind == updateButtonPrimary {
+		active := s.Background(s.Palette.AccentHover)
 		btn.Style(
-			s.Background(blue), s.TextColor(s.Hex("#ffffff")),
-			s.BorderColor(themed("#0000001a", "#ffffff1a")),
+			s.Background(blue), s.TextColor(s.Palette.AccentText),
+			s.BorderWidth(0),
 			s.Hover(active), s.Focused(active),
+			s.Pressed(s.Background(s.Palette.AccentPressed)),
 		)
 	} else {
-		active := s.Background(themed("#dfdfdf", "#2f2f32"))
+		active := s.Background(s.Palette.SurfaceHover)
 		btn.Style(
-			s.Background(themed("#ececec", "#252526")), s.TextColor(ink),
-			s.BorderColor(ink.Alpha(.16)),
+			s.Background(s.Palette.Surface), s.TextColor(ink),
+			s.BorderWidth(1), s.BorderColor(s.Palette.Border),
 			s.Hover(active), s.Focused(active),
+			s.Pressed(s.Background(s.Palette.SurfacePressed)),
 		)
 	}
 	btn.Disabled(disabled).Children(func() {
@@ -584,7 +684,7 @@ func updateDialogButton(label string, primary, disabled bool, onClick func()) ui
 	if onClick != nil {
 		btn.OnClick(onClick)
 	}
-	if primary && !disabled {
+	if kind == updateButtonPrimary && !disabled {
 		btn.Focus(ui.FocusOptions{FocusVisible: false})
 	}
 	return btn
@@ -607,7 +707,7 @@ func updateDialogCopy(v updateViewState) (title, subtitle string) {
 	case updatePhaseUnavailable:
 		return loc.UpdateUnavailableTitle(), loc.UpdateUnavailableDetail()
 	case updatePhaseAvailable:
-		return loc.UpdateAvailableTitle(), loc.UpdateAvailableDetail(latest, current)
+		return loc.UpdateAvailableTitle(), ""
 	case updatePhaseDownloading:
 		return loc.UpdateDownloadingTitle(), loc.UpdateDownloadingDetail(latest)
 	case updatePhaseInstalling:

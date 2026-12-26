@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -66,10 +67,10 @@ func TestGitGraphExpandedLanes(t *testing.T) {
 		{Hash: "branch", Parents: []string{"main"}},
 	})
 	tt := ui.NewTester(func() {
-		ui.Column().Style(s.Background(panelBG)).Children(func() {
-			rows[0].draw(false)
-			rows[0].draw(true)
-			rows[1].draw(false)
+		ui.Column().Style(s.Background(defaultPaletteFor(mygo.ThemeSystem).panelBG)).Children(func() {
+			rows[0].draw(nil, false)
+			rows[0].draw(nil, true)
+			rows[1].draw(nil, false)
 		})
 	}, 32, 78)
 	defer tt.Close()

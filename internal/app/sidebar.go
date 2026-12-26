@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	s "github.com/egoist/mygo/style"
@@ -20,7 +21,7 @@ import (
 func (a *app) sidebar() {
 	elements := make(map[workbenchViewID]ui.Element)
 	zoneFn := func() dockZone { return panelDockZone(a.panel.Peek()) }
-	col := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(panelBG))
+	col := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), a.bg(tpPanelBG))
 	a.sidebarDropTarget(col, zoneFn, elements)
 	size := col.Size()
 	col.Children(func() {
@@ -68,6 +69,22 @@ type directoryRequest struct {
 	exclusions  *workspace.Exclusions
 }
 
+type explorerRevealState struct {
+	doc        *document
+	autoReveal bool
+}
+
+var explorerRevealScroll = ui.Animation{Spring: ui.SpringOptions{Duration: 320 * time.Millisecond}}
+
+func allParentsLoaded(expanded *ui.Set[string], reqDirs []string, path string) bool {
+	for dir := filepath.Dir(path); dir != "."; dir = filepath.Dir(dir) {
+		if expanded.PeekHas(dir) && !slices.Contains(reqDirs, dir) {
+			return false
+		}
+	}
+	return true
+}
+
 func (t *treeActions) rootHeader(collapsed *ui.Signal[bool], menu func(*ui.Menu), els map[workbenchViewID]ui.Element) {
 	hovered := ui.NewSignal(false)
 	fullMenu := func(m *ui.Menu) {
@@ -75,7 +92,7 @@ func (t *treeActions) rootHeader(collapsed *ui.Signal[bool], menu func(*ui.Menu)
 		m.Separator()
 		t.app.viewMoveMenu(m, viewExplorer)
 	}
-	row := ui.Row().Style(fixedRow, s.Width(s.Fill), s.Height(26), s.Hover(s.Background(hover))).
+	row := ui.Row().Style(fixedRow, s.Width(s.Fill), s.Height(26), t.app.themeStyle(tpHoverBG)).
 		OnHover(hovered.Set).ContextMenu(fullMenu)
 	t.app.attachViewDrag(row, viewExplorer)
 	if els != nil {
@@ -132,7 +149,22 @@ func (a *app) fileTreeIn(root string, showHeader bool, els map[workbenchViewID]u
 	ignored := ui.NewSignalFunc(map[string]bool(nil), maps.Equal)
 	var checked contents
 	var published directoryRequest
+	var treeOpened string
 	message := ui.NewSignal(loc.FilesLoading())
+	scrollToRevealed := func(path string, align s.Alignment) {
+		c.Post(func() {
+			if actions.tree == nil || !actions.tree.Valid() || actions.creating.Peek() != nil || a.pref(explorerAutoReveal) != "true" {
+				return
+			}
+			d := ui.Untrack(a.current)
+			if d == nil || d.isUntitled() || d.panelView != "" || a.relative(d.path) != path {
+				return
+			}
+			if index := actions.rowIndex(files.Peek(), path); index >= 0 {
+				actions.tree.ScrollTo(index, align, explorerRevealScroll)
+			}
+		})
+	}
 	ui.WatchFunc(func() directoryRequest {
 		return directoryRequest{a.expanded.Keys(), a.refresh.Get(), a.treeRefresh.Get(), a.scm.scan.Get(), a.prefs.exclusions.Get()}
 	}, func(req, _ directoryRequest) {
@@ -180,6 +212,9 @@ func (a *app) fileTreeIn(root string, showHeader bool, els map[workbenchViewID]u
 						if hadChecked {
 							checked = prevFiles
 						}
+						if path := actions.pendingReveal; path != "" && allParentsLoaded(a.expanded, req.dirs, path) {
+							actions.pendingReveal = ""
+						}
 					}
 				})
 				if hadChecked {
@@ -217,6 +252,16 @@ func (a *app) fileTreeIn(root string, showHeader bool, els map[workbenchViewID]u
 						actions.tree.ScrollTo(index, 0)
 					}
 				}
+				if path := actions.pendingReveal; path != "" {
+					if index := actions.rowIndex(cache, path); index >= 0 {
+						actions.pendingReveal = ""
+						if actions.creating.Peek() == nil && a.pref(explorerAutoReveal) == "true" {
+							scrollToRevealed(path, s.Center)
+						}
+					} else if allParentsLoaded(a.expanded, req.dirs, path) {
+						actions.pendingReveal = ""
+					}
+				}
 				if len(cache[""]) == 0 && issue == "" {
 					issue = loc.FilesEmptyFolder()
 				}
@@ -239,27 +284,15 @@ func (a *app) fileTreeIn(root string, showHeader bool, els map[workbenchViewID]u
 	ui.Text(message).Style(small, s.Padding(10, 16)).ContextMenu(rootMenu).Hidden(func() bool {
 		return collapsed.Get() || message.Get() == "" || actions.creating.Get() != nil
 	})
-	ui.Watch(a.current, func(d, _ *document) {
-		if d != nil && !d.isUntitled() {
-			path := a.relative(d.path)
-			if filepath.IsLocal(path) {
-				for dir := filepath.Dir(path); dir != "."; dir = filepath.Dir(dir) {
-					a.expanded.Add(dir)
-				}
-			}
-			if chosen.PeekLen() > 1 && chosen.PeekHas(path) {
-				return
-			}
-			actions.selectOnly(path)
-		} else {
-			actions.selectOnly("")
-		}
-	})
 	open := func(entry workspace.Entry, preview bool) {
 		actions.selectOnly(entry.Path)
 		if entry.Dir {
 			a.expanded.Toggle(entry.Path)
 		} else {
+			cur := ui.Untrack(a.current)
+			if cur == nil || cur.isUntitled() || cur.panelView != "" || a.relative(cur.path) != entry.Path {
+				treeOpened = entry.Path
+			}
 			a.showFile(filepath.Join(root, entry.Path), fileOpen{temporary: preview})
 		}
 	}
@@ -304,10 +337,10 @@ func (a *app) fileTreeIn(root string, showHeader bool, els map[workbenchViewID]u
 	tree := ui.Tree(func() []workspace.Entry { return rows("") }, func(e workspace.Entry) string { return e.Path }, children,
 		func(e workspace.Entry, r ui.TreeRow) {
 			rowLabel := filepath.Base(e.Path)
-			rowStyle := s.When(r.Selected, s.Hover())
+			rowStyle := a.treeRowStyle(r.Selected)
 			if e.Path == "" {
 				rowLabel = createLabel(e.Dir)
-				rowStyle = s.Background(hover)
+				rowStyle = a.bg(tpHover)
 			}
 			// Label each row directly instead of using Tree.RowLabel, whose
 			// built-in type-ahead intercepts typing keys from inline inputs.
@@ -353,7 +386,9 @@ func (a *app) fileTreeIn(root string, showHeader bool, els map[workbenchViewID]u
 			}
 			actions.name(e, r, status)
 		}).Expanded(a.expanded).Select(selected).SelectMany(chosen).Indent(14).RowHeight(24).
+		RowStyle(s.Of(s.Radius(0), s.Padding(0, 8), s.Gap(5))).
 		Label(loc.FilesTree()).Style(fill, s.Padding(0))
+	tree.SelectionColor(s.Transparent).SelectionTextColor(ink)
 	// Scrollbars(false) would cancel a thumb drag that crosses the divider.
 	setScrollbar := func(inside bool) {
 		bar := ui.ScrollbarStyle{TrackWidth: 6, ThumbWidth: 6, Flush: true}
@@ -364,9 +399,62 @@ func (a *app) fileTreeIn(root string, showHeader bool, els map[workbenchViewID]u
 	}
 	setScrollbar(false)
 	tree.OnHover(setScrollbar)
-	tree.RowStyle(s.Of(s.Radius(0), s.Padding(0, 8), s.Gap(5), s.Hover(s.Background(hover))))
 	tree.Hidden(collapsed)
 	actions.tree = tree
+	ui.Watch(func() explorerRevealState {
+		return explorerRevealState{
+			doc:        a.current(),
+			autoReveal: a.prefs.get(explorerAutoReveal, workspaceScope) == "true",
+		}
+	}, func(next, _ explorerRevealState) {
+		openedFromTree := treeOpened
+		treeOpened = ""
+		if !next.autoReveal {
+			actions.pendingReveal = ""
+			return
+		}
+		d := next.doc
+		if d != nil && !d.isUntitled() && d.panelView == "" {
+			path := a.relative(d.path)
+			if filepath.IsLocal(path) {
+				align := s.Center
+				if openedFromTree == path {
+					align = 0
+				}
+				expandedChanged := false
+				for dir := filepath.Dir(path); dir != "."; dir = filepath.Dir(dir) {
+					if !a.expanded.PeekHas(dir) {
+						a.expanded.Add(dir)
+						expandedChanged = true
+					}
+				}
+				if !(chosen.PeekLen() > 1 && chosen.PeekHas(path)) {
+					actions.selectOnly(path)
+				}
+				if actions.creating.Peek() == nil {
+					if index := actions.rowIndex(files.Peek(), path); index >= 0 {
+						actions.pendingReveal = ""
+						if expandedChanged {
+							scrollToRevealed(path, align)
+						} else {
+							tree.ScrollTo(index, align, explorerRevealScroll)
+						}
+					} else {
+						actions.pendingReveal = path
+					}
+				}
+				return
+			}
+			actions.pendingReveal = ""
+			if chosen.PeekLen() > 1 && chosen.PeekHas(path) {
+				return
+			}
+			actions.selectOnly(path)
+		} else {
+			actions.pendingReveal = ""
+			actions.selectOnly("")
+		}
+	})
 	ui.Watch(func() bool { return a.expanded.Has("") }, func(has, _ bool) {
 		if has {
 			a.expanded.Delete("")

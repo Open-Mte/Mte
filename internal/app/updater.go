@@ -986,7 +986,7 @@ func formatUpdateVersion(version string) string {
 func (m *windowManager) installUpdater(bootPrefs *preferenceState) {
 	svc := newUpdateService(defaultUpdateBackend(), nil)
 	if bootPrefs != nil && bootPrefs.loadErr[userScope] == nil {
-		svc.syncTheme(mygo.ThemeSource(bootPrefs.value(colorTheme, userScope)))
+		svc.syncTheme(themeSourceFor(bootPrefs.themes, bootPrefs.value(colorTheme, userScope)))
 	}
 	m.updater = svc
 	m.checkUpdates = svc.CheckForUpdates

@@ -123,7 +123,7 @@ func (a *app) workspaceSymbolInput(query *ui.Signal[string], input *ui.TextInput
 	root := a.root.Peek()
 	if root == "" {
 		input.OnSubmit(nil).OnTextKey(nil)
-		ui.Text(loc.QuickNoFolder()).Role(ui.RoleStatus).Style(small, s.Padding(3, 10))
+		a.pickEmptyRow(loc.QuickNoFolder)
 		return
 	}
 	c := ui.Current()
@@ -162,9 +162,13 @@ func (a *app) workspaceSymbolInput(query *ui.Signal[string], input *ui.TextInput
 		}
 		return true
 	})
-	ui.Text(message).Role(ui.RoleStatus).Style(single, small, s.Padding(2, 10))
+	ui.Show(func() bool { return len(results.Get()) == 0 }, func() {
+		a.pickEmptyRow(message.Get)
+	}, func() {
+		ui.Text(message).Role(ui.RoleStatus).Style(single, small, s.Padding(2, 10))
+	})
 	list = ui.List(results, key, func(hit *workspace.SymbolMatch, row ui.ListRow) {
-		item := row.Element().Style(s.When(row.Selected, s.Hover())).OnClick(func() { accept(hit) }).Tooltip(hit.Path)
+		item := row.Element().Style(a.listRowStyle(row.Selected)).OnClick(func() { accept(hit) }).Tooltip(hit.Path)
 		ui.Effect(func() {
 			if row.Selected() {
 				input.ActiveDescendant(item)
@@ -174,7 +178,7 @@ func (a *app) workspaceSymbolInput(query *ui.Signal[string], input *ui.TextInput
 		mark := symbolMark(hit.Kind)
 		ui.Column().Style(flex, s.Gap(2)).Children(func() {
 			ui.Row().Style(fixedRow, s.Gap(6)).Children(func() {
-				icon(mark.icon, 15).Style(s.TextColor(mark.color))
+				icon(mark.icon, 15).Style(a.fg(mark.color))
 				ui.Text(hit.Name).Style(single, s.MaxWidth(s.Percent(52)))
 				ui.Text(hit.Container).Style(single, flex, detail)
 				ui.Text(mark.label()).Style(detail, s.NoShrink(true))
@@ -185,21 +189,23 @@ func (a *app) workspaceSymbolInput(query *ui.Signal[string], input *ui.TextInput
 				ui.Text(filepath.ToSlash(hit.Path)).Style(single, flex, detail)
 			})
 		})
-	}).Select(selected).KeepFocus().SelectionColor(pickSelected).SelectionTextColor(pickStrong).
-		RowStyle(s.Of(pickRow, s.PaddingRight(17))).RowHeight(43).RowLabel(func(hit *workspace.SymbolMatch) string {
+	}).Select(selected).KeepFocus().SelectionColor(s.Transparent).SelectionTextColor(ink).
+		RowStyle(s.Of(pickRowLayout, s.PaddingRight(17))).RowHeight(43).RowLabel(func(hit *workspace.SymbolMatch) string {
 		return fmt.Sprintf("%s %s %s:%d:%d", hit.Name, hit.Container, hit.Path, hit.Line+1, hit.DisplayColumn)
 	}).Label(loc.QuickWorkspaceSymbols())
 	input.Controls(list.Element)
 	ui.OnCleanup(func() { input.ActiveDescendant(ui.Element{}); input.Controls(ui.Element{}) })
-	size, bar := c.Size(), c.TitleBar()
-	list.ScrollbarStyle(pickScrollbar).Style(s.Width(s.Fill), s.PaddingBottom(4), s.Height(func() float32 {
-		available := size.Get().Height - max(38, bar.Get().Height) - 100
-		n := min(8, len(results.Get()), max(0, int(available/43)))
-		if n == 0 {
-			return 0
-		}
-		return 43*float32(n) + 4
-	}))
+	size := c.Size()
+	list.ScrollbarStyle(pickScrollbar).Style(s.Width(s.Fill),
+		s.When(func() bool { return len(results.Get()) > 0 }, pickListUnderPad),
+		s.Height(func() float32 {
+			available := size.Get().Height - pickPanelTop - 100
+			n := min(8, len(results.Get()), max(0, int(available/43)))
+			if n == 0 {
+				return 0
+			}
+			return 43*float32(n) + 6
+		}))
 
 	clear := func(label string) {
 		results.Set(nil)

@@ -24,6 +24,7 @@ func (a *app) view() {
 	}
 	a.output.bind(c)
 	a.lsp.bind(c)
+	a.formatter.bind(c)
 	language := c.Locale()
 	a.applyTheme()
 	a.toastViewport()
@@ -75,6 +76,8 @@ func (a *app) view() {
 		a.terminals.closeAll()
 		a.lsp.reset(nil)
 		a.lsp.bind(nil)
+		a.formatter.reset()
+		a.formatter.bind(nil)
 		a.output.bind(nil)
 		a.history.wait()
 		if a.cancelLoad != nil {
@@ -84,7 +87,7 @@ func (a *app) view() {
 			a.cancelGit()
 		}
 	})
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(panelBG), s.TextColor(ink)).OnFileDrop(func(files []string) {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), a.bg(tpPanelBG), s.TextColor(ink)).OnFileDrop(func(files []string) {
 		if len(files) > 0 {
 			a.openPath(files[0])
 		}
@@ -98,11 +101,11 @@ func (a *app) view() {
 				ui.Split(a.dock.rightWidth, func() {
 					ui.Split(a.width, a.sidebar, a.editorArea).Collapsed(a.hidden).Reset(252).
 						Limits(ui.SplitLimits{FirstMin: 190, FirstMax: 520, SecondMin: 360}).Gap(1).
-						Style(fill, s.Height(s.Fill), s.Background(line))
+						Style(fill, s.Height(s.Fill), a.bg(tpLine))
 				}, a.secondarySidebar).Second().Collapsed(func() bool { return !a.dock.rightVisible.Get() }).
 					Reset(defaultRightSidebarWidth).
 					Limits(ui.SplitLimits{FirstMin: 360, SecondMin: 200, SecondMax: 640}).Gap(1).
-					Style(fill, s.Height(s.Fill), s.Background(line))
+					Style(fill, s.Height(s.Fill), a.bg(tpLine))
 				a.workbenchEdgeDropZones()
 			})
 		})
@@ -114,6 +117,7 @@ func (a *app) view() {
 	a.settingsView()
 	a.keybindingsView()
 	a.confirmation()
+	a.formatApprovalDialog()
 	a.gitDialogs()
 	a.localHistoryDialog()
 	a.watchDiskAndAutoSave()
@@ -128,7 +132,7 @@ func (a *app) view() {
 func (a *app) titlebar() {
 	bar := ui.Current().TitleBar()
 	showMenu := a.showsTitlebarMenu()
-	row := ui.Row().DragWindow().Style(fixedRow, s.Width(s.Fill), s.BorderWidth(0, 0, 1, 0), s.BorderColor(line),
+	row := ui.Row().DragWindow().Style(fixedRow, s.Width(s.Fill), a.bg(tpTitleBarBG), a.fg(tpTitleBarFG), s.BorderWidth(0, 0, 1, 0), a.border(tpLine),
 		s.Dynamic(func() s.Attr {
 			b := bar.Get()
 			return s.Of(s.Height(max(38, b.Height)), s.Padding(0, b.Right+10, 0, b.Left+10))
@@ -174,10 +178,9 @@ func (a *app) titlebar() {
 			}
 			a.navigationButtons()
 		})
-		ui.ButtonBase().Style(action, searchStyle, s.Height(25), s.Gap(7), s.Radius(6), s.Background(themed("#ffffff", "#242424")),
-			s.BorderWidth(1), s.BorderColor(themed("#d4d4d4", "#3c3c3c")), s.Hover(s.BorderColor(themed("#a8a8a8", "#555555")))).
+		ui.ButtonBase().Style(fixedRow, s.Justify(s.Center), searchStyle, s.Height(25), s.Gap(7), s.Radius(6), a.themeStyle(tpSearchBtn)).
 			Label(loc.QuickOpen()).Tooltip(a.keys.hint(loc.FindByName(), "workbench.quickOpen")).KeepFocus().OnClick(a.quickOpen).Children(func() {
-			icon(searchIcon, 14).Style(s.TextColor(muted))
+			icon(searchIcon, 14).Style(s.Opacity(0.75))
 			ui.Text(func() string {
 				if root := a.root.Get(); root != "" {
 					return filepath.Base(root) + "  —  MTE"
@@ -217,7 +220,8 @@ func (a *app) layoutButtons() {
 const activityBarWidth = 48
 
 func (a *app) activityBar() {
-	ui.Column().Style(s.Width(activityBarWidth), s.NoShrink(true), s.BorderWidth(0, 1, 0, 0), s.BorderColor(line)).Children(func() {
+	tipRight := ui.Placement{Side: ui.SideRight, Align: s.Center, Offset: 6}
+	ui.Column().Style(s.Width(activityBarWidth), s.NoShrink(true), a.bg(tpActivityBarBG), s.BorderWidth(0, 1, 0, 0), a.border(tpLine)).Children(func() {
 		for _, it := range []struct {
 			p     panel
 			label string
@@ -227,10 +231,10 @@ func (a *app) activityBar() {
 			{explorer, loc.Explorer(), filesIcon, "workbench.explorer"}, {search, loc.Search(), searchIcon, "workbench.find"}, {source, loc.SourceControl(), gitIcon, "workbench.git"},
 		} {
 			on := func() bool { return !a.hidden.Get() && a.panel.Get() == it.p }
-			btn := ui.ButtonBase().Label(it.label).Tooltip(a.keys.hint(it.label, it.id)).
-				Style(fixedRow, s.Width(s.Fill), s.Height(48), s.Justify(s.Center), s.TextColor(muted),
-					s.BorderWidth(0, 0, 0, 2), s.BorderColor(s.Transparent), s.PaddingRight(2), s.Hover(s.TextColor(bright)),
-					s.When(on, s.BorderColor(blue), s.TextColor(bright))).
+			btn := ui.ButtonBase().Label(it.label).Tooltip(a.keys.hint(it.label, it.id)).TooltipPlacement(tipRight).
+				Style(fixedRow, s.Width(s.Fill), s.Height(48), s.Justify(s.Center),
+					s.BorderWidth(0, 0, 0, 2), s.BorderColor(s.Transparent), s.PaddingRight(2), a.themeStyle(tpActivityItem),
+					a.whenTheme(on, tpActivityActive)).
 				OnClick(func() {
 					if on() {
 						a.hidden.Set(true)
@@ -250,16 +254,16 @@ func (a *app) activityBar() {
 						return g != nil && len(g.Changes) > 0
 					}, func() {
 						ui.Box().Style(s.Position(s.Absolute), s.Bottom(3), s.Right(3), s.MinWidth(17), s.Height(17), s.PaddingX(4), s.Radius(9),
-							s.Align(s.Center), s.Justify(s.Center), s.Background(blue)).Children(func() {
+							s.Align(s.Center), s.Justify(s.Center), a.bg(tpActivityBadgeBG), a.fg(tpActivityBadgeFG)).Children(func() {
 							ui.Show(a.scm.animating, func() {
-								spinningIcon(syncGitIcon, 11, func() bool { return true }, s.Palette.AccentText)
+								spinningIconFn(syncGitIcon, 11, func() bool { return true }, func() s.Color { return a.palette().activityBadgeFG })
 							}, func() {
 								ui.Text(func() string {
 									if g := a.git.Get(); g != nil {
 										return fmt.Sprint(len(g.Changes))
 									}
 									return ""
-								}).Style(s.TextColor(s.Palette.AccentText), s.FontSize(10), s.FontWeight(s.Semibold))
+								}).Style(a.fg(tpActivityBadgeFG), s.FontSize(10), s.FontWeight(s.Semibold))
 							})
 						})
 					})
@@ -273,11 +277,12 @@ func (a *app) activityBar() {
 				return loc.UpdateAvailable(ver)
 			}
 			return loc.Manage()
-		}).KeepFocus().
-			Style(fixedRow, s.Width(s.Fill), s.Height(48), s.Justify(s.Center), s.TextColor(muted), s.Hover(s.TextColor(bright))).
+		}).TooltipPlacement(tipRight).KeepFocus().
+			Style(fixedRow, s.Width(s.Fill), s.Height(48), s.Justify(s.Center), a.themeStyle(tpActivityItem)).
 			PopoverMenuButton(func(m *ui.Menu) {
 				m.Item(loc.AppSettings()).Trailing(a.keys.text("workbench.settings")).OnClick(a.openSettings)
 				m.Item(loc.KeyboardShortcuts()).Trailing(a.keys.text("workbench.keys")).OnClick(a.openKeybindings)
+				m.Item(loc.ColorTheme()).OnClick(a.openThemePicker)
 				m.Separator()
 				check := m.Item(loc.CheckForUpdates()).OnClick(a.checkForUpdates)
 				if ver := formatUpdateVersion(a.updateAvailable.Get()); ver != "" {
@@ -285,15 +290,18 @@ func (a *app) activityBar() {
 				}
 			}, ui.PopoverMenuButtonOptions{
 				Placement: ui.Placement{Side: ui.SideRight, Align: s.End},
-				Panel:     s.Of(s.MinWidth(236), s.Padding(4), s.Radius(6)),
-				Item:      s.Of(s.Height(28), s.Radius(3), s.FontSize(13)),
+				// MyGo menu panels/rows carry themedRadius (shifted by Theme.Radius-6 = -2),
+				// so 8 and 5 resolve to the command palette's 6 and 3 DIP radii.
+				Panel: s.Of(s.MinWidth(236), s.Padding(4), s.Radius(8),
+					s.Shadow(manageMenuShadow(a.platform()))),
+				Item:      s.Of(s.Height(28), s.Radius(5), s.FontSize(13)),
 				Separator: popupMenuSepStyle,
 			}).Children(func() {
 			icon(manageIcon, 24)
 			ui.Show(func() bool { return a.updateAvailable.Get() != "" }, func() {
 				ui.Box().Style(s.Position(s.Absolute), s.Bottom(3), s.Right(3), s.MinWidth(17), s.Height(17), s.PaddingX(4), s.Radius(9),
-					s.Align(s.Center), s.Justify(s.Center), s.Background(blue)).Children(func() {
-					ui.Text("1").Style(s.TextColor(s.Palette.AccentText), s.FontSize(10), s.FontWeight(s.Semibold))
+					s.Align(s.Center), s.Justify(s.Center), a.bg(tpActivityBadgeBG)).Children(func() {
+					ui.Text("1").Style(a.fg(tpActivityBadgeFG), s.FontSize(10), s.FontWeight(s.Semibold))
 				})
 			})
 		})
@@ -323,7 +331,7 @@ func (a *app) editorLayout(l *editorLayout) {
 		// A narrower window still leaves each group a share of the space.
 		size := min(minimum, (room-1)/(first+second))
 		return ui.SplitLimits{FirstMin: size * first, SecondMin: size * second}
-	}).Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(line))
+	}).Style(s.Width(s.Fill), s.Height(s.Fill), a.bg(tpLine))
 }
 
 func (a *app) editorPane(g *editorGroup) {
@@ -421,7 +429,7 @@ func (a *app) relative(path string) string {
 }
 
 func (a *app) tabbar(g *editorGroup) {
-	bar := ui.Row().Style(fixedRow, s.Height(36), s.Background(panelBG))
+	bar := ui.Row().Style(fixedRow, s.Height(36), a.bg(tpTabBarBG))
 	size := bar.Size()
 	narrower := func(limit float32) bool {
 		w := size.Get().Width
@@ -455,9 +463,8 @@ func (a *app) tabbar(g *editorGroup) {
 				activeTab := func() bool { return g.current() == d && !showingPreview() }
 				tab := tabs.Tab().Group().KeepFocus().Label(d.title()).Tooltip(d.tabDescription).ContextMenu(a.tabMenu(d)).Style(fixedRow, s.Padding(0, 9, 0, 12), s.Gap(7),
 					s.MaxWidth(tabWidth), s.When(compact, s.PaddingX(5), s.Gap(4)),
-					s.TextColor(muted), s.BorderWidth(0, 1, 0, 0), s.BorderColor(line),
-					s.Hover(s.Background(hover)),
-					s.When(activeTab, s.Background(canvas), s.TextColor(bright), s.Hover()))
+					a.themeStyle(tpTabBase),
+					a.whenTheme(activeTab, tpTabActive))
 				if d.panelView != "" {
 					a.attachViewDrag(tab, d.panelView)
 				} else {
@@ -501,11 +508,11 @@ func (a *app) tabbar(g *editorGroup) {
 					ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(1),
 						s.When(func() bool { return a.current() == d && !showingPreview() }, s.Background(blue)))
 					ui.Box().Style(s.Position(s.Absolute), s.Bottom(0), s.Left(0), s.Right(0), s.Height(1),
-						s.Background(line), s.When(activeTab, s.Background(s.Transparent)))
+						a.bg(tpLine), s.When(activeTab, s.Background(s.Transparent)))
 					if d.panelView != "" {
 						icon(dockViewIcon(d.panelView), 15).Style(s.TextColor(muted))
 					} else if d.diff != nil {
-						icon(diffIcon, 15).Style(s.TextColor(link))
+						icon(diffIcon, 15).Style(a.fg(tpLink))
 					} else {
 						fileMark(d.path)
 					}
@@ -518,12 +525,12 @@ func (a *app) tabbar(g *editorGroup) {
 					p.tab(tabWidth)
 				}
 			})
-			ui.Box().Style(flex, s.Height(s.Fill), s.BorderWidth(0, 0, 1, 0), s.BorderColor(line))
+			ui.Box().Style(flex, s.Height(s.Fill), s.BorderWidth(0, 0, 1, 0), a.border(tpLine))
 		})
 		ui.DynamicOn(preview, func(p comparisonEditor) {
 			if p != nil {
 				ui.Row().Style(fixedRow, s.Height(s.Fill), s.PaddingX(8), s.Gap(2)).Children(func() {
-					ui.Box().Style(s.Position(s.Absolute), s.Bottom(0), s.Left(0), s.Right(0), s.Height(1), s.Background(line))
+					ui.Box().Style(s.Position(s.Absolute), s.Bottom(0), s.Left(0), s.Right(0), s.Height(1), a.bg(tpLine))
 					p.actions(func() bool { return narrower(374) })
 				})
 			}
@@ -534,7 +541,7 @@ func (a *app) tabbar(g *editorGroup) {
 				g.focus()
 			}
 		}).Children(func() {
-			ui.Box().Style(s.Position(s.Absolute), s.Bottom(0), s.Left(0), s.Right(0), s.Height(1), s.Background(line))
+			ui.Box().Style(s.Position(s.Absolute), s.Bottom(0), s.Left(0), s.Right(0), s.Height(1), a.bg(tpLine))
 			ui.DynamicOn(g.currentView, func(view documentView) {
 				d := view.doc
 				if d != nil && d.panelView != "" {
@@ -617,8 +624,8 @@ func (a *app) welcome() {
 func (a *app) welcomeActions(compact func() bool) {
 	ui.Column().Style(s.Width(285), s.When(compact, s.Width(155)), s.NoShrink(true), s.Align(s.Center), s.Gap(18)).Children(func() {
 		ui.Row().Style(fixedRow, s.Gap(12)).Children(func() {
-			icon(codeIcon, 52).Style(s.TextColor(link))
-			ui.Text("MTE").Style(s.FontSize(39), s.FontWeight(s.Semibold), s.TextColor(bright))
+			icon(codeIcon, 52).Style(a.fg(tpLink))
+			ui.Text("MTE").Style(s.FontSize(39), s.FontWeight(s.Semibold), a.fg(tpBright))
 		})
 		ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
 			for _, item := range []struct {
@@ -633,7 +640,7 @@ func (a *app) welcomeActions(compact func() bool) {
 				{loc.FindByName(), filesIcon, "workbench.quickOpen", a.quickOpen},
 				{loc.FindInFiles(), searchIcon, "workbench.find", func() { a.find(1) }},
 			} {
-				ui.ButtonBase().Label(item.label).Style(action, s.Height(36), s.PaddingX(12), s.Gap(10), s.TextColor(link)).OnClick(item.fn).Children(func() {
+				ui.ButtonBase().Label(item.label).Style(action, s.Height(36), s.PaddingX(12), s.Gap(10), a.fg(tpLink)).OnClick(item.fn).Children(func() {
 					icon(item.svg, 17)
 					ui.Text(item.label).Style(s.FontSize(14))
 					ui.Box().Style(flex)
@@ -647,7 +654,7 @@ func (a *app) welcomeActions(compact func() bool) {
 func (a *app) recentPaths() {
 	ui.Column().Style(flex, s.Width(0), s.Height(s.Fill), s.Gap(8)).Children(func() {
 		ui.Row().Style(fixedRow, s.Height(52), s.PaddingLeft(10)).Children(func() {
-			ui.Text(loc.QuickRecent()).Style(s.FontSize(19), s.FontWeight(s.Semibold), s.TextColor(bright))
+			ui.Text(loc.QuickRecent()).Style(s.FontSize(19), s.FontWeight(s.Semibold), a.fg(tpBright))
 		})
 		ui.Show(func() bool { return len(a.history.recent.Get()) > 0 }, a.recentList, func() {
 			ui.Row().Style(fixedRow, s.Height(44), s.PaddingX(10)).Children(func() {
@@ -674,7 +681,7 @@ func (a *app) recentList() {
 						m.Item(loc.OpenInNewWindow()).OnClick(func() { a.openInNewWindow(path) })
 					}
 				}).
-				Style(action, s.Height(44), s.PaddingX(10), s.Gap(10), s.TextColor(link)).Children(func() {
+				Style(action, s.Height(44), s.PaddingX(10), s.Gap(10), a.fg(tpLink)).Children(func() {
 				if item.Dir {
 					folderMark(path, func() bool { return a.root.Get() == path })
 				} else {
@@ -688,7 +695,7 @@ func (a *app) recentList() {
 		})
 	})
 	ui.Row().Style(fixedRow).Children(func() {
-		ui.ButtonBase().Label(loc.ClearHistory()).Style(action, s.Height(28), s.PaddingX(10), s.Gap(10), s.TextColor(link)).
+		ui.ButtonBase().Label(loc.ClearHistory()).Style(action, s.Height(28), s.PaddingX(10), s.Gap(10), a.fg(tpLink)).
 			OnClick(a.clearHistory).Children(func() {
 			icon(clearResultsIcon, 16)
 			ui.Text(loc.ClearHistory()).Style(single, s.FontSize(13))
@@ -698,7 +705,7 @@ func (a *app) recentList() {
 
 func (a *app) statusbar() {
 	ui.Row().Style(fixedRow, s.Height(25), s.Padding(0, 13, 0, 10), s.Gap(14), s.FontSize(12),
-		s.BorderWidth(1, 0, 0, 0), s.BorderColor(line)).Children(func() {
+		a.bg(tpStatusBarBG), a.fg(tpStatusBarFG), s.BorderWidth(1, 0, 0, 0), a.border(tpLine)).Children(func() {
 		a.statusGitView()
 		a.statusDiagnostics()
 		ui.Text(loc.Opening()).Hidden(func() bool { return !a.loading.Get() })

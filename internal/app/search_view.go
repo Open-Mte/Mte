@@ -17,7 +17,7 @@ var (
 		s.FocusWithin(s.BorderColor(s.Palette.Focus)))
 	searchToggleStyle = s.Of(action, s.Width(22), s.Height(21), s.Radius(3), s.TextColor(ink),
 		s.BorderWidth(1), s.BorderColor(s.Transparent),
-		s.Checked(s.Background(chosen), s.BorderColor(blue), s.TextColor(bright)))
+		s.Checked(s.Background(s.Palette.Selection), s.BorderColor(blue), s.TextColor(ink)))
 )
 
 // Keep the form when the user visits another sidebar panel. The mounted
@@ -155,9 +155,9 @@ func (v *searchView) headerIn(els map[workbenchViewID]ui.Element) {
 	})
 }
 
-func searchField(text *ui.Signal[string], label string, placeholder func() string) *ui.TextInputElement {
+func (a *app) searchField(text *ui.Signal[string], label string, placeholder func() string) *ui.TextInputElement {
 	input := ui.TextInputBase(text).Placeholder(placeholder)
-	input.Label(label).FocusRing(false).Style(flex, s.Width(0), s.Height(s.Fill), s.PaddingX(4), s.FontSize(13), s.PlaceholderColor(pickMuted))
+	input.Label(label).FocusRing(false).Style(flex, s.Width(0), s.Height(s.Fill), s.PaddingX(4), s.FontSize(13), a.themeStyle(tpPlaceholder))
 	return input
 }
 
@@ -251,9 +251,9 @@ func (v *searchView) form() {
 					})
 				})
 				iconButton(searchMoreIcon, loc.SearchDetails(), v.toggleDetails).Style(searchToolStyle, s.Height(18),
-					s.When(func() bool {
+					a.whenTheme(func() bool {
 						return !f.details.Get() && (f.include.Get() != "" || f.exclude.Get() != "" || f.openOnly.Get())
-					}, s.Background(chosen), s.TextColor(link))).
+					}, tpChosenLink)).
 					Tooltip(a.keys.hint(loc.SearchDetails(), "search.details"))
 			})
 			ui.Show(f.details, func() {

@@ -1,6 +1,8 @@
 # MyGo 构建产物和缓存
 /build/
 /.mygo/
+/go.work
+/go.work.sum
 mygo_windows_*.syso
 
 # Go 可执行文件、测试和覆盖率报告

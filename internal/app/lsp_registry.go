@@ -505,12 +505,30 @@ func (p *preferenceState) lspServerLayer(scope int) map[string]settings.LSPServe
 	return parsed
 }
 
+func lspConfigFamilyKey(langID string) string {
+	switch langID {
+	case "javascript", "javascriptreact", "typescriptreact":
+		return "typescript"
+	case "cpp":
+		return "c"
+	case "scss", "less":
+		return "css"
+	default:
+		return langID
+	}
+}
+
 func lookupLSPServerConfig(configs map[string]settings.LSPServerConfig, langID string) (settings.LSPServerConfig, bool) {
 	if cfg, ok := configs[langID]; ok {
 		return cfg, true
 	}
 	if alias := lspConfigLanguageKey(langID); alias != langID {
 		if cfg, ok := configs[alias]; ok {
+			return cfg, true
+		}
+	}
+	if family := lspConfigFamilyKey(langID); family != langID {
+		if cfg, ok := configs[family]; ok {
 			return cfg, true
 		}
 	}

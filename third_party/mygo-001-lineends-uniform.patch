@@ -1,0 +1,369 @@
+diff --git a/ui/editor/buffer.go b/ui/editor/buffer.go
+index 4d49666..8daebe3 100644
+--- a/ui/editor/buffer.go
++++ b/ui/editor/buffer.go
+@@ -152,12 +152,13 @@ type transaction struct {
+ 	// go of them once the composition ends (settle), as each version
+ 	// keeps the chunks edits since copied alive.
+ 	before, beforeEnds rope.Text
++	beforeEndsState    lineEnds
+ 	composing          bool
+ }
+ 
+ // settle ends what the step keeps of its composition.
+ func (tx *transaction) settle() {
+-	tx.before, tx.beforeEnds, tx.composing = rope.Text{}, rope.Text{}, false
++	tx.before, tx.beforeEnds, tx.beforeEndsState, tx.composing = rope.Text{}, rope.Text{}, lineEnds{}, false
+ }
+ 
+ // editKind groups edits into undo steps: typing in a row is one step,
+@@ -310,7 +311,7 @@ func (b *Buffer) SetLanguage(l *Language) {
+ func (b *Buffer) Modified() bool {
+ 	b.mu.Lock()
+ 	defer b.mu.Unlock()
+-	return !sameText(b.text, b.saved) || !sameText(b.ends.codes, b.savedEnds.codes)
++	return !sameText(b.text, b.saved) || !b.ends.same(b.savedEnds)
+ }
+ 
+ // sameText reports whether a and b hold the same bytes, comparing them
+@@ -627,7 +628,7 @@ func inverse(before rope.Text, ends lineEnds, changes []change, kept []byte) ([]
+ 	for i, c := range changes {
+ 		out[i] = Edit{Start: c.newStart, End: c.newEnd, Text: before.Slice(c.oldStart, c.oldEnd)}
+ 		if c.oldEndLine > c.oldLine {
+-			codes[i] = ends.codes.Slice(c.oldLine, c.oldEndLine)
++			codes[i] = ends.slice(c.oldLine, c.oldEndLine)
+ 		}
+ 		if kept != nil && kept[i] != 0 {
+ 			codes[i] += string(kept[i])
+@@ -708,7 +709,7 @@ func (b *Buffer) editEnds(edits []Edit, codes []string, kind editKind, owner, se
+ 			tx.name = b.openName
+ 		}
+ 		if kind == editCompose {
+-			tx.before, tx.beforeEnds, tx.composing = before, beforeEnds.codes, true
++			tx.before, tx.beforeEnds, tx.beforeEndsState, tx.composing = before, beforeEnds.codes, beforeEnds, true
+ 		}
+ 		b.undo = append(b.undo, tx)
+ 		if len(b.undo) > undoMax {
+@@ -818,8 +819,8 @@ func (b *Buffer) replace(edits []Edit, codes []string) (_ rope.Text, _ lineEnds,
+ 		c.newLine = c.oldLine + lineDelta
+ 		c.newEndLine = c.newLine + strings.Count(e.Text, "\n")
+ 		if unchanged {
+-			limit := min(c.oldLine+len(explicit), beforeEnds.codes.Len())
+-			if explicit == beforeEnds.codes.Slice(c.oldLine, limit) {
++			limit := min(c.oldLine+len(explicit), beforeEnds.len())
++			if explicit == beforeEnds.slice(c.oldLine, limit) {
+ 				continue
+ 			}
+ 		} else if len(edits) == 1 {
+@@ -874,7 +875,7 @@ func (b *Buffer) replace(edits []Edit, codes []string) (_ rope.Text, _ lineEnds,
+ 	owns := func(i int) bool {
+ 		c := changes[i]
+ 		return (i+1 == len(changes) || changes[i+1].oldLine > c.oldEndLine) &&
+-			c.oldEndLine < beforeEnds.codes.Len() && c.newEndLine < ends.codes.Len()
++			c.oldEndLine < beforeEnds.len() && c.newEndLine < ends.len()
+ 	}
+ 	for i, c := range changes {
+ 		if after[i] != 0 && owns(i) && ends.at(c.newEndLine) != after[i] {
+@@ -888,8 +889,8 @@ func (b *Buffer) replace(edits []Edit, codes []string) (_ rope.Text, _ lineEnds,
+ 	for i, c := range changes {
+ 		if !changed {
+ 			// fixCR can also change the first two breaks after the edit.
+-			end := min(c.newEndLine+2, ends.codes.Len())
+-			changed = ends.codes.Slice(c.newLine, end) != beforeEnds.codes.Slice(c.oldLine, end)
++			end := min(c.newEndLine+2, ends.len())
++			changed = ends.slice(c.newLine, end) != beforeEnds.slice(c.oldLine, end)
+ 		}
+ 		if owns(i) {
+ 			if was := beforeEnds.at(c.oldEndLine); ends.at(c.newEndLine) != was {
+@@ -934,7 +935,7 @@ func (b *Buffer) dropCompose(owner any) {
+ 	if tx.owner != owner || tx.kind != editCompose {
+ 		return
+ 	}
+-	if !tx.composing || !sameText(b.text, tx.before) || !sameText(b.ends.codes, tx.beforeEnds) {
++	if !tx.composing || !sameText(b.text, tx.before) || !b.ends.same(tx.beforeEndsState) {
+ 		tx.settle()
+ 		return
+ 	}
+@@ -1466,7 +1467,7 @@ func (s Snapshot) Line(i int) string { return s.t.Line(i) }
+ // LineEndingAt returns the line ending of line i, from 0. It returns
+ // the empty string for a line without a terminator or outside the text.
+ func (s Snapshot) LineEndingAt(i int) string {
+-	if i < 0 || i >= s.ends.codes.Len() {
++	if i < 0 || i >= s.ends.len() {
+ 		return ""
+ 	}
+ 	return ending(s.ends.at(i))
+diff --git a/ui/editor/lineends.go b/ui/editor/lineends.go
+index 42ed503..61bf93a 100644
+--- a/ui/editor/lineends.go
++++ b/ui/editor/lineends.go
+@@ -38,11 +38,99 @@ func endCode(ending string) byte {
+ 
+ // lineEnds is how the lines of a text ended as they were read: a code
+ // for each \n of the text, in order, the text itself keeping only \n.
+-// It is a rope too, so that an edit changes it in the time it changes
+-// the text, and a version of it is a pointer that snapshots share.
++// Uniform files (\n, \r\n, or \r throughout) store only the ending code
++// and break count without allocating a second rope; mixed files fall
++// back to a rope of codes, materialized lazily.
+ type lineEnds struct {
+ 	codes    rope.Text
+-	crlf, cr int // how many codes are endCRLF and endCR; the rest are endLF
++	total    int
++	uniform  byte // endLF, endCRLF, or endCR when all breaks match; 0 when stored in codes
++	crlf, cr int  // how many codes are endCRLF and endCR; the rest are endLF
++}
++
++func uniformLineEnds(code byte, n int) lineEnds {
++	e := lineEnds{total: n, uniform: code}
++	switch code {
++	case endCRLF:
++		e.crlf = n
++	case endCR:
++		e.cr = n
++	}
++	return e
++}
++
++func newLineEndsFromCodes(codes string) lineEnds {
++	n := len(codes)
++	if n == 0 {
++		return uniformLineEnds(endLF, 0)
++	}
++	var e lineEnds
++	e.total = n
++	e.count(codes, 1)
++	if c := e.compact(); c.uniform != 0 {
++		return c
++	}
++	e.codes = rope.New(codes)
++	return e
++}
++
++func isUniformCodes(s string, code byte) bool {
++	for i := 0; i < len(s); i++ {
++		if s[i] != code {
++			return false
++		}
++	}
++	return true
++}
++
++func (e lineEnds) compact() lineEnds {
++	if e.total == 0 {
++		return uniformLineEnds(endLF, 0)
++	}
++	switch {
++	case e.crlf == 0 && e.cr == 0:
++		return uniformLineEnds(endLF, e.total)
++	case e.crlf == e.total && e.cr == 0:
++		return uniformLineEnds(endCRLF, e.total)
++	case e.cr == e.total && e.crlf == 0:
++		return uniformLineEnds(endCR, e.total)
++	}
++	return e
++}
++
++func (e lineEnds) len() int { return e.total }
++
++func (e lineEnds) slice(a, z int) string {
++	if a < 0 {
++		a = 0
++	}
++	if z > e.total {
++		z = e.total
++	}
++	if a >= z {
++		return ""
++	}
++	if e.uniform != 0 {
++		return strings.Repeat(string(e.uniform), z-a)
++	}
++	return e.codes.Slice(a, z)
++}
++
++func (e lineEnds) same(other lineEnds) bool {
++	if e.total != other.total || e.crlf != other.crlf || e.cr != other.cr {
++		return false
++	}
++	if e.total == 0 {
++		return true
++	}
++	if e.uniform != 0 && other.uniform != 0 {
++		return e.uniform == other.uniform
++	}
++	if e.uniform != 0 || other.uniform != 0 {
++		// Counts match and one side is uniform, so all breaks are identical.
++		return true
++	}
++	return sameText(e.codes, other.codes)
+ }
+ 
+ // readEnds returns s with each line break, \r\n, a lone \r or \n, made
+@@ -85,11 +173,11 @@ func lf(s string) string {
+ 
+ // newLineEnds returns text as the buffer keeps it, and its line endings.
+ func newLineEnds(text string) (string, lineEnds) {
+-	t, codes := readAllEnds(text)
+-	var e lineEnds
+-	e.codes = rope.New(codes)
+-	e.count(codes, 1)
+-	return t, e
++	t, codes := readEnds(text)
++	if codes == "" {
++		return t, uniformLineEnds(endLF, strings.Count(t, "\n"))
++	}
++	return t, newLineEndsFromCodes(codes)
+ }
+ 
+ // readAllEnds is readEnds with an explicit code for every break.
+@@ -109,18 +197,32 @@ func (e *lineEnds) count(codes string, sign int) {
+ 
+ // at returns the code of line break i, \n past the codes.
+ func (e lineEnds) at(i int) byte {
+-	if i < 0 || i >= e.codes.Len() {
++	if i < 0 || i >= e.total {
+ 		return endLF
+ 	}
++	if e.uniform != 0 {
++		return e.uniform
++	}
+ 	return e.codes.ByteAt(i)
+ }
+ 
+ // replace returns e with the codes of breaks a to z replaced by codes.
+ func (e lineEnds) replace(a, z int, codes string) lineEnds {
++	if e.total == 0 && a == 0 && z == 0 {
++		return newLineEndsFromCodes(codes)
++	}
++	if e.uniform != 0 && isUniformCodes(codes, e.uniform) {
++		return uniformLineEnds(e.uniform, e.total-(z-a)+len(codes))
++	}
++	if e.uniform != 0 {
++		e.codes = rope.New(strings.Repeat(string(e.uniform), e.total))
++		e.uniform = 0
++	}
+ 	e.count(e.codes.Slice(a, z), -1)
+ 	e.count(codes, 1)
+ 	e.codes = e.codes.Replace(a, z, codes)
+-	return e
++	e.total = e.codes.Len()
++	return e.compact()
+ }
+ 
+ // made returns the codes of the k line breaks an edit inserts in place of
+@@ -144,9 +246,9 @@ func (e lineEnds) made(line, endLine, k int, own string) string {
+ 	b.Grow(k)
+ 	m := min(endLine-line, k)
+ 	if m > 0 {
+-		b.WriteString(e.codes.Slice(line, line+m))
++		b.WriteString(e.slice(line, line+m))
+ 	}
+-	n := e.codes.Len()
++	n := e.len()
+ 	for i := m; i < k; i++ {
+ 		switch {
+ 		case endLine < n:
+@@ -171,7 +273,10 @@ func (e lineEnds) made(line, endLine, k int, own string) string {
+ // makes no new such pair, as giving it \r would with another empty line
+ // after it.
+ func fixCR(text rope.Text, ends lineEnds, from, to int) lineEnds {
+-	for j := max(from, 0); j <= to && j+1 < ends.codes.Len(); j++ {
++	if ends.cr == 0 {
++		return ends
++	}
++	for j := max(from, 0); j <= to && j+1 < ends.len(); j++ {
+ 		if ends.at(j) == endCR && ends.at(j+1) == endLF && text.LineStart(j+1) == text.LineEnd(j+1) {
+ 			ends = ends.replace(j+1, j+2, string(endCRLF))
+ 		}
+@@ -182,6 +287,9 @@ func fixCR(text rope.Text, ends lineEnds, from, to int) lineEnds {
+ // dominant returns the ending most lines have, the first line's on a tie
+ // with it, and \n for a text of one line.
+ func (e lineEnds) dominant() string {
++	if e.uniform != 0 {
++		return ending(e.uniform)
++	}
+ 	n := func(c byte) int {
+ 		switch c {
+ 		case endCRLF:
+@@ -189,7 +297,7 @@ func (e lineEnds) dominant() string {
+ 		case endCR:
+ 			return e.cr
+ 		}
+-		return e.codes.Len() - e.crlf - e.cr
++		return e.len() - e.crlf - e.cr
+ 	}
+ 	best := e.at(0)
+ 	for _, c := range []byte{endLF, endCRLF, endCR} {
+@@ -202,7 +310,10 @@ func (e lineEnds) dominant() string {
+ 
+ // mixed reports whether the line breaks have more than one ending.
+ func (e lineEnds) mixed() bool {
+-	lf := e.codes.Len() - e.crlf - e.cr
++	if e.uniform != 0 {
++		return false
++	}
++	lf := e.len() - e.crlf - e.cr
+ 	kinds := 0
+ 	for _, n := range []int{lf, e.crlf, e.cr} {
+ 		if n > 0 {
+@@ -214,17 +325,12 @@ func (e lineEnds) mixed() bool {
+ 
+ // convert returns e with every line ending code.
+ func (e lineEnds) convert(code byte) lineEnds {
+-	n := e.codes.Len()
+-	codes := strings.Repeat(string(code), n)
+-	var out lineEnds
+-	out.codes = rope.New(codes)
+-	out.count(codes, 1)
+-	return out
++	return uniformLineEnds(code, e.len())
+ }
+ 
+ // writeText writes t to w with each line's ending of e.
+ func writeText(t rope.Text, e lineEnds, w io.Writer) (int64, error) {
+-	lf := e.codes.Len() - e.crlf - e.cr
++	lf := e.len() - e.crlf - e.cr
+ 	var only string // the one ending all lines have
+ 	switch {
+ 	case e.crlf == 0 && e.cr == 0:
+diff --git a/ui/editor/lineends_test.go b/ui/editor/lineends_test.go
+index 005ba41..3c3afdd 100644
+--- a/ui/editor/lineends_test.go
++++ b/ui/editor/lineends_test.go
+@@ -27,7 +27,7 @@ func checkEnds(t *testing.T, b *Buffer) {
+ 	t.Helper()
+ 	b.mu.Lock()
+ 	defer b.mu.Unlock()
+-	codes := b.ends.codes.String()
++	codes := b.ends.slice(0, b.ends.len())
+ 	if len(codes) != b.text.LineCount()-1 {
+ 		t.Fatalf("%d line ending codes for %d line breaks", len(codes), b.text.LineCount()-1)
+ 	}
+@@ -46,6 +46,9 @@ func checkEnds(t *testing.T, b *Buffer) {
+ 	if b.ends.mixed() != (kinds > 1) {
+ 		t.Fatalf("mixed %v for codes %q", b.ends.mixed(), codes)
+ 	}
++	if kinds <= 1 && b.ends.codes.Len() != 0 {
++		t.Fatalf("uniform endings kept %d rope bytes", b.ends.codes.Len())
++	}
+ }
+ 
+ // checkReads checks that what b writes reads back as b's text: the same
+diff --git a/ui/editor/lines.go b/ui/editor/lines.go
+index d923372..c524153 100644
+--- a/ui/editor/lines.go
++++ b/ui/editor/lines.go
+@@ -111,10 +111,10 @@ func (ed *editor) moveLines(dir int) bool {
+ 	// Each line takes its ending with it: the breaks of an edit end, in
+ 	// order, the lines it puts in, the one after it the last of them.
+ 	ends := func(e lineEnds) []string {
+-		n := e.codes.Len()
++		n := e.len()
+ 		codes := make([]string, len(spans))
+ 		for i, sp := range spans {
+-			inner := e.codes.Slice(sp.from, sp.to) // the block's
++			inner := e.slice(sp.from, sp.to) // the block's
+ 			if dir < 0 {
+ 				// The block, then the line above it.
+ 				if sp.to < n {

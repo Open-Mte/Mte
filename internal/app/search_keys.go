@@ -38,7 +38,7 @@ func (v *searchView) value(which searchInput) *ui.Signal[string] {
 }
 
 func (v *searchView) field(which searchInput, label string, placeholder func() string) *ui.TextInputElement {
-	field := searchField(v.value(which), label, placeholder)
+	field := v.a.searchField(v.value(which), label, placeholder)
 	v.inputs[which] = field
 	field.OnKey(func(e ui.KeyEvent) bool {
 		if field.Composing() || v.a.mode.Peek() == 0 {

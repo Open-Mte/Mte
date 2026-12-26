@@ -546,9 +546,9 @@ func (a *app) textDocument(path, text string, f *textfile.File) *document {
 }
 
 func (a *app) textEditor(path string, buf *editor.Buffer) *editor.State {
-	st := &editor.State{Buffer: buf, Label: filepath.Base(path), Theme: codeTheme, Font: codeFont,
+	st := &editor.State{Buffer: buf, Label: filepath.Base(path), Theme: a.codeTheme(), Font: codeFont,
 		BracketColors: !isLargeBuffer(buf), GutterDigits: 3, GutterPadding: 10, Indent: editor.IndentDetect,
-		Scrollbar: codeScrollbar, RenderGoToLine: a.renderGoToLine}
+		Scrollbar: a.codeScrollbar(), RenderGoToLine: a.renderGoToLine}
 	st.RenderFindBar = editorFind{app: a, state: st, preserveCase: a.editorPreserveCase}.render
 	return st
 }
@@ -598,8 +598,8 @@ func (a *app) readDocument(path string, opt fileOpen, enc textfile.Encoding, old
 			if preloaded.err != nil {
 				return nil, preloaded.err
 			}
-			preloaded.buffer.SetLanguage(a.languageForText(preloaded.path, preloaded.text))
-			preloaded.text = ""
+			preloaded.buffer.SetLanguage(a.languageForText(preloaded.path, preloaded.head))
+			preloaded.head = ""
 			return &document{
 				path:      preloaded.path,
 				textModel: &textModel{file: preloaded.file, buffer: preloaded.buffer},
@@ -644,6 +644,7 @@ func (a *app) readDocument(path string, opt fileOpen, enc textfile.Encoding, old
 			} else {
 				a.addTab(doc, 0, 0, opt.temporary, nil)
 			}
+			a.reclaimAfterFileLoad(nil, docMemoryBytes(doc))
 			return
 		}
 		if old != nil {
@@ -669,6 +670,7 @@ func (a *app) readDocument(path string, opt fileOpen, enc textfile.Encoding, old
 		} else {
 			a.addTab(doc, opt.pos.line, opt.pos.column(doc.edit.Buffer), opt.temporary, old)
 		}
+		a.reclaimAfterFileLoad(doc.file, docMemoryBytes(doc))
 	})
 }
 
@@ -686,8 +688,8 @@ func (a *app) saveCurrent() {
 		d.preview.Set(false)
 		return
 	}
-	if a.pref(formatOnSave) == "true" && !d.isUntitled() {
-		a.formatDocumentWithLSP(d, func() {
+	if !d.isUntitled() && (a.isFixOnSaveEnabled() || a.isFormatOnSaveEnabled()) {
+		a.runSavePipeline(d, func() {
 			if a.currentViewOf(d) != nil && d.canSave() {
 				a.save(d, nil)
 			}

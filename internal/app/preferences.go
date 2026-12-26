@@ -12,6 +12,7 @@ import (
 	"mte/internal/loc"
 	"mte/internal/settings"
 	"mte/internal/textfile"
+	"mte/internal/theme"
 	"mte/internal/workspace"
 )
 
@@ -29,15 +30,18 @@ const (
 	keywordSuggestions     = "editor.suggest.showKeywords"
 	snippetSuggestions     = "editor.suggest.showSnippets"
 	snippetTemplates       = settings.Snippets
-	lspEnabled             = "lsp.enabled"
-	lspAutoStart           = "lsp.autoStart"
-	lspServers             = settings.LSPServers
+	lspEnabled              = "lsp.enabled"
+	lspAutoStart            = "lsp.autoStart"
+	lspServers              = settings.LSPServers
+	formatPrefOnSave        = settings.FormatOnSave
+	formatPrefFixOnSave     = settings.FormatFixOnSave
+	formatPrefOnSaveExclude = settings.FormatOnSaveExclude
+	formatPrefCommands      = settings.FormatCommands
 	lspHoverEnabled              = "editor.hover.enabled"
 	lspInlayHintsEnabled         = "editor.inlayHints.enabled"
 	gotoMultipleDefinitions      = "editor.gotoLocation.multipleDefinitions"
 	gotoMultipleTypeDefinitions  = "editor.gotoLocation.multipleTypeDefinitions"
 	gotoMultipleReferences       = "editor.gotoLocation.multipleReferences"
-	formatOnSave                 = "editor.formatOnSave"
 	breadcrumbsEnabled     = "breadcrumbs.enabled"
 	outlineEnabled         = "outline.enabled"
 	outlineFollowCursor    = "outline.followCursor"
@@ -49,14 +53,19 @@ const (
 	minimapEnabled         = "editor.minimap.enabled"
 	minimapSide            = "editor.minimap.side"
 	lineNumbers            = "editor.lineNumbers"
+	diffHideUnchanged      = "diffEditor.hideUnchangedRegions.enabled"
 	gitLineMarkers         = "scm.diffDecorations"
+	scmDefaultViewMode     = "scm.defaultViewMode"
+	scmDefaultViewSortKey  = "scm.defaultViewSortKey"
 	gitBlameEnabled        = "git.blame.enabled"
 	mergeActions           = "merge-conflict.codeLens.enabled"
 	mergeByDefault         = "git.mergeEditor"
 	gitIntegratedAskPass   = "git.useIntegratedAskPass"
 	gitAutofetch           = "git.autofetch"
 	gitAutofetchPeriod     = "git.autofetchPeriod"
+	gitAutofetchPrompt     = "git.autofetchPrompt"
 	gitAutorefresh         = "git.autorefresh"
+	gitConfirmSync         = "git.confirmSync"
 	localHistorySize       = "workbench.localHistory.maxFileSize"
 	localHistoryCount      = "workbench.localHistory.maxFileEntries"
 	localHistoryWindow     = "workbench.localHistory.mergeWindow"
@@ -69,6 +78,7 @@ const (
 	fileEOL                = "files.eol"
 	filesExclude           = settings.FilesExclude
 	confirmDelete          = "explorer.confirmDelete"
+	explorerAutoReveal     = "explorer.autoReveal"
 	defaultLanguage        = "files.defaultLanguage"
 	displayLanguage        = "workbench.displayLanguage"
 	colorTheme             = "workbench.colorTheme"
@@ -90,7 +100,6 @@ const (
 	sectionEditorFormatting = "editor.formatting"
 	sectionEditorMinimap    = "editor.minimap"
 	sectionEditorSuggest    = "editor.suggest"
-	sectionEditorLSP        = "editor.lsp"
 
 	sectionWorkbench           = "workbench"
 	sectionWorkbenchAppearance = "workbench.appearance"
@@ -106,7 +115,9 @@ const (
 	sectionFeaturesSearch   = "features.search"
 	sectionFeaturesTerminal = "features.terminal"
 	sectionFeaturesGit      = "features.git"
-	sectionFeaturesMerge    = "features.merge"
+	sectionFeaturesMerge      = "features.merge"
+	sectionFeaturesLSP        = "features.lsp"
+	sectionFeaturesFormatting = "features.formatting"
 
 	sectionApplication       = "application"
 	sectionApplicationUpdate = "application.update"
@@ -127,7 +138,6 @@ var settingSections = []settingSection{
 			{id: sectionEditorFormatting, name: loc.Messages.SettingsEditorFormatting},
 			{id: sectionEditorMinimap, name: loc.Messages.SettingsEditorMinimap},
 			{id: sectionEditorSuggest, name: loc.Messages.SettingsEditorSuggest},
-			{id: sectionEditorLSP, name: loc.Messages.SettingsEditorLsp},
 		},
 	},
 	{
@@ -153,6 +163,8 @@ var settingSections = []settingSection{
 			{id: sectionFeaturesTerminal, name: loc.Messages.Terminal},
 			{id: sectionFeaturesGit, name: loc.Messages.SettingsFeaturesGit},
 			{id: sectionFeaturesMerge, name: loc.Messages.SettingsFeaturesMerge},
+			{id: sectionFeaturesLSP, name: loc.Messages.SettingsEditorLsp},
+			{id: sectionFeaturesFormatting, name: loc.Messages.SettingsFeaturesFormatting},
 		},
 	},
 	{
@@ -180,24 +192,15 @@ var preferences = []preference{
 	{fontSize, sectionEditorDisplay, true, loc.Messages.FontSize, loc.FontSizeDescription, "14", []string{"10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "22", "24", "26", "28", "32"}},
 	{wordWrap, sectionEditorDisplay, true, loc.Messages.WordWrap, loc.WordWrapDescription, "false", nil},
 	{lineNumbers, sectionEditorDisplay, false, loc.Messages.LineNumbers, loc.LineNumbersDescription, "on", []string{"on", "relative", "off"}},
+	{diffHideUnchanged, sectionEditorDisplay, false, loc.Messages.DiffHideUnchanged, loc.DiffHideUnchangedDescription, "false", nil},
 	{indentMode, sectionEditorFormatting, true, loc.Messages.InsertSpaces, loc.InsertSpacesDescription, "auto", []string{"auto", "spaces", "tabs"}},
 	{tabSize, sectionEditorFormatting, true, loc.Messages.TabSize, loc.TabSizeDescription, "auto", []string{"auto", "1", "2", "3", "4", "5", "6", "7", "8"}},
-	{formatOnSave, sectionEditorFormatting, false, loc.Messages.FormatOnSave, loc.FormatOnSaveDescription, "false", nil},
 	{minimapEnabled, sectionEditorMinimap, false, loc.Messages.MinimapEnabled, loc.MinimapEnabledDescription, "true", nil},
 	{minimapSide, sectionEditorMinimap, false, loc.Messages.MinimapSide, loc.MinimapSideDescription, "right", []string{"right", "left"}},
 	{wordSuggestions, sectionEditorSuggest, false, loc.Messages.WordSuggestions, loc.WordSuggestionsDescription, "true", nil},
 	{keywordSuggestions, sectionEditorSuggest, false, loc.Messages.KeywordSuggestions, loc.KeywordSuggestionsDescription, "true", nil},
 	{snippetSuggestions, sectionEditorSuggest, false, loc.Messages.SnippetSuggestions, loc.SnippetSuggestionsDescription, "true", nil},
 	{snippetTemplates, sectionEditorSuggest, false, loc.Messages.SnippetTemplates, loc.SnippetTemplatesDescription, "", nil},
-	{lspEnabled, sectionEditorLSP, false, loc.Messages.LspEnabled, loc.LspEnabledDescription, "true", nil},
-	{lspAutoStart, sectionEditorLSP, false, loc.Messages.LspAutoStart, loc.LspAutoStartDescription, "true", nil},
-	{lspServers, sectionEditorLSP, false, loc.Messages.LspServers, loc.LspServersDescription, "", nil},
-	{lspHoverEnabled, sectionEditorLSP, false, loc.Messages.LspHoverEnabled, loc.LspHoverEnabledDescription, "true", nil},
-	{lspInlayHintsEnabled, sectionEditorLSP, false, loc.Messages.LspInlayHintsEnabled, loc.LspInlayHintsEnabledDescription, "true", nil},
-	{gotoMultipleDefinitions, sectionEditorLSP, false, loc.Messages.LspMultipleDefinitions, loc.LspMultipleDefinitionsDescription, "peek", []string{"peek", "gotoAndPeek", "goto"}},
-	{gotoMultipleTypeDefinitions, sectionEditorLSP, false, loc.Messages.LspMultipleTypeDefinitions, loc.LspMultipleTypeDefinitionsDescription, "peek", []string{"peek", "gotoAndPeek", "goto"}},
-	{gotoMultipleReferences, sectionEditorLSP, false, loc.Messages.LspMultipleReferences, loc.LspMultipleReferencesDescription, "peek", []string{"peek", "gotoAndPeek", "goto"}},
-	{sameNameEnabled, sectionEditorLSP, false, loc.Messages.FindSameName, loc.SameNameDescription, "true", nil},
 	{autoSave, sectionFilesSaving, true, loc.Messages.AutoSave, loc.AutoSaveDescription, "off", []string{"off", "afterDelay", "onFocusChange", "onWindowChange"}},
 	{autoSaveDelay, sectionFilesSaving, false, loc.Messages.AutoSaveDelay, loc.AutoSaveDelayDescription, "1000", []string{"100", "250", "500", "750", "1000", "1500", "2000", "3000", "5000", "10000"}},
 	{fileEncoding, sectionFilesSaving, true, loc.Messages.Encoding, loc.EncodingDescription, "auto", encodingOptions()},
@@ -205,6 +208,7 @@ var preferences = []preference{
 	{defaultLanguage, sectionFilesSaving, true, loc.Messages.DefaultLanguage, loc.DefaultLanguageDescription, "plain", []string{"plain"}},
 	{confirmDelete, sectionFilesExplorer, true, loc.Messages.ConfirmDelete, loc.ConfirmDeleteDescription, "true", nil},
 	{filesExclude, sectionFilesExplorer, false, loc.Messages.FilesExclude, loc.FilesExcludeDescription, "", nil},
+	{explorerAutoReveal, sectionFilesExplorer, false, loc.Messages.ExplorerAutoReveal, loc.ExplorerAutoRevealDescription, "true", nil},
 	{localHistoryEnabled, sectionFilesLocalHistory, false, loc.Messages.LocalHistoryEnabled, loc.LocalHistoryEnabledDescription, "true", nil},
 	{localHistorySize, sectionFilesLocalHistory, false, loc.Messages.LocalHistorySize, loc.LocalHistorySizeDescription, "256", nil},
 	{localHistoryCount, sectionFilesLocalHistory, false, loc.Messages.LocalHistoryCount, loc.LocalHistoryCountDescription, "50", nil},
@@ -220,13 +224,29 @@ var preferences = []preference{
 	{terminalDefaultProfile, sectionFeaturesTerminal, false, loc.Messages.TerminalDefaultProfile, loc.TerminalDefaultProfileDescription, "auto", []string{"auto"}},
 	{terminalLinksEnabled, sectionFeaturesTerminal, false, loc.Messages.TerminalLinks, loc.TerminalLinksDescription, "true", nil},
 	{gitLineMarkers, sectionFeaturesGit, false, loc.Messages.GitLineMarkers, loc.GitLineMarkersDescription, "true", nil},
+	{scmDefaultViewMode, sectionFeaturesGit, false, loc.Messages.GitDefaultViewMode, loc.GitDefaultViewModeDescription, scmViewList, []string{scmViewList, scmViewTree}},
+	{scmDefaultViewSortKey, sectionFeaturesGit, false, loc.Messages.GitDefaultViewSortKey, loc.GitDefaultViewSortKeyDescription, scmSortPath, []string{scmSortPath, scmSortName, scmSortStatus}},
 	{gitBlameEnabled, sectionFeaturesGit, false, loc.Messages.GitBlame, loc.GitBlameDescription, "true", nil},
 	{gitIntegratedAskPass, sectionFeaturesGit, false, loc.Messages.GitIntegratedAskPass, loc.GitIntegratedAskPassDescription, "true", nil},
 	{gitAutofetch, sectionFeaturesGit, false, loc.Messages.GitAutofetch, loc.GitAutofetchDescription, "false", []string{"false", "true", "all"}},
 	{gitAutofetchPeriod, sectionFeaturesGit, false, loc.Messages.GitAutofetchPeriod, loc.GitAutofetchPeriodDescription, "180", nil},
 	{gitAutorefresh, sectionFeaturesGit, false, loc.Messages.GitAutorefresh, loc.GitAutorefreshDescription, "true", nil},
+	{gitConfirmSync, sectionFeaturesGit, false, loc.Messages.GitConfirmSync, loc.GitConfirmSyncDescription, "true", nil},
 	{mergeActions, sectionFeaturesMerge, false, loc.Messages.MergeActions, loc.MergeActionsDescription, "true", nil},
 	{mergeByDefault, sectionFeaturesMerge, false, loc.Messages.MergeByDefault, loc.MergeByDefaultDescription, "false", nil},
+	{lspEnabled, sectionFeaturesLSP, false, loc.Messages.LspEnabled, loc.LspEnabledDescription, "true", nil},
+	{lspAutoStart, sectionFeaturesLSP, false, loc.Messages.LspAutoStart, loc.LspAutoStartDescription, "true", nil},
+	{lspServers, sectionFeaturesLSP, false, loc.Messages.LspServers, loc.LspServersDescription, "", nil},
+	{lspHoverEnabled, sectionFeaturesLSP, false, loc.Messages.LspHoverEnabled, loc.LspHoverEnabledDescription, "true", nil},
+	{lspInlayHintsEnabled, sectionFeaturesLSP, false, loc.Messages.LspInlayHintsEnabled, loc.LspInlayHintsEnabledDescription, "true", nil},
+	{gotoMultipleDefinitions, sectionFeaturesLSP, false, loc.Messages.LspMultipleDefinitions, loc.LspMultipleDefinitionsDescription, "peek", []string{"peek", "gotoAndPeek", "goto"}},
+	{gotoMultipleTypeDefinitions, sectionFeaturesLSP, false, loc.Messages.LspMultipleTypeDefinitions, loc.LspMultipleTypeDefinitionsDescription, "peek", []string{"peek", "gotoAndPeek", "goto"}},
+	{gotoMultipleReferences, sectionFeaturesLSP, false, loc.Messages.LspMultipleReferences, loc.LspMultipleReferencesDescription, "peek", []string{"peek", "gotoAndPeek", "goto"}},
+	{sameNameEnabled, sectionFeaturesLSP, false, loc.Messages.FindSameName, loc.SameNameDescription, "true", nil},
+	{formatPrefOnSave, sectionFeaturesFormatting, false, loc.Messages.FormatOnSave, loc.FormatOnSaveDescription, "false", nil},
+	{formatPrefFixOnSave, sectionFeaturesFormatting, false, loc.Messages.FormatFixOnSave, loc.FormatFixOnSaveDescription, "false", nil},
+	{formatPrefOnSaveExclude, sectionFeaturesFormatting, false, loc.Messages.FormatOnSaveExclude, loc.FormatOnSaveExcludeDescription, "", nil},
+	{formatPrefCommands, sectionFeaturesFormatting, false, loc.Messages.FormatTools, loc.FormatToolsDescription, "", nil},
 	{updateAutoCheck, sectionApplicationUpdate, false, loc.Messages.UpdateAutoCheck, loc.UpdateAutoCheckDescription, "true", nil},
 	{updateAutoDownload, sectionApplicationUpdate, false, loc.Messages.UpdateAutoDownload, loc.UpdateAutoDownloadDescription, "false", nil},
 }
@@ -380,6 +400,7 @@ type preferenceState struct {
 	dialog                       settingsDialog
 	store                        settings.Store
 	langs                        *languages.Registry
+	themes                       *theme.Registry
 	open                         *ui.Signal[bool]
 	layers                       [2]*ui.Signal[settings.Values]
 	loadErr                      [2]error
@@ -387,8 +408,8 @@ type preferenceState struct {
 	saveNote                     *ui.Signal[string]
 }
 
-func newPreferences(store settings.Store, root string, langs *languages.Registry) *preferenceState {
-	p := &preferenceState{store: store, langs: langs, open: ui.NewSignal(false), saveNote: ui.NewSignal("")}
+func newPreferences(store settings.Store, root string, langs *languages.Registry, themes *theme.Registry) *preferenceState {
+	p := &preferenceState{store: store, langs: langs, themes: themes, open: ui.NewSignal(false), saveNote: ui.NewSignal("")}
 	p.exclusions = ui.NewSignal[*workspace.Exclusions](nil)
 	p.searchExclusions = ui.NewSignal[*workspace.Exclusions](nil)
 	p.load(userScope, "")
@@ -417,6 +438,8 @@ func (p *preferenceState) load(scope int, root string) {
 			valid := slices.Contains(def.options, x)
 			if def.key == defaultLanguage {
 				valid = x == "plain" || (p.langs != nil && p.langs.Named(x) != nil)
+			} else if def.key == colorTheme {
+				valid = x == "system" || x == "light" || x == "dark" || (p.themes != nil && p.themes.Lookup(x) != nil)
 			} else if def.key == terminalDefaultProfile {
 				valid = x == "auto" || isKnownTerminalProfileID(x)
 			} else if lo, hi, number := historyBounds(def.key); number {
@@ -496,6 +519,8 @@ func (a *app) changePreference(scope int, key, value string) {
 		// Pattern objects merge by key, so a user edit can still affect a
 		// workspace that has its own exclusions.
 		p.refreshExclusions()
+	} else if key == settings.ColorCustomizations || key == settings.TokenColorCustomizations {
+		a.applyTheme()
 	} else if key == lspServers || key == lspEnabled {
 		a.lsp.reset(a)
 		a.lsp.reconcile(a)
@@ -569,11 +594,15 @@ func (a *app) applyRemoteUserPreference(key string, next settings.Values) {
 	p.layers[userScope].Set(next)
 	if key == filesExclude {
 		p.refreshExclusions()
+	} else if key == settings.ColorCustomizations || key == settings.TokenColorCustomizations {
+		a.applyTheme()
 	} else if key == lspServers || key == lspEnabled {
 		a.lsp.reset(a)
 		a.lsp.reconcile(a)
 	} else if key == lspAutoStart {
 		a.lsp.onAutoStartChanged(a)
+	} else if key == formatPrefCommands || key == formatPrefOnSave || key == formatPrefFixOnSave || key == formatPrefOnSaveExclude {
+		a.formatter.bump()
 	} else if !isUserOnlyPreference(key) && a.pref(key) != before {
 		a.applyPreference(key)
 	}
@@ -581,19 +610,26 @@ func (a *app) applyRemoteUserPreference(key string, next settings.Values) {
 
 func (a *app) switchPreferences(root string) {
 	previous := a.pref(colorTheme)
+	prevColors := a.prefs.layers[workspaceScope].Peek()[settings.ColorCustomizations]
+	prevTokens := a.prefs.layers[workspaceScope].Peek()[settings.TokenColorCustomizations]
 	a.prefs.load(workspaceScope, root)
 	a.prefs.saveNote.Set("")
 	a.hidden.Set(a.pref(sidebarVisible) == "false")
-	if a.pref(colorTheme) != previous {
+	a.diffUI.collapse.Set(a.pref(diffHideUnchanged) == "true")
+	a.scm.treeView.Set(a.pref(scmDefaultViewMode) == scmViewTree)
+	a.scm.changeSort.Set(parseChangeSort(a.pref(scmDefaultViewSortKey)))
+	nextColors := a.prefs.layers[workspaceScope].Peek()[settings.ColorCustomizations]
+	nextTokens := a.prefs.layers[workspaceScope].Peek()[settings.TokenColorCustomizations]
+	if a.pref(colorTheme) != previous || nextColors != prevColors || nextTokens != prevTokens {
 		a.applyTheme()
 	}
 }
 
 func (a *app) applyPreference(key string) {
 	switch key {
-	case localHistorySize, localHistoryCount, localHistoryWindow, localHistoryExclude, localHistoryEnabled, gitIntegratedAskPass, gitAutofetch, gitAutofetchPeriod, gitAutorefresh, lspHoverEnabled, lspInlayHintsEnabled, gotoMultipleDefinitions, gotoMultipleTypeDefinitions, gotoMultipleReferences, formatOnSave:
+	case localHistorySize, localHistoryCount, localHistoryWindow, localHistoryExclude, localHistoryEnabled, gitIntegratedAskPass, gitAutofetch, gitAutofetchPeriod, gitAutofetchPrompt, gitAutorefresh, gitConfirmSync, lspHoverEnabled, lspInlayHintsEnabled, gotoMultipleDefinitions, gotoMultipleTypeDefinitions, gotoMultipleReferences, formatPrefOnSave, formatPrefFixOnSave, formatPrefOnSaveExclude, formatPrefCommands:
 		return
-	case minimapEnabled, minimapSide, autoSave, autoSaveDelay, mergeByDefault, outlineFollowCursor, outlineFilterOnType, outlineSortOrder:
+	case minimapEnabled, minimapSide, autoSave, autoSaveDelay, mergeByDefault, outlineFollowCursor, outlineFilterOnType, outlineSortOrder, explorerAutoReveal:
 		return // The editor and file observers bind these directly.
 	case displayLanguage:
 		tag := a.pref(displayLanguage)
@@ -610,11 +646,20 @@ func (a *app) applyPreference(key string) {
 	case updateAutoDownload:
 		a.applyAutoDownloadUpdates(a.pref(updateAutoDownload) == "true")
 		return
-	case colorTheme:
+	case colorTheme, settings.ColorCustomizations, settings.TokenColorCustomizations:
 		a.applyTheme()
 		return
 	case sidebarVisible:
 		a.hidden.Set(a.pref(sidebarVisible) == "false")
+		return
+	case diffHideUnchanged:
+		a.diffUI.collapse.Set(a.pref(diffHideUnchanged) == "true")
+		return
+	case scmDefaultViewMode:
+		a.scm.treeView.Set(a.pref(scmDefaultViewMode) == scmViewTree)
+		return
+	case scmDefaultViewSortKey:
+		a.scm.changeSort.Set(parseChangeSort(a.pref(scmDefaultViewSortKey)))
 		return
 	}
 	for d := range a.tabs.views {

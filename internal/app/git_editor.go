@@ -3,6 +3,7 @@ package app
 import (
 	"cmp"
 	"context"
+	"crypto/sha256"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -36,8 +37,36 @@ type gitEditor struct {
 }
 
 type gitBase struct {
-	raw string
-	buf *editor.Buffer
+	sum    [sha256.Size]byte
+	hasBOM bool
+	buf    *editor.Buffer
+}
+
+func newGitBase(raw string, sum [sha256.Size]byte) *gitBase {
+	trimmed, hasBOM := strings.CutPrefix(raw, "\uFEFF")
+	return &gitBase{
+		sum:    sum,
+		hasBOM: hasBOM,
+		buf:    editor.NewBuffer(trimmed),
+	}
+}
+
+func (b *gitBase) rawText() string {
+	if b == nil || b.buf == nil {
+		return ""
+	}
+	snap := b.buf.Snapshot()
+	n := snap.Len()
+	if b.hasBOM {
+		n += len("\uFEFF")
+	}
+	var out strings.Builder
+	out.Grow(n)
+	if b.hasBOM {
+		out.WriteString("\uFEFF")
+	}
+	snap.WriteTo(&out)
+	return out.String()
 }
 
 type gitPeek struct {
@@ -190,14 +219,27 @@ func (g *gitEditor) watchBase(prev *gitEditor) {
 		if g.base.Peek() == nil {
 			return
 		}
+		type lineMenuItem struct {
+			title, id string
+			run       func()
+		}
+		var items []lineMenuItem
+		g.lineCommands(func(title, _, id string, run func()) {
+			items = append(items, lineMenuItem{title: title, id: id, run: run})
+		})
+		if len(items) == 0 {
+			return
+		}
 		if addedLSP {
 			menu.Separator()
 		}
-		g.lineCommands(func(title, _, id string, run func()) {
-			if id == "" {
-				menu.Item(title).OnClick(run)
-			} else {
-				g.a.scopedMenuItem(menu, title, id).OnClick(run)
+		menu.Submenu(loc.GitChanges(), func(sub *ui.Menu) {
+			for _, it := range items {
+				if it.id == "" {
+					sub.Item(it.title).OnClick(it.run)
+				} else {
+					g.a.scopedMenuItem(sub, it.title, it.id).OnClick(it.run)
+				}
 			}
 		})
 	}
@@ -214,7 +256,7 @@ func (g *gitEditor) watchBase(prev *gitEditor) {
 		if prevBase != nil && prev.change.Status == "?" {
 			set(prevBase)
 		} else {
-			set(&gitBase{buf: editor.NewBuffer("")})
+			set(&gitBase{sum: sha256.Sum256(nil), buf: editor.NewBuffer("")})
 		}
 		return
 	}
@@ -240,12 +282,16 @@ func (g *gitEditor) watchBase(prev *gitEditor) {
 		}
 		go func() {
 			var raw string
+			var rawSum [sha256.Size]byte
 			err := checkGitTarget(ctx, workspace, g.root)
 			if err == nil {
 				raw, err = gitview.IndexText(ctx, g.root, g.change.Path)
 			}
 			if ctx.Err() != nil {
 				return
+			}
+			if err == nil {
+				rawSum = sha256.Sum256([]byte(raw))
 			}
 			if err != nil {
 				c.Post(func() {
@@ -270,7 +316,7 @@ func (g *gitEditor) watchBase(prev *gitEditor) {
 					return
 				}
 				cur := g.base.Peek()
-				if cur != nil && cur.raw == raw {
+				if cur != nil && cur.sum == rawSum {
 					if st.DiffBase != cur.buf {
 						st.DiffBase = cur.buf
 						st.Refresh()
@@ -278,8 +324,8 @@ func (g *gitEditor) watchBase(prev *gitEditor) {
 					return
 				}
 				base := prevBase
-				if base == nil || base.raw != raw {
-					base = &gitBase{raw, editor.NewBuffer(strings.TrimPrefix(raw, "\uFEFF"))}
+				if base == nil || base.sum != rawSum {
+					base = newGitBase(raw, rawSum)
 				}
 				set(base)
 				if cur != nil {
@@ -362,7 +408,7 @@ func snapshotBytes(snap editor.Snapshot) string {
 
 // Build explicit ranges only on demand. MyGo updates the indicators as
 // edits arrive, without starting a Git process or scanning the workspace.
-func (g *gitEditor) compareLines(ready func(*gitBase, editor.Snapshot, string, []editor.DiffHunk)) {
+func (g *gitEditor) compareLines(ready func(*gitBase, string, editor.Snapshot, string, []editor.DiffHunk)) {
 	d, base := g.doc, g.base.Peek()
 	if d.gitEdit != g || base == nil {
 		return
@@ -370,18 +416,19 @@ func (g *gitEditor) compareLines(ready func(*gitBase, editor.Snapshot, string, [
 	g.request++
 	id, snap, c := g.request, d.buffer.Snapshot(), ui.Current()
 	go func() {
+		baseRaw := base.rawText()
 		raw := snapshotBytes(snap)
-		hunks := gitview.LineChanges(base.raw, raw)
+		hunks := gitview.LineChanges(baseRaw, raw)
 		c.Post(func() {
 			if d.gitEdit == g && g.request == id && d.buffer.Version() == snap.Version() {
-				ready(base, snap, raw, hunks)
+				ready(base, baseRaw, snap, raw, hunks)
 			}
 		})
 	}()
 }
 
 func (g *gitEditor) applySelection(id string, sel editor.Selection) {
-	g.compareLines(func(base *gitBase, snap editor.Snapshot, raw string, hunks []editor.DiffHunk) {
+	g.compareLines(func(base *gitBase, baseRaw string, snap editor.Snapshot, raw string, hunks []editor.DiffHunk) {
 		line := snap.LineOf(sel.Start())
 		if id == "" {
 			i := hunkAt(hunks, line, snap)
@@ -394,10 +441,10 @@ func (g *gitEditor) applySelection(id string, sel editor.Selection) {
 			hunks = gitview.SelectedLines(hunks, line, snap.LineOf(max(sel.Start(), sel.End()-1))+1)
 		}
 		if id == revertRanges {
-			g.a.revertLines(g.doc, base.raw, raw, hunks)
+			g.a.revertLines(g.doc, baseRaw, raw, hunks)
 			return
 		}
-		g.a.stageLines(g.root, g.change, base.raw, raw, hunks)
+		g.a.stageLines(g.root, g.change, baseRaw, raw, hunks)
 	})
 }
 
@@ -448,7 +495,7 @@ func (g *gitEditor) peekLine(line int) {
 }
 
 func (g *gitEditor) peekLineAt(line int, toggle bool) {
-	g.compareLines(func(base *gitBase, snap editor.Snapshot, raw string, hunks []editor.DiffHunk) {
+	g.compareLines(func(base *gitBase, baseRaw string, snap editor.Snapshot, raw string, hunks []editor.DiffHunk) {
 		i := hunkAt(hunks, line, snap)
 		if i < 0 {
 			g.preview.Set(nil)
@@ -482,13 +529,13 @@ func (g *gitEditor) peekLineAt(line int, toggle bool) {
 			if g.change.Status == "M" {
 				p.stage = func() {
 					if g.doc.gitEdit == g && g.doc.buffer.Version() == snap.Version() {
-						g.a.stageLines(g.root, g.change, base.raw, raw, []editor.DiffHunk{h})
+						g.a.stageLines(g.root, g.change, baseRaw, raw, []editor.DiffHunk{h})
 					}
 				}
 				if !g.doc.edit.ReadOnly {
 					p.revert = func() {
 						if g.doc.gitEdit == g && g.doc.buffer.Version() == snap.Version() {
-							g.a.revertLines(g.doc, base.raw, raw, []editor.DiffHunk{h})
+							g.a.revertLines(g.doc, baseRaw, raw, []editor.DiffHunk{h})
 						}
 					}
 				}
@@ -536,8 +583,8 @@ func (g *gitEditor) compareText(left, right string, layout editor.DiffLayout) *e
 	return g.a.newDiff(old, now, layout)
 }
 
-func gitTextButton(label string, run func()) ui.Element {
-	return ui.ButtonBase().KeepFocus().Label(label).Style(action, s.Height(22), s.PaddingX(5), s.TextColor(link),
+func (a *app) gitTextButton(label string, run func()) ui.Element {
+	return ui.ButtonBase().KeepFocus().Label(label).Style(action, s.Height(22), s.PaddingX(5), a.fg(tpLink),
 		s.Disabled(s.TextColor(muted))).OnClick(run).Children(func() {
 		ui.Text(label).Style(single, s.FontSize(12))
 	})
@@ -602,11 +649,11 @@ func (g *gitEditor) renderPeekBlock(el ui.Element, p *gitPeek, height float32, f
 	}
 	el.OnShortcut(0, ui.KeyEscape, func() { g.preview.Set(nil) }).Style(style)
 	ui.Row().Style(fixedRow, s.Height(30), s.Gap(4), s.PaddingX(8),
-		s.Background(themed("#eef5fc", "#1c2838")),
+		g.a.bg(tpLSPPeekHeaderBG),
 		s.BorderWidth(0, 0, 1, 0), s.BorderColor(blue.Alpha(0.45))).Children(func() {
-		icon(diffIcon, 15).Style(s.TextColor(link))
+		icon(diffIcon, 15).Style(g.a.fg(tpLink))
 		if name := filepath.Base(g.doc.path); name != "" && name != "." {
-			ui.Text(name).Style(single, s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(bright))
+			ui.Text(name).Style(single, s.FontSize(12), s.FontWeight(s.Semibold), g.a.fg(tpBright))
 		}
 		ui.Text(p.title).Style(small, single, flex)
 		if p.stage != nil {
@@ -649,7 +696,7 @@ func (a *app) diffStageActions(d *document) {
 	}
 	diff.HunkActions = true
 	diff.RenderHunkActions = func(_ ui.Element, target *editor.DiffHunkActions) {
-		gitTextButton(block, func() {
+		a.gitTextButton(block, func() {
 			if root == a.gitRoot() {
 				a.applyDiffLines(d, id, []editor.DiffHunk{target.Hunk})
 			}

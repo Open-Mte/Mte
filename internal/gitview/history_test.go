@@ -243,3 +243,140 @@ func TestCommitPreviewBytes(t *testing.T) {
 		t.Fatal("accepted deletion without parent")
 	}
 }
+
+func TestReadCommitDetails(t *testing.T) {
+	dir, git, write := repository(t)
+	ctx := t.Context()
+
+	write("a.txt", "line1\nline2\nline3\n")
+	write("bin.dat", "\x00\x01\x02")
+	git("add", ".")
+	git("commit", "-m", "initial", "-m", "first line of body\nsecond line of body")
+
+	write("a.txt", "line1\nchanged\nline3\nadded\n")
+	git("mv", "bin.dat", "bin-moved.dat")
+	git("add", ".")
+	git("commit", "-m", "update and rename")
+
+	git("commit", "--allow-empty", "-m", "empty commit")
+
+	log, _, err := History(ctx, dir, false, 5)
+	if err != nil || len(log) != 3 {
+		t.Fatalf("history: %+v %v", log, err)
+	}
+	empty, second, first := log[0], log[1], log[2]
+
+	d1, err := ReadCommitDetails(ctx, dir, first.Hash, "")
+	if err != nil {
+		t.Fatalf("root details: %v", err)
+	}
+	if d1.Files != 2 || d1.Insertions != 3 || d1.Deletions != 0 || d1.Body != "first line of body\nsecond line of body" {
+		t.Fatalf("root details = %+v", d1)
+	}
+
+	d2, err := ReadCommitDetails(ctx, dir, second.Hash, first.Hash)
+	if err != nil {
+		t.Fatalf("second details: %v", err)
+	}
+	if d2.Files != 2 || d2.Insertions != 2 || d2.Deletions != 1 || d2.Body != "" {
+		t.Fatalf("second details = %+v", d2)
+	}
+
+	// Empty parent on a non-root commit compares against its first parent (used by git blame).
+	d2Auto, err := ReadCommitDetails(ctx, dir, second.Hash, "")
+	if err != nil {
+		t.Fatalf("second auto-parent details: %v", err)
+	}
+	if d2Auto != d2 {
+		t.Fatalf("second auto-parent details = %+v, want %+v", d2Auto, d2)
+	}
+
+	d3, err := ReadCommitDetails(ctx, dir, empty.Hash, second.Hash)
+	if err != nil {
+		t.Fatalf("empty details: %v", err)
+	}
+	if d3.Files != 0 || d3.Insertions != 0 || d3.Deletions != 0 || d3.Body != "" {
+		t.Fatalf("empty details = %+v", d3)
+	}
+
+	if _, err := ReadCommitDetails(ctx, dir, "HEAD", ""); err == nil {
+		t.Fatal("accepted symbolic revision")
+	}
+}
+
+func TestResolveRemoteCommitLink(t *testing.T) {
+	const sha = "0eb91f22b46fb37d03ff3ec7d1d2bb6736b883a8"
+	cases := []struct {
+		name    string
+		remotes []Remote
+		refs    []string
+		hash    string
+		want    RemoteCommitLink
+	}{
+		{
+			name:    "github https strips .git and credentials",
+			remotes: []Remote{{Name: "origin", URL: "https://token@github.com/Open-Mte/Mte.git"}},
+			hash:    sha,
+			want:    RemoteCommitLink{Provider: "GitHub", URL: "https://github.com/Open-Mte/Mte/commit/" + sha},
+		},
+		{
+			name:    "github scp ssh",
+			remotes: []Remote{{Name: "origin", URL: "git@github.com:Open-Mte/Mte.git"}},
+			hash:    sha,
+			want:    RemoteCommitLink{Provider: "GitHub", URL: "https://github.com/Open-Mte/Mte/commit/" + sha},
+		},
+		{
+			name:    "github ssh url with port",
+			remotes: []Remote{{Name: "origin", URL: "ssh://git@github.com:22/Open-Mte/Mte"}},
+			hash:    sha,
+			want:    RemoteCommitLink{Provider: "GitHub", URL: "https://github.com/Open-Mte/Mte/commit/" + sha},
+		},
+		{
+			name:    "gitlab nested group",
+			remotes: []Remote{{Name: "origin", URL: "git@gitlab.com:org/team/repo.git"}},
+			hash:    sha,
+			want:    RemoteCommitLink{Provider: "GitLab", URL: "https://gitlab.com/org/team/repo/-/commit/" + sha},
+		},
+		{
+			name:    "gitee",
+			remotes: []Remote{{Name: "origin", URL: "https://gitee.com/user/proj.git"}},
+			hash:    sha,
+			want:    RemoteCommitLink{Provider: "Gitee", URL: "https://gitee.com/user/proj/commit/" + sha},
+		},
+		{
+			name:    "bitbucket",
+			remotes: []Remote{{Name: "origin", URL: "git@bitbucket.org:team/app.git"}},
+			hash:    sha,
+			want:    RemoteCommitLink{Provider: "Bitbucket", URL: "https://bitbucket.org/team/app/commits/" + sha},
+		},
+		{
+			name: "prefers remote matching commit ref over origin",
+			remotes: []Remote{
+				{Name: "origin", URL: "https://github.com/fork/Mte.git"},
+				{Name: "upstream", URL: "https://github.com/Open-Mte/Mte.git"},
+			},
+			refs: []string{"main", "upstream/main"},
+			hash: sha,
+			want: RemoteCommitLink{Provider: "GitHub", URL: "https://github.com/Open-Mte/Mte/commit/" + sha},
+		},
+		{
+			name:    "ignores local paths and invalid hashes",
+			remotes: []Remote{{Name: "origin", URL: "/tmp/local-bare.git"}},
+			hash:    sha,
+			want:    RemoteCommitLink{},
+		},
+		{
+			name:    "rejects non-sha hash",
+			remotes: []Remote{{Name: "origin", URL: "https://github.com/Open-Mte/Mte.git"}},
+			hash:    "HEAD",
+			want:    RemoteCommitLink{},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := ResolveRemoteCommitLink(tc.remotes, tc.refs, tc.hash); got != tc.want {
+				t.Fatalf("got %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}

@@ -67,7 +67,7 @@ func (a *app) dockTabStripDropTarget(strip ui.Element, zone dockZone, els map[wo
 		}
 		if before, edge := dockTabDropAt(vdrag.at.X, views, els, vdrag.view); before >= 0 {
 			left := max(r.X, min(r.X+r.W-2, edge-1))
-			p.Fill(ui.Rect{X: left, Y: r.Y + 4, W: 2, H: r.H - 8}, link, 1)
+			p.Fill(ui.Rect{X: left, Y: r.Y + 4, W: 2, H: r.H - 8}, a.palette().link, 1)
 		}
 	})
 	strip.OnDrop(func(id workbenchViewID, at ui.Point) {
@@ -112,7 +112,7 @@ func (a *app) sidebarDropTarget(col ui.Element, zoneFn func() dockZone, els map[
 		}
 		if before, edge := dockSectionDropAt(vdrag.at.Y, views, els, vdrag.view); before >= 0 {
 			top := max(r.Y, min(r.Y+r.H-2, edge-1))
-			p.Fill(ui.Rect{X: r.X + 4, Y: top, W: max(0, r.W-8), H: 2}, link, 1)
+			p.Fill(ui.Rect{X: r.X + 4, Y: top, W: max(0, r.W-8), H: 2}, a.palette().link, 1)
 		}
 	})
 	col.OnDrop(func(id workbenchViewID, at ui.Point) {
@@ -175,7 +175,7 @@ func (a *app) workbenchEdgeDropZones() {
 		strip.Children(func() {
 			ui.Show(over.Get, func() {
 				ui.Text(loc.DockDropRight()).Style(s.FontSize(12), s.FontWeight(s.Semibold),
-					s.Padding(6, 10), s.Radius(6), s.Background(panelBG), s.TextColor(bright),
+					s.Padding(6, 10), s.Radius(6), a.bg(tpPanelBG), a.fg(tpBright),
 					s.BorderWidth(1), s.BorderColor(blue))
 			})
 		})
@@ -197,7 +197,7 @@ func (a *app) workbenchEdgeDropZones() {
 		strip.Children(func() {
 			ui.Show(over.Get, func() {
 				ui.Text(loc.DockDropLeft()).Style(s.FontSize(12), s.FontWeight(s.Semibold),
-					s.Padding(6, 10), s.Radius(6), s.Background(panelBG), s.TextColor(bright),
+					s.Padding(6, 10), s.Radius(6), a.bg(tpPanelBG), a.fg(tpBright),
 					s.BorderWidth(1), s.BorderColor(blue))
 			})
 		})
@@ -221,7 +221,7 @@ func (a *app) bottomEdgeDropZone() {
 		strip.Children(func() {
 			ui.Show(over.Get, func() {
 				ui.Text(loc.DockDropBottom()).Style(s.FontSize(12), s.FontWeight(s.Semibold),
-					s.Padding(6, 10), s.Radius(6), s.Background(panelBG), s.TextColor(bright),
+					s.Padding(6, 10), s.Radius(6), a.bg(tpPanelBG), a.fg(tpBright),
 					s.BorderWidth(1), s.BorderColor(blue))
 			})
 		})
@@ -254,13 +254,13 @@ func (a *app) dockTabButton(zone dockZone, id workbenchViewID, activeFn func() w
 		}).
 		Style(fixedRow, s.Height(28), s.Justify(s.Center), s.PaddingX(8), s.Gap(5),
 			s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Transparent),
-			s.Hover(s.TextColor(bright)),
+			a.themeStyle(tpHoverBright),
 			s.When(selected, s.BorderColor(blue))).
 		Children(func() {
-			ui.Text(strings.ToUpper(title)).Style(s.FontSize(12), s.TextColor(muted), s.When(selected, s.TextColor(bright)))
+			ui.Text(strings.ToUpper(title)).Style(s.FontSize(12), s.TextColor(muted), a.whenTheme(selected, tpFGBright))
 			if badge != nil {
 				ui.Show(func() bool { return badge() != "" }, func() {
-					ui.Text(badge).Style(s.FontSize(10), s.Padding(1, 5), s.Radius(8), s.Background(hover), s.TextColor(bright))
+					ui.Text(badge).Style(s.FontSize(10), s.Padding(1, 5), s.Radius(8), a.bg(tpHover), a.fg(tpBright))
 				})
 			}
 		})
@@ -303,7 +303,7 @@ func (a *app) dockTabbedContent(z dockZone, containerSize ui.Reader[ui.Size], on
 	headerStyle := s.Of(fixedRow, s.Width(s.Fill), s.Height(35), s.PaddingX(10), s.Gap(2))
 	if z == dockRight || isSidebarDock(z) {
 		headerStyle = s.Of(fixedRow, s.Width(s.Fill), s.Height(36), s.PaddingX(8), s.Gap(2),
-			s.Background(panelBG), s.BorderWidth(0, 0, 1, 0), s.BorderColor(line))
+			a.bg(tpPanelBG), s.BorderWidth(0, 0, 1, 0), a.border(tpLine))
 	}
 	header := ui.Row().Style(headerStyle)
 	if onDoubleClick != nil {
@@ -411,7 +411,7 @@ func (a *app) bottomPanelView() {
 			}
 			elements := make(map[workbenchViewID]ui.Element)
 			hdr := ui.Row().Style(fixedRow, s.Width(s.Fill), s.Height(35), s.PaddingX(10), s.Gap(2),
-				s.Background(panelBG), s.BorderWidth(0, 0, 1, 0), s.BorderColor(line)).
+				a.bg(tpPanelBG), s.BorderWidth(0, 0, 1, 0), a.border(tpLine)).
 				OnPointer(func(e ui.PointerEvent) {
 					if e.Kind == ui.PointerPress && e.Button == 0 && e.Clicks == 2 {
 						toggleSize()
@@ -422,7 +422,7 @@ func (a *app) bottomPanelView() {
 				a.dockModeToggleButton(dockBottom)
 				trailing()
 			})
-			col := ui.Column().Style(fill, s.Height(0), s.Background(panelBG), s.Overflow(s.Clip))
+			col := ui.Column().Style(fill, s.Height(0), a.bg(tpPanelBG), s.Overflow(s.Clip))
 			a.sidebarDropTarget(col, func() dockZone { return dockBottom }, elements)
 			col.Children(func() {
 				ui.DynamicOn(a.root.Get, func(root string) {
@@ -453,7 +453,7 @@ func (a *app) secondarySidebar() {
 			}
 			elements := make(map[workbenchViewID]ui.Element)
 			hdr := ui.Row().Style(fixedRow, s.Width(s.Fill), s.Height(36), s.PaddingX(10), s.Gap(2),
-				s.Background(panelBG), s.BorderWidth(0, 0, 1, 0), s.BorderColor(line))
+				a.bg(tpPanelBG), s.BorderWidth(0, 0, 1, 0), a.border(tpLine))
 			hdr.OnDrop(func(id workbenchViewID, _ ui.Point) {
 				a.moveViewToDock(id, dockRight, -1)
 				a.setZoneMode(dockRight, dockLayoutTabs)
@@ -463,7 +463,7 @@ func (a *app) secondarySidebar() {
 				a.dockModeToggleButton(dockRight)
 				iconButton(closeIcon, loc.ToggleSecondarySidebar(), a.toggleSecondarySidebar)
 			})
-			col := ui.Column().Style(fill, s.Height(0), s.Background(panelBG), s.Overflow(s.Clip))
+			col := ui.Column().Style(fill, s.Height(0), a.bg(tpPanelBG), s.Overflow(s.Clip))
 			a.sidebarDropTarget(col, func() dockZone { return dockRight }, elements)
 			col.Children(func() {
 				ui.DynamicOn(a.root.Get, func(root string) {
@@ -504,7 +504,7 @@ func (a *app) dockViewToolbarActions(activeFn func() workbenchViewID, showTermLi
 			active := func() bool { return p.problemFilter.Get() == mode }
 			ui.ButtonBase().KeepFocus().Label(label).OnClick(func() { p.problemFilter.Set(mode) }).
 				Style(fixedRow, s.Height(22), s.PaddingX(7), s.Radius(3), s.FontSize(11), s.TextColor(muted),
-					s.Hover(s.Background(hover)), s.When(active, s.Background(chosen), s.TextColor(bright))).
+					a.themeStyle(tpHoverBG), a.whenTheme(active, tpChosenBright)).
 				Children(func() { ui.Text(label) })
 		}
 		filterBtn(0, loc.LspFilterAll())
@@ -529,7 +529,7 @@ func (a *app) dockViewToolbarActions(activeFn func() workbenchViewID, showTermLi
 			}
 		}).Children(func() { icon(moreGitIcon, 16) })
 		if withDivider {
-			ui.Box().Style(s.Width(1), s.Height(14), s.Margin(0, 4), s.Background(line))
+			ui.Box().Style(s.Width(1), s.Height(14), s.Margin(0, 4), a.bg(tpLine))
 		}
 	})
 	ui.Show(func() bool { return activeFn() == viewOutline }, func() {
@@ -576,7 +576,7 @@ func (a *app) terminalBody(showList func() bool) {
 			ui.Show(showList, a.terminalSessionList)
 		}).Second().Collapsed(func() bool { return !showList() }).Reset(terminalListWidth).Gap(1).
 			Limits(ui.SplitLimits{FirstMin: 240, SecondMin: 110, SecondMax: 420}).
-			Style(fill, s.Height(0), s.Background(line))
+			Style(fill, s.Height(0), a.bg(tpLine))
 	})
 }
 
@@ -598,7 +598,7 @@ func (a *app) dockViewBody(id workbenchViewID, zone dockZone, showTermList func(
 		})
 	case viewOutline:
 		collapse := a.dock.outlineCollapse
-		ui.Column().Style(fill, s.Height(0), s.Background(panelBG)).Children(func() {
+		ui.Column().Style(fill, s.Height(0), a.bg(tpPanelBG)).Children(func() {
 			ui.DynamicOn(a.currentView, func(view documentView) {
 				if view.doc == nil || view.doc.edit == nil || view.rendered {
 					hint(loc.QuickSymbolNoFile())
@@ -609,7 +609,7 @@ func (a *app) dockViewBody(id workbenchViewID, zone dockZone, showTermList func(
 		})
 	case viewFileTimeline:
 		local, git := a.dock.fileTimelineLocal, a.dock.fileTimelineGit
-		ui.Column().Style(fill, s.Height(0), s.Background(panelBG)).Children(func() {
+		ui.Column().Style(fill, s.Height(0), a.bg(tpPanelBG)).Children(func() {
 			ui.DynamicOn(a.current, func(d *document) {
 				if d == nil || d.isUntitled() || d.panelView != "" {
 					hint(loc.HistoryNoFile())
@@ -624,7 +624,7 @@ func (a *app) dockViewBody(id workbenchViewID, zone dockZone, showTermList func(
 				a.noFolderPrompt()
 				return
 			}
-			ui.Column().Style(fill, s.Height(0), s.Background(panelBG)).Children(func() {
+			ui.Column().Style(fill, s.Height(0), a.bg(tpPanelBG)).Children(func() {
 				a.searchPaneIn(root, false, nil)
 			})
 		})
@@ -634,7 +634,7 @@ func (a *app) dockViewBody(id workbenchViewID, zone dockZone, showTermList func(
 				a.noFolderPrompt()
 				return
 			}
-			ui.Column().Style(fill, s.Height(0), s.Background(panelBG)).Children(func() {
+			ui.Column().Style(fill, s.Height(0), a.bg(tpPanelBG)).Children(func() {
 				a.repositoryTreeIn(false)
 			})
 		})
@@ -644,7 +644,7 @@ func (a *app) dockViewBody(id workbenchViewID, zone dockZone, showTermList func(
 				a.noFolderPrompt()
 				return
 			}
-			ui.Column().Style(fill, s.Height(0), s.Background(panelBG)).Children(func() {
+			ui.Column().Style(fill, s.Height(0), a.bg(tpPanelBG)).Children(func() {
 				a.gitChangesStandalone()
 			})
 		})
@@ -654,7 +654,7 @@ func (a *app) dockViewBody(id workbenchViewID, zone dockZone, showTermList func(
 				a.noFolderPrompt()
 				return
 			}
-			ui.Column().Style(fill, s.Height(0), s.Background(panelBG)).Children(func() {
+			ui.Column().Style(fill, s.Height(0), a.bg(tpPanelBG)).Children(func() {
 				a.gitTimelineStandalone()
 			})
 		})
@@ -734,7 +734,7 @@ func (a *app) sidebarGenericSection(id workbenchViewID, zone dockZone, els map[w
 	title := dockViewTitle(id)
 	p := &a.terminals
 	hdr := ui.Row().Style(fixedRow, s.Height(27), s.PaddingRight(8), s.Gap(2),
-		s.BorderWidth(1, 0, 0, 0), s.BorderColor(line), s.Hover(s.Background(hover))).
+		a.themeStyle(tpDockHeaderHover)).
 		ContextMenu(func(m *ui.Menu) {
 			a.stylePopupMenu(m)
 			a.viewMoveMenu(m, id)
@@ -843,7 +843,7 @@ func (a *app) sidebarZoneViews(z dockZone, root string, els map[workbenchViewID]
 func (a *app) gitChangesAccordionSection(els map[workbenchViewID]ui.Element) {
 	shown := a.gitStatusMemo()
 	fold := a.dock.foldSignal(viewGitChanges)
-	hdr := ui.Row().Group().Style(fixedRow, s.Height(26), s.PaddingRight(8), s.Gap(1), s.BorderWidth(1, 0, 0, 0), s.BorderColor(line), s.Hover(s.Background(hover))).
+	hdr := ui.Row().Group().Style(fixedRow, s.Height(26), s.PaddingRight(8), s.Gap(1), a.themeStyle(tpDockHeaderHover)).
 		ContextMenu(func(m *ui.Menu) {
 			a.stylePopupMenu(m)
 			a.viewMoveMenu(m, viewGitChanges)

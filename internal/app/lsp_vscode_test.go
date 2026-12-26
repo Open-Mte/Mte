@@ -59,7 +59,8 @@ func TestLSPSemanticTokensInlaysAndHighlightsDecoders(t *testing.T) {
 		{Range: lsp.Range{Start: lsp.Position{Line: 0, Character: 6}, End: lsp.Position{Line: 0, Character: 11}}, Kind: lsp.DocumentHighlightWrite},
 		{Range: lsp.Range{Start: lsp.Position{Line: 0, Character: 14}, End: lsp.Position{Line: 0, Character: 17}}, Kind: lsp.DocumentHighlightRead},
 	}, lsp.PositionEncodingUTF8)
-	if len(bgs) != 2 || bgs[0].Color != lspHighlightWriteBG || bgs[1].Color != lspHighlightReadBG {
+	defP := defaultPaletteFor(mygo.ThemeSystem)
+	if len(bgs) != 2 || bgs[0].Color != defP.lspHighlightWriteBG || bgs[1].Color != defP.lspHighlightReadBG {
 		t.Fatalf("convertLSPHighlights = %+v", bgs)
 	}
 }

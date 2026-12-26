@@ -32,7 +32,7 @@ func (a *app) availableCommands() commandList {
 	cmds.add(loc.CmdPreferences(), loc.KeyboardShortcuts(), "keyboard shortcuts keybindings", a.keys.text("workbench.keys"), a.openKeybindings)
 	cmds.add(loc.CmdPreferences(), loc.ConfigureSnippets(), "Configure Snippets 自定义代码片段", "", a.configureSnippets)
 	cmds.add(loc.CmdPreferences(), loc.LspConfigureServers(), "Configure Language Servers LSP 语言服务器配置", "", func() { a.openSettingsAt(lspServers) })
-	cmds.add(loc.CmdPreferences(), loc.ColorTheme(), "color theme 切换主题", "", func() { a.openSettingsAt(colorTheme) })
+	cmds.add(loc.CmdPreferences(), loc.ColorTheme(), "color theme 切换主题 配色", "", a.openThemePicker)
 	cmds.add(loc.CmdPreferences(), loc.CheckForUpdates(), "check for updates auto update 检查更新 自动更新", "", a.checkForUpdates)
 	cmds.add(loc.File(), loc.OpenFileMenu(), "open file", a.keys.text("workbench.openFile"), func() { a.choosePath(false) })
 	cmds.add(loc.File(), loc.OpenFolderMenu(), "open folder workspace 打开工作区", a.keys.text("workbench.openFolder"), func() { a.choosePath(true) })
@@ -110,7 +110,10 @@ func (a *app) documentCommands(cmds *commandList, d *document) {
 		return
 	}
 
-	cmds.add(loc.CmdEditor(), loc.LspFormatDocument(), "Format Document 格式化文档 LSP", "", func() { a.formatDocumentWithLSP(d, nil) })
+	cmds.add(loc.CmdEditor(), loc.LspFormatDocument(), "Format Document 格式化文档 LSP Formatter", "", func() { a.formatDocument(d, nil) })
+	if sel := d.edit.Selection(); sel.Start() != sel.End() {
+		cmds.add(loc.CmdEditor(), loc.FormatSelection(), "Format Selection 格式化选择 格式化选定内容 LSP Formatter", "", func() { a.formatSelection(d) })
+	}
 	cmds.add(loc.CmdEditor(), loc.LspCodeActions(), "Code Actions Quick Fix 快速修复 自动导包 LSP", a.keys.text("workbench.lsp.codeActions"), func() { a.requestLSPCodeActions(d) })
 	cmds.add(loc.CmdEditor(), loc.LspRenameSymbol(), "Rename Symbol 重命名符号 LSP", a.keys.text("workbench.lsp.rename"), func() { a.startLSPRename(d) })
 	cmds.add(loc.CmdGo(), loc.LspGoToTypeDefinition(), "Go to Type Definition 转到类型定义 LSP", a.keys.text("workbench.lsp.typeDefinition"), func() { a.goToLSPTypeDefinition(d) })
@@ -214,7 +217,7 @@ func (a *app) commandInput(query *ui.Signal[string], input *ui.TextInputElement)
 		return movePick(k, results.Peek(), key, selected, list)
 	})
 	list = ui.List(func() []paletteCommand { return results.Get() }, key, func(cmd paletteCommand, row ui.ListRow) {
-		r := row.Element().Style(s.When(row.Selected, s.Hover())).OnClick(func() { a.executeCommand(cmd.id()) })
+		r := row.Element().Style(a.listRowStyle(row.Selected)).OnClick(func() { a.executeCommand(cmd.id()) })
 		ui.Effect(func() {
 			if row.Selected() {
 				input.ActiveDescendant(r)
@@ -225,16 +228,19 @@ func (a *app) commandInput(query *ui.Signal[string], input *ui.TextInputElement)
 		for _, key := range strings.Fields(cmd.shortcut) {
 			ui.Text(key).Style(s.FontSize(11), s.Radius(3), s.Padding(1, 5), s.Background(s.Palette.SurfaceHover), s.BorderWidth(1), s.BorderColor(s.Palette.Border))
 		}
-	}).Select(selected).KeepFocus().SelectionColor(pickSelected).SelectionTextColor(pickStrong).
-		RowHeight(24).RowStyle(s.Of(pickRow, s.Gap(2))).RowLabel(func(cmd paletteCommand) string { return loc.CmdGroup(cmd.group) + cmd.title }).Label(loc.CmdAvailable())
-	size, bar := c.Size(), c.TitleBar()
-	list.ScrollbarStyle(pickScrollbar).Style(s.Width(s.Fill), s.PaddingBottom(4), s.Height(func() float32 {
-		n := len(results.Get())
-		if n == 0 {
-			return 0
-		}
-		return min(24*float32(min(16, n))+4, max(0, size.Get().Height-max(38, bar.Get().Height)-80))
-	}))
+	}).Select(selected).KeepFocus().SelectionColor(s.Transparent).SelectionTextColor(ink).
+		RowStyle(s.Of(pickRowLayout, s.Gap(2))).
+		RowHeight(24).RowLabel(func(cmd paletteCommand) string { return loc.CmdGroup(cmd.group) + cmd.title }).Label(loc.CmdAvailable())
+	size := c.Size()
+	list.ScrollbarStyle(pickScrollbar).Style(s.Width(s.Fill),
+		s.When(func() bool { return len(results.Get()) > 0 }, pickListPad),
+		s.Height(func() float32 {
+			n := len(results.Get())
+			if n == 0 {
+				return 0
+			}
+			return min(24*float32(min(16, n))+8, max(0, size.Get().Height-pickPanelTop-80))
+		}))
 	input.Controls(list.Element)
 	ui.OnCleanup(func() { input.ActiveDescendant(ui.Element{}); input.Controls(ui.Element{}) })
 	type matchSet struct {
@@ -254,6 +260,6 @@ func (a *app) commandInput(query *ui.Signal[string], input *ui.TextInputElement)
 		}
 	}, nil)
 	ui.Show(func() bool { return len(results.Get()) == 0 }, func() {
-		ui.Text(loc.CmdNone()).Role(ui.RoleStatus).Style(small, s.Padding(3, 10))
+		a.pickEmptyRow(loc.CmdNone)
 	})
 }

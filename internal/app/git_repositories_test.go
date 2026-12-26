@@ -263,7 +263,7 @@ func TestGitRepositorySwitchUpdatesInPlace(t *testing.T) {
 	}
 
 	// Even when the repository has no changes, the changes/timeline divider is draggable.
-	divider, ok := tt.Find("Divider")
+	divider, ok := tt.Find("分隔条")
 	if !ok {
 		t.Fatal("changes/timeline divider not found")
 	}
