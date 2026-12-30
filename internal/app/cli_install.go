@@ -26,13 +26,13 @@ func (a *app) installCLICommandUI() {
 		c.Post(func() {
 			if err != nil {
 				if errors.Is(err, errCLIInstallCanceled) {
-					c.Toast(loc.CliInstallCanceled())
+					a.notifyInfo("", loc.CliInstallCanceled())
 					return
 				}
-				c.Toast(loc.CliInstallFailed(err.Error()))
+				a.notifyError("", loc.CliInstallFailed(err.Error()), "")
 				return
 			}
-			c.Toast(msg)
+			a.notifySuccess("", msg)
 		})
 	}()
 }
@@ -44,13 +44,13 @@ func (a *app) uninstallCLICommandUI() {
 		c.Post(func() {
 			if err != nil {
 				if errors.Is(err, errCLIInstallCanceled) {
-					c.Toast(loc.CliInstallCanceled())
+					a.notifyInfo("", loc.CliInstallCanceled())
 					return
 				}
-				c.Toast(loc.CliUninstallFailed(err.Error()))
+				a.notifyError("", loc.CliUninstallFailed(err.Error()), "")
 				return
 			}
-			c.Toast(msg)
+			a.notifySuccess("", msg)
 		})
 	}()
 }

@@ -138,7 +138,7 @@ func (a *app) loadDiff(doc *document) {
 			return
 		}
 		if err != nil {
-			ui.Current().Toast(err.Error())
+			a.notifyError("Git", err.Error(), "")
 			return
 		}
 		if refresh && loaded == current {
@@ -213,7 +213,7 @@ func (a *app) loadGitPreview(doc *document) {
 			return
 		}
 		if err != nil {
-			ui.Current().Toast(err.Error())
+			a.notifyError("Git", err.Error(), "")
 			return
 		}
 		if openDisk {
@@ -264,7 +264,7 @@ func (a *app) watchLiveDiff(d *document) {
 			return
 		}
 		a.closeTab(d)
-		ui.Current().Toast(loc.GitNoMatchingChanges(d.title()))
+		a.notifyInfo("Git", loc.GitNoMatchingChanges(d.title()))
 	})
 }
 

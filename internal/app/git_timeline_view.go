@@ -252,7 +252,7 @@ func (t *gitTimeline) locateHead() {
 		t.tree.ScrollTo(0, s.Start)
 		return
 	}
-	ui.Current().Toast(loc.GitNoBranchCommits())
+	t.app.notifyInfo("Git", loc.GitNoBranchCommits())
 }
 
 // Resolve a row's on-screen index through just the expanded subtrees.

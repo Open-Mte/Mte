@@ -621,7 +621,7 @@ func (a *app) goToLSPDefinition(d *document, offset int, fallbackSameName bool) 
 		if fallbackSameName {
 			a.findSameName(d.edit, offset)
 		} else {
-			ui.Current().Toast(loc.LspNoDefinition())
+			a.notifyInfo("LSP", loc.LspNoDefinition())
 		}
 	}
 	b, srv, od := a.lsp.readyServerWithCap(d, func(c lsp.ServerCapabilities) bool { return c.Definition })
@@ -808,7 +808,7 @@ func (a *app) formatRangeWithLSP(d *document, rangeStart, rangeEnd int, done fun
 	}
 	if srv == nil {
 		if done == nil {
-			ui.Current().Toast(loc.LspFormatterUnavailable())
+			a.notifyInfo("LSP", loc.LspFormatterUnavailable())
 		}
 		finish()
 		return
@@ -835,7 +835,7 @@ func (a *app) formatRangeWithLSP(d *document, rangeStart, rangeEnd int, done fun
 		if err := a.lsp.syncOpenDocLocked(srv, sess, od, snap); err != nil {
 			a.lsp.post(func() {
 				if done == nil && a.lsp.laneActive(lspLaneFormat, gen) {
-					ui.Current().Toast(loc.LspFormatFailed(err.Error()))
+					a.notifyError("LSP", loc.LspFormatFailed(err.Error()), "")
 				}
 				finish()
 			})
@@ -895,7 +895,7 @@ func (a *app) formatRangeWithLSP(d *document, rangeStart, rangeEnd int, done fun
 			}
 			if err != nil {
 				if done == nil {
-					ui.Current().Toast(loc.LspFormatFailed(err.Error()))
+					a.notifyError("LSP", loc.LspFormatFailed(err.Error()), "")
 				}
 				finish()
 				return
@@ -920,7 +920,7 @@ func (a *app) formatRangeWithLSP(d *document, rangeStart, rangeEnd int, done fun
 			} else if len(edits) > 0 {
 				if applyErr := applyLSPTextEdits(d.edit.Buffer, edits, enc); applyErr != nil {
 					if done == nil {
-						ui.Current().Toast(loc.LspFormatFailed(applyErr.Error()))
+						a.notifyError("LSP", loc.LspFormatFailed(applyErr.Error()), "")
 					}
 				} else {
 					d.edit.Buffer.NameStep(stepName)
@@ -942,7 +942,7 @@ func (a *app) jumpDiagnostic(d *document, next bool) {
 	}
 	diags := d.edit.Diagnostics()
 	if len(diags) == 0 {
-		ui.Current().Toast(loc.LspNoProblems())
+		a.notifyInfo("LSP", loc.LspNoProblems())
 		return
 	}
 	slices.SortFunc(diags, func(a, b editor.Diagnostic) int {

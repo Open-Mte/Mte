@@ -100,7 +100,7 @@ func (a *app) writeSession(snap *workspaceSession, finish func(error)) {
 				if finish != nil {
 					finish(err)
 				} else if err != nil {
-					c.Toast(loc.SessionError(err.Error()))
+					a.notifyError("", loc.SessionError(err.Error()), "")
 				}
 			})
 		}
@@ -143,11 +143,11 @@ func (a *app) resumeSession(initial string) {
 			}
 			if err != nil {
 				s.blocked = true
-				c.Toast(loc.SessionRestoreError(err.Error()))
+				a.notifyError("", loc.SessionRestoreError(err.Error()), "")
 			} else if snapshot != nil {
 				a.restoreTabs(snapshot, docs)
 				if missing != 0 {
-					c.Toast(loc.SessionMissing(strconv.Itoa(missing)))
+					a.notifyWarn("", loc.SessionMissing(strconv.Itoa(missing)))
 				}
 			}
 			// CLI files or Dock selections take focus after restoring
@@ -200,14 +200,14 @@ func (a *app) finishSessionClean(closeWindow func()) {
 	}
 	snap := a.captureSession(true)
 	if snap == nil || a.files.busy {
-		ui.Current().Toast(loc.SavingBusy())
+		a.notifyWarn("", loc.SavingBusy())
 		return
 	}
 	s.working, s.closing = true, true
 	s.busy.Set(true)
 	a.writeSession(snap, func(err error) {
 		if err != nil {
-			ui.Current().Toast(loc.SessionError(err.Error()))
+			a.notifyError("", loc.SessionError(err.Error()), "")
 		}
 		closeWindow()
 	})
@@ -224,7 +224,7 @@ func (a *app) finishSession(closeWindow func()) {
 	}
 	snap := a.captureSession(false)
 	if snap == nil || a.files.busy {
-		ui.Current().Toast(loc.SavingBusy())
+		a.notifyWarn("", loc.SavingBusy())
 		return
 	}
 	s.working, s.closing = true, true
@@ -236,7 +236,7 @@ func (a *app) finishSession(closeWindow func()) {
 		}
 		s.working, s.closing = false, false
 		s.busy.Set(false)
-		ui.Current().Toast(loc.SessionError(err.Error()))
+		a.notifyError("", loc.SessionError(err.Error()), "")
 		// Disk full or a read-only config directory must never silently
 		// discard edits, or trap the user in a window that can't close.
 		a.guard(nil, closeWindow)

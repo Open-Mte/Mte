@@ -100,7 +100,7 @@ func (a *app) saveAs(d *document, enc textfile.Encoding, done func()) {
 	}
 	c := ui.Current()
 	if a.files.busy {
-		c.Toast(loc.FilesSaveBusy())
+		a.notifyWarn("", loc.FilesSaveBusy())
 		return
 	}
 	path := d.path
@@ -140,7 +140,7 @@ func (a *app) saveAs(d *document, enc textfile.Encoding, done func()) {
 		c.Post(func() {
 			d.saving.Set(false)
 			if err != nil {
-				c.Toast(err.Error())
+				a.notifyError("", err.Error(), "")
 				if a.manager != nil {
 					a.manager.onQuitCanceled()
 				}
@@ -153,7 +153,7 @@ func (a *app) saveAs(d *document, enc textfile.Encoding, done func()) {
 				return
 			}
 			if a.files.busy {
-				c.Toast(loc.FilesSaveBusy())
+				a.notifyWarn("", loc.FilesSaveBusy())
 				return
 			}
 			if pathutil.Same(d.path, name) {
@@ -161,7 +161,7 @@ func (a *app) saveAs(d *document, enc textfile.Encoding, done func()) {
 			}
 			for _, other := range a.tabs.Peek() {
 				if other.diff == nil && other.textModel != d.textModel && pathutil.Same(other.path, name) {
-					c.Toast(loc.SaveTargetOpen(filepath.Base(name)))
+					a.notifyWarn("", loc.SaveTargetOpen(filepath.Base(name)))
 					return
 				}
 			}
@@ -210,16 +210,16 @@ func (a *app) writeVersion(d *document, enc textfile.Encoding, target string, do
 			d.saving.Set(false)
 			if err != nil {
 				if errors.Is(err, textfile.ErrChanged) && restore != nil {
-					c.Toast(loc.LocalHistoryStale())
+					a.notifyWarn("", loc.LocalHistoryStale())
 				} else if errors.Is(err, textfile.ErrChanged) && (target == "" || target == d.path) {
 					a.saveConflict(d)
 				} else {
-					c.AddToast(ui.Toast{Title: loc.FilesSaveFailed(d.title()), Description: err.Error(), Type: "error"})
+					a.notifyError("", loc.FilesSaveFailed(d.title()), err.Error())
 				}
 				return
 			}
 			if historyErr != nil {
-				c.Toast(loc.LocalHistoryUnavailable(historyErr.Error()))
+				a.notifyWarn("", loc.LocalHistoryUnavailable(historyErr.Error()))
 			}
 			d.preview.Set(false)
 			d.encoding.Set(enc)
@@ -238,7 +238,7 @@ func (a *app) writeVersion(d *document, enc textfile.Encoding, target string, do
 			if d.edit.Buffer.Version() != snap.Version() {
 				d.diverged = false
 				d.edit.Buffer.MarkSavedAt(snap)
-				c.Toast(loc.FilesChangedDuringSave())
+				a.notifyWarn("", loc.FilesChangedDuringSave())
 				return
 			}
 			if restore != nil {

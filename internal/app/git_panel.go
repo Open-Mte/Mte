@@ -315,14 +315,14 @@ func (a *app) switchBranch(name string, create bool) {
 
 func (a *app) updateBranch(label string, run gitCommand) {
 	if g := a.git.Peek(); g == nil || g.Subfolder {
-		ui.Current().Toast(loc.GitOpenRoot())
+		a.notifyWarn("Git", loc.GitOpenRoot())
 		return
 	}
 	if a.hasGitChanges() {
-		ui.Current().Toast(loc.GitSaveBeforeAction(label))
+		a.notifyWarn("Git", loc.GitSaveBeforeAction(label))
 		return
 	}
-	a.runGit(label, true, run, func() { ui.Current().Toast(loc.GitActionSucceeded(label)) })
+	a.runGit(label, true, run, func() { a.notifySuccess("Git", loc.GitActionSucceeded(label)) })
 }
 
 func (a *app) pushGit() {
@@ -338,7 +338,7 @@ func (a *app) pushGit() {
 		message = loc.GitPublishMessage(g.Branch)
 	}
 	a.askGit(gitQuestion{title: title, message: message, accept: label, run: func() {
-		a.runGit(label, false, onBranch(g, run), func() { ui.Current().Toast(loc.GitActionSucceeded(label)) })
+		a.runGit(label, false, onBranch(g, run), func() { a.notifySuccess("Git", loc.GitActionSucceeded(label)) })
 	}})
 }
 

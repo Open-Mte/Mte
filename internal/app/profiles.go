@@ -188,13 +188,13 @@ func (a *app) syncWorkspaceProfile(root string) {
 
 func (a *app) switchProfile(id string) {
 	if a.profiles == nil || a.profiles.store.Dir == "" {
-		ui.Current().Toast(loc.SessionOnly())
+		a.notifyInfo("", loc.SessionOnly())
 		return
 	}
 	a.flushProfilePersistence()
 	cfg, err := a.profiles.store.SetActiveProfile(id, a.root.Peek())
 	if err != nil {
-		ui.Current().Toast(err.Error())
+		a.notifyError("", err.Error(), "")
 		return
 	}
 	a.profiles.config.Set(cfg)
@@ -204,12 +204,12 @@ func (a *app) switchProfile(id string) {
 	if a.manager != nil {
 		a.manager.syncProfiles(a, cfg, "", "")
 	}
-	ui.Current().Toast(loc.ProfileSwitched(cfg.DisplayName(id)))
+	a.notifySuccess("", loc.ProfileSwitched(cfg.DisplayName(id)))
 }
 
 func (a *app) createProfile(name string, copyCurrent bool) error {
 	if a.profiles == nil || a.profiles.store.Dir == "" {
-		ui.Current().Toast(loc.SessionOnly())
+		a.notifyInfo("", loc.SessionOnly())
 		return os.ErrInvalid
 	}
 	a.flushProfilePersistence()
@@ -226,13 +226,13 @@ func (a *app) createProfile(name string, copyCurrent bool) error {
 	if a.manager != nil {
 		a.manager.syncProfiles(a, cfg, "", "")
 	}
-	ui.Current().Toast(loc.ProfileCreated(meta.Name))
+	a.notifySuccess("", loc.ProfileCreated(meta.Name))
 	return nil
 }
 
 func (a *app) renameActiveProfile(newName string) error {
 	if a.profiles == nil || a.profiles.store.Dir == "" {
-		ui.Current().Toast(loc.SessionOnly())
+		a.notifyInfo("", loc.SessionOnly())
 		return os.ErrInvalid
 	}
 	id := a.peekActiveProfileID()
@@ -244,20 +244,20 @@ func (a *app) renameActiveProfile(newName string) error {
 	if a.manager != nil {
 		a.manager.syncProfiles(a, cfg, "", "")
 	}
-	ui.Current().Toast(loc.ProfileRenamed(meta.Name))
+	a.notifySuccess("", loc.ProfileRenamed(meta.Name))
 	return nil
 }
 
 func (a *app) deleteProfile(id string) {
 	if a.profiles == nil || a.profiles.store.Dir == "" {
-		ui.Current().Toast(loc.SessionOnly())
+		a.notifyInfo("", loc.SessionOnly())
 		return
 	}
 	name := a.profiles.config.Peek().DisplayName(id)
 	a.flushProfilePersistence()
 	cfg, err := a.profiles.store.DeleteProfile(id)
 	if err != nil {
-		ui.Current().Toast(err.Error())
+		a.notifyError("", err.Error(), "")
 		return
 	}
 	a.profiles.config.Set(cfg)
@@ -267,12 +267,12 @@ func (a *app) deleteProfile(id string) {
 	if a.manager != nil {
 		a.manager.syncProfiles(a, cfg, "", id)
 	}
-	ui.Current().Toast(loc.ProfileDeleted(name))
+	a.notifySuccess("", loc.ProfileDeleted(name))
 }
 
 func (a *app) openProfilePicker() {
 	if a.profiles == nil || a.profiles.store.Dir == "" {
-		ui.Current().Toast(loc.SessionOnly())
+		a.notifyInfo("", loc.SessionOnly())
 		return
 	}
 	if cfg, err := a.profiles.store.LoadProfiles(); err == nil {
@@ -334,7 +334,7 @@ func (a *app) openProfilePicker() {
 
 func (a *app) openCreateProfileDialog() {
 	if a.profiles == nil || a.profiles.store.Dir == "" {
-		ui.Current().Toast(loc.SessionOnly())
+		a.notifyInfo("", loc.SessionOnly())
 		return
 	}
 	a.profiles.nameDialog.Set(&profileNameDialog{
@@ -345,11 +345,11 @@ func (a *app) openCreateProfileDialog() {
 
 func (a *app) openRenameProfileDialog() {
 	if a.profiles == nil || a.profiles.store.Dir == "" {
-		ui.Current().Toast(loc.SessionOnly())
+		a.notifyInfo("", loc.SessionOnly())
 		return
 	}
 	if a.peekActiveProfileID() == settings.DefaultProfileID {
-		ui.Current().Toast(loc.ProfileCannotModifyDefault())
+		a.notifyWarn("", loc.ProfileCannotModifyDefault())
 		return
 	}
 	a.profiles.nameDialog.Set(&profileNameDialog{
@@ -360,12 +360,12 @@ func (a *app) openRenameProfileDialog() {
 
 func (a *app) openDeleteProfileDialog() {
 	if a.profiles == nil || a.profiles.store.Dir == "" {
-		ui.Current().Toast(loc.SessionOnly())
+		a.notifyInfo("", loc.SessionOnly())
 		return
 	}
 	id := a.peekActiveProfileID()
 	if id == settings.DefaultProfileID {
-		ui.Current().Toast(loc.ProfileCannotModifyDefault())
+		a.notifyWarn("", loc.ProfileCannotModifyDefault())
 		return
 	}
 	a.profiles.delDialog.Set(&profileDeleteDialog{
@@ -408,7 +408,7 @@ func defaultProfileExportPath(name string) string {
 
 func (a *app) exportProfileUI() {
 	if a.profiles == nil || a.profiles.store.Dir == "" {
-		ui.Current().Toast(loc.SessionOnly())
+		a.notifyInfo("", loc.SessionOnly())
 		return
 	}
 	a.flushProfilePersistence()
@@ -416,7 +416,7 @@ func (a *app) exportProfileUI() {
 	activeName := a.peekActiveProfileName()
 	data, err := a.profiles.store.ExportProfile(activeID, activeName)
 	if err != nil {
-		ui.Current().Toast(loc.ProfileExportFailed(err.Error()))
+		a.notifyError("", loc.ProfileExportFailed(err.Error()), "")
 		return
 	}
 	defaultPath := defaultProfileExportPath(activeName)
@@ -446,23 +446,23 @@ func (a *app) exportProfileUI() {
 			})
 		}
 		if dlgErr != nil {
-			c.Post(func() { c.Toast(loc.ProfileExportFailed(dlgErr.Error())) })
+			c.Post(func() { a.notifyError("", loc.ProfileExportFailed(dlgErr.Error()), "") })
 			return
 		}
 		if strings.TrimSpace(path) == "" {
 			return
 		}
 		if err := os.WriteFile(path, data, 0o644); err != nil {
-			c.Post(func() { c.Toast(loc.ProfileExportFailed(err.Error())) })
+			c.Post(func() { a.notifyError("", loc.ProfileExportFailed(err.Error()), "") })
 			return
 		}
-		c.Post(func() { c.Toast(loc.ProfileExported(activeName)) })
+		c.Post(func() { a.notifySuccess("", loc.ProfileExported(activeName)) })
 	}()
 }
 
 func (a *app) importProfileUI() {
 	if a.profiles == nil || a.profiles.store.Dir == "" {
-		ui.Current().Toast(loc.SessionOnly())
+		a.notifyInfo("", loc.SessionOnly())
 		return
 	}
 	c := ui.Current()
@@ -488,7 +488,7 @@ func (a *app) importProfileUI() {
 			}
 		}
 		if dlgErr != nil {
-			c.Post(func() { c.Toast(loc.ProfileImportFailed(dlgErr.Error())) })
+			c.Post(func() { a.notifyError("", loc.ProfileImportFailed(dlgErr.Error()), "") })
 			return
 		}
 		if strings.TrimSpace(path) == "" {
@@ -496,12 +496,12 @@ func (a *app) importProfileUI() {
 		}
 		data, err := readLimitedProfileFile(path)
 		if err != nil {
-			c.Post(func() { c.Toast(loc.ProfileImportFailed(err.Error())) })
+			c.Post(func() { a.notifyError("", loc.ProfileImportFailed(err.Error()), "") })
 			return
 		}
 		bundle, _, err := settings.ParseProfileBundle(data)
 		if err != nil {
-			c.Post(func() { c.Toast(loc.ProfileImportFailed(err.Error())) })
+			c.Post(func() { a.notifyError("", loc.ProfileImportFailed(err.Error()), "") })
 			return
 		}
 		label := bundle.Name
@@ -572,25 +572,25 @@ func (a *app) promptProfileImportMode(sourceLabel string, data []byte) {
 
 func (a *app) importProfileIntoActive(data []byte, mode settings.ProfileImportMode) {
 	if a.profiles == nil || a.profiles.store.Dir == "" {
-		ui.Current().Toast(loc.SessionOnly())
+		a.notifyInfo("", loc.SessionOnly())
 		return
 	}
 	a.flushProfilePersistence()
 	id := a.peekActiveProfileID()
 	if _, err := a.profiles.store.ImportProfile(id, data, mode); err != nil {
-		ui.Current().Toast(loc.ProfileImportFailed(err.Error()))
+		a.notifyError("", loc.ProfileImportFailed(err.Error()), "")
 		return
 	}
 	a.applyProfileRuntime(id)
 	if a.manager != nil {
 		a.manager.syncProfiles(a, a.profiles.config.Peek(), id, "")
 	}
-	ui.Current().Toast(loc.ProfileImported(a.peekActiveProfileName()))
+	a.notifySuccess("", loc.ProfileImported(a.peekActiveProfileName()))
 }
 
 func (a *app) importProfileAsNew(name string, data []byte) error {
 	if a.profiles == nil || a.profiles.store.Dir == "" {
-		ui.Current().Toast(loc.SessionOnly())
+		a.notifyInfo("", loc.SessionOnly())
 		return os.ErrInvalid
 	}
 	a.flushProfilePersistence()
@@ -607,7 +607,7 @@ func (a *app) importProfileAsNew(name string, data []byte) error {
 	if a.manager != nil {
 		a.manager.syncProfiles(a, cfg, "", "")
 	}
-	ui.Current().Toast(loc.ProfileCreated(meta.Name))
+	a.notifySuccess("", loc.ProfileCreated(meta.Name))
 	return nil
 }
 

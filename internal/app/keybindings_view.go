@@ -143,12 +143,12 @@ func (a *app) keybindingList(panel ui.Element) {
 	}
 	remove := func(r keyRow) {
 		if err := a.changeKey(r, hotkey{}); err != nil {
-			ui.Current().Toast(err.Error())
+			a.notifyError("", err.Error(), "")
 		}
 	}
 	reset := func(r keyRow) {
 		if err := a.resetKey(r); err != nil {
-			ui.Current().Toast(err.Error())
+			a.notifyError("", err.Error(), "")
 		}
 	}
 	current := func() (keyRow, bool) {

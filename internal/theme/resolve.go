@@ -44,8 +44,17 @@ type Resolved struct {
 	TabInactiveFG           s.Color
 	TabHoverBG              s.Color
 	ElevatedBG              s.Color
-	ElevatedBorder       s.Color
-	HoverCardBG          s.Color
+	ElevatedBorder          s.Color
+	NotificationBG          s.Color
+	NotificationFG          s.Color
+	NotificationBorder      s.Color
+	NotificationHeaderBG    s.Color
+	NotificationHeaderFG    s.Color
+	NotificationDivider     s.Color
+	NotificationErrorFG     s.Color
+	NotificationWarningFG   s.Color
+	NotificationInfoFG      s.Color
+	HoverCardBG             s.Color
 	HoverCardFooter      s.Color
 	HoverCardDivider     s.Color
 	TooltipBG            s.Color
@@ -398,6 +407,9 @@ func resolveFromMerged(id, name, typ string, semanticHighlighting bool, raw map[
 	r.Warning = pick(vsc("#cca700", "#bf8803", "#ffd370", "#895503"), "editorWarning.foreground")
 	r.WarningAmber = pick(vsc("#e2c08d", "#895503", "#e2c08d", "#895503"), "gitDecoration.modifiedResourceForeground")
 	r.Error = pick(vsc("#f14c4c", "#e51400", "#f48771", "#b5200d"), "editorError.foreground", "errorForeground")
+	r.NotificationInfoFG = pick(r.Info, "notificationsInfoIcon.foreground")
+	r.NotificationWarningFG = pick(r.Warning, "notificationsWarningIcon.foreground")
+	r.NotificationErrorFG = pick(r.Error, "notificationsErrorIcon.foreground")
 	r.ErrorBG = tint(r.Background, r.Error, 0.18)
 	if dark {
 		r.Purple = pick(mustHex("#c586c0"), "terminal.ansiMagenta")
@@ -524,6 +536,18 @@ func resolveFromMerged(id, name, typ string, semanticHighlighting bool, raw map[
 		elevatedFallback = vsc("#252526", "#f3f3f3", "#0c141f", "#ffffff")
 	}
 	r.ElevatedBG = pick(elevatedFallback, "editorWidget.background", "quickInput.background", "menu.background", "notifications.background")
+	r.NotificationBG = pick(r.ElevatedBG, "notifications.background", "editorWidget.background")
+	r.NotificationFG = pick(r.Foreground, "notifications.foreground")
+	notifHeaderFallback := r.NotificationBG
+	if !isHC {
+		if dark {
+			notifHeaderFallback = hslLighten(r.NotificationBG, 0.08)
+		} else {
+			notifHeaderFallback = hslDarken(r.NotificationBG, 0.03)
+		}
+	}
+	r.NotificationHeaderBG = pick(notifHeaderFallback, "notificationCenterHeader.background")
+	r.NotificationHeaderFG = pick(r.NotificationFG, "notificationCenterHeader.foreground")
 	r.HoverCardBG = pick(r.ElevatedBG, "editorHoverWidget.background")
 	hoverFooterFallback := r.HoverCardBG
 	if !isHC {
@@ -581,6 +605,8 @@ func resolveFromMerged(id, name, typ string, semanticHighlighting bool, raw map[
 	}
 	r.BorderStrong = pick(borderStrongFallback, "input.border", "editorWidget.border", "widget.border", "contrastBorder")
 	r.ElevatedBorder = pick(r.BorderStrong, "editorWidget.border", "widget.border", "menu.border", "contrastBorder")
+	r.NotificationBorder = pick(r.ElevatedBorder, "notificationCenter.border", "notificationToast.border", "notifications.border", "editorWidget.border")
+	r.NotificationDivider = pick(r.Border, "notifications.border", "notificationCenter.border")
 	r.TooltipBorder = pick(r.ElevatedBorder, "tooltip.border")
 	r.HoverCardDivider = r.ElevatedBorder.Mix(r.HoverCardBG, 0.25)
 	r.InputBorder = pick(r.BorderStrong, "input.border")

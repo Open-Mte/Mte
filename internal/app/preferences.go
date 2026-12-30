@@ -591,7 +591,7 @@ func (a *app) changePreference(scope int, key, value string) {
 		}, func(err error) {
 			c.Post(func() {
 				if err != nil {
-					c.Toast(loc.SettingsSaveError(err.Error()))
+					a.notifyError("", loc.SettingsSaveError(err.Error()), "")
 				}
 				if p.pending == done {
 					if err != nil {
@@ -615,7 +615,7 @@ func (a *app) changePreference(scope int, key, value string) {
 		close(done)
 		c.Post(func() {
 			if err != nil {
-				c.Toast(loc.SettingsSaveError(err.Error()))
+				a.notifyError("", loc.SettingsSaveError(err.Error()), "")
 			}
 			if p.pending == done {
 				if err != nil {
@@ -657,7 +657,7 @@ func (a *app) applyRemoteUserPreference(key string, next settings.Values) {
 func (a *app) openSettingsJSON(scope int) {
 	p := a.prefs
 	if p == nil || p.store.Dir == "" {
-		ui.Current().Toast(loc.SessionOnly())
+		a.notifyInfo("", loc.SessionOnly())
 		return
 	}
 	root := ""
@@ -677,7 +677,7 @@ func (a *app) openSettingsJSON(scope int) {
 		created = true
 		if vals := p.layers[scope].Peek(); len(vals) > 0 {
 			if err := p.store.Save(root, vals); err != nil {
-				ui.Current().Toast(loc.SettingsSaveError(err.Error()))
+				a.notifyError("", loc.SettingsSaveError(err.Error()), "")
 				return
 			}
 		} else {
@@ -686,11 +686,11 @@ func (a *app) openSettingsJSON(scope int) {
 				dirMode, fileMode = 0o755, 0o644
 			}
 			if err := os.MkdirAll(filepath.Dir(path), dirMode); err != nil {
-				ui.Current().Toast(loc.SettingsSaveError(err.Error()))
+				a.notifyError("", loc.SettingsSaveError(err.Error()), "")
 				return
 			}
 			if err := os.WriteFile(path, []byte("{}\n"), fileMode); err != nil {
-				ui.Current().Toast(loc.SettingsSaveError(err.Error()))
+				a.notifyError("", loc.SettingsSaveError(err.Error()), "")
 				return
 			}
 		}
@@ -725,7 +725,7 @@ func (a *app) reloadSettingsScopeLocal(scope int, root string, broadcast bool) {
 	p := a.prefs
 	v, err := p.store.Load(root)
 	if err != nil {
-		ui.Current().AddToast(ui.Toast{Title: loc.SettingsReadFailure(err.Error()), Type: "error"})
+		a.notifyError("", loc.SettingsReadFailure(err.Error()), "")
 		return
 	}
 	p.sanitizeValues(v)

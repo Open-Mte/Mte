@@ -191,7 +191,7 @@ func (t *treeActions) finishCreate(d *createDraft, enter bool) {
 				d.problem.Set(err.Error())
 			} else {
 				t.creating.Set(nil)
-				ui.Current().Toast(err.Error())
+				a.notifyError("", err.Error(), "")
 			}
 			return
 		}

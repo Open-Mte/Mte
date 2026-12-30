@@ -45,7 +45,7 @@ func (a *app) findHistoryEntry() {
 				return
 			}
 			if err != nil {
-				c.Toast(err.Error())
+				a.notifyError("", err.Error(), "")
 				return
 			}
 			var items []pickItem
@@ -56,7 +56,7 @@ func (a *app) findHistoryEntry() {
 				items = append(items, pickItem{ID: path, Title: filepath.Base(path), Detail: a.relative(path), IconPath: path})
 			}
 			if len(items) == 0 {
-				c.Toast(loc.LocalHistoryEmpty())
+				a.notifyInfo("", loc.LocalHistoryEmpty())
 				return
 			}
 			a.pick(loc.HistoryFilePicker(), items, func(path string) { a.pickHistoryVersions(path, nil) })
@@ -83,11 +83,11 @@ func (a *app) pickHistoryVersions(path string, doc *document) {
 				return
 			}
 			if err != nil {
-				c.Toast(err.Error())
+				a.notifyError("", err.Error(), "")
 				return
 			}
 			if len(entries) == 0 {
-				c.Toast(loc.LocalHistoryEmpty())
+				a.notifyInfo("", loc.LocalHistoryEmpty())
 				return
 			}
 			items := make([]pickItem, len(entries))
@@ -144,7 +144,7 @@ func (a *app) openHistoryEntry(path string, entry textfile.HistoryEntry, restore
 		case errors.Is(err, os.ErrNotExist):
 			a.historyUI.recover.Set(&historyRecovery{root, path, entry})
 		case err != nil:
-			ui.Current().Toast(err.Error())
+			a.notifyError("", err.Error(), "")
 		default:
 			if d := a.historyDocument(path); d != nil {
 				a.showHistoryVersion(d, entry, restore)
@@ -180,12 +180,12 @@ func (a *app) historyRecoveryDialog() {
 func (a *app) restoreDeleted(r *historyRecovery) {
 	c := ui.Current()
 	if a.root.Peek() != r.root || a.captureHistory(r.path) == nil || a.files.busy {
-		c.Toast(loc.LocalHistoryStale())
+		a.notifyWarn("", loc.LocalHistoryStale())
 		return
 	}
 	d := a.historyDocument(r.path)
 	if d != nil && (d.saving.Peek() || d.modified() || composingText(a.tabs.viewsOf(d))) {
-		c.Toast(loc.LocalHistoryDirty())
+		a.notifyWarn("", loc.LocalHistoryDirty())
 		return
 	}
 	a.stopLoad()
@@ -201,7 +201,7 @@ func (a *app) restoreDeleted(r *historyRecovery) {
 				return
 			}
 			if err != nil {
-				c.Toast(err.Error())
+				a.notifyError("", err.Error(), "")
 				return
 			}
 			a.reload()

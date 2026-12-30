@@ -60,7 +60,7 @@ func (a *app) openMerge(ch gitview.Change) {
 			return
 		}
 		if err != nil {
-			ui.Current().Toast(err.Error())
+			a.notifyError("Git", err.Error(), "")
 			return
 		}
 		a.showFile(filepath.Join(root, ch.Path), fileOpen{pos: filePosition{line: 1}, merge: m})
@@ -329,7 +329,7 @@ func (m *mergeEditor) complete() {
 				if errors.Is(err, textfile.ErrChanged) {
 					a.saveConflict(d)
 				} else {
-					c.Toast(err.Error())
+					a.notifyError("Git", err.Error(), "")
 				}
 				return
 			}

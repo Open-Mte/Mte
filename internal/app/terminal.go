@@ -327,7 +327,7 @@ func (a *app) terminalError(err error) {
 	if a.terminals.active.Peek() == nil {
 		a.hideTerminal()
 	}
-	ui.Current().Toast(loc.TerminalFailed(err.Error()))
+	a.notifyError("", loc.TerminalFailed(err.Error()), "")
 }
 
 func (a *app) removeTerminal(pane *terminalPane) {

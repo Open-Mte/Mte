@@ -8,8 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/egoist/mygo/ui"
-
 	"mte/internal/loc"
 )
 
@@ -148,10 +146,11 @@ func (a *app) installLSP(plan *lspInstallPlan) {
 	}
 	if !plan.available() {
 		if a.win != nil {
-			ui.Current().AddToast(ui.Toast{
+			a.notify(notificationRequest{
+				Severity:    notificationInfo,
 				Title:       loc.LspMissingServer(plan.serverName),
 				Description: plan.instructions(),
-				Type:        "info",
+				Source:      "LSP",
 				Timeout:     12 * time.Second,
 			})
 		}
@@ -168,10 +167,11 @@ func (a *app) installLSP(plan *lspInstallPlan) {
 	a.runTerminalCommand(home, title, cmd, env, func(code int) {
 		if code != 0 {
 			if a.win != nil {
-				ui.Current().AddToast(ui.Toast{
+				a.notify(notificationRequest{
+					Severity:    notificationWarning,
 					Title:       loc.LspInstallFailed(planCopy.serverName),
 					Description: planCopy.commandLine(),
-					Type:        "warning",
+					Source:      "LSP",
 					Timeout:     10 * time.Second,
 				})
 			}

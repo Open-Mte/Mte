@@ -432,7 +432,7 @@ func (g *gitEditor) applySelection(id string, sel editor.Selection) {
 		if id == "" {
 			i := hunkAt(hunks, line, snap)
 			if i < 0 {
-				ui.Current().Toast(loc.GitNoLineChange())
+				g.a.notifyInfo("Git", loc.GitNoLineChange())
 				return
 			}
 			hunks = hunks[i : i+1]
@@ -452,7 +452,7 @@ func (a *app) stageLines(root string, ch gitview.Change, before, after string, h
 		return
 	}
 	if len(hunks) == 0 {
-		ui.Current().Toast(loc.GitNoLineChange())
+		a.notifyInfo("Git", loc.GitNoLineChange())
 		return
 	}
 	if ch.Staged {
@@ -498,7 +498,7 @@ func (g *gitEditor) peekLineAt(line int, toggle bool) {
 		i := hunkAt(hunks, line, snap)
 		if i < 0 {
 			g.preview.Set(nil)
-			ui.Current().Toast(loc.GitNoLineChange())
+			g.a.notifyInfo("Git", loc.GitNoLineChange())
 			return
 		}
 		var show func(int, bool)

@@ -126,7 +126,7 @@ func (a *app) runIndent(d *document, id string) {
 			cur.Style = editor.IndentTabs
 		}
 		if err := convertIndent(d.edit, cur); err != nil {
-			ui.Current().Toast(err.Error())
+			a.notifyError("", err.Error(), "")
 			return
 		}
 		d.setIndent(cur)

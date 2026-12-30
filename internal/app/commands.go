@@ -98,6 +98,20 @@ func (a *app) availableCommands() commandList {
 		snap := a.output.activeChannelSnapshot(a.output.selected.Peek())
 		a.output.clearChannel(snap.meta.id)
 	})
+	cmds.add(loc.Notifications(), loc.NotificationsShow(), "show notifications center 通知中心 消息", "", func() {
+		a.ensureNotifications().openCenter(a.focusedAux)
+	})
+	if a.notifications != nil && a.notifications.centerOpen.Get() {
+		cmds.add(loc.Notifications(), loc.NotificationsHide(), "hide notifications center 隐藏通知", "", func() {
+			a.notifications.closeCenter()
+		})
+	}
+	cmds.add(loc.Notifications(), loc.NotificationsClearAll(), "clear all notifications 清空通知", "", func() {
+		a.ensureNotifications().clearAll()
+	})
+	cmds.add(loc.Notifications(), loc.NotificationsToggleDoNotDisturb(), "do not disturb silence notifications 免打扰 静音", "", func() {
+		a.ensureNotifications().toggleDoNotDisturb()
+	})
 	cmds.add(loc.View(), loc.LspShowOutput(), "LSP Output 语言服务器输出 日志", "", func() { a.showLSPOutputPanel("") })
 	cmds.add(loc.CmdEditor(), loc.LspRestartServer(), "Restart Language Server 重启语言服务器 LSP", "", func() { a.lsp.restartForDocument(a, d) })
 	cmds.add(loc.View(), loc.ShowExplorer(), "show explorer", a.keys.text("workbench.explorer"), func() { a.showPanel(explorer) })
@@ -252,7 +266,7 @@ func (a *app) executeCommand(id string) {
 				}
 			}
 		}
-		c.Toast(loc.CmdUnavailable())
+		a.notifyInfo("", loc.CmdUnavailable())
 	})
 }
 

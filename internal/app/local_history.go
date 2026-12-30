@@ -65,11 +65,11 @@ func (a *app) historyAvailable(d *document) bool {
 	}
 	history := a.captureHistory(d.path)
 	if history == nil {
-		ui.Current().Toast(loc.LocalHistoryEmpty())
+		a.notifyInfo("", loc.LocalHistoryEmpty())
 		return false
 	}
 	if !d.file.HistoryEligible(history.MaxSize) || d.modified() && d.buffer.Len() > history.MaxSize {
-		ui.Current().Toast(loc.LocalHistoryLarge())
+		a.notifyWarn("", loc.LocalHistoryLarge())
 		return false
 	}
 	return true
@@ -228,7 +228,7 @@ func (p *historyComparison) requestRestore() {
 		return
 	}
 	if msg := p.blocked(); msg != "" {
-		ui.Current().Toast(msg)
+		p.a.notifyWarn("", msg)
 		return
 	}
 	p.a.historyUI.restore.Set(p)
@@ -237,14 +237,14 @@ func (p *historyComparison) requestRestore() {
 func (p *historyComparison) restore() {
 	a, d := p.a, p.doc
 	if msg := p.blocked(); msg != "" {
-		ui.Current().Toast(msg)
+		a.notifyWarn("", msg)
 		return
 	}
 	if !a.historyAvailable(d) {
 		return
 	}
 	if a.files.busy || composingText(a.tabs.viewsOf(d)) {
-		ui.Current().Toast(loc.FileBusy())
+		a.notifyWarn("", loc.FileBusy())
 		return
 	}
 	p.close()

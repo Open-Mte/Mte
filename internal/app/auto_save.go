@@ -34,7 +34,7 @@ func (a *app) watchDiskAndAutoSave() {
 		ui.OnCleanup(func() {
 			if a.disk.files[d.textModel] == w {
 				delete(a.disk.files, d.textModel)
-				c.CloseToast(diskToastID(d))
+				a.dismissNotification(diskToastID(d))
 			}
 		})
 		a.watchDelayedSave(d)

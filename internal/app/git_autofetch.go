@@ -135,34 +135,40 @@ func (a *app) watchGitAutofetch() {
 // Prompt the user to enable periodic background git fetch after a manual fetch
 // succeeds while git.autofetch is disabled and the prompt has not been silenced.
 func (a *app) onGitFetchSucceeded(allRemotes bool) {
-	c := ui.Current()
 	if a.pref(gitAutofetch) != "false" || a.pref(gitAutofetchPrompt) == "false" {
-		c.Toast(loc.GitFetched())
+		a.notifySuccess("Git", loc.GitFetched())
 		return
 	}
 	mode := "true"
 	if allRemotes {
 		mode = "all"
 	}
-	a.addToastWithActions(c, ui.Toast{
+	a.notify(notificationRequest{
 		ID:          gitAutofetchPromptToastID,
+		Severity:    notificationInfo,
 		Title:       loc.GitFetched(),
 		Description: loc.GitAutofetchPromptDescription(),
-		Type:        "info",
-		Action:      loc.GitEnableAutofetch(),
+		Source:      "Git",
 		Timeout:     15 * time.Second,
-		OnAction: func() {
-			scope := userScope
-			if a.prefs.layers[workspaceScope].Peek()[gitAutofetch] != "" {
-				scope = workspaceScope
-			}
-			a.changePreference(scope, gitAutofetch, mode)
-			c.Toast(loc.GitAutofetchEnabled())
-		},
-	}, toastSecondaryAction{
-		label: loc.DoNotRemindAgain(),
-		run: func() {
-			a.changePreference(userScope, gitAutofetchPrompt, "false")
+		Actions: []notificationAction{
+			{
+				Label:   loc.GitEnableAutofetch(),
+				Primary: true,
+				Run: func() {
+					scope := userScope
+					if a.prefs.layers[workspaceScope].Peek()[gitAutofetch] != "" {
+						scope = workspaceScope
+					}
+					a.changePreference(scope, gitAutofetch, mode)
+					a.notifySuccess("Git", loc.GitAutofetchEnabled())
+				},
+			},
+			{
+				Label: loc.DoNotRemindAgain(),
+				Run: func() {
+					a.changePreference(userScope, gitAutofetchPrompt, "false")
+				},
+			},
 		},
 	})
 }

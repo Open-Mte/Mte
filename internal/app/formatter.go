@@ -222,7 +222,7 @@ func (a *app) formatDocumentRange(d *document, rangeStart, rangeEnd int, done fu
 	langID := a.documentFormatLangID(d)
 	if langID == "" {
 		if !fromSave {
-			ui.Current().Toast(loc.LspFormatterUnavailable())
+			a.notifyInfo("", loc.LspFormatterUnavailable())
 		}
 		finish()
 		return
@@ -280,7 +280,7 @@ func (a *app) formatDocumentRange(d *document, rangeStart, rangeEnd int, done fu
 			case formatPlanDisabled:
 				cancel()
 				if !fromSave {
-					ui.Current().Toast(loc.FormatDisabledForLanguage(langID))
+					a.notifyInfo("", loc.FormatDisabledForLanguage(langID))
 				}
 				finish()
 				return
@@ -288,7 +288,7 @@ func (a *app) formatDocumentRange(d *document, rangeStart, rangeEnd int, done fu
 			case formatPlanNone:
 				cancel()
 				if !fromSave {
-					ui.Current().Toast(loc.LspFormatterUnavailable())
+					a.notifyInfo("", loc.LspFormatterUnavailable())
 				}
 				finish()
 				return
@@ -296,7 +296,7 @@ func (a *app) formatDocumentRange(d *document, rangeStart, rangeEnd int, done fu
 			case formatPlanError:
 				cancel()
 				if !fromSave {
-					ui.Current().Toast(loc.LspFormatFailed(plan.errText))
+					a.notifyError("", loc.LspFormatFailed(plan.errText), "")
 				}
 				finish()
 				return
@@ -371,7 +371,7 @@ func (a *app) executeExternalFormatPlan(
 			}
 			if err != nil {
 				if !fromSave && !errors.Is(err, context.Canceled) {
-					ui.Current().Toast(loc.LspFormatFailed(err.Error()))
+					a.notifyError("", loc.LspFormatFailed(err.Error()), "")
 				}
 				finish()
 				return

@@ -172,4 +172,8 @@ const (
 	killTerminalIcon uiIcon = "kill-terminal"
 
 	toastSuccessIcon uiIcon = "toast-success"
+	bellIcon         uiIcon = "bell"
+	bellDotIcon      uiIcon = "bell-dot"
+	bellSlashIcon    uiIcon = "bell-slash"
+	bellSlashDotIcon uiIcon = "bell-slash-dot"
 )

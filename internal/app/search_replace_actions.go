@@ -52,7 +52,7 @@ func (v *searchView) applyReplacement(req *searchReplacementRequest) {
 	f := v.controls
 	if f.busy.Peek() || req.results != v.results.Peek() || !f.replacing.Peek() ||
 		req.replacement != f.replace.Peek() || req.options.PreserveCase != f.preserveCase.Peek() {
-		ui.Current().Toast(loc.SearchReplaceStale())
+		v.a.notifyWarn("", loc.SearchReplaceStale())
 		return
 	}
 	f.preview.Set(nil)
@@ -60,7 +60,7 @@ func (v *searchView) applyReplacement(req *searchReplacementRequest) {
 	v.a.replaceSearchMatches(v.root, req.results.query.text, req.replacement, req.options, req.hits, func(err error) {
 		f.busy.Set(false)
 		if err != nil {
-			ui.Current().Toast(loc.SearchReplaceFailed(err.Error()))
+			v.a.notifyError("", loc.SearchReplaceFailed(err.Error()), "")
 		}
 		v.a.refresh.Update(func(n int) int { return n + 1 })
 	})

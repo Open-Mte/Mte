@@ -597,6 +597,7 @@ func (m *windowManager) onQuit() {
 		}
 		w.prefs.wait()
 		w.dock.waitSave()
+		w.notifications.waitSave()
 		w.searchOptions.history.wait()
 		w.lsp.reset(nil)
 	}
@@ -870,6 +871,21 @@ func (m *windowManager) syncWorkspaceTrust(source *app, policy settings.Workspac
 	}
 }
 
+func (m *windowManager) syncNotificationState(source *app, state settings.NotificationState) {
+	for _, w := range m.windows {
+		if w == source {
+			continue
+		}
+		target := w
+		snapshot := state.Clone()
+		m.runOnWindow(target, func() {
+			if target.notifications != nil {
+				target.notifications.applyRemoteState(snapshot)
+			}
+		})
+	}
+}
+
 func (a *app) isEmptyReusable() bool {
 	return a.root.Peek() == "" && len(a.tabs.Peek()) == 0
 }
@@ -916,7 +932,7 @@ func (a *app) openInNewWindow(path string) {
 	}
 	if a.manager.openInNewWindow(path) == nil {
 		if _, err := os.Stat(path); err != nil {
-			ui.Current().Toast(err.Error())
+			a.notifyError("", err.Error(), "")
 		}
 	}
 }
@@ -932,7 +948,7 @@ func (a *app) chooseFolderNewWindow() {
 		paths, err := mygo.Dialog.Open(opts)
 		c.Post(func() {
 			if err != nil {
-				c.Toast(err.Error())
+				a.notifyError("", err.Error(), "")
 				return
 			}
 			if len(paths) > 0 {
@@ -1016,7 +1032,7 @@ func (a *app) switchWindowPicker() {
 func (a *app) openRecentPicker(newWindow bool) {
 	recent := a.history.recent.Peek()
 	if len(recent) == 0 {
-		ui.Current().Toast(loc.EmptyHistory())
+		a.notifyInfo("", loc.EmptyHistory())
 		return
 	}
 	home, _ := os.UserHomeDir()

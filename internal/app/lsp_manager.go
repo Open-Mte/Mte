@@ -424,9 +424,27 @@ func (m *lspManager) showToast(a *app, toast ui.Toast) {
 		m.toastFunc(toast)
 		return
 	}
-	if a != nil && a.win != nil {
-		ui.Current().AddToast(toast)
+	if a == nil || a.win == nil {
+		return
 	}
+	var actions []notificationAction
+	if toast.Action != "" {
+		actions = []notificationAction{{
+			Label:   toast.Action,
+			Primary: true,
+			Run:     toast.OnAction,
+		}}
+	}
+	a.notify(notificationRequest{
+		ID:          toast.ID,
+		Severity:    notificationSeverity(toast.Type),
+		Title:       toast.Title,
+		Description: toast.Description,
+		Source:      "LSP",
+		Actions:     actions,
+		Timeout:     toast.Timeout,
+		OnClose:     toast.OnClose,
+	})
 }
 
 func (m *lspManager) onAutoStartChanged(a *app) {

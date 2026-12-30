@@ -35,10 +35,10 @@ func (a *app) installSystemContextMenuUI() {
 		msg, err := installSystemContextMenu()
 		c.Post(func() {
 			if err != nil {
-				c.Toast(loc.ContextMenuInstallFailed(err.Error()))
+				a.notifyError("", loc.ContextMenuInstallFailed(err.Error()), "")
 				return
 			}
-			c.Toast(msg)
+			a.notifySuccess("", msg)
 		})
 	}()
 }
@@ -49,10 +49,10 @@ func (a *app) uninstallSystemContextMenuUI() {
 		msg, err := uninstallSystemContextMenu()
 		c.Post(func() {
 			if err != nil {
-				c.Toast(loc.ContextMenuUninstallFailed(err.Error()))
+				a.notifyError("", loc.ContextMenuUninstallFailed(err.Error()), "")
 				return
 			}
-			c.Toast(msg)
+			a.notifySuccess("", msg)
 		})
 	}()
 }

@@ -129,7 +129,7 @@ func (a *app) compareTimelineCommit(root, rel string, commit *gitview.Commit) {
 			return
 		}
 		if err != nil {
-			ui.Current().Toast(err.Error())
+			a.notifyError("Git", err.Error(), "")
 			return
 		}
 		a.loadDiff(doc)

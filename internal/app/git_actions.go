@@ -130,13 +130,13 @@ func (a *app) runGitAt(root, label string, writesFiles bool, run gitCommand, suc
 		return
 	}
 	if a.files.busy {
-		c.Toast(loc.FileBusy())
+		a.notifyWarn("Git", loc.FileBusy())
 		return
 	}
 	if writesFiles {
 		for _, d := range a.tabs.Peek() {
 			if d.edit != nil && pathInside(d.path, root) && d.saving.Peek() {
-				c.Toast(loc.SavingBusy())
+				a.notifyWarn("Git", loc.SavingBusy())
 				return
 			}
 		}
@@ -273,25 +273,29 @@ func (a *app) readGitOp(root, label string, run gitCommand, done func()) {
 	}()
 }
 
-func (a *app) showGitErrorToast(c *ui.Context, workspaceRoot, root, label string, err error, sameWorkspace bool) {
+func (a *app) showGitErrorToast(_ *ui.Context, workspaceRoot, root, label string, err error, sameWorkspace bool) {
 	if sameWorkspace && errors.Is(err, gitview.ErrCustomCommands) && a.workspaceTrustEnabled() && !a.isWorkspaceTrusted(root) {
 		trustRoot := workspaceRoot
 		if trustRoot == "" || a.isWorkspaceTrusted(workspaceRoot) {
 			trustRoot = root
 		}
-		c.AddToast(ui.Toast{
+		a.notify(notificationRequest{
+			Severity:    notificationError,
 			Title:       loc.GitActionFailed(label),
 			Description: err.Error(),
-			Type:        "error",
-			Action:      loc.WorkspaceTrustEnableAction(),
+			Source:      "Git",
 			Timeout:     12 * time.Second,
-			OnAction: func() {
-				a.promptWorkspaceTrust(trustRoot)
-			},
+			Actions: []notificationAction{{
+				Label:   loc.WorkspaceTrustEnableAction(),
+				Primary: true,
+				Run: func() {
+					a.promptWorkspaceTrust(trustRoot)
+				},
+			}},
 		})
 		return
 	}
-	c.AddToast(ui.Toast{Title: loc.GitActionFailed(label), Description: err.Error(), Type: "error"})
+	a.notifyError("Git", loc.GitActionFailed(label), err.Error())
 }
 
 func (a *app) hasGitChanges() bool {
@@ -349,7 +353,7 @@ func (a *app) savedForGit(changes []gitview.Change) bool {
 
 func (a *app) savedForGitAt(root string, changes []gitview.Change) bool {
 	if d := a.unsavedGitFileAt(root, changes); d != nil {
-		ui.Current().Toast(loc.GitSaveFirst(d.title()))
+		a.notifyWarn("Git", loc.GitSaveFirst(d.title()))
 		return false
 	}
 	return true
@@ -393,26 +397,26 @@ func (a *app) commit() {
 		return
 	}
 	if len(g.Changes) == 0 {
-		ui.Current().Toast(loc.GitNoChanges())
+		a.notifyInfo("Git", loc.GitNoChanges())
 		return
 	}
 	if strings.TrimSpace(draft) == "" {
 		if a.scm.input.Valid() {
 			a.scm.input.Focus()
 		}
-		ui.Current().Toast(loc.GitEnterMessage())
+		a.notifyWarn("Git", loc.GitEnterMessage())
 		return
 	}
 	groups := groupChanges(g)
 	if len(groups[conflicts]) > 0 {
-		ui.Current().Toast(loc.GitResolveBeforeCommit())
+		a.notifyWarn("Git", loc.GitResolveBeforeCommit())
 		return
 	}
 	done := func() {
 		if a.scm.draft.Peek() == draft {
 			a.scm.draft.Set("")
 		}
-		ui.Current().Toast(loc.GitCommittedTo(branchLabel(g)))
+		a.notifySuccess("Git", loc.GitCommittedTo(branchLabel(g)))
 	}
 	if staged := groups[indexChanges]; len(staged) != 0 {
 		a.runGit(loc.GitCommit(), false, onBranch(g, func(ctx context.Context, root string) error {

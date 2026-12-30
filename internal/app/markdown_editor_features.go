@@ -103,7 +103,7 @@ func (a *app) openMarkdownEditorLink(d *document, dest string) {
 	}
 	target, fragment, ok := resolveMarkdownEditorFileLink(a.root.Peek(), filepath.Dir(d.path), dest)
 	if !ok {
-		c.Toast(os.ErrNotExist.Error())
+		a.notifyWarn("", os.ErrNotExist.Error())
 		return
 	}
 	line, col := parseFileLinkFragment(fragment)
@@ -653,7 +653,7 @@ func (a *app) insertDroppedMarkdownFiles(d *document, paths []string, dropOffset
 		snippets, copied, err := prepareDroppedMarkdownFiles(root, docDir, paths)
 		c.Post(func() {
 			if err != nil {
-				c.Toast(err.Error())
+				a.notifyError("", err.Error(), "")
 				return
 			}
 			if len(snippets) == 0 || d.edit == nil || d.edit.ReadOnly || !slices.Contains(a.tabs.Peek(), d) {

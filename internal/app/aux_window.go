@@ -114,7 +114,6 @@ func (w *auxWindow) view() {
 			}
 		})
 	}
-	a.toastViewport()
 	a.bindWindowShortcuts()
 	ui.Watch(func() string {
 		return auxWindowTitle(a.root.Get(), w.current())
@@ -145,6 +144,7 @@ func (w *auxWindow) view() {
 	a.pickerViewFor(w)
 	a.quickOpenDialogFor(w)
 	a.confirmationFor(w)
+	a.notificationsToastsOverlayFor(w)
 }
 
 func (w *auxWindow) toggleAlwaysOnTop() {
@@ -298,15 +298,17 @@ func (w *auxWindow) titlebar() {
 
 func (w *auxWindow) statusbar() {
 	a := w.owner
-	ui.Row().Style(fixedRow, s.Height(25), s.Padding(0, 13, 0, 10), s.Gap(14), s.FontSize(12),
+	ui.Row().Style(fixedRow, s.Height(25), s.Padding(0, 10, 0, 10), s.Gap(14), s.FontSize(12),
 		a.bg(tpStatusBarBG), a.fg(tpStatusBarFG), s.BorderWidth(1, 0, 0, 0), a.border(tpLine)).Children(func() {
 		ui.Text(loc.Opening()).Hidden(func() bool { return !a.loading.Get() })
 		ui.DynamicOn(w.currentView, func(view documentView) {
-			if view.doc == nil {
+			if view.doc == nil || view.kind == editorPanelView {
+				ui.Box().Style(flex)
 				return
 			}
 			a.editorRegistry().paneFor(view.kind).RenderStatus(a, view.doc)
 		})
+		a.statusNotificationsFor(w)
 	})
 }
 
@@ -316,6 +318,9 @@ func (w *auxWindow) onFocus() {
 		return
 	}
 	a.focusedAux = w
+	if a.notifications != nil {
+		a.notifications.toastHost.Set(w)
+	}
 	if g := w.active.Peek(); g != nil {
 		a.selectGroup(g)
 	}
@@ -750,6 +755,9 @@ func (a *app) focusGroupWindow(g *editorGroup) {
 
 func (a *app) onMainWindowFocus() {
 	a.focusedAux = nil
+	if a.notifications != nil {
+		a.notifications.toastHost.Set(nil)
+	}
 	if a.tabs.windowOf(a.tabs.active.Peek()) != nil {
 		if main := a.tabs.mainActiveGroup(); main != nil {
 			a.tabs.active.Set(main)
@@ -772,6 +780,14 @@ func (a *app) removeAuxWindow(w *auxWindow) {
 		a.quick.open.Set(false)
 		a.picker.Set(nil)
 		a.modalHost.Set(nil)
+	}
+	if a.notifications != nil {
+		if a.notifications.centerHost.Peek() == w {
+			a.notifications.closeCenter()
+		}
+		if a.notifications.toastHost.Peek() == w {
+			a.notifications.toastHost.Set(nil)
+		}
 	}
 	if a.tabs.windowOf(a.tabs.active.Peek()) == w || !a.tabs.containsGroup(a.tabs.active.Peek()) {
 		if main := a.tabs.mainActiveGroup(); main != nil {

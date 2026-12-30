@@ -32,10 +32,17 @@ func (a *app) notifyDiskConflict(d *document, failed bool) {
 	if failed {
 		title = loc.FilesSaveFailed(d.title())
 	}
-	ui.Current().AddToast(ui.Toast{
-		ID: diskToastID(d), Title: title, Description: loc.DiskConflict(), Type: "error",
-		Action: loc.DiskCompare(), Timeout: 15 * time.Second,
-		OnAction: func() { a.compareDisk(d) },
+	a.notify(notificationRequest{
+		ID:          diskToastID(d),
+		Severity:    notificationError,
+		Title:       title,
+		Description: loc.DiskConflict(),
+		Timeout:     15 * time.Second,
+		Actions: []notificationAction{{
+			Label:   loc.DiskCompare(),
+			Primary: true,
+			Run:     func() { a.compareDisk(d) },
+		}},
 	})
 }
 
@@ -75,7 +82,7 @@ func (a *app) resolveDiskConflict(review *diskConflict, overwrite bool) {
 	check := review.check
 	d := check.watched.doc
 	if !check.current(a) || revision(d) != review.local {
-		c.Toast(loc.DiskStale())
+		a.notifyWarn("", loc.DiskStale())
 		return
 	}
 	if overwrite {
@@ -91,7 +98,7 @@ func (a *app) resolveDiskConflict(review *diskConflict, overwrite bool) {
 		text, disk, err := check.read()
 		c.Post(func() {
 			if !check.current(a) || revision(d) != review.local {
-				c.Toast(loc.DiskStale())
+				a.notifyWarn("", loc.DiskStale())
 				return
 			}
 			if err != nil {

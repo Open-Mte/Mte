@@ -114,7 +114,7 @@ func (a *app) watchOpenFiles() {
 								d.version.Notify()
 							}
 							w.blocked, w.orphan = false, false
-							c.CloseToast(diskToastID(d))
+							a.dismissNotification(diskToastID(d))
 						case d.modified():
 							if !w.blocked {
 								a.notifyDiskConflict(d, false)
@@ -212,7 +212,7 @@ func (a *app) reloadText(d *document, text string, disk *textfile.File) {
 	w.blocked, w.orphan = false, false
 	d.diverged = false
 	reloadFromDisk(a.tabs.viewsOf(d), text, disk)
-	ui.Current().CloseToast(diskToastID(d))
+	a.dismissNotification(diskToastID(d))
 	a.reloadContents()
 }
 
@@ -229,10 +229,20 @@ func (a *app) diskError(d *document, err error) {
 			d.version.Notify()
 		}
 	}
-	ui.Current().AddToast(ui.Toast{ID: diskToastID(d), Title: title, Description: message, Type: "error", Timeout: 12 * time.Second,
-		Action: loc.DiskSaveCopy(), OnAction: func() {
-			if w := a.disk.files[d.textModel]; w != nil && w.canRead(a) && a.canRunMenu(false) {
-				a.saveAs(w.doc, w.doc.encoding.Peek(), nil)
-			}
-		}})
+	a.notify(notificationRequest{
+		ID:          diskToastID(d),
+		Severity:    notificationError,
+		Title:       title,
+		Description: message,
+		Timeout:     12 * time.Second,
+		Actions: []notificationAction{{
+			Label:   loc.DiskSaveCopy(),
+			Primary: true,
+			Run: func() {
+				if w := a.disk.files[d.textModel]; w != nil && w.canRead(a) && a.canRunMenu(false) {
+					a.saveAs(w.doc, w.doc.encoding.Peek(), nil)
+				}
+			},
+		}},
+	})
 }

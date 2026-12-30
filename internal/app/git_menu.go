@@ -255,10 +255,10 @@ func (a *app) withRepoStatus(root, label string, cached *gitview.Status, fn func
 
 func (a *app) updateBranchAt(root, label string, run gitCommand) {
 	if a.hasGitChangesAt(root) {
-		ui.Current().Toast(loc.GitSaveBeforeAction(label))
+		a.notifyWarn("Git", loc.GitSaveBeforeAction(label))
 		return
 	}
-	a.runGitAt(root, label, true, run, func() { ui.Current().Toast(loc.GitActionSucceeded(label)) })
+	a.runGitAt(root, label, true, run, func() { a.notifySuccess("Git", loc.GitActionSucceeded(label)) })
 }
 
 func (a *app) fetchGitAt(root string) {
@@ -291,15 +291,15 @@ func (a *app) pullFromAt(root string, cached *gitview.Status) {
 		}
 		g := &status
 		if g.Subfolder {
-			ui.Current().Toast(loc.GitOpenRoot())
+			a.notifyWarn("Git", loc.GitOpenRoot())
 			return
 		}
 		if g.Detached {
-			ui.Current().Toast(loc.GitSwitchToLocal())
+			a.notifyWarn("Git", loc.GitSwitchToLocal())
 			return
 		}
 		if len(remotes) == 0 {
-			ui.Current().Toast(loc.GitNoRemotes())
+			a.notifyInfo("Git", loc.GitNoRemotes())
 			return
 		}
 		items := make([]pickItem, 0, len(remotes))
@@ -359,11 +359,11 @@ func (a *app) pushToAt(root string, cached *gitview.Status) {
 		}
 		g := &status
 		if g.Detached || g.Unborn {
-			ui.Current().Toast(loc.GitSwitchToLocal())
+			a.notifyWarn("Git", loc.GitSwitchToLocal())
 			return
 		}
 		if len(remotes) == 0 {
-			ui.Current().Toast(loc.GitNoRemotes())
+			a.notifyInfo("Git", loc.GitNoRemotes())
 			return
 		}
 		items := make([]pickItem, 0, len(remotes))
@@ -378,7 +378,7 @@ func (a *app) pushToAt(root string, cached *gitview.Status) {
 					a.runGitAt(root, loc.GitPushTo(), false, onBranch(g, func(ctx context.Context, dir string) error {
 						return gitview.PushTo(ctx, dir, remote)
 					}), func() {
-						ui.Current().Toast(loc.GitActionSucceeded(loc.GitPush()))
+						a.notifySuccess("Git", loc.GitActionSucceeded(loc.GitPush()))
 					})
 				},
 			})
@@ -389,11 +389,11 @@ func (a *app) pushToAt(root string, cached *gitview.Status) {
 func (a *app) pullGitAt(root string, cached *gitview.Status) {
 	a.withRepoStatus(root, loc.GitPull(), cached, func(g *gitview.Status) {
 		if g.Subfolder {
-			ui.Current().Toast(loc.GitOpenRoot())
+			a.notifyWarn("Git", loc.GitOpenRoot())
 			return
 		}
 		if g.Upstream == "" {
-			ui.Current().Toast(loc.GitSetUpstream())
+			a.notifyWarn("Git", loc.GitSetUpstream())
 			return
 		}
 		a.updateBranchAt(root, loc.GitPull(), onBranch(g, gitview.Pull))
@@ -403,11 +403,11 @@ func (a *app) pullGitAt(root string, cached *gitview.Status) {
 func (a *app) pullRebaseAt(root string, cached *gitview.Status) {
 	a.withRepoStatus(root, loc.GitPullRebase(), cached, func(g *gitview.Status) {
 		if g.Subfolder {
-			ui.Current().Toast(loc.GitOpenRoot())
+			a.notifyWarn("Git", loc.GitOpenRoot())
 			return
 		}
 		if g.Upstream == "" {
-			ui.Current().Toast(loc.GitSetUpstream())
+			a.notifyWarn("Git", loc.GitSetUpstream())
 			return
 		}
 		a.updateBranchAt(root, loc.GitPullRebase(), onBranch(g, gitview.PullRebase))
@@ -420,7 +420,7 @@ func (a *app) pushGitAt(root string, cached *gitview.Status) {
 		title, message := loc.GitPushQuestion(g.Branch, g.Upstream), ""
 		if g.Upstream == "" {
 			if g.Detached || g.Unborn {
-				ui.Current().Toast(loc.GitSwitchToLocal())
+				a.notifyWarn("Git", loc.GitSwitchToLocal())
 				return
 			}
 			label, run = loc.GitPublishBranch(), gitview.Publish
@@ -428,7 +428,7 @@ func (a *app) pushGitAt(root string, cached *gitview.Status) {
 			message = loc.GitPublishMessage(g.Branch)
 		}
 		a.askGitAt(root, gitQuestion{title: title, message: message, accept: label, run: func() {
-			a.runGitAt(root, label, false, onBranch(g, run), func() { ui.Current().Toast(loc.GitActionSucceeded(label)) })
+			a.runGitAt(root, label, false, onBranch(g, run), func() { a.notifySuccess("Git", loc.GitActionSucceeded(label)) })
 		}})
 	})
 }
@@ -436,11 +436,11 @@ func (a *app) pushGitAt(root string, cached *gitview.Status) {
 func (a *app) publishGitAt(root string, cached *gitview.Status) {
 	a.withRepoStatus(root, loc.GitPublishBranch(), cached, func(g *gitview.Status) {
 		if g.Upstream != "" {
-			ui.Current().Toast(loc.GitAlreadyPublished())
+			a.notifyInfo("Git", loc.GitAlreadyPublished())
 			return
 		}
 		if g.Detached || g.Unborn {
-			ui.Current().Toast(loc.GitSwitchToLocal())
+			a.notifyWarn("Git", loc.GitSwitchToLocal())
 			return
 		}
 		a.askGitAt(root, gitQuestion{
@@ -449,7 +449,7 @@ func (a *app) publishGitAt(root string, cached *gitview.Status) {
 			accept:  loc.GitPublishBranch(),
 			run: func() {
 				a.runGitAt(root, loc.GitPublishBranch(), false, onBranch(g, gitview.Publish), func() {
-					ui.Current().Toast(loc.GitActionSucceeded(loc.GitPublishBranch()))
+					a.notifySuccess("Git", loc.GitActionSucceeded(loc.GitPublishBranch()))
 				})
 			},
 		})
@@ -459,11 +459,11 @@ func (a *app) publishGitAt(root string, cached *gitview.Status) {
 func (a *app) syncGitAt(root string, cached *gitview.Status) {
 	a.withRepoStatus(root, loc.GitSyncChanges(), cached, func(g *gitview.Status) {
 		if g.Subfolder {
-			ui.Current().Toast(loc.GitOpenRoot())
+			a.notifyWarn("Git", loc.GitOpenRoot())
 			return
 		}
 		if g.Upstream == "" {
-			ui.Current().Toast(loc.GitSetUpstream())
+			a.notifyWarn("Git", loc.GitSetUpstream())
 			return
 		}
 		a.confirmOrRunSync(root, g.Upstream, func() {
@@ -656,7 +656,7 @@ func (a *app) promptRenameBranchAt(root string) {
 				return gitview.RenameBranch(ctx, dir, name)
 			}, func() {
 				a.scm.rescan()
-				ui.Current().Toast(loc.GitActionSucceeded(loc.GitRenameBranchTitle()))
+				a.notifySuccess("Git", loc.GitActionSucceeded(loc.GitRenameBranchTitle()))
 			})
 		},
 	})
@@ -687,7 +687,7 @@ func (a *app) pickBranchActionAt(root, title, label string, writesFiles bool, ru
 			items = append(items, item)
 		}
 		if len(items) == 0 {
-			ui.Current().Toast(loc.GitNoOtherBranches())
+			a.notifyInfo("Git", loc.GitNoOtherBranches())
 			return
 		}
 		a.pick(title, items, func(branch string) {
@@ -700,7 +700,7 @@ func (a *app) pickBranchActionAt(root, title, label string, writesFiles bool, ru
 			a.runGitAt(root, label, false, func(ctx context.Context, dir string) error {
 				return run(ctx, dir, branch)
 			}, func() {
-				ui.Current().Toast(loc.GitActionSucceeded(label))
+				a.notifySuccess("Git", loc.GitActionSucceeded(label))
 			})
 		})
 	})
@@ -731,7 +731,7 @@ func (a *app) deleteBranchAt(root string) {
 			items = append(items, item)
 		}
 		if len(items) == 0 {
-			ui.Current().Toast(loc.GitNoOtherBranches())
+			a.notifyInfo("Git", loc.GitNoOtherBranches())
 			return
 		}
 		a.pick(loc.GitDeleteBranchTitle(), items, func(branch string) {
@@ -742,7 +742,7 @@ func (a *app) deleteBranchAt(root string) {
 					a.runGitAt(root, loc.GitDeleteBranch(), false, func(ctx context.Context, dir string) error {
 						return gitview.DeleteBranch(ctx, dir, branch)
 					}, func() {
-						ui.Current().Toast(loc.GitActionSucceeded(loc.GitDeleteBranch()))
+						a.notifySuccess("Git", loc.GitActionSucceeded(loc.GitDeleteBranch()))
 					})
 				},
 			})
@@ -825,7 +825,7 @@ func (a *app) stageAllAt(root string) {
 	a.withRepoStatus(root, loc.GitStageAll(), nil, func(g *gitview.Status) {
 		work := groupChanges(g)[workChanges]
 		if len(work) == 0 {
-			ui.Current().Toast(loc.GitNoChanges())
+			a.notifyInfo("Git", loc.GitNoChanges())
 			return
 		}
 		a.stageAt(root, work)
@@ -836,7 +836,7 @@ func (a *app) unstageAllAt(root string) {
 	a.withRepoStatus(root, loc.GitUnstageAll(), nil, func(g *gitview.Status) {
 		staged := groupChanges(g)[indexChanges]
 		if len(staged) == 0 {
-			ui.Current().Toast(loc.GitNoStagedChanges())
+			a.notifyInfo("Git", loc.GitNoStagedChanges())
 			return
 		}
 		a.unstageAt(root, staged)
@@ -847,7 +847,7 @@ func (a *app) discardAllAt(root string) {
 	a.withRepoStatus(root, loc.GitDiscardAll(), nil, func(g *gitview.Status) {
 		work := groupChanges(g)[workChanges]
 		if len(work) == 0 {
-			ui.Current().Toast(loc.GitNoChanges())
+			a.notifyInfo("Git", loc.GitNoChanges())
 			return
 		}
 		a.discardAt(root, work)
@@ -875,17 +875,17 @@ func (a *app) commitMenuOptionsAt(root string, all, stagedOnly, signoff bool, af
 	}
 	a.withRepoStatus(root, loc.GitCommit(), cached, func(g *gitview.Status) {
 		if len(g.Changes) == 0 {
-			ui.Current().Toast(loc.GitNoChanges())
+			a.notifyInfo("Git", loc.GitNoChanges())
 			return
 		}
 		groups := groupChanges(g)
 		if len(groups[conflicts]) > 0 {
-			ui.Current().Toast(loc.GitResolveBeforeCommit())
+			a.notifyWarn("Git", loc.GitResolveBeforeCommit())
 			return
 		}
 		staged, work := groups[indexChanges], groups[workChanges]
 		if stagedOnly && len(staged) == 0 {
-			ui.Current().Toast(loc.GitNoStagedChanges())
+			a.notifyInfo("Git", loc.GitNoStagedChanges())
 			return
 		}
 		draft := a.scm.drafts[root]
@@ -894,7 +894,7 @@ func (a *app) commitMenuOptionsAt(root string, all, stagedOnly, signoff bool, af
 		}
 		runWithMessage := func(msg string) {
 			if strings.TrimSpace(msg) == "" {
-				ui.Current().Toast(loc.GitEnterMessage())
+				a.notifyWarn("Git", loc.GitEnterMessage())
 				return
 			}
 			done := func() {
@@ -902,7 +902,7 @@ func (a *app) commitMenuOptionsAt(root string, all, stagedOnly, signoff bool, af
 					a.scm.draft.Set("")
 				}
 				delete(a.scm.drafts, root)
-				ui.Current().Toast(loc.GitCommittedTo(branchLabel(g)))
+				a.notifySuccess("Git", loc.GitCommittedTo(branchLabel(g)))
 				if after != nil {
 					after()
 				}
@@ -977,12 +977,12 @@ func (a *app) commitAmendModeAt(root string, all, stagedOnly bool) {
 		g := &status
 		groups := groupChanges(g)
 		if len(groups[conflicts]) > 0 {
-			ui.Current().Toast(loc.GitResolveBeforeCommit())
+			a.notifyWarn("Git", loc.GitResolveBeforeCommit())
 			return
 		}
 		staged, work := groups[indexChanges], groups[workChanges]
 		if stagedOnly && len(staged) == 0 {
-			ui.Current().Toast(loc.GitNoStagedChanges())
+			a.notifyInfo("Git", loc.GitNoStagedChanges())
 			return
 		}
 		if all && !a.savedForGitAt(root, work) {
@@ -1004,7 +1004,7 @@ func (a *app) commitAmendModeAt(root string, all, stagedOnly bool) {
 						return gitview.CommitAmend(ctx, dir, next)
 					}
 				}), func() {
-					ui.Current().Toast(loc.GitActionSucceeded(label))
+					a.notifySuccess("Git", loc.GitActionSucceeded(label))
 				})
 			},
 		})
@@ -1046,7 +1046,7 @@ func (a *app) cloneRepository() {
 				paths, err := mygo.Dialog.Open(opts)
 				c.Post(func() {
 					if err != nil {
-						c.Toast(err.Error())
+						a.notifyError("Git", err.Error(), "")
 						return
 					}
 					if len(paths) == 0 {
@@ -1055,7 +1055,7 @@ func (a *app) cloneRepository() {
 					name := cloneFolderName(url)
 					target := filepath.Join(paths[0], name)
 					if _, err := os.Stat(target); err == nil {
-						c.Toast(loc.GitCloneDirExists(name))
+						a.notifyWarn("Git", loc.GitCloneDirExists(name))
 						return
 					}
 					a.runClone(url, target)
@@ -1079,10 +1079,10 @@ func (a *app) runClone(url, target string) {
 		c.Post(func() {
 			a.scm.running.Set("")
 			if err != nil {
-				c.AddToast(ui.Toast{Title: loc.GitActionFailed(loc.GitClone()), Description: err.Error(), Type: "error"})
+				a.notifyError("Git", loc.GitActionFailed(loc.GitClone()), err.Error())
 				return
 			}
-			c.Toast(loc.GitActionSucceeded(loc.GitClone()))
+			a.notifySuccess("Git", loc.GitActionSucceeded(loc.GitClone()))
 			a.openPath(target)
 		})
 	}()
@@ -1147,7 +1147,7 @@ func (a *app) deleteRemoteBranchAt(root string) {
 			items = append(items, item)
 		}
 		if len(items) == 0 {
-			ui.Current().Toast(loc.GitNoRemoteBranches())
+			a.notifyInfo("Git", loc.GitNoRemoteBranches())
 			return
 		}
 		a.pick(loc.GitDeleteRemoteBranchTitle(), items, func(full string) {
@@ -1168,7 +1168,7 @@ func (a *app) deleteRemoteBranchAt(root string) {
 					a.runGitAt(root, loc.GitDeleteRemoteBranch(), false, func(ctx context.Context, dir string) error {
 						return gitview.DeleteRemoteBranch(ctx, dir, remote, branch)
 					}, func() {
-						ui.Current().Toast(loc.GitActionSucceeded(loc.GitDeleteRemoteBranch()))
+						a.notifySuccess("Git", loc.GitActionSucceeded(loc.GitDeleteRemoteBranch()))
 					})
 				},
 			})
@@ -1183,7 +1183,7 @@ func (a *app) undoLastCommitAt(root string) {
 		accept:  loc.GitUndoLastCommit(),
 		run: func() {
 			a.runGitAt(root, loc.GitUndoLastCommit(), false, gitview.UndoLastCommit, func() {
-				ui.Current().Toast(loc.GitActionSucceeded(loc.GitUndoLastCommit()))
+				a.notifySuccess("Git", loc.GitActionSucceeded(loc.GitUndoLastCommit()))
 			})
 		},
 	})
@@ -1204,7 +1204,7 @@ func (a *app) addRemoteAt(root string) {
 					a.runGitAt(root, loc.GitAddRemote(), false, func(ctx context.Context, dir string) error {
 						return gitview.AddRemote(ctx, dir, name, url)
 					}, func() {
-						ui.Current().Toast(loc.GitActionSucceeded(loc.GitAddRemote()))
+						a.notifySuccess("Git", loc.GitActionSucceeded(loc.GitAddRemote()))
 					})
 				},
 			})
@@ -1223,7 +1223,7 @@ func (a *app) removeRemoteAt(root string) {
 			return
 		}
 		if len(remotes) == 0 {
-			ui.Current().Toast(loc.GitNoRemotes())
+			a.notifyInfo("Git", loc.GitNoRemotes())
 			return
 		}
 		items := make([]pickItem, 0, len(remotes))
@@ -1238,7 +1238,7 @@ func (a *app) removeRemoteAt(root string) {
 					a.runGitAt(root, loc.GitRemoveRemote(), false, func(ctx context.Context, dir string) error {
 						return gitview.RemoveRemote(ctx, dir, name)
 					}, func() {
-						ui.Current().Toast(loc.GitActionSucceeded(loc.GitRemoveRemote()))
+						a.notifySuccess("Git", loc.GitActionSucceeded(loc.GitRemoveRemote()))
 					})
 				},
 			})
@@ -1252,7 +1252,7 @@ func (a *app) stashPushAt(root string, includeUntracked bool) {
 		label = loc.GitStashIncludeUntracked()
 	}
 	if a.hasGitChangesAt(root) {
-		ui.Current().Toast(loc.GitSaveBeforeAction(label))
+		a.notifyWarn("Git", loc.GitSaveBeforeAction(label))
 		return
 	}
 	a.promptGit(gitPrompt{
@@ -1289,7 +1289,7 @@ func (a *app) pickStashAt(root, title string, pop, drop bool) {
 			return
 		}
 		if len(stashes) == 0 {
-			ui.Current().Toast(loc.GitNoStashes())
+			a.notifyInfo("Git", loc.GitNoStashes())
 			return
 		}
 		items := make([]pickItem, 0, len(stashes))
@@ -1305,7 +1305,7 @@ func (a *app) pickStashAt(root, title string, pop, drop bool) {
 						a.runGitAt(root, loc.GitStashDrop(), false, func(ctx context.Context, dir string) error {
 							return gitview.StashDrop(ctx, dir, ref)
 						}, func() {
-							ui.Current().Toast(loc.GitActionSucceeded(loc.GitStashDrop()))
+							a.notifySuccess("Git", loc.GitActionSucceeded(loc.GitStashDrop()))
 						})
 					},
 				})
@@ -1318,7 +1318,7 @@ func (a *app) pickStashAt(root, title string, pop, drop bool) {
 
 func (a *app) stashPushStagedAt(root string) {
 	if a.hasGitChangesAt(root) {
-		ui.Current().Toast(loc.GitSaveBeforeAction(loc.GitStashStaged()))
+		a.notifyWarn("Git", loc.GitSaveBeforeAction(loc.GitStashStaged()))
 		return
 	}
 	a.promptGit(gitPrompt{
@@ -1341,7 +1341,7 @@ func (a *app) stashDropAllAt(root string) {
 		accept:  loc.Delete(),
 		run: func() {
 			a.runGitAt(root, loc.GitStashDropAll(), false, gitview.StashClear, func() {
-				ui.Current().Toast(loc.GitActionSucceeded(loc.GitStashDropAll()))
+				a.notifySuccess("Git", loc.GitActionSucceeded(loc.GitStashDropAll()))
 			})
 		},
 	})
@@ -1358,7 +1358,7 @@ func (a *app) viewStashAt(root string) {
 			return
 		}
 		if len(stashes) == 0 {
-			ui.Current().Toast(loc.GitNoStashes())
+			a.notifyInfo("Git", loc.GitNoStashes())
 			return
 		}
 		items := make([]pickItem, 0, len(stashes))
@@ -1378,7 +1378,7 @@ func (a *app) viewStashAt(root string) {
 					return
 				}
 				if len(changes) == 0 {
-					ui.Current().Toast(loc.GitNoCommitFiles())
+					a.notifyInfo("Git", loc.GitNoCommitFiles())
 					return
 				}
 				fileItems := make([]pickItem, 0, len(changes))
@@ -1415,7 +1415,7 @@ func (a *app) deleteRemoteTagAt(root string) {
 			return
 		}
 		if len(remotes) == 0 {
-			ui.Current().Toast(loc.GitNoRemotes())
+			a.notifyInfo("Git", loc.GitNoRemotes())
 			return
 		}
 		items := make([]pickItem, 0, len(remotes))
@@ -1433,7 +1433,7 @@ func (a *app) deleteRemoteTagAt(root string) {
 					return
 				}
 				if len(tags) == 0 {
-					ui.Current().Toast(loc.GitNoTags())
+					a.notifyInfo("Git", loc.GitNoTags())
 					return
 				}
 				tagItems := make([]pickItem, 0, len(tags))
@@ -1448,7 +1448,7 @@ func (a *app) deleteRemoteTagAt(root string) {
 							a.runGitAt(root, loc.GitDeleteRemoteTag(), false, func(ctx context.Context, dir string) error {
 								return gitview.DeleteRemoteTag(ctx, dir, remote, tag)
 							}, func() {
-								ui.Current().Toast(loc.GitActionSucceeded(loc.GitDeleteRemoteTag()))
+								a.notifySuccess("Git", loc.GitActionSucceeded(loc.GitDeleteRemoteTag()))
 							})
 						},
 					})
@@ -1464,7 +1464,7 @@ func (a *app) pushTagsAt(root string) {
 		accept: loc.GitPushTags(),
 		run: func() {
 			a.runGitAt(root, loc.GitPushTags(), false, gitview.PushTags, func() {
-				ui.Current().Toast(loc.GitActionSucceeded(loc.GitPushTags()))
+				a.notifySuccess("Git", loc.GitActionSucceeded(loc.GitPushTags()))
 			})
 		},
 	})
@@ -1479,7 +1479,7 @@ func (a *app) createTagAt(root string) {
 			a.runGitAt(root, loc.GitCreateTagTitle(), false, func(ctx context.Context, dir string) error {
 				return gitview.CreateTag(ctx, dir, name)
 			}, func() {
-				ui.Current().Toast(loc.GitActionSucceeded(loc.GitCreateTagTitle()))
+				a.notifySuccess("Git", loc.GitActionSucceeded(loc.GitCreateTagTitle()))
 			})
 		},
 	})
@@ -1496,7 +1496,7 @@ func (a *app) deleteTagAt(root string) {
 			return
 		}
 		if len(tags) == 0 {
-			ui.Current().Toast(loc.GitNoTags())
+			a.notifyInfo("Git", loc.GitNoTags())
 			return
 		}
 		items := make([]pickItem, 0, len(tags))
@@ -1511,7 +1511,7 @@ func (a *app) deleteTagAt(root string) {
 					a.runGitAt(root, loc.GitDeleteTag(), false, func(ctx context.Context, dir string) error {
 						return gitview.DeleteTag(ctx, dir, tag)
 					}, func() {
-						ui.Current().Toast(loc.GitActionSucceeded(loc.GitDeleteTag()))
+						a.notifySuccess("Git", loc.GitActionSucceeded(loc.GitDeleteTag()))
 					})
 				},
 			})
@@ -1536,7 +1536,7 @@ func (a *app) createWorktreeAt(root string) {
 						return gitview.AddWorktree(ctx, r, dir, branch)
 					}, func() {
 						a.scm.rescan()
-						ui.Current().Toast(loc.GitActionSucceeded(loc.GitCreateWorktree()))
+						a.notifySuccess("Git", loc.GitActionSucceeded(loc.GitCreateWorktree()))
 					})
 				},
 			})
@@ -1562,7 +1562,7 @@ func (a *app) deleteWorktreeAt(root string) {
 			items = append(items, pickItem{ID: wt.Path, Title: filepath.Base(wt.Path), Detail: wt.Path, Hint: wt.Branch})
 		}
 		if len(items) == 0 {
-			ui.Current().Toast(loc.GitNoLinkedWorktrees())
+			a.notifyInfo("Git", loc.GitNoLinkedWorktrees())
 			return
 		}
 		a.pick(loc.GitDeleteWorktreeTitle(), items, func(path string) {
@@ -1574,7 +1574,7 @@ func (a *app) deleteWorktreeAt(root string) {
 						return gitview.RemoveWorktree(ctx, dir, path)
 					}, func() {
 						a.scm.rescan()
-						ui.Current().Toast(loc.GitActionSucceeded(loc.GitDeleteWorktree()))
+						a.notifySuccess("Git", loc.GitActionSucceeded(loc.GitDeleteWorktree()))
 					})
 				},
 			})
@@ -1585,6 +1585,6 @@ func (a *app) deleteWorktreeAt(root string) {
 func (a *app) pruneWorktreesAt(root string) {
 	a.runGitAt(root, loc.GitPruneWorktrees(), false, gitview.PruneWorktrees, func() {
 		a.scm.rescan()
-		ui.Current().Toast(loc.GitActionSucceeded(loc.GitPruneWorktrees()))
+		a.notifySuccess("Git", loc.GitActionSucceeded(loc.GitPruneWorktrees()))
 	})
 }

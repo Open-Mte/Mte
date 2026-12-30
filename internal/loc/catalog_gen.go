@@ -18297,3 +18297,255 @@ func ToggleCompactMode() string {
 func (msgs Messages) ToggleCompactMode() string {
 	return Catalog.Format(msgs.locale, "toggleCompactMode", nil)
 }
+
+// Notifications says "通知"
+// in the language the app shows.
+func Notifications() string {
+	return Catalog.Say("notifications", nil)
+}
+
+// Notifications says "通知"
+// in the language of msgs.
+func (msgs Messages) Notifications() string {
+	return Catalog.Format(msgs.locale, "notifications", nil)
+}
+
+// NotificationsEmpty says "没有新通知"
+// in the language the app shows.
+func NotificationsEmpty() string {
+	return Catalog.Say("notificationsEmpty", nil)
+}
+
+// NotificationsEmpty says "没有新通知"
+// in the language of msgs.
+func (msgs Messages) NotificationsEmpty() string {
+	return Catalog.Format(msgs.locale, "notificationsEmpty", nil)
+}
+
+// NotificationsNone says "没有通知"
+// in the language the app shows.
+func NotificationsNone() string {
+	return Catalog.Say("notificationsNone", nil)
+}
+
+// NotificationsNone says "没有通知"
+// in the language of msgs.
+func (msgs Messages) NotificationsNone() string {
+	return Catalog.Format(msgs.locale, "notificationsNone", nil)
+}
+
+// NotificationsCount says "{count} 条通知"
+// in the language the app shows.
+func NotificationsCount(count string) string {
+	return Catalog.Say("notificationsCount", map[string]any{"count": count})
+}
+
+// NotificationsCount says "{count} 条通知"
+// in the language of msgs.
+func (msgs Messages) NotificationsCount(count string) string {
+	return Catalog.Format(msgs.locale, "notificationsCount", map[string]any{"count": count})
+}
+
+// NotificationsUnread says "{count} 条新通知"
+// in the language the app shows.
+func NotificationsUnread(count string) string {
+	return Catalog.Say("notificationsUnread", map[string]any{"count": count})
+}
+
+// NotificationsUnread says "{count} 条新通知"
+// in the language of msgs.
+func (msgs Messages) NotificationsUnread(count string) string {
+	return Catalog.Format(msgs.locale, "notificationsUnread", map[string]any{"count": count})
+}
+
+// NotificationsShow says "显示通知"
+// in the language the app shows.
+func NotificationsShow() string {
+	return Catalog.Say("notificationsShow", nil)
+}
+
+// NotificationsShow says "显示通知"
+// in the language of msgs.
+func (msgs Messages) NotificationsShow() string {
+	return Catalog.Format(msgs.locale, "notificationsShow", nil)
+}
+
+// NotificationsHide says "隐藏通知"
+// in the language the app shows.
+func NotificationsHide() string {
+	return Catalog.Say("notificationsHide", nil)
+}
+
+// NotificationsHide says "隐藏通知"
+// in the language of msgs.
+func (msgs Messages) NotificationsHide() string {
+	return Catalog.Format(msgs.locale, "notificationsHide", nil)
+}
+
+// NotificationsClearAll says "清除所有通知"
+// in the language the app shows.
+func NotificationsClearAll() string {
+	return Catalog.Say("notificationsClearAll", nil)
+}
+
+// NotificationsClearAll says "清除所有通知"
+// in the language of msgs.
+func (msgs Messages) NotificationsClearAll() string {
+	return Catalog.Format(msgs.locale, "notificationsClearAll", nil)
+}
+
+// NotificationsToggleDoNotDisturb says "切换免打扰模式"
+// in the language the app shows.
+func NotificationsToggleDoNotDisturb() string {
+	return Catalog.Say("notificationsToggleDoNotDisturb", nil)
+}
+
+// NotificationsToggleDoNotDisturb says "切换免打扰模式"
+// in the language of msgs.
+func (msgs Messages) NotificationsToggleDoNotDisturb() string {
+	return Catalog.Format(msgs.locale, "notificationsToggleDoNotDisturb", nil)
+}
+
+// NotificationsEnableDoNotDisturb says "开启免打扰模式"
+// in the language the app shows.
+func NotificationsEnableDoNotDisturb() string {
+	return Catalog.Say("notificationsEnableDoNotDisturb", nil)
+}
+
+// NotificationsEnableDoNotDisturb says "开启免打扰模式"
+// in the language of msgs.
+func (msgs Messages) NotificationsEnableDoNotDisturb() string {
+	return Catalog.Format(msgs.locale, "notificationsEnableDoNotDisturb", nil)
+}
+
+// NotificationsDisableDoNotDisturb says "关闭免打扰模式"
+// in the language the app shows.
+func NotificationsDisableDoNotDisturb() string {
+	return Catalog.Say("notificationsDisableDoNotDisturb", nil)
+}
+
+// NotificationsDisableDoNotDisturb says "关闭免打扰模式"
+// in the language of msgs.
+func (msgs Messages) NotificationsDisableDoNotDisturb() string {
+	return Catalog.Format(msgs.locale, "notificationsDisableDoNotDisturb", nil)
+}
+
+// NotificationsDoNotDisturb says "通知 - 免打扰模式已开启"
+// in the language the app shows.
+func NotificationsDoNotDisturb() string {
+	return Catalog.Say("notificationsDoNotDisturb", nil)
+}
+
+// NotificationsDoNotDisturb says "通知 - 免打扰模式已开启"
+// in the language of msgs.
+func (msgs Messages) NotificationsDoNotDisturb() string {
+	return Catalog.Format(msgs.locale, "notificationsDoNotDisturb", nil)
+}
+
+// NotificationsDoNotDisturbUnread says "通知 - 免打扰模式已开启 ({count} 条新通知)"
+// in the language the app shows.
+func NotificationsDoNotDisturbUnread(count string) string {
+	return Catalog.Say("notificationsDoNotDisturbUnread", map[string]any{"count": count})
+}
+
+// NotificationsDoNotDisturbUnread says "通知 - 免打扰模式已开启 ({count} 条新通知)"
+// in the language of msgs.
+func (msgs Messages) NotificationsDoNotDisturbUnread(count string) string {
+	return Catalog.Format(msgs.locale, "notificationsDoNotDisturbUnread", map[string]any{"count": count})
+}
+
+// NotificationsDoNotDisturbBadge says "免打扰"
+// in the language the app shows.
+func NotificationsDoNotDisturbBadge() string {
+	return Catalog.Say("notificationsDoNotDisturbBadge", nil)
+}
+
+// NotificationsDoNotDisturbBadge says "免打扰"
+// in the language of msgs.
+func (msgs Messages) NotificationsDoNotDisturbBadge() string {
+	return Catalog.Format(msgs.locale, "notificationsDoNotDisturbBadge", nil)
+}
+
+// NotificationsSource says "来源: {source}"
+// in the language the app shows.
+func NotificationsSource(source string) string {
+	return Catalog.Say("notificationsSource", map[string]any{"source": source})
+}
+
+// NotificationsSource says "来源: {source}"
+// in the language of msgs.
+func (msgs Messages) NotificationsSource(source string) string {
+	return Catalog.Format(msgs.locale, "notificationsSource", map[string]any{"source": source})
+}
+
+// NotificationsExpand says "展开通知"
+// in the language the app shows.
+func NotificationsExpand() string {
+	return Catalog.Say("notificationsExpand", nil)
+}
+
+// NotificationsExpand says "展开通知"
+// in the language of msgs.
+func (msgs Messages) NotificationsExpand() string {
+	return Catalog.Format(msgs.locale, "notificationsExpand", nil)
+}
+
+// NotificationsCollapse says "折叠通知"
+// in the language the app shows.
+func NotificationsCollapse() string {
+	return Catalog.Say("notificationsCollapse", nil)
+}
+
+// NotificationsCollapse says "折叠通知"
+// in the language of msgs.
+func (msgs Messages) NotificationsCollapse() string {
+	return Catalog.Format(msgs.locale, "notificationsCollapse", nil)
+}
+
+// NotificationsManage says "管理通知"
+// in the language the app shows.
+func NotificationsManage() string {
+	return Catalog.Say("notificationsManage", nil)
+}
+
+// NotificationsManage says "管理通知"
+// in the language of msgs.
+func (msgs Messages) NotificationsManage() string {
+	return Catalog.Format(msgs.locale, "notificationsManage", nil)
+}
+
+// NotificationsCopyText says "复制文本"
+// in the language the app shows.
+func NotificationsCopyText() string {
+	return Catalog.Say("notificationsCopyText", nil)
+}
+
+// NotificationsCopyText says "复制文本"
+// in the language of msgs.
+func (msgs Messages) NotificationsCopyText() string {
+	return Catalog.Format(msgs.locale, "notificationsCopyText", nil)
+}
+
+// NotificationsSilenceSource says "静默来自“{source}”的通知"
+// in the language the app shows.
+func NotificationsSilenceSource(source string) string {
+	return Catalog.Say("notificationsSilenceSource", map[string]any{"source": source})
+}
+
+// NotificationsSilenceSource says "静默来自“{source}”的通知"
+// in the language of msgs.
+func (msgs Messages) NotificationsSilenceSource(source string) string {
+	return Catalog.Format(msgs.locale, "notificationsSilenceSource", map[string]any{"source": source})
+}
+
+// NotificationsUnsilenceSource says "取消静默来自“{source}”的通知"
+// in the language the app shows.
+func NotificationsUnsilenceSource(source string) string {
+	return Catalog.Say("notificationsUnsilenceSource", map[string]any{"source": source})
+}
+
+// NotificationsUnsilenceSource says "取消静默来自“{source}”的通知"
+// in the language of msgs.
+func (msgs Messages) NotificationsUnsilenceSource(source string) string {
+	return Catalog.Format(msgs.locale, "notificationsUnsilenceSource", map[string]any{"source": source})
+}

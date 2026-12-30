@@ -741,7 +741,7 @@ func (a *app) openFileCompareWith(leftPath, rightPath string, onReady func(*docu
 			return
 		}
 		if err != nil {
-			ui.Current().Toast(err.Error())
+			a.notifyError("", err.Error(), "")
 			if onReady != nil {
 				onReady(nil)
 			}
@@ -841,7 +841,7 @@ func loadTextDocument(ctx context.Context, a *app, req fileLoadRequest) (*docume
 
 func (a *app) readDocument(path string, opt fileOpen, enc textfile.Encoding, old *document) {
 	if a.files.savingTo != "" && pathutil.Same(path, a.files.savingTo) {
-		ui.Current().Toast(loc.SavingBusy())
+		a.notifyWarn("", loc.SavingBusy())
 		if opt.onReady != nil {
 			opt.onReady(nil)
 		}
@@ -907,7 +907,7 @@ func (a *app) readDocument(path string, opt fileOpen, enc textfile.Encoding, old
 			return
 		}
 		if err != nil {
-			ui.Current().Toast(err.Error())
+			a.notifyError("", err.Error(), "")
 			if opt.loaded != nil {
 				opt.loaded(nil)
 			}
@@ -930,7 +930,7 @@ func (a *app) readDocument(path string, opt fileOpen, enc textfile.Encoding, old
 		}
 		if isEncodingReopen {
 			if a.current() != old || old.saving.Peek() || old.edit.Buffer.Version() != version || old.ending.Peek() != ending {
-				ui.Current().Toast(loc.FilesReopenCanceled())
+				a.notifyInfo("", loc.FilesReopenCanceled())
 				if opt.onReady != nil {
 					opt.onReady(nil)
 				}
@@ -1006,7 +1006,7 @@ func (a *app) saveEncoded(d *document, enc textfile.Encoding, done func()) {
 		return
 	}
 	if pathInside(d.path, a.files.moving) {
-		ui.Current().Toast(loc.FilesSaveBusy())
+		a.notifyWarn("", loc.FilesSaveBusy())
 		return
 	}
 	a.writeDocument(d, enc, "", done)
@@ -1050,7 +1050,7 @@ func (a *app) guardMany(targets []*document, proceed func()) {
 			continue
 		}
 		if d.saving.Peek() {
-			ui.Current().Toast(loc.SavingBusy())
+			a.notifyWarn("", loc.SavingBusy())
 			return
 		}
 		if d.modified() {

@@ -98,9 +98,18 @@ type themePalette struct {
 	purple                s.Color
 	errorBG               s.Color
 
-	elevatedBG           s.Color
-	elevatedBorder       s.Color
-	hoverCardBG          s.Color
+	elevatedBG            s.Color
+	elevatedBorder        s.Color
+	notificationBG        s.Color
+	notificationFG        s.Color
+	notificationBorder    s.Color
+	notificationHeaderBG  s.Color
+	notificationHeaderFG  s.Color
+	notificationDivider   s.Color
+	notificationErrorFG   s.Color
+	notificationWarningFG s.Color
+	notificationInfoFG    s.Color
+	hoverCardBG           s.Color
 	hoverCardFooter      s.Color
 	hoverCardDivider     s.Color
 	tooltipBG            s.Color
@@ -149,8 +158,9 @@ type themePalette struct {
 	textHitStyle     s.Attr
 	resultRemoved    s.Attr
 	resultAdded      s.Attr
-	toastPanel       s.Attr
-	hoverBG          s.Attr
+	toastPanel        s.Attr
+	notifSecondaryBtn s.Attr
+	hoverBG           s.Attr
 	hoverFocusBG     s.Attr
 	toolbarHover     s.Attr
 	hoverBright      s.Attr
@@ -257,9 +267,18 @@ func buildThemePalette(mode mygo.ThemeSource, light, dark *theme.Resolved) *them
 		purple:                pairColor(light.Purple, dark.Purple),
 		errorBG:               pairColor(light.ErrorBG, dark.ErrorBG),
 
-		elevatedBG:           pairColor(light.ElevatedBG, dark.ElevatedBG),
-		elevatedBorder:       pairColor(light.ElevatedBorder, dark.ElevatedBorder),
-		hoverCardBG:          pairColor(light.HoverCardBG, dark.HoverCardBG),
+		elevatedBG:            pairColor(light.ElevatedBG, dark.ElevatedBG),
+		elevatedBorder:        pairColor(light.ElevatedBorder, dark.ElevatedBorder),
+		notificationBG:        pairColor(light.NotificationBG, dark.NotificationBG),
+		notificationFG:        pairColor(light.NotificationFG, dark.NotificationFG),
+		notificationBorder:    pairColor(light.NotificationBorder, dark.NotificationBorder),
+		notificationHeaderBG:  pairColor(light.NotificationHeaderBG, dark.NotificationHeaderBG),
+		notificationHeaderFG:  pairColor(light.NotificationHeaderFG, dark.NotificationHeaderFG),
+		notificationDivider:   pairColor(light.NotificationDivider, dark.NotificationDivider),
+		notificationErrorFG:   pairColor(light.NotificationErrorFG, dark.NotificationErrorFG),
+		notificationWarningFG: pairColor(light.NotificationWarningFG, dark.NotificationWarningFG),
+		notificationInfoFG:    pairColor(light.NotificationInfoFG, dark.NotificationInfoFG),
+		hoverCardBG:           pairColor(light.HoverCardBG, dark.HoverCardBG),
 		hoverCardFooter:      pairColor(light.HoverCardFooter, dark.HoverCardFooter),
 		hoverCardDivider:     pairColor(light.HoverCardDivider, dark.HoverCardDivider),
 		tooltipBG:            pairColor(light.TooltipBG, dark.TooltipBG),
@@ -334,11 +353,19 @@ func buildThemePalette(mode mygo.ThemeSource, light, dark *theme.Resolved) *them
 	p.resultRemoved = s.Of(s.Background(p.searchRemovedBG), s.TextColor(p.searchRemovedFG), s.Radius(2), s.Strikethrough(true))
 	p.resultAdded = s.Of(s.Background(p.searchAddedBG), s.TextColor(p.searchAddedFG), s.Radius(2), s.MarginLeft(resultChangeGap))
 	p.toastPanel = s.Of(
-		s.Background(p.elevatedBG), s.BorderWidth(1), s.BorderColor(p.elevatedBorder),
+		s.Background(p.notificationBG), s.TextColor(p.notificationFG),
+		s.BorderWidth(1), s.BorderColor(p.notificationBorder),
 		s.Shadow(
 			s.BoxShadow{Y: 4, Blur: 16, Color: p.shadow},
 			s.BoxShadow{Y: 1, Blur: 4, Color: s.RGBA(0, 0, 0, 0.12)},
 		),
+	)
+	p.notifSecondaryBtn = s.Of(
+		s.Background(p.secondaryButtonBG), s.TextColor(ink),
+		s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+		s.Hover(s.Background(p.secondaryButtonHover)),
+		s.Focused(s.Background(p.secondaryButtonHover)),
+		s.Pressed(s.Background(s.Palette.SurfacePressed)),
 	)
 	p.hoverBG = s.Hover(s.Background(p.hover))
 	p.hoverFocusBG = s.Of(s.Hover(s.Background(p.hover)), s.FocusWithin(s.Background(p.hover)))
@@ -588,8 +615,19 @@ func tpAmber(p *themePalette) s.Color            { return p.amber }
 func tpInfo(p *themePalette) s.Color             { return p.info }
 func tpPurple(p *themePalette) s.Color           { return p.purple }
 func tpErrorBG(p *themePalette) s.Color          { return p.errorBG }
-func tpElevatedBG(p *themePalette) s.Color       { return p.elevatedBG }
-func tpElevatedBorder(p *themePalette) s.Color   { return p.elevatedBorder }
+func tpElevatedBG(p *themePalette) s.Color            { return p.elevatedBG }
+func tpElevatedBorder(p *themePalette) s.Color        { return p.elevatedBorder }
+func tpNotificationBG(p *themePalette) s.Color        { return p.notificationBG }
+func tpNotificationFG(p *themePalette) s.Color        { return p.notificationFG }
+func tpNotificationBorder(p *themePalette) s.Color    { return p.notificationBorder }
+func tpNotificationHeaderBG(p *themePalette) s.Color  { return p.notificationHeaderBG }
+func tpNotificationHeaderFG(p *themePalette) s.Color  { return p.notificationHeaderFG }
+func tpNotificationDivider(p *themePalette) s.Color   { return p.notificationDivider }
+func tpNotificationErrorFG(p *themePalette) s.Color   { return p.notificationErrorFG }
+func tpNotificationWarningFG(p *themePalette) s.Color { return p.notificationWarningFG }
+func tpNotificationInfoFG(p *themePalette) s.Color    { return p.notificationInfoFG }
+func tpSecondaryButtonBG(p *themePalette) s.Color     { return p.secondaryButtonBG }
+func tpSecondaryButtonHover(p *themePalette) s.Color  { return p.secondaryButtonHover }
 func tpHoverCardBG(p *themePalette) s.Color      { return p.hoverCardBG }
 func tpHoverCardFooter(p *themePalette) s.Color  { return p.hoverCardFooter }
 func tpHoverCardDivider(p *themePalette) s.Color { return p.hoverCardDivider }
@@ -611,7 +649,8 @@ func tpPickRow(p *themePalette) s.Attr          { return p.pickRow }
 func tpSettingsRowHover(p *themePalette) s.Attr  { return p.settingsRowHover }
 func tpSettingsModified(p *themePalette) s.Attr  { return p.settingsModified }
 func tpSettingsTOCActive(p *themePalette) s.Attr { return p.settingsTOCActive }
-func tpToastPanel(p *themePalette) s.Attr       { return p.toastPanel }
+func tpToastPanel(p *themePalette) s.Attr        { return p.toastPanel }
+func tpNotifSecondaryBtn(p *themePalette) s.Attr { return p.notifSecondaryBtn }
 func tpTitleMenuOpen(p *themePalette) s.Attr    { return p.titleMenuOpen }
 func tpInputStyle(p *themePalette) s.Attr       { return p.inputStyle }
 func tpPlaceholder(p *themePalette) s.Attr      { return p.placeholderStyle }

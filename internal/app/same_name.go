@@ -5,7 +5,6 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
 	"mte/internal/loc"
@@ -14,7 +13,7 @@ import (
 func (a *app) findSameName(st *editor.State, offset int) {
 	name := symbolNameAt(st, offset)
 	if name == "" {
-		ui.Current().Toast(loc.SelectSymbol())
+		a.notifyInfo("", loc.SelectSymbol())
 		return
 	}
 	if a.root.Peek() == "" {

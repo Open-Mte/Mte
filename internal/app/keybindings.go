@@ -358,7 +358,7 @@ func (a *app) applyKeys(id string, list []hotkey) error {
 				return p.store.SaveKeybindings(overrides)
 			}, func(err error) {
 				if err != nil {
-					c.Post(func() { c.Toast(loc.SettingsSaveError(err.Error())) })
+					c.Post(func() { a.notifyError("", loc.SettingsSaveError(err.Error()), "") })
 				}
 			})
 			return nil
@@ -372,7 +372,7 @@ func (a *app) applyKeys(id string, list []hotkey) error {
 			err := p.store.SaveKeybindings(overrides)
 			close(done)
 			if err != nil {
-				c.Post(func() { c.Toast(loc.SettingsSaveError(err.Error())) })
+				c.Post(func() { a.notifyError("", loc.SettingsSaveError(err.Error()), "") })
 			}
 		}()
 	}

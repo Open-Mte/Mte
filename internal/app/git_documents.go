@@ -89,7 +89,7 @@ func (a *app) refreshGitDocuments(root string, done func()) {
 						a.closeTab(view)
 					}
 				case err != nil:
-					c.Toast(loc.GitRefreshFileFailed(d.title(), err.Error()))
+					a.notifyError("Git", loc.GitRefreshFileFailed(d.title(), err.Error()), "")
 				case img != nil:
 					updated := *d
 					updated.image = img

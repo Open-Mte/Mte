@@ -24,9 +24,9 @@ func (a *app) view() {
 	a.output.bind(c)
 	a.lsp.bind(c)
 	a.formatter.bind(c)
+	a.ensureNotifications().bind(c)
 	language := c.Locale()
 	a.applyTheme()
-	a.toastViewport()
 	a.watchNavigation()
 	a.shortcuts()
 	ui.Watch(a.root.Get, func(root, _ string) {
@@ -79,6 +79,8 @@ func (a *app) view() {
 		a.formatter.reset()
 		a.formatter.bind(nil)
 		a.output.bind(nil)
+		a.notifications.dispose()
+		a.notifications.waitSave()
 		a.trust.wait()
 		a.lsp.waitPolicy()
 		a.formatter.wait()
@@ -126,6 +128,7 @@ func (a *app) view() {
 	a.formatApprovalDialog()
 	a.gitDialogs()
 	a.localHistoryDialog()
+	a.notificationsToastsOverlay()
 	a.watchDiskAndAutoSave()
 	a.watchWorkspace()
 	a.watchRepositories()
@@ -711,7 +714,7 @@ func (a *app) recentList() {
 }
 
 func (a *app) statusbar() {
-	ui.Row().Style(fixedRow, s.Height(25), s.Padding(0, 13, 0, 10), s.Gap(14), s.FontSize(12),
+	ui.Row().Style(fixedRow, s.Height(25), s.Padding(0, 10, 0, 10), s.Gap(14), s.FontSize(12),
 		a.bg(tpStatusBarBG), a.fg(tpStatusBarFG), s.BorderWidth(1, 0, 0, 0), a.border(tpLine)).Children(func() {
 		a.statusWorkspaceTrust()
 		a.statusGitView()
@@ -731,10 +734,12 @@ func (a *app) statusbar() {
 				diffEditorPane{}.RenderStatus(a, nil)
 				return
 			}
-			if view.doc == nil {
+			if view.doc == nil || view.kind == editorPanelView {
+				ui.Box().Style(flex)
 				return
 			}
 			a.editorRegistry().paneFor(view.kind).RenderStatus(a, view.doc)
 		})
+		a.statusNotifications()
 	})
 }

@@ -442,7 +442,7 @@ func (t *treeActions) copyEntries(entries []workspace.Entry, cut bool) {
 	}
 	data, err := transfer.FileData(paths...)
 	if err != nil {
-		ui.Current().Toast(err.Error())
+		t.app.notifyError("", err.Error(), "")
 		return
 	}
 	if cut {

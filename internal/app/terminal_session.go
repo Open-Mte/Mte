@@ -69,7 +69,7 @@ func (a *app) startTerminal(dir string, profile terminalProfile, onExit func()) 
 				}
 				// PTY startup can fail after New, once the first view is sized.
 				if code == -1 {
-					c.Toast(loc.TerminalFailed(strings.TrimSpace(sh.term.Text())))
+					a.notifyError("", loc.TerminalFailed(strings.TrimSpace(sh.term.Text())), "")
 				}
 				onExit()
 			})

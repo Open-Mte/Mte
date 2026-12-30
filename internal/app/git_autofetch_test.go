@@ -156,8 +156,8 @@ func TestGitManualFetchPromptsToEnableAutofetch(t *testing.T) {
 	if tt.HasExactText(loc.GitEnableAutofetch()) {
 		t.Fatalf("toast did not close on ×: %q", tt.Texts())
 	}
-	if len(a.toastActions) != 0 {
-		t.Fatalf("toastActions leaked after close: %v", a.toastActions)
+	if len(a.notifications.items.Peek()) != 0 {
+		t.Fatalf("notification leaked after close: %v", a.notifications.items.Peek())
 	}
 	a.prefs.wait()
 	if a.pref(gitAutofetch) != "false" || a.pref(gitAutofetchPrompt) != "" {

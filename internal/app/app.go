@@ -102,7 +102,7 @@ type app struct {
 	session         sessionState
 	nav             navigationHistory
 	disk            diskMonitor
-	toastActions    map[string]*toastActionSet
+	notifications   *notificationService
 	proceed         func()
 	allowClose      bool
 	updateAvailable *ui.Signal[string]
@@ -179,8 +179,14 @@ func newWorkbenchWithLanguages(root string, history *openHistory, langs *languag
 		formatter: newFormatterManager(history.store),
 		mdImages:  newMarkdownImageStore(),
 		loading:   ui.NewSignal(false), picker: ui.NewSignal[*statusPicker](nil),
-		modalHost: ui.NewSignal[*auxWindow](nil),
-		confirm:   ui.NewSignal(false), updateAvailable: ui.NewSignal(""),
+		modalHost:     ui.NewSignal[*auxWindow](nil),
+		notifications: newNotificationServiceWithStore(baseStore),
+		confirm:       ui.NewSignal(false), updateAvailable: ui.NewSignal(""),
+	}
+	a.notifications.onStateChange = func(st settings.NotificationState) {
+		if a.manager != nil {
+			a.manager.syncNotificationState(a, st)
+		}
 	}
 	cc, tc := a.effectiveThemeCustomizations()
 	a.theme = newThemeState(themes, a.pref(colorTheme), cc, tc)
@@ -227,7 +233,7 @@ func (a *app) choosePath(folder bool) {
 		paths, err := mygo.Dialog.Open(opts)
 		c.Post(func() {
 			if err != nil {
-				c.Toast(err.Error())
+				a.notifyError("", err.Error(), "")
 				return
 			}
 			if len(paths) > 0 {
@@ -260,7 +266,7 @@ func (a *app) openPath(path string) {
 		if os.IsNotExist(err) {
 			a.history.relocate(path, "")
 		}
-		ui.Current().Toast(err.Error())
+		a.notifyError("", err.Error(), "")
 		return
 	}
 	if !info.IsDir() {

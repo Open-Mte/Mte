@@ -5,8 +5,6 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/egoist/mygo/ui"
-
 	"mte/internal/pathutil"
 )
 
@@ -85,7 +83,7 @@ func (a *app) openCLITasks(tasks []cliOpenTask) {
 				if os.IsNotExist(err) {
 					a.history.relocate(task.file.path, "")
 				}
-				ui.Current().Toast(err.Error())
+				a.notifyError("", err.Error(), "")
 				task.wait.donePending()
 				next()
 				return
@@ -140,7 +138,7 @@ func (a *app) openStdinFile(path string, onReady func(*document)) {
 			return
 		}
 		if err != nil {
-			ui.Current().Toast(err.Error())
+			a.notifyError("", err.Error(), "")
 			if onReady != nil {
 				onReady(nil)
 			}

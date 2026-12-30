@@ -5,7 +5,6 @@ import (
 	"errors"
 	"path/filepath"
 
-	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
 	"mte/internal/gitview"
@@ -18,7 +17,7 @@ import (
 // comparison opens its working file, with the same undo and save semantics.
 func (a *app) revertLines(source *document, before, after string, hunks []editor.DiffHunk) {
 	if len(hunks) == 0 {
-		ui.Current().Toast(loc.GitNoLineChange())
+		a.notifyInfo("Git", loc.GitNoLineChange())
 		return
 	}
 	if a.current() != source || a.loading.Peek() || a.files.busy || a.scm.running.Peek() != "" {
@@ -39,7 +38,7 @@ func (a *app) revertLines(source *document, before, after string, hunks []editor
 	}
 	live := find()
 	if live != nil && (live.edit == nil || live.saving.Peek() || live.edit.ReadOnly || source.diff != nil && live.modified()) {
-		ui.Current().Toast(loc.GitSaveFirst(live.title()))
+		a.notifyWarn("Git", loc.GitSaveFirst(live.title()))
 		return
 	}
 	var prev fileRevision
@@ -89,12 +88,12 @@ func (a *app) revertLines(source *document, before, after string, hunks []editor
 			return
 		}
 		if err != nil {
-			ui.Current().Toast(err.Error())
+			a.notifyError("Git", err.Error(), "")
 			return
 		}
 		if live != find() || live != nil && (prev != revision(live) || live.saving.Peek() || live.edit.ReadOnly ||
 			live.encoding.Peek() != doc.file.Encoding() || !live.file.SameContent(doc.file) || composingText(a.tabs.viewsOf(live))) {
-			ui.Current().Toast(loc.GitFileStatusChanged())
+			a.notifyWarn("Git", loc.GitFileStatusChanged())
 			return
 		}
 		line := hunks[0].NewStart

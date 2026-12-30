@@ -256,7 +256,7 @@ func (t *treeActions) changeBatch(entries []workspace.Entry, move bool, run func
 		return
 	}
 	if a.files.busy {
-		c.Toast(loc.FileBusy())
+		a.notifyWarn("", loc.FileBusy())
 		return
 	}
 	var dirty map[*textModel]fileRevision
@@ -273,7 +273,7 @@ func (t *treeActions) changeBatch(entries []workspace.Entry, move bool, run func
 				continue
 			}
 			if d.saving.Peek() {
-				c.Toast(loc.SavingBusy())
+				a.notifyWarn("", loc.SavingBusy())
 				return
 			}
 			if d.modified() {
@@ -307,7 +307,7 @@ func (t *treeActions) changeBatch(entries []workspace.Entry, move bool, run func
 			changed := false
 			for _, r := range results {
 				if r.err != nil {
-					c.AddToast(ui.Toast{Title: loc.FilesOperationFailed(filepath.Base(r.entry.Path)), Description: r.err.Error(), Type: "error"})
+					a.notifyError("", loc.FilesOperationFailed(filepath.Base(r.entry.Path)), r.err.Error())
 					continue
 				}
 				changed = true
@@ -423,7 +423,7 @@ func (t *treeActions) relocate(from, to string, dirty map[*textModel]fileRevisio
 			if to == "" || d.diff != nil || d.isGitPreview() {
 				// The confirmation only covered edits made before the trash request.
 				if before, ok := dirty[d.textModel]; d.modified() && (!ok || before != revision(d)) {
-					ui.Current().Toast(loc.FilesDeletedWhileEditing(d.title()))
+					a.notifyWarn("", loc.FilesDeletedWhileEditing(d.title()))
 					tabs = append(tabs, d)
 					continue
 				}

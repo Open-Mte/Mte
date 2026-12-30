@@ -123,7 +123,7 @@ func (a *app) watchRepositories() {
 				scanning.Set(false)
 				if err != nil {
 					if a.git.Peek() != nil {
-						c.Toast(loc.GitReadStatusFailed(err.Error()))
+						a.notifyError("Git", loc.GitReadStatusFailed(err.Error()), "")
 					}
 					return
 				}
