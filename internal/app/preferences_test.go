@@ -169,7 +169,7 @@ func TestPreferencesMalformedEntryIgnoredAndOverwritten(t *testing.T) {
 		t.Fatalf("valid sibling setting lost: fontSize = %q", got)
 	}
 	click(t, tt, "管理")
-	click(t, tt, "应用设置")
+	click(t, tt, "设置")
 	if tt.HasText("设置文件读取失败") {
 		t.Fatalf("unexpected settings load error banner: %q", tt.Texts())
 	}

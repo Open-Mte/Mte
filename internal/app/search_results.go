@@ -192,7 +192,7 @@ func (v *searchView) resultRow(m workspace.ContentMatch, row ui.TreeRow) {
 	el := row.Element().Style(v.a.themeStyle(tpHoverBG), s.When(row.Selected, s.Hover())).OnClick(func() { v.open(m) })
 	if m.Line == 0 {
 		el.Tooltip(m.Path)
-		fileMark(m.Path)
+		v.a.fileMark(m.Path)
 		ui.Text(filepath.Base(m.Path)).Style(single)
 		dir := filepath.Dir(m.Path)
 		if dir == "." {

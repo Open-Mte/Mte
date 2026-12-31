@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
+	"mte/internal/icontheme"
 	"mte/internal/languages"
 	"mte/internal/loc"
 	"mte/internal/pathutil"
@@ -92,6 +93,7 @@ const (
 	defaultLanguage             = "files.defaultLanguage"
 	displayLanguage             = "workbench.displayLanguage"
 	colorTheme                  = "workbench.colorTheme"
+	iconTheme                   = "workbench.iconTheme"
 	updateAutoCheck             = "update.automaticChecks"
 	updateAutoDownload          = "update.automaticDownloads"
 	workspaceTrustEnabled       = "security.workspace.trust.enabled"
@@ -209,6 +211,7 @@ type preference struct {
 var preferences = []preference{
 	{displayLanguage, sectionWorkbenchAppearance, true, loc.Messages.DisplayLanguage, loc.DisplayLanguageDescription, "system", []string{"system", "zh-Hans", "en"}},
 	{colorTheme, sectionWorkbenchAppearance, true, loc.Messages.ColorTheme, loc.ColorThemeDescription, "system", []string{"light", "dark", "system"}},
+	{iconTheme, sectionWorkbenchAppearance, false, loc.Messages.FileIconTheme, loc.FileIconThemeDescription, icontheme.DefaultID, []string{icontheme.BuiltinMaterialID, icontheme.BuiltinMinimalID, icontheme.BuiltinNoneID}},
 	{sidebarVisible, sectionWorkbenchAppearance, false, loc.Messages.ShowSidebar, loc.ShowSidebarDescription, "true", nil},
 	{restoreWindows, sectionWorkbenchAppearance, true, loc.Messages.RestoreLastWorkspace, loc.RestoreLastWorkspaceDescription, "true", nil},
 	{fontSize, sectionEditorDisplay, true, loc.Messages.FontSize, loc.FontSizeDescription, "14", []string{"10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "22", "24", "26", "28", "32"}},
@@ -437,6 +440,7 @@ type preferenceState struct {
 	store                        settings.Store
 	langs                        *languages.Registry
 	themes                       *theme.Registry
+	iconThemes                   *icontheme.Registry
 	open                         *ui.Signal[bool]
 	layers                       [2]*ui.Signal[settings.Values]
 	loadErr                      [2]error
@@ -445,7 +449,11 @@ type preferenceState struct {
 }
 
 func newPreferences(store settings.Store, root string, langs *languages.Registry, themes *theme.Registry) *preferenceState {
-	p := &preferenceState{store: store, langs: langs, themes: themes, open: ui.NewSignal(false), saveNote: ui.NewSignal("")}
+	return newPreferencesWithIconThemes(store, root, langs, themes, nil)
+}
+
+func newPreferencesWithIconThemes(store settings.Store, root string, langs *languages.Registry, themes *theme.Registry, iconThemes *icontheme.Registry) *preferenceState {
+	p := &preferenceState{store: store, langs: langs, themes: themes, iconThemes: iconThemes, open: ui.NewSignal(false), saveNote: ui.NewSignal("")}
 	p.exclusions = ui.NewSignal[*workspace.Exclusions](nil)
 	p.searchExclusions = ui.NewSignal[*workspace.Exclusions](nil)
 	p.load(userScope, "")
@@ -465,6 +473,11 @@ func (p *preferenceState) sanitizeValues(v settings.Values) {
 				valid = x == "plain" || (p.langs != nil && p.langs.Named(x) != nil)
 			} else if def.key == colorTheme {
 				valid = x == "system" || x == "light" || x == "dark" || (p.themes != nil && p.themes.Lookup(x) != nil)
+			} else if def.key == iconTheme {
+				valid = x == icontheme.BuiltinMaterialID || x == icontheme.BuiltinMinimalID || x == icontheme.BuiltinNoneID
+				if !valid && p.iconThemes != nil {
+					_, valid = p.iconThemes.Lookup(x)
+				}
 			} else if def.key == terminalDefaultProfile {
 				valid = x == "auto" || isKnownTerminalProfileID(x)
 			} else if lo, hi, number := historyBounds(def.key); number {
@@ -790,6 +803,7 @@ func (a *app) reloadSettingsScopeLocal(scope int, root string, broadcast bool) {
 
 func (a *app) switchPreferences(root string) {
 	previous := a.pref(colorTheme)
+	prevIconTheme := a.pref(iconTheme)
 	prevColors := a.prefs.layers[workspaceScope].Peek()[settings.ColorCustomizations]
 	prevTokens := a.prefs.layers[workspaceScope].Peek()[settings.TokenColorCustomizations]
 	a.prefs.load(workspaceScope, root)
@@ -802,6 +816,9 @@ func (a *app) switchPreferences(root string) {
 	nextTokens := a.prefs.layers[workspaceScope].Peek()[settings.TokenColorCustomizations]
 	if a.pref(colorTheme) != previous || nextColors != prevColors || nextTokens != prevTokens {
 		a.applyTheme()
+	}
+	if a.pref(iconTheme) != prevIconTheme {
+		a.applyIconTheme()
 	}
 }
 
@@ -828,6 +845,9 @@ func (a *app) applyPreference(key string) {
 		return
 	case colorTheme, settings.ColorCustomizations, settings.TokenColorCustomizations:
 		a.applyTheme()
+		return
+	case iconTheme:
+		a.applyIconTheme()
 		return
 	case sidebarVisible:
 		a.hidden.Set(a.pref(sidebarVisible) == "false")

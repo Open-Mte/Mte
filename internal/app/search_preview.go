@@ -140,7 +140,7 @@ func (p *replacementPreview) editor() {
 func (p *replacementPreview) tab(width func() float32) {
 	name := filepath.Base(p.path)
 	title := name + " ↔ " + name + " (" + loc.SearchPreview() + ")"
-	comparisonTab(title, p.path, width, p.close, func() {
+	p.view.a.comparisonTab(title, p.path, width, p.close, func() {
 		if diff := p.diff.Peek(); diff != nil && diff.Old != nil {
 			diff.Focus()
 		}

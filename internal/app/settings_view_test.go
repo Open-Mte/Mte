@@ -17,7 +17,7 @@ func TestSettingsDialog(t *testing.T) {
 	a, tt, _ := preferenceApp(t, root, store)
 	d := openPreferenceFile(t, a, tt, "sample.go")
 	click(t, tt, "管理")
-	click(t, tt, "应用设置")
+	click(t, tt, "设置")
 	if !a.prefs.open.Peek() || !tt.Focused("搜索设置") {
 		t.Fatal("settings did not take focus")
 	}
@@ -99,7 +99,7 @@ func TestSettingsTwoLevelNavigation(t *testing.T) {
 	store := settings.Store{Dir: t.TempDir()}
 	_, tt, _ := preferenceApp(t, root, store)
 	click(t, tt, "管理")
-	click(t, tt, "应用设置")
+	click(t, tt, "设置")
 
 	// Starts collapsed at top level on Common Settings.
 	if !tt.HasExactText("常用设置") || !tt.HasExactText("文本编辑器") || !tt.HasExactText("功能") || !tt.HasExactText("应用程序") {
@@ -169,7 +169,7 @@ func TestSettingsStickyHeaders(t *testing.T) {
 	store := settings.Store{Dir: t.TempDir()}
 	_, tt, _ := preferenceApp(t, root, store)
 	click(t, tt, "管理")
-	click(t, tt, "应用设置")
+	click(t, tt, "设置")
 
 	// Leaf section (Common Settings) keeps its heading pinned at the top while scrolling.
 	commonBefore, ok := tt.AccessByRole(ui.RoleHeading, "常用设置")

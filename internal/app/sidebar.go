@@ -480,9 +480,9 @@ func (a *app) fileTreeIn(root string, showHeader bool, els map[workbenchViewID]u
 				double, pressMods = false, 0
 			})
 			if e.Dir {
-				folderMark(e.Path, r.Expanded)
+				a.folderMark(e.Path, r.Expanded)
 			} else {
-				fileMark(e.Path)
+				a.fileMark(e.Path)
 			}
 			actions.name(e, r, status)
 		}).Expanded(a.expanded).Select(selected).SelectMany(chosen).Indent(14).RowHeight(24).

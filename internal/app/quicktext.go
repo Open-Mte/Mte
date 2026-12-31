@@ -53,7 +53,7 @@ func (a *app) textInput(query *ui.Signal[string], input *ui.TextInputElement) {
 		})
 		ui.Column().Style(flex, s.Gap(2)).Children(func() {
 			ui.Row().Style(fixedRow, s.Gap(6)).Children(func() {
-				fileMark(hit.Path)
+				a.fileMark(hit.Path)
 				ui.Text(filepath.Base(hit.Path)).Style(single, s.MaxWidth(s.Percent(48)))
 				dir := filepath.Dir(hit.Path)
 				if dir == "." {

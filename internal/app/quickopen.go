@@ -427,7 +427,7 @@ func (a *app) fileInput(query *ui.Signal[string], input *ui.TextInputElement) {
 		if row.section {
 			ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(1), s.Background(pickBorder))
 		}
-		fileMark(row.id)
+		a.fileMark(row.id)
 		ui.Text(filepath.Base(row.id)).Style(single, s.MaxWidth(s.Percent(58)))
 		dir := filepath.Dir(a.relative(row.id))
 		if dir == "." {

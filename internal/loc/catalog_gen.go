@@ -46,28 +46,52 @@ func (msgs Messages) Settings() string {
 	return Catalog.Format(msgs.locale, "settings", nil)
 }
 
-// KeyboardShortcuts says "快捷键设置"
+// KeyboardShortcuts says "键盘快捷方式"
 // in the language the app shows.
 func KeyboardShortcuts() string {
 	return Catalog.Say("keyboardShortcuts", nil)
 }
 
-// KeyboardShortcuts says "快捷键设置"
+// KeyboardShortcuts says "键盘快捷方式"
 // in the language of msgs.
 func (msgs Messages) KeyboardShortcuts() string {
 	return Catalog.Format(msgs.locale, "keyboardShortcuts", nil)
 }
 
-// AppSettings says "应用设置"
+// AppSettings says "设置"
 // in the language the app shows.
 func AppSettings() string {
 	return Catalog.Say("appSettings", nil)
 }
 
-// AppSettings says "应用设置"
+// AppSettings says "设置"
 // in the language of msgs.
 func (msgs Messages) AppSettings() string {
 	return Catalog.Format(msgs.locale, "appSettings", nil)
+}
+
+// CommandPalette says "命令面板…"
+// in the language the app shows.
+func CommandPalette() string {
+	return Catalog.Say("commandPalette", nil)
+}
+
+// CommandPalette says "命令面板…"
+// in the language of msgs.
+func (msgs Messages) CommandPalette() string {
+	return Catalog.Format(msgs.locale, "commandPalette", nil)
+}
+
+// Snippets says "代码片段"
+// in the language the app shows.
+func Snippets() string {
+	return Catalog.Say("snippets", nil)
+}
+
+// Snippets says "代码片段"
+// in the language of msgs.
+func (msgs Messages) Snippets() string {
+	return Catalog.Format(msgs.locale, "snippets", nil)
 }
 
 // Manage says "管理"
@@ -2422,6 +2446,18 @@ func (msgs Messages) ColorTheme() string {
 	return Catalog.Format(msgs.locale, "colorTheme", nil)
 }
 
+// Themes says "主题"
+// in the language the app shows.
+func Themes() string {
+	return Catalog.Say("themes", nil)
+}
+
+// Themes says "主题"
+// in the language of msgs.
+func (msgs Messages) Themes() string {
+	return Catalog.Format(msgs.locale, "themes", nil)
+}
+
 // ColorThemeDescription says "默认跟随系统外观。手动选择浅色或深色后，重启仍使用所选主题。"
 // in the language the app shows.
 func ColorThemeDescription() string {
@@ -2432,6 +2468,30 @@ func ColorThemeDescription() string {
 // in the language of msgs.
 func (msgs Messages) ColorThemeDescription() string {
 	return Catalog.Format(msgs.locale, "colorThemeDescription", nil)
+}
+
+// FileIconTheme says "文件图标主题"
+// in the language the app shows.
+func FileIconTheme() string {
+	return Catalog.Say("fileIconTheme", nil)
+}
+
+// FileIconTheme says "文件图标主题"
+// in the language of msgs.
+func (msgs Messages) FileIconTheme() string {
+	return Catalog.Format(msgs.locale, "fileIconTheme", nil)
+}
+
+// FileIconThemeDescription says "选择在资源管理器、标签页和列表中显示的文件与文件夹图标主题。可将 VS Code …"
+// in the language the app shows.
+func FileIconThemeDescription() string {
+	return Catalog.Say("fileIconThemeDescription", nil)
+}
+
+// FileIconThemeDescription says "选择在资源管理器、标签页和列表中显示的文件与文件夹图标主题。可将 VS Code …"
+// in the language of msgs.
+func (msgs Messages) FileIconThemeDescription() string {
+	return Catalog.Format(msgs.locale, "fileIconThemeDescription", nil)
 }
 
 // FontSize says "字体大小"
@@ -2888,6 +2948,114 @@ func ThemeCurrent() string {
 // in the language of msgs.
 func (msgs Messages) ThemeCurrent() string {
 	return Catalog.Format(msgs.locale, "themeCurrent", nil)
+}
+
+// IconThemePickerTitle says "选择文件图标主题（上/下键预览）"
+// in the language the app shows.
+func IconThemePickerTitle() string {
+	return Catalog.Say("iconThemePickerTitle", nil)
+}
+
+// IconThemePickerTitle says "选择文件图标主题（上/下键预览）"
+// in the language of msgs.
+func (msgs Messages) IconThemePickerTitle() string {
+	return Catalog.Format(msgs.locale, "iconThemePickerTitle", nil)
+}
+
+// IconThemeGroupBuiltin says "内置图标主题"
+// in the language the app shows.
+func IconThemeGroupBuiltin() string {
+	return Catalog.Say("iconThemeGroupBuiltin", nil)
+}
+
+// IconThemeGroupBuiltin says "内置图标主题"
+// in the language of msgs.
+func (msgs Messages) IconThemeGroupBuiltin() string {
+	return Catalog.Format(msgs.locale, "iconThemeGroupBuiltin", nil)
+}
+
+// IconThemeGroupCustom says "自定义图标主题"
+// in the language the app shows.
+func IconThemeGroupCustom() string {
+	return Catalog.Say("iconThemeGroupCustom", nil)
+}
+
+// IconThemeGroupCustom says "自定义图标主题"
+// in the language of msgs.
+func (msgs Messages) IconThemeGroupCustom() string {
+	return Catalog.Format(msgs.locale, "iconThemeGroupCustom", nil)
+}
+
+// IconThemeMinimal says "极简（Codicons）"
+// in the language the app shows.
+func IconThemeMinimal() string {
+	return Catalog.Say("iconThemeMinimal", nil)
+}
+
+// IconThemeMinimal says "极简（Codicons）"
+// in the language of msgs.
+func (msgs Messages) IconThemeMinimal() string {
+	return Catalog.Format(msgs.locale, "iconThemeMinimal", nil)
+}
+
+// IconThemeNone says "无"
+// in the language the app shows.
+func IconThemeNone() string {
+	return Catalog.Say("iconThemeNone", nil)
+}
+
+// IconThemeNone says "无"
+// in the language of msgs.
+func (msgs Messages) IconThemeNone() string {
+	return Catalog.Format(msgs.locale, "iconThemeNone", nil)
+}
+
+// IconThemeNoneDetail says "不显示文件和文件夹图标"
+// in the language the app shows.
+func IconThemeNoneDetail() string {
+	return Catalog.Say("iconThemeNoneDetail", nil)
+}
+
+// IconThemeNoneDetail says "不显示文件和文件夹图标"
+// in the language of msgs.
+func (msgs Messages) IconThemeNoneDetail() string {
+	return Catalog.Format(msgs.locale, "iconThemeNoneDetail", nil)
+}
+
+// IconThemeDefault says "默认图标主题"
+// in the language the app shows.
+func IconThemeDefault() string {
+	return Catalog.Say("iconThemeDefault", nil)
+}
+
+// IconThemeDefault says "默认图标主题"
+// in the language of msgs.
+func (msgs Messages) IconThemeDefault() string {
+	return Catalog.Format(msgs.locale, "iconThemeDefault", nil)
+}
+
+// IconThemeOpenFolder says "打开自定义图标主题文件夹…"
+// in the language the app shows.
+func IconThemeOpenFolder() string {
+	return Catalog.Say("iconThemeOpenFolder", nil)
+}
+
+// IconThemeOpenFolder says "打开自定义图标主题文件夹…"
+// in the language of msgs.
+func (msgs Messages) IconThemeOpenFolder() string {
+	return Catalog.Format(msgs.locale, "iconThemeOpenFolder", nil)
+}
+
+// IconThemeOpenFolderDetail says "放入 VS Code 图标主题（.vsix / .zip / 目录）"
+// in the language the app shows.
+func IconThemeOpenFolderDetail() string {
+	return Catalog.Say("iconThemeOpenFolderDetail", nil)
+}
+
+// IconThemeOpenFolderDetail says "放入 VS Code 图标主题（.vsix / .zip / 目录）"
+// in the language of msgs.
+func (msgs Messages) IconThemeOpenFolderDetail() string {
+	return Catalog.Format(msgs.locale, "iconThemeOpenFolderDetail", nil)
 }
 
 // Spaces says "空格"

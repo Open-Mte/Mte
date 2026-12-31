@@ -141,7 +141,7 @@ func TestMinimapSettings(t *testing.T) {
 	tt.Frame()
 	right := a.activeEditor().Bounds()
 	click(t, tt, "管理")
-	click(t, tt, "应用设置")
+	click(t, tt, "设置")
 	click(t, tt, "文本编辑器")
 	click(t, tt, "代码缩略图")
 	if box, ok := tt.AccessByRole(ui.RoleCheckBox, "显示代码缩略图"); !ok || !box.Checked || !tt.HasExactText("右侧") {

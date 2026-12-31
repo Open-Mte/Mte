@@ -362,7 +362,7 @@ func (a *app) buildPreferencesMenu(m *ui.Menu) {
 	m.MaxWidth(titlePrefsMaxWidth).Style(s.MinWidth(titlePrefsMinWidth))
 	a.titleMenuItem(m, loc.AppSettings(), "workbench.settings", false)
 	a.titleMenuItem(m, loc.KeyboardShortcuts(), "workbench.keys", false)
-	m.Item(loc.ConfigureSnippets()).OnClick(func() {
+	m.Item(loc.Snippets()).OnClick(func() {
 		if a.canRunMenu(false) {
 			a.configureSnippets()
 		}
@@ -380,10 +380,17 @@ func (a *app) buildPreferencesMenu(m *ui.Menu) {
 		})
 	}
 	m.Separator()
-	m.Item(loc.ColorTheme()).OnClick(func() {
-		if a.canRunMenu(false) {
-			a.openThemePicker()
-		}
+	m.Submenu(loc.Themes(), func(sub *ui.Menu) {
+		sub.Item(loc.ColorTheme()).OnClick(func() {
+			if a.canRunMenu(false) {
+				a.openThemePicker()
+			}
+		})
+		sub.Item(loc.FileIconTheme()).OnClick(func() {
+			if a.canRunMenu(false) {
+				a.openIconThemePicker()
+			}
+		})
 	})
 	m.Item(loc.DisplayLanguage()).OnClick(func() {
 		if a.canRunMenu(false) {

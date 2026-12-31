@@ -13,6 +13,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
+	"mte/internal/icontheme"
 	"mte/internal/loc"
 	"mte/internal/pathutil"
 	"mte/internal/settings"
@@ -134,6 +135,23 @@ func (a *app) settingsOptionsForDef(def preference) []settingsOption {
 				}
 				opts = append(opts, settingsOption{value: m.ID, detail: m.Name})
 			}
+		}
+		return opts
+	case iconTheme:
+		var reg *icontheme.Registry
+		if a != nil && a.prefs != nil {
+			reg = a.prefs.iconThemes
+		}
+		if reg == nil {
+			return []settingsOption{
+				{value: icontheme.BuiltinMaterialID, detail: "Material Icon Theme"},
+				{value: icontheme.BuiltinMinimalID, detail: loc.IconThemeMinimal()},
+				{value: icontheme.BuiltinNoneID, detail: loc.IconThemeNone()},
+			}
+		}
+		var opts []settingsOption
+		for _, m := range reg.All() {
+			opts = append(opts, settingsOption{value: m.ID, detail: iconThemeDisplayName(reg, m.ID)})
 		}
 		return opts
 	case defaultLanguage:
@@ -1109,6 +1127,16 @@ func (a *app) validateSettingsEntryValue(sc settingsSchema, e settingsJSONEntry)
 	case colorTheme:
 		if val == "system" || val == "light" || val == "dark" || (a != nil && a.prefs != nil && a.prefs.themes != nil && a.prefs.themes.Lookup(val) != nil) {
 			return ""
+		}
+		return loc.SettingsInvalidValue()
+	case iconTheme:
+		if val == icontheme.BuiltinMaterialID || val == icontheme.BuiltinMinimalID || val == icontheme.BuiltinNoneID {
+			return ""
+		}
+		if a != nil && a.prefs != nil && a.prefs.iconThemes != nil {
+			if _, ok := a.prefs.iconThemes.Lookup(val); ok {
+				return ""
+			}
 		}
 		return loc.SettingsInvalidValue()
 	case defaultLanguage:

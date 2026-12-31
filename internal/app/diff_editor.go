@@ -36,14 +36,14 @@ func (a *app) dismissComparison() {
 	a.localHistory.Set(nil)
 }
 
-func comparisonTab(title, path string, width func() float32, closeTab, focus func()) {
+func (a *app) comparisonTab(title, path string, width func() float32, closeTab, focus func()) {
 	tab := ui.ButtonBase().Role(ui.RoleTab).Label(title).Tooltip(path).Checked(true).
 		Style(fixedRow, s.Height(s.Fill), s.Padding(0, 8, 0, 12), s.Gap(7), s.MaxWidth(width),
 			s.TextColor(ink), s.Background(canvas), s.BorderWidth(0, 1, 0, 0), s.BorderColor(s.Palette.Border)).
 		OnClick(focus)
 	tab.Children(func() {
 		ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(1), s.Background(blue))
-		fileMark(path)
+		a.fileMark(path)
 		ui.Text(title).Style(single, s.Italic(true))
 		ui.ButtonBase().TabStop(false).KeepFocus().Label(loc.CloseTab()).Tooltip(loc.CloseTab()).
 			Style(action, s.Width(20), s.Height(20)).OnClick(closeTab).Children(func() { icon(closeIcon, 14) })

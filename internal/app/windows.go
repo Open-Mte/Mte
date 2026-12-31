@@ -309,7 +309,7 @@ func (m *windowManager) openWithTasks(root string, tasks []cliOpenTask, restoreS
 	m.windows = append(m.windows, a)
 	m.active = a
 	if root != "" || len(tasks) > 0 || len(m.history.recent.Peek()) > 0 {
-		go material()
+		go a.iconTheme.prewarm()
 	}
 	restoreSession, tasks = m.applyReadyBootPreloadTasks(a, root, restoreSession, tasks)
 	a.pendingInitialTasks = tasks

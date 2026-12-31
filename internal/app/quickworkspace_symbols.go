@@ -185,7 +185,7 @@ func (a *app) workspaceSymbolInput(query *ui.Signal[string], input *ui.TextInput
 				ui.Text(loc.Location(strconv.Itoa(hit.Line+1), strconv.Itoa(hit.DisplayColumn))).Style(detail, s.NoShrink(true))
 			})
 			ui.Row().Style(fixedRow, s.Gap(6)).Children(func() {
-				fileMark(hit.Path)
+				a.fileMark(hit.Path)
 				ui.Text(filepath.ToSlash(hit.Path)).Style(single, flex, detail)
 			})
 		})

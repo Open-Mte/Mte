@@ -1075,12 +1075,12 @@ func (t *gitTimeline) row(n *timelineNode, r ui.TreeRow) {
 		r.Arrow().Style(s.Width(14), s.Height(24), s.Justify(s.Center), s.NoShrink(true)).Children(func() {
 			icon(downIcon, 14).Style(s.When(func() bool { return !r.Expanded() }, s.Rotate(-90)))
 		})
-		folderMark(ch.Path, r.Expanded)
+		t.app.folderMark(ch.Path, r.Expanded)
 		ui.Text(n.label).Style(single, flex)
 		return
 	}
 	ui.Box().Style(s.Width(14), s.NoShrink(true))
-	fileMark(ch.Path)
+	t.app.fileMark(ch.Path)
 	ui.Text(n.label).Style(single, flex, s.Strikethrough(ch.Status == "D"))
 	color := tpAmber
 	switch ch.Status {
@@ -2300,12 +2300,12 @@ func (t *gitTimeline) detailFileRow(item *timelineNode, r ui.TreeRow) {
 		r.Arrow().Style(s.Width(14), s.Height(24), s.Justify(s.Center), s.NoShrink(true)).Children(func() {
 			icon(downIcon, 14).Style(s.When(func() bool { return !r.Expanded() }, s.Rotate(-90)))
 		})
-		folderMark(ch.Path, r.Expanded)
+		t.app.folderMark(ch.Path, r.Expanded)
 		ui.Text(item.label).Style(single, flex)
 		return
 	}
 	ui.Box().Style(s.Width(14), s.NoShrink(true))
-	fileMark(ch.Path)
+	t.app.fileMark(ch.Path)
 	ui.Text(item.label).Style(single, flex, s.Strikethrough(ch.Status == "D"))
 	color := tpAmber
 	switch ch.Status {

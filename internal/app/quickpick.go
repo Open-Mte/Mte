@@ -307,7 +307,7 @@ func (p *statusPicker) content(a *app, choose func(string), confirmMulti func([]
 			if it.Icon != "" {
 				icon(it.Icon, 14).Style(s.NoShrink(true), s.TextColor(pickMuted), s.When(row.Selected, s.TextColor(pickStrong)))
 			} else if it.IconPath != "" {
-				fileMark(it.IconPath)
+				a.fileMark(it.IconPath)
 			}
 			ui.Text(it.Title).Style(single, s.FontSize(13), s.When(it.Detail == "", flex))
 			if it.Detail != "" {

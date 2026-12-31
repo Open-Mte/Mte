@@ -159,7 +159,7 @@ func TestExplorerAutoRevealDisabledPreference(t *testing.T) {
 
 	// Disable explorer.autoReveal through the Settings UI.
 	click(t, tt, "管理")
-	click(t, tt, "应用设置")
+	click(t, tt, "设置")
 	tt.Type("explorer.autoReveal")
 	if !tt.HasExactText(loc.ExplorerAutoReveal()) {
 		t.Fatalf("missing auto-reveal setting in dialog: %q", tt.Texts())

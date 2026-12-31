@@ -8,6 +8,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"mte/internal/icontheme"
 	"mte/internal/loc"
 	"mte/internal/theme"
 )
@@ -588,6 +589,13 @@ func (a *app) preferenceRow(scope int, def preference, showBreadcrumb bool) {
 						}
 						return option
 					}
+					if def.key == iconTheme {
+						var reg *icontheme.Registry
+						if a.iconTheme != nil {
+							reg = a.iconTheme.registry()
+						}
+						return iconThemeDisplayName(reg, option)
+					}
 					return preferenceName(option)
 				}
 				options := def.options
@@ -599,6 +607,12 @@ func (a *app) preferenceRow(scope int, def preference, showBreadcrumb bool) {
 						reg = a.theme.reg
 					}
 					options = themeOptions(reg)
+				} else if def.key == iconTheme {
+					var reg *icontheme.Registry
+					if a.iconTheme != nil {
+						reg = a.iconTheme.registry()
+					}
+					options = iconThemeOptions(reg)
 				} else if def.key == terminalDefaultProfile {
 					options = a.terminalProfileOptions()
 				}

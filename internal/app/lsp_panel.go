@@ -595,7 +595,7 @@ func (a *app) problemsPanelView() {
 							}, func() {
 								icon(downIcon, 12).Style(s.TextColor(muted))
 							})
-							fileMark(r.path)
+							a.fileMark(r.path)
 							ui.Text(filepath.Base(r.path)).Style(single, s.FontSize(12), s.FontWeight(s.Semibold), a.fg(tpBright))
 							if dir != "" {
 								ui.Text(dir).Style(single, small)

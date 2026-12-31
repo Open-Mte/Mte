@@ -16,6 +16,7 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 
 	"mte/internal/gitview"
+	"mte/internal/icontheme"
 	"mte/internal/languages"
 	"mte/internal/loc"
 	"mte/internal/osutil"
@@ -38,6 +39,7 @@ type app struct {
 	langs              *languages.Registry
 	editorReg          *editorRegistry
 	theme              *themeState
+	iconTheme          *iconThemeState
 	prefs              *preferenceState
 	profiles           *profileState
 	history            *openHistory
@@ -141,6 +143,11 @@ func newWorkbenchWithLanguages(root string, history *openHistory, langs *languag
 		log.Printf("theme load: %v", err)
 		output.log(outputChannelApp, outputLevelWarning, "theme load: "+err.Error())
 	}
+	iconThemes, iconThemeErrs := icontheme.New(history.store.Dir, materialArchive)
+	for _, err := range iconThemeErrs {
+		log.Printf("icon theme load: %v", err)
+		output.log(outputChannelApp, outputLevelWarning, "icon theme load: "+err.Error())
+	}
 	root = pathutil.Spelling(root)
 	baseStore := history.store.Base()
 	activeProfileID, profileCfg, profileErr := baseStore.ResolveProfile(root)
@@ -149,7 +156,7 @@ func newWorkbenchWithLanguages(root string, history *openHistory, langs *languag
 		output.log(outputChannelApp, outputLevelWarning, "profiles load: "+profileErr.Error())
 	}
 	profileStore := baseStore.ForProfile(activeProfileID)
-	prefs := newPreferences(profileStore, root, langs, themes)
+	prefs := newPreferencesWithIconThemes(profileStore, root, langs, themes, iconThemes)
 	if root != "" {
 		output.log(outputChannelApp, outputLevelInfo, "workspace: "+root)
 	}
@@ -196,6 +203,7 @@ func newWorkbenchWithLanguages(root string, history *openHistory, langs *languag
 	}
 	cc, tc := a.effectiveThemeCustomizations()
 	a.theme = newThemeState(themes, a.pref(colorTheme), cc, tc)
+	a.iconTheme = newIconThemeState(iconThemes, a.pref(iconTheme))
 	a.tabs.onAuxEmpty = func(w *auxWindow) {
 		w.allowClose = true
 		w.suppressHistory = true
@@ -672,7 +680,8 @@ func Run() {
 	mgr.reclaimer = newDefaultMemoryReclaimer()
 	mgr.preloadBootLanguages(store.Dir)
 	bootThemes, _ := theme.New(store.Dir)
-	bootPrefs := newPreferences(store, "", nil, bootThemes)
+	bootIconThemes, _ := icontheme.New(store.Dir, materialArchive)
+	bootPrefs := newPreferencesWithIconThemes(store, "", nil, bootThemes, bootIconThemes)
 	bootPreferredEnc := textfile.Encoding(bootPrefs.value(fileEncoding, userScope))
 	if bootPreferredEnc == "auto" {
 		bootPreferredEnc = ""

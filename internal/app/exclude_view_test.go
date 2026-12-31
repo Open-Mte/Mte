@@ -15,7 +15,7 @@ func TestExcludeSettingsList(t *testing.T) {
 	store := settings.Store{Dir: t.TempDir()}
 	a, tt, _ := preferenceApp(t, root, store)
 	click(t, tt, "管理")
-	click(t, tt, "应用设置")
+	click(t, tt, "设置")
 	tt.Type("files.exclude")
 	for _, pattern := range defaultFileExclusions {
 		if !tt.HasExactText(pattern) {
@@ -95,7 +95,7 @@ func TestExcludeWorkspaceOverrides(t *testing.T) {
 	tt.SetLocale("en")
 	defer tt.SetLocale("")
 	click(t, tt, "Manage")
-	click(t, tt, "Application Settings")
+	click(t, tt, "Settings")
 	click(t, tt, "Workspace")
 	click(t, tt, "Files")
 	click(t, tt, "Explorer")
@@ -125,7 +125,7 @@ func TestExcludeWorkspaceOverrides(t *testing.T) {
 	}
 	tt.DropFiles(ui.Point{X: 500, Y: 300}, root)
 	click(t, tt, "Manage")
-	click(t, tt, "Application Settings")
+	click(t, tt, "Settings")
 	click(t, tt, "Workspace")
 	click(t, tt, "Files")
 	click(t, tt, "Explorer")
@@ -141,7 +141,7 @@ func TestSearchSettingsPanel(t *testing.T) {
 	a, tt, _ := preferenceApp(t, root, store)
 	tt.Resize(1050, 960)
 	click(t, tt, "管理")
-	click(t, tt, "应用设置")
+	click(t, tt, "设置")
 	click(t, tt, "最大化设置")
 	click(t, tt, "功能")
 	click(t, tt, "搜索")

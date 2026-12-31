@@ -259,7 +259,7 @@ func TestQuickPickEmptyStateHighlight(t *testing.T) {
 
 	// Status picker empty state (Theme Picker)
 	click(t, tt, "管理")
-	click(t, tt, "颜色主题")
+	chooseMenuItem(t, tt, "主题", "颜色主题")
 	tt.Type("zzzzzz")
 	until(t, tt, func() bool { return tt.HasExactText("没有匹配的选项") })
 	checkEmptyRow("没有匹配的选项")

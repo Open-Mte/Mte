@@ -65,17 +65,21 @@ func TestSettingsJSONCompletionHoverAndDiagnostics(t *testing.T) {
 	if !ok0 {
 		t.Fatalf("missing first completion item: %q", tt.Texts())
 	}
-	// Move down 14 items (past the initial ~9 visible rows) and ensure the scroll container moved
+	// Move down to snippetSuggestions (past the initial ~9 visible rows) and ensure the scroll container moved
 	// so the selected item ("editor.suggest.showSnippets") is scrolled into view.
-	for range 14 {
+	targetIdx := slices.IndexFunc(preferences, func(p preference) bool { return p.key == snippetSuggestions })
+	if targetIdx <= 9 {
+		t.Fatalf("expected %q past initial visible rows, got index %d", snippetSuggestions, targetIdx)
+	}
+	for range targetIdx {
 		tt.Key(0, ui.KeyDown)
 	}
 	tt.Frame()
 	item0After, _ := tt.AccessByRole(ui.RoleListItem, "workbench.displayLanguage")
-	item14, ok14 := tt.AccessByRole(ui.RoleListItem, snippetSuggestions)
-	if !ok14 || item14.Offscreen || item0After.Bounds.Y >= item0Before.Bounds.Y {
-		t.Fatalf("completion list did not scroll selected item into view: item0 before=%+v after=%+v item14=%+v",
-			item0Before.Bounds, item0After.Bounds, item14)
+	itemTarget, okTarget := tt.AccessByRole(ui.RoleListItem, snippetSuggestions)
+	if !okTarget || itemTarget.Offscreen || item0After.Bounds.Y >= item0Before.Bounds.Y {
+		t.Fatalf("completion list did not scroll selected item into view: item0 before=%+v after=%+v target=%+v",
+			item0Before.Bounds, item0After.Bounds, itemTarget)
 	}
 
 	// 2. Value completion offers allowed enum values for lineNumbers.

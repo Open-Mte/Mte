@@ -48,7 +48,7 @@ func (a *app) breadcrumbs(g *editorGroup, view documentView) {
 					a.fileCrumb(g, root, path, true)
 				} else {
 					ui.Row().Style(fixedRow, s.Gap(4), s.PaddingX(3)).Children(func() {
-						fileMark(path)
+						a.fileMark(path)
 						ui.Text(path).Style(single, small)
 					})
 				}
@@ -282,7 +282,7 @@ func (a *app) fileCrumb(g *editorGroup, root, path string, file bool) {
 		})
 	button.Children(func() {
 		if file {
-			fileMark(path)
+			a.fileMark(path)
 		}
 		ui.Text(name).Style(single)
 	})
@@ -437,9 +437,9 @@ func (a *app) fileCrumbPicker(g *editorGroup, open *ui.Signal[bool], root, baseD
 							double = false
 						})
 						if e.Dir {
-							folderMark(e.Path, r.Expanded)
+							a.folderMark(e.Path, r.Expanded)
 						} else {
-							fileMark(e.Path)
+							a.fileMark(e.Path)
 						}
 						isIgnored := func() bool { return ignored.Get()[e.Path] && !r.Selected() }
 						ui.Text(filepath.Base(e.Path)).Style(single, flex, s.FontSize(13),

@@ -311,7 +311,7 @@ func TestFormattingSettingsSectionUI(t *testing.T) {
 	a.formatter.envFunc = func() []string { return []string{"PATH="} }
 
 	click(t, tt, "管理")
-	click(t, tt, "应用设置")
+	click(t, tt, "设置")
 	click(t, tt, "展开 功能")
 	if !tt.HasExactText("语言服务") || !tt.HasExactText("格式化") {
 		t.Fatalf("Formatting section missing under Features: %q", tt.Texts())

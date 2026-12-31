@@ -65,6 +65,7 @@ const (
 	searchIcon           uiIcon = "codicons/search"
 	gitIcon              uiIcon = "codicons/git-branch"
 	openIcon             uiIcon = "codicons/folder-opened"
+	folderIcon           uiIcon = "codicons/folder"
 	fileIcon             uiIcon = "codicons/file"
 	codeIcon             uiIcon = "codicons/code"
 	rightIcon            uiIcon = "codicons/chevron-right"

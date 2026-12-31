@@ -270,7 +270,7 @@ func (a *app) changeTree(status *ui.Memo[*gitview.Status]) {
 			row := r.Element().Group().Style(a.treeRowStyle(r.Selected)).OnClick(func() { open(item) })
 			if item.dir != "" {
 				row.Tooltip(filepath.FromSlash(item.dir))
-				folderMark(item.dir, r.Expanded)
+				a.folderMark(item.dir, r.Expanded)
 				ui.Text(func() string { return rows.Get().folders[item] }).Style(single, flex)
 				color := tpAmber
 				if item.group == conflicts {
@@ -368,7 +368,7 @@ func (a *app) changeFileRow(row ui.Element, ch gitview.Change, hovered *ui.Signa
 	}
 	row.Tooltip(tip)
 	badge, color := changeStatusBadge(ch.Status)
-	fileMark(ch.Path)
+	a.fileMark(ch.Path)
 	ui.Text(filepath.Base(ch.Path)).Style(single, s.FontSize(13), s.TextColor(ink), s.Strikethrough(ch.Status == "D"))
 	dir := filepath.Dir(ch.Path)
 	if dir == "." {

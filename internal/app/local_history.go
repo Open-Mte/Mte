@@ -165,7 +165,7 @@ func (p *historyComparison) close() {
 }
 
 func (p *historyComparison) tab(width func() float32) {
-	comparisonTab(p.title(), p.doc.path, width, p.close, func() {
+	p.a.comparisonTab(p.title(), p.doc.path, width, p.close, func() {
 		if diff := p.diff.Peek(); diff != nil {
 			diff.Focus()
 		}

@@ -472,7 +472,7 @@ func (a *app) multiDiffSection(md *multiDiffDoc, entry *multiDiffEntry, c *ui.Co
 			})
 			hdr.Children(func() {
 				icon(downIcon, 14).Style(s.When(func() bool { return !entry.expanded.Get() }, s.Rotate(-90)))
-				fileMark(ch.Path)
+				a.fileMark(ch.Path)
 				ui.Text(filepath.Base(ch.Path)).Style(single, s.FontSize(12.5), s.FontWeight(s.Medium), s.TextColor(ink), s.Strikethrough(ch.Status == "D"))
 				if subtitle != "" {
 					ui.Text(filepath.FromSlash(subtitle)).Style(single, small, s.FontSize(12))

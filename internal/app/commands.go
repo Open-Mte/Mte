@@ -43,6 +43,7 @@ func (a *app) availableCommands() commandList {
 		cmds.add(loc.CmdPreferences(), loc.WorkspaceTrustManage(), "workspace trust restricted mode trusted folders 工作区信任 受限模式 管理工作区信任 信任工作区", "", a.openWorkspaceTrust)
 	}
 	cmds.add(loc.CmdPreferences(), loc.ColorTheme(), "color theme 切换主题 配色", "", a.openThemePicker)
+	cmds.add(loc.CmdPreferences(), loc.FileIconTheme(), "file icon theme 图标 主题 文件图标", "", a.openIconThemePicker)
 	if a.baseStore().Dir != "" {
 		cmds.add(loc.Profiles(), loc.ProfileSwitch(), "profiles switch 切换配置文件", "", a.openProfilePicker)
 		cmds.add(loc.Profiles(), loc.ProfileCreate(), "profiles create new 新建配置文件", "", a.openCreateProfileDialog)

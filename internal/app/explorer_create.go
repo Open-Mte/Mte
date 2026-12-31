@@ -120,9 +120,9 @@ func (t *treeActions) createInput(lookup func(string) workspace.Entry) {
 		}
 		ui.DynamicOn(d.name.Get, func(name string) {
 			if d.folder {
-				folderMark(name, func() bool { return false })
+				t.app.folderMark(name, func() bool { return false })
 			} else {
-				fileMark(name)
+				t.app.fileMark(name)
 			}
 		})
 		invalid := func() bool { return d.problem.Get() != "" }

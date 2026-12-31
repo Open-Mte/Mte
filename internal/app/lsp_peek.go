@@ -890,7 +890,6 @@ func (p *lspPeek) render(el ui.Element) {
 }
 
 func (p *lspPeek) renderHeader() {
-	c := ui.Current()
 	currentLoc := func() (lspPeekLocation, bool) {
 		idx := p.activeIndex.Get()
 		if idx < 0 || idx >= len(p.locations) {
@@ -925,18 +924,12 @@ func (p *lspPeek) renderHeader() {
 			Style(fixedRow, flex, s.Width(0), s.Justify(s.Start), s.Gap(6), s.Radius(3), s.Padding(2, 4), p.a.themeStyle(tpHoverBG)).
 			OnClick(p.openCurrent).
 			Children(func() {
-				ui.Image(func() ui.ImageSource {
-					t, ok := currentLoc()
-					if !ok {
-						return nil
+				p.a.renderFileIcon(func() string {
+					if t, ok := currentLoc(); ok {
+						return t.path
 					}
-					m := material()
-					id := m.fileID(t.path)
-					if !c.Theme().Dark {
-						id = m.lightID(id)
-					}
-					return m.image(id)
-				}).Style(markSize)
+					return ""
+				})
 				ui.Text(func() string {
 					if t, ok := currentLoc(); ok {
 						return filepath.Base(t.path)
@@ -1068,7 +1061,7 @@ func (p *lspPeek) renderTreeRow(n lspPeekNode, row ui.TreeRow) {
 			dir = ""
 		}
 		el.Tooltip(rel).OnClick(func() { p.expanded.Toggle(n) })
-		fileMark(n.path)
+		p.a.fileMark(n.path)
 		ui.Text(filepath.Base(n.path)).Style(single, s.FontSize(12), s.FontWeight(s.Semibold), p.a.fg(tpBright), s.When(row.Selected, s.TextColor(pickStrong)))
 		if dir != "" {
 			ui.Text(dir).Style(flex, single, s.Width(0), s.FontSize(11), s.TextColor(muted), s.When(row.Selected, s.TextColor(pickStrong)))

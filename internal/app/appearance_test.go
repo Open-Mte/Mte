@@ -56,7 +56,7 @@ func TestColorThemePreference(t *testing.T) {
 		}
 	}
 	click(t, tt, "管理")
-	click(t, tt, "应用设置")
+	click(t, tt, "设置")
 	choose := func(name string) {
 		t.Helper()
 		click(t, tt, "颜色主题")
@@ -100,7 +100,7 @@ func TestColorThemePreference(t *testing.T) {
 	tt2.SetDark(true)
 	checkSurface(t, tt2, "快速打开", false)
 	click(t, tt2, "管理")
-	click(t, tt2, "应用设置")
+	click(t, tt2, "设置")
 	click(t, tt2, "工作区")
 	click(t, tt2, "重置颜色主题")
 	if restarted.pref(colorTheme) != "system" {
@@ -242,7 +242,7 @@ func TestCustomThemeAndSettingsCustomizations(t *testing.T) {
 
 	// Open settings and choose the custom theme "Tokyo Night".
 	click(t, tt, "管理")
-	click(t, tt, "应用设置")
+	click(t, tt, "设置")
 	click(t, tt, "颜色主题")
 	click(t, tt, "Tokyo Night")
 	if a.pref(colorTheme) != "tokyo-night" {
@@ -307,7 +307,7 @@ func TestThemePickerLivePreviewAndCommit(t *testing.T) {
 
 	// Open the interactive Theme Picker from the Manage menu.
 	click(t, tt, "管理")
-	click(t, tt, "颜色主题")
+	chooseMenuItem(t, tt, "主题", "颜色主题")
 
 	// Typing filters to Monokai and live-previews its #272822 background without saving.
 	tt.Type("Monokai")
@@ -330,7 +330,7 @@ func TestThemePickerLivePreviewAndCommit(t *testing.T) {
 	// already-mounted Explorer selected row repaints to Tomorrow Night Blue's
 	// dark selection (not stuck on Quiet Light's pale green #d3dbcd).
 	click(t, tt, "管理")
-	click(t, tt, "颜色主题")
+	chooseMenuItem(t, tt, "主题", "颜色主题")
 	tt.Type("Quiet Light")
 	checkSurface(t, tt, "main.go", false)
 	tt.Key(ui.Cmd, ui.KeyA)
@@ -340,7 +340,7 @@ func TestThemePickerLivePreviewAndCommit(t *testing.T) {
 
 	// Re-open, filter to Solarized Dark, and press Enter to commit and persist.
 	click(t, tt, "管理")
-	click(t, tt, "颜色主题")
+	chooseMenuItem(t, tt, "主题", "颜色主题")
 	tt.Type("Solarized Dark")
 	tt.Key(0, ui.KeyEnter)
 	wantSolarized := s.RGB(0x00, 0x2b, 0x36)

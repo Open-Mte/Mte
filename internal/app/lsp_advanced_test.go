@@ -195,7 +195,7 @@ func TestLSPSettingsServerSelectorUI(t *testing.T) {
 	a.lsp.envFunc = func() []string { return []string{"PATH=" + binDir} }
 
 	click(t, tt, "管理")
-	click(t, tt, "应用设置")
+	click(t, tt, "设置")
 	click(t, tt, "功能")
 	click(t, tt, "语言服务")
 

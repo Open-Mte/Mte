@@ -187,7 +187,7 @@ func TestGitIntegratedAskPassSetting(t *testing.T) {
 		t.Fatalf("default git.useIntegratedAskPass = %q", a.pref(gitIntegratedAskPass))
 	}
 	click(t, tt, "管理")
-	click(t, tt, "应用设置")
+	click(t, tt, "设置")
 	tt.Type("askpass")
 	if !tt.HasExactText(loc.GitIntegratedAskPass()) {
 		t.Fatalf("setting not found in search: %q", tt.Texts())
