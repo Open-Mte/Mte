@@ -1,0 +1,133 @@
+diff --git a/internal/windows/surface_cursor_test.go b/internal/windows/surface_cursor_test.go
+index b8e73ba..b04a877 100644
+--- a/internal/windows/surface_cursor_test.go
++++ b/internal/windows/surface_cursor_test.go
+@@ -202,3 +202,45 @@ func TestSurfaceMouseLeaveDuringDragPreservesOSCursor(t *testing.T) {
+ 		t.Fatalf("OS cursor after drag = %#x, want default cursor %#x", got, defaultCur)
+ 	}
+ }
++
++// TestGiveFeedbackKeepsNormalCursorWithoutDropEffect checks that GiveFeedback
++// gives OLE no effect to draw its no-drop cursor with when nothing takes the
++// drag (a tab torn out of the window), and still defers to OLE's cursors for
++// a real one.
++func TestGiveFeedbackKeepsNormalCursorWithoutDropEffect(t *testing.T) {
++	runtime.LockOSThread()
++	defer runtime.UnlockOSThread()
++
++	procGetCursor := user32.NewProc("GetCursor")
++	defaultCur := cursorHandle(platform.CursorDefault)
++	if defaultCur == 0 {
++		t.Fatalf("unexpected default cursor handle %#x", defaultCur)
++	}
++	original, _, _ := procGetCursor.Call()
++	defer procSetCursor.Call(original)
++
++	// No effect: the source keeps the normal cursor itself, for OLE's scroll
++	// bit alone counts as none.
++	for _, effect := range []uintptr{dropEffectNone, 0x80000000} {
++		if got := giveFeedback(effect); got != sOK {
++			t.Fatalf("giveFeedback(%#x) = %#x, want sOK so OLE draws no no-drop cursor", effect, got)
++		}
++	}
++	if got, _, _ := procGetCursor.Call(); got != defaultCur {
++		t.Fatalf("OS cursor without an effect = %#x, want default cursor %#x", got, defaultCur)
++	}
++	for _, effect := range []uintptr{dropEffectMove, dropEffectCopy} {
++		if got := giveFeedback(effect); got != dragDefaultCursors {
++			t.Fatalf("giveFeedback(%#x) = %#x, want DRAGDROP_S_USEDEFAULTCURSORS", effect, got)
++		}
++	}
++}
++
++// TestShowUnavailableCursorReloadsScheme checks the action that ends a
++// drag's hidden unavailable cursor: SystemParametersInfo(SPI_SETCURSORS)
++// must be accepted, or the swap would silently persist after every drag.
++func TestShowUnavailableCursorReloadsScheme(t *testing.T) {
++	if r, _, _ := procSystemParametersInfoW.Call(spiSetCursors, 0, 0, 0); r == 0 {
++		t.Fatalf("SystemParametersInfo(SPI_SETCURSORS=%#x) failed, the swap would never end", spiSetCursors)
++	}
++}
+diff --git a/internal/windows/surface_drag.go b/internal/windows/surface_drag.go
+index 429c2cc..4c8235d 100644
+--- a/internal/windows/surface_drag.go
++++ b/internal/windows/surface_drag.go
+@@ -255,7 +255,7 @@ func initDataSource() {
+ 			}
+ 			return sOK
+ 		}),
+-		syscall.NewCallback(func(this, effect uintptr) uintptr { return dragDefaultCursors }),
++		syscall.NewCallback(func(this, effect uintptr) uintptr { return giveFeedback(effect) }),
+ 	}
+ 	formatEnumVtbl = [7]uintptr{
+ 		syscall.NewCallback(func(this, riid, out uintptr) uintptr { return query(this, riid, out, iidIEnumFormatEtc) }),
+@@ -299,6 +299,51 @@ func initDataSource() {
+ 	}
+ }
+ 
++// giveFeedback is IDropSource::GiveFeedback. With no effect for OLE to show
++// it keeps the normal cursor instead of OLE's no-drop one, which a drag
++// leaving the window (a tab torn out) would show the whole way; a real effect
++// keeps OLE's move and copy cursors.
++func giveFeedback(effect uintptr) uintptr {
++	if effect&0x7FFFFFFF == 0 { // DROPEFFECT_NONE, without OLE's scroll bit
++		procSetCursor.Call(cursorHandle(platform.CursorDefault))
++		return sOK
++	}
++	return dragDefaultCursors
++}
++
++const (
++	ocrNo         = 32648  // the system identifier of the unavailable cursor
++	imageCursor   = 2      // IMAGE_CURSOR, the kind CopyImage copies
++	spiSetCursors = 0x0057 // SPI_SETCURSORS, reloads the system cursors
++)
++
++var (
++	procCopyImage       = user32.NewProc("CopyImage")
++	procSetSystemCursor = user32.NewProc("SetSystemCursor")
++)
++
++// hideUnavailableCursor gives the drag the normal cursor for as long as it
++// runs: drop targets set the unavailable cursor themselves right after
++// GiveFeedback returns, which the source cannot outwrite, so its image is
++// swapped system-wide for the arrow instead — no application can then show
++// it. showUnavailableCursor ends that when the drag does.
++func hideUnavailableCursor() {
++	arrow, _, _ := procLoadCursorW.Call(0, idcArrow)
++	if arrow == 0 {
++		return
++	}
++	// SetSystemCursor takes ownership of the copy it is given.
++	if copy, _, _ := procCopyImage.Call(arrow, imageCursor, 0, 0, 0); copy != 0 {
++		procSetSystemCursor.Call(copy, ocrNo)
++	}
++}
++
++// showUnavailableCursor restores the cursor scheme the user has set, which
++// hideUnavailableCursor replaced the unavailable cursor of.
++func showUnavailableCursor() {
++	procSystemParametersInfoW.Call(spiSetCursors, 0, 0, 0)
++}
++
+ func newFormatEnum(formats []formatEtc, n int) uintptr {
+ 	e := &formatEnum{vtbl: &formatEnumVtbl, refs: 1, formats: slices.Clone(formats), n: n}
+ 	p := uintptr(unsafe.Pointer(e))
+@@ -475,10 +520,16 @@ func (s *surface) runDataDrag(r platform.DragRequest, data uintptr, source *oleD
+ 	if len(r.Preview) > 0 {
+ 		s.dragImage(r, data)
+ 	}
+-	// OLE owns capture during its modal tracking loop.
++	// OLE owns capture during its modal tracking loop. The unavailable
++	// cursor is hidden system-wide for the drag, so no drop target can
++	// show it; the scheme is restored the moment the loop ends, and the
++	// deferred call is its backstop should anything panic in between.
++	hideUnavailableCursor()
++	defer showUnavailableCursor()
+ 	procReleaseCapture.Call()
+ 	var effect uint32
+ 	hr, _, _ := procDoDragDrop.Call(data, p, uintptr(r.Operations), uintptr(unsafe.Pointer(&effect)))
++	showUnavailableCursor()
+ 	end := screen{}.CursorPoint()
+ 	result := transfer.Result{Operation: transfer.Operation(effect) & (transfer.Copy | transfer.Move), Point: image.Point{X: end.X, Y: end.Y}}
+ 	if hr != dragDropDrop {
