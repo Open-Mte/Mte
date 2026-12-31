@@ -885,12 +885,15 @@ func TestTimelineCommitContextMenuActions(t *testing.T) {
 
 	rightClickCommit := func(subject string) {
 		t.Helper()
-		tt.MoveTo(ui.Point{X: 1, Y: 1})
-		tt.Key(0, ui.KeyEscape)
-		tt.Frame()
-		if err := tt.RightClick(subject); err != nil {
-			t.Fatal(err)
-		}
+		until(t, tt, func() bool {
+			tt.MoveTo(ui.Point{X: 1, Y: 1})
+			closeOpenMenu(tt)
+			tt.Frame()
+			if err := tt.RightClick(subject); err != nil {
+				return false
+			}
+			return len(openMenuLabels(tt)) > 0
+		})
 	}
 
 	// On main (tracking origin/main): Compare with Remote is enabled, Compare with Merge Base is disabled.
