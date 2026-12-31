@@ -308,6 +308,13 @@ func (a *app) buildPreferencesMenu(m *ui.Menu) {
 			a.openSettingsAt(lspServers)
 		}
 	})
+	if a.trust != nil {
+		m.Item(loc.WorkspaceTrustManage()).OnClick(func() {
+			if a.canRunMenu(false) {
+				a.openWorkspaceTrust()
+			}
+		})
+	}
 	m.Separator()
 	m.Item(loc.ColorTheme()).OnClick(func() {
 		if a.canRunMenu(false) {

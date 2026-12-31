@@ -70,6 +70,7 @@ type document struct {
 	diff            *editor.DiffState
 	revealFirstHunk bool
 	panelView       workbenchViewID // Non-empty when hosting a docked workbench view.
+	workspaceTrust  bool            // True when hosting the Workspace Trust management tab.
 }
 
 func (d *document) isFileCompare() bool { return d.diff != nil && d.comparePath != "" }
@@ -84,6 +85,9 @@ func (d *document) kind() editorID {
 	}
 	if d.panelView != "" {
 		return editorPanelView
+	}
+	if d.workspaceTrust {
+		return editorWorkspaceTrust
 	}
 	if d.diff != nil {
 		return editorDiff
@@ -296,6 +300,9 @@ func (d *document) syncEditorTextBackgrounds() {
 func (d *document) title() string {
 	if d.panelView != "" {
 		return dockViewTitle(d.panelView)
+	}
+	if d.workspaceTrust {
+		return loc.WorkspaceTrustTabTitle()
 	}
 	name := filepath.Base(d.path)
 	if d.isFileCompare() {
@@ -558,7 +565,7 @@ func (a *app) showFile(path string, opt fileOpen) {
 	var exact, fallback *document
 	activeGroup := a.tabs.active.Peek()
 	for d := range a.tabs.views {
-		if d.diff != nil || d.isGitPreview() || d.panelView != "" || !pathutil.Same(d.path, path) {
+		if d.diff != nil || d.isGitPreview() || d.panelView != "" || d.workspaceTrust || !pathutil.Same(d.path, path) {
 			continue
 		}
 		g, _ := a.tabs.locate(d)

@@ -611,7 +611,7 @@ func (a *app) dockViewBody(id workbenchViewID, zone dockZone, showTermList func(
 		local, git := a.dock.fileTimelineLocal, a.dock.fileTimelineGit
 		ui.Column().Style(fill, s.Height(0), a.bg(tpPanelBG)).Children(func() {
 			ui.DynamicOn(a.current, func(d *document) {
-				if d == nil || d.isUntitled() || d.panelView != "" {
+				if d == nil || d.isUntitled() || d.panelView != "" || d.workspaceTrust {
 					hint(loc.HistoryNoFile())
 					return
 				}

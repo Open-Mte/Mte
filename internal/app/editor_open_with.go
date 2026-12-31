@@ -12,7 +12,7 @@ import (
 )
 
 func (a *app) canReopenEditorWith(d *document) bool {
-	if d == nil || d.path == "" || d.panelView != "" || d.diff != nil || d.isGitPreview() {
+	if d == nil || d.path == "" || d.panelView != "" || d.workspaceTrust || d.diff != nil || d.isGitPreview() {
 		return false
 	}
 	return !d.isUntitled()

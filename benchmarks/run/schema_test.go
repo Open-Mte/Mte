@@ -96,12 +96,12 @@ func TestReadRepoVersions(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "mygo.json"), []byte(`{"version":"0.1.1"}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	gomod := "module mte\n\ngo 1.27.3\n\nrequire (\n\tgithub.com/egoist/mygo v1.0.0-beta.14\n)\n"
+	gomod := "module mte\n\ngo 1.27.5\n\nrequire (\n\tgithub.com/egoist/mygo v1.0.0-beta.14\n)\n"
 	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(gomod), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	v := readRepoVersions(dir)
-	if v.MTE != "0.1.1" || v.Go != "1.27.3" || v.MyGo != "1.0.0-beta.14" {
+	if v.MTE != "0.1.1" || v.Go != "1.27.5" || v.MyGo != "1.0.0-beta.14" {
 		t.Fatalf("unexpected versions: %+v", v)
 	}
 }
@@ -148,7 +148,7 @@ func TestResultsJSONSchemaStability(t *testing.T) {
 		Date:          "2026-12-23T08:00:00Z",
 		Commit:        "deadbeef",
 		Machine:       Machine{OS: "macOS 26.2", Model: "Mac16,1", CPU: "Apple M4", CPUs: 10, Memory: 16 << 30, RefreshHz: 60},
-		Versions:      Versions{MTE: "0.1.1", Go: "1.27.3", MyGo: "1.0.0-beta.14"},
+		Versions:      Versions{MTE: "0.1.1", Go: "1.27.5", MyGo: "1.0.0-beta.14"},
 		Method:        defaultMethodNotes(),
 		App:           AppInfo{Name: "MTE", BinarySize: 31831424},
 		Scenes: Scenes{

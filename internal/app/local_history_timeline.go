@@ -42,7 +42,7 @@ func (a *app) fileTimelineSectionIn(folded *ui.Signal[bool], els map[workbenchVi
 	ui.Show(func() bool { return !folded.Get() && a.isViewVisible(viewFileTimeline) }, func() {
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Percent(31)), s.MaxHeight(360), s.NoShrink(true)).Children(func() {
 			ui.DynamicOn(a.current, func(d *document) {
-				if d == nil || d.isUntitled() || d.panelView != "" {
+				if d == nil || d.isUntitled() || d.panelView != "" || d.workspaceTrust {
 					hint(loc.HistoryNoFile())
 					return
 				}

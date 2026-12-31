@@ -69,7 +69,7 @@ func explorerIgnored(ctx context.Context, root string, files, checked map[string
 func (g explorerGitStatus) primary() *gitMark { return cmp.Or(g.work, g.staged) }
 
 func (a *app) tabGitMark(d *document) *gitMark {
-	if d == nil || d.panelView != "" || d.diff != nil || d.isGitPreview() || d.isUntitled() || d.path == "" {
+	if d == nil || d.panelView != "" || d.workspaceTrust || d.diff != nil || d.isGitPreview() || d.isUntitled() || d.path == "" {
 		return nil
 	}
 	status := a.git.Get()

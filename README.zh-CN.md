@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/Open-Mte/Mte/releases/latest"><img src="https://img.shields.io/github/v/release/Open-Mte/Mte?label=MTE&color=4F6EF7" alt="MTE 最新版本"></a>
-  <a href="go.mod"><img src="https://img.shields.io/badge/Go-1.27.3-00ADD8" alt="Go 1.27.3"></a>
+  <a href="go.mod"><img src="https://img.shields.io/badge/Go-1.27.3%2B-00ADD8" alt="Go 1.27.3 或更高版本"></a>
   <a href="https://github.com/egoist/mygo/releases/tag/v1.0.0-beta.16"><img src="https://img.shields.io/badge/MyGo-v1.0.0--beta.16-6E40C9" alt="MyGo v1.0.0-beta.16"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue" alt="GNU GPL v3.0"></a>
 </p>
@@ -19,7 +19,13 @@
 
 ## 快速开始
 
-安装 [Go 1.27.3](https://go.dev/dl/)，在项目根目录任选一条命令启动 MTE。
+安装 [Go 1.27.3 或更高版本](https://go.dev/dl/)；项目模块会选择 Go 1.27.5 作为工具链。先运行补丁：
+
+```sh
+go run ./cmd/prepare-mygo
+```
+
+之后在项目根目录任选一条命令启动 MTE 开发调试。
 
 ```sh
 go run . .            # 打开当前目录

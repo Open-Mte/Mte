@@ -38,7 +38,7 @@ func createTestModuleZip(t *testing.T, module, version string, files map[string]
 func setupTestRepo(t *testing.T, version, sum string, patchRel, patchContent string) (string, string) {
 	t.Helper()
 	root := t.TempDir()
-	goMod := "module testapp\n\ngo 1.27.3\n\nrequire (\n\tgithub.com/egoist/mygo " + version + "\n)\n"
+	goMod := "module testapp\n\ngo 1.27.5\n\nrequire (\n\tgithub.com/egoist/mygo " + version + "\n)\n"
 	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte(goMod), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +54,7 @@ func setupTestRepo(t *testing.T, version, sum string, patchRel, patchContent str
 		t.Fatal(err)
 	}
 	zipPath := createTestModuleZip(t, "github.com/egoist/mygo", version, map[string]string{
-		"go.mod":    "module github.com/egoist/mygo\n\ngo 1.27.3\n",
+		"go.mod":    "module github.com/egoist/mygo\n\ngo 1.27.5\n",
 		"hello.txt": "line1\nold\nline3\n",
 	})
 	return root, zipPath
@@ -163,7 +163,7 @@ func TestPrepareRefusesCustomGoWorkAndVersionMismatch(t *testing.T) {
 	dl := func(_, _, _ string) (string, string, error) { return zipPath, sum, nil }
 
 	// Unmanaged custom go.work must never be overwritten.
-	if err := os.WriteFile(filepath.Join(root, "go.work"), []byte("go 1.27.3\n\nuse .\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "go.work"), []byte("go 1.27.5\n\nuse .\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := Prepare(Options{RootDir: root, Download: dl}); err == nil || !strings.Contains(err.Error(), "unmanaged custom go.work") {

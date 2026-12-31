@@ -45,8 +45,8 @@ func (a *app) captureSession(discard bool) *workspaceSession {
 				out.Tabs = append(out.Tabs, sessionTab{File: -1, PanelView: string(d.panelView), Pinned: d.isPinned()})
 				continue
 			}
-			// Git diffs and transient binary notices are not persisted as editable files.
-			if d.diff != nil || d.isGitPreview() || d.binaryNotice != nil || d.forcedBinary || discard && d.isUntitled() {
+			// Git diffs, transient binary notices, and management tabs are not persisted as editable files.
+			if d.workspaceTrust || d.diff != nil || d.isGitPreview() || d.binaryNotice != nil || d.forcedBinary || discard && d.isUntitled() {
 				continue
 			}
 			key := fileKey{path: d.path}

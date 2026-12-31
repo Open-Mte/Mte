@@ -69,6 +69,7 @@ const (
 	dockStackIcon        uiIcon = "dock-stack"
 	diffIcon             uiIcon = "diff"
 	lockIcon             uiIcon = "lock"
+	shieldIcon           uiIcon = "shield"
 	splitRightIcon       uiIcon = "split-right"
 	splitDownIcon        uiIcon = "split-down"
 	manageIcon           uiIcon = "manage"

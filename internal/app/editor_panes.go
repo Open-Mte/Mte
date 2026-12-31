@@ -592,3 +592,32 @@ func (panelViewPane) Focus(g *editorGroup, _ *document) { g.body.Focus() }
 func (panelViewPane) Clone(_ *app, source *document) *document { return source }
 
 func (panelViewPane) AllowSplit(_ *document) bool { return false }
+
+// --- Workspace Trust Management Pane ---
+
+type workspaceTrustPane struct{}
+
+func (workspaceTrustPane) ID() editorID { return editorWorkspaceTrust }
+
+func (workspaceTrustPane) Mount(a *app, g *editorGroup, d *document) {
+	a.workspaceTrustPage(g, d)
+	if a.tabs.active.Peek() == g {
+		g.body.Focus()
+	}
+}
+
+func (workspaceTrustPane) RenderActions(_ *app, _ *editorGroup, _ *document, _ func(float32) bool) {}
+
+func (workspaceTrustPane) RenderStatus(_ *app, _ *document) {
+	ui.Box().Style(flex)
+	ui.Row().Style(fixedRow, s.Gap(5)).Children(func() {
+		icon(shieldIcon, 13)
+		ui.Text(loc.WorkspaceTrustTabTitle()).Style(s.NoWrap(true))
+	})
+}
+
+func (workspaceTrustPane) Focus(g *editorGroup, _ *document) { g.body.Focus() }
+
+func (workspaceTrustPane) Clone(_ *app, source *document) *document { return source }
+
+func (workspaceTrustPane) AllowSplit(_ *document) bool { return false }

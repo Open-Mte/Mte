@@ -293,6 +293,9 @@ func (d *document) sameResource(other *document) bool {
 	if d.panelView != "" && d.panelView == other.panelView {
 		return true
 	}
+	if d.workspaceTrust && other.workspaceTrust {
+		return true
+	}
 	if d.textModel != nil && d.textModel == other.textModel {
 		return true
 	}
@@ -302,6 +305,7 @@ func (d *document) sameResource(other *document) bool {
 	return d.edit == nil && other.edit == nil &&
 		d.diff == nil && other.diff == nil &&
 		d.panelView == "" && other.panelView == "" &&
+		!d.workspaceTrust && !other.workspaceTrust &&
 		!d.isGitPreview() && !other.isGitPreview() &&
 		d.path != "" && pathutil.Same(d.path, other.path) &&
 		d.peekKind() == other.peekKind()
@@ -423,7 +427,7 @@ func (a *app) splitEditorTo(g *editorGroup, side editorDrop) {
 }
 
 func (a *app) transferTab(d *document, target *editorGroup, side editorDrop, before int, duplicate bool) {
-	if d.panelView != "" {
+	if d.panelView != "" || d.workspaceTrust {
 		duplicate = false
 	}
 	source, from := a.tabs.locate(d)

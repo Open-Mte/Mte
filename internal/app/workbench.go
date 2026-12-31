@@ -327,8 +327,8 @@ func (a *app) activityBar() {
 				if a.baseStore().Dir != "" {
 					m.Submenu(loc.Profiles(), a.buildProfilesMenu)
 				}
-				if a.root.Peek() != "" && a.workspaceTrustEnabled() {
-					m.Item(loc.WorkspaceTrustManage()).OnClick(func() { a.promptWorkspaceTrust("") })
+				if a.trust != nil {
+					m.Item(loc.WorkspaceTrustManage()).OnClick(a.openWorkspaceTrust)
 				}
 				m.Separator()
 				check := m.Item(loc.CheckForUpdates()).OnClick(a.checkForUpdates)
@@ -523,6 +523,8 @@ func (a *app) tabbar(g *editorGroup) {
 						a.bg(tpLine), s.When(activeTab, s.Background(s.Transparent)))
 					if d.panelView != "" {
 						icon(dockViewIcon(d.panelView), 15).Style(s.TextColor(muted))
+					} else if d.workspaceTrust {
+						icon(shieldIcon, 15).Style(s.TextColor(muted))
 					} else if d.diff != nil {
 						icon(diffIcon, 15).Style(a.fg(tpLink))
 					} else {

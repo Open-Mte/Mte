@@ -39,6 +39,9 @@ func (a *app) availableCommands() commandList {
 	cmds.add(loc.CmdPreferences(), loc.KeyboardShortcuts(), "keyboard shortcuts keybindings", a.keys.text("workbench.keys"), a.openKeybindings)
 	cmds.add(loc.CmdPreferences(), loc.ConfigureSnippets(), "Configure Snippets 自定义代码片段", "", a.configureSnippets)
 	cmds.add(loc.CmdPreferences(), loc.LspConfigureServers(), "Configure Language Servers LSP 语言服务器配置", "", func() { a.openSettingsAt(lspServers) })
+	if a.trust != nil {
+		cmds.add(loc.CmdPreferences(), loc.WorkspaceTrustManage(), "workspace trust restricted mode trusted folders 工作区信任 受限模式 管理工作区信任 信任工作区", "", a.openWorkspaceTrust)
+	}
 	cmds.add(loc.CmdPreferences(), loc.ColorTheme(), "color theme 切换主题 配色", "", a.openThemePicker)
 	if a.baseStore().Dir != "" {
 		cmds.add(loc.Profiles(), loc.ProfileSwitch(), "profiles switch 切换配置文件", "", a.openProfilePicker)

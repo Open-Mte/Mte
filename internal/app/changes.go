@@ -272,6 +272,9 @@ func (d *document) tabDescription() string {
 	if d.panelView != "" {
 		return dockViewTitle(d.panelView)
 	}
+	if d.workspaceTrust {
+		return loc.WorkspaceTrustTabTitle()
+	}
 	if d.diff == nil && !d.isGitPreview() {
 		return d.path
 	}

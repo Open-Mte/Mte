@@ -10,20 +10,26 @@
 
 <p align="center">
   <a href="https://github.com/Open-Mte/Mte/releases/latest"><img src="https://img.shields.io/github/v/release/Open-Mte/Mte?label=MTE&color=4F6EF7" alt="MTE Latest Release"></a>
-  <a href="go.mod"><img src="https://img.shields.io/badge/Go-1.27.3-00ADD8" alt="Go 1.27.3"></a>
+  <a href="go.mod"><img src="https://img.shields.io/badge/Go-1.27.3%2B-00ADD8" alt="Go 1.27.3 or later"></a>
   <a href="https://github.com/egoist/mygo/releases/tag/v1.0.0-beta.16"><img src="https://img.shields.io/badge/MyGo-v1.0.0--beta.16-6E40C9" alt="MyGo v1.0.0-beta.16"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue" alt="GNU GPL v3.0"></a>
 </p>
 
 ![MTE editing markup.go in the dark theme, with the Explorer, syntax highlighting, and minimap visible](website/assets/screenshots/mte-en.png)
 
-## Quick start
+## Quick Start
 
-Install [Go 1.27.3](https://go.dev/dl/) and run one of the following commands from the project root.
+Install [Go 1.27.3 or later](https://go.dev/dl/); the module selects Go 1.27.5 as its toolchain. Then apply the patch first:
 
 ```sh
-go run . .            # Open the current folder
-go run . ./main.go    # Open main.go in its parent folder
+go run ./cmd/prepare-mygo
+```
+
+After that, run any of the following commands from the project root to start MTE development and debugging.
+
+```sh
+go run . .            # Open the current directory
+go run . ./main.go    # Open a file, using its directory as the workspace
 go run .              # Restore the last workspace
 ```
 

@@ -565,7 +565,7 @@ func (a *app) fileTreeIn(root string, showHeader bool, els map[workbenchViewID]u
 			return
 		}
 		d := next.doc
-		if d != nil && !d.isUntitled() && d.panelView == "" {
+		if d != nil && !d.isUntitled() && d.panelView == "" && !d.workspaceTrust {
 			path := a.relative(d.path)
 			if filepath.IsLocal(path) {
 				align := s.Center

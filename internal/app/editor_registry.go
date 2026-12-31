@@ -29,9 +29,10 @@ const (
 	editorBinaryNotice editorID = "mte.binaryNotice"
 
 	// Dedicated built-in editor panes (not listed in single-file Open With).
-	editorDiff      editorID = "mte.diff"
-	editorMerge     editorID = "mte.merge"
-	editorPanelView editorID = "mte.panelView"
+	editorDiff           editorID = "mte.diff"
+	editorMerge          editorID = "mte.merge"
+	editorPanelView      editorID = "mte.panelView"
+	editorWorkspaceTrust editorID = "mte.workspaceTrust"
 )
 
 type editorPriority int
@@ -70,7 +71,7 @@ type fileEditorSpec struct {
 // isPreviewEditorKind reports whether id is a non-source preview/notice pane
 // (any pane other than the text editor, diff, merge, or docked panel views).
 func isPreviewEditorKind(id editorID) bool {
-	return id != "" && id != editorText && id != editorDiff && id != editorMerge && id != editorPanelView
+	return id != "" && id != editorText && id != editorDiff && id != editorMerge && id != editorPanelView && id != editorWorkspaceTrust
 }
 
 func (s fileEditorSpec) supportsPath(path string) bool {
@@ -106,6 +107,7 @@ func newEditorRegistry() *editorRegistry {
 	r.registerPane(diffEditorPane{})
 	r.registerPane(mergeEditorPane{})
 	r.registerPane(panelViewPane{})
+	r.registerPane(workspaceTrustPane{})
 
 	// Layer 2: register single-file editors.
 	r.registerFileEditor(fileEditorSpec{

@@ -16366,6 +16366,570 @@ func (msgs Messages) WorkspaceTrustEnableAction() string {
 	return Catalog.Format(msgs.locale, "workspaceTrustEnableAction", nil)
 }
 
+// WorkspaceTrustTabTitle says "工作区信任"
+// in the language the app shows.
+func WorkspaceTrustTabTitle() string {
+	return Catalog.Say("workspaceTrustTabTitle", nil)
+}
+
+// WorkspaceTrustTabTitle says "工作区信任"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustTabTitle() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustTabTitle", nil)
+}
+
+// WorkspaceTrustHeaderTrusted says "你信任此文件夹"
+// in the language the app shows.
+func WorkspaceTrustHeaderTrusted() string {
+	return Catalog.Say("workspaceTrustHeaderTrusted", nil)
+}
+
+// WorkspaceTrustHeaderTrusted says "你信任此文件夹"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustHeaderTrusted() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustHeaderTrusted", nil)
+}
+
+// WorkspaceTrustHeaderTrustedSubtitle says "已启用所有功能，因为已向工作区授予信任。"
+// in the language the app shows.
+func WorkspaceTrustHeaderTrustedSubtitle() string {
+	return Catalog.Say("workspaceTrustHeaderTrustedSubtitle", nil)
+}
+
+// WorkspaceTrustHeaderTrustedSubtitle says "已启用所有功能，因为已向工作区授予信任。"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustHeaderTrustedSubtitle() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustHeaderTrustedSubtitle", nil)
+}
+
+// WorkspaceTrustHeaderRestricted says "当前处于受限模式"
+// in the language the app shows.
+func WorkspaceTrustHeaderRestricted() string {
+	return Catalog.Say("workspaceTrustHeaderRestricted", nil)
+}
+
+// WorkspaceTrustHeaderRestricted says "当前处于受限模式"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustHeaderRestricted() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustHeaderRestricted", nil)
+}
+
+// WorkspaceTrustHeaderRestrictedSubtitle says "部分功能已禁用，因为尚未信任此文件夹中的文件。"
+// in the language the app shows.
+func WorkspaceTrustHeaderRestrictedSubtitle() string {
+	return Catalog.Say("workspaceTrustHeaderRestrictedSubtitle", nil)
+}
+
+// WorkspaceTrustHeaderRestrictedSubtitle says "部分功能已禁用，因为尚未信任此文件夹中的文件。"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustHeaderRestrictedSubtitle() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustHeaderRestrictedSubtitle", nil)
+}
+
+// WorkspaceTrustHeaderNoFolder says "工作区信任"
+// in the language the app shows.
+func WorkspaceTrustHeaderNoFolder() string {
+	return Catalog.Say("workspaceTrustHeaderNoFolder", nil)
+}
+
+// WorkspaceTrustHeaderNoFolder says "工作区信任"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustHeaderNoFolder() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustHeaderNoFolder", nil)
+}
+
+// WorkspaceTrustHeaderNoFolderSubtitle says "管理你信任的文件夹和工作区。受信任的文件夹及其子文件夹将自动启用全部功能。"
+// in the language the app shows.
+func WorkspaceTrustHeaderNoFolderSubtitle() string {
+	return Catalog.Say("workspaceTrustHeaderNoFolderSubtitle", nil)
+}
+
+// WorkspaceTrustHeaderNoFolderSubtitle says "管理你信任的文件夹和工作区。受信任的文件夹及其子文件夹将自动启用全部功能。"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustHeaderNoFolderSubtitle() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustHeaderNoFolderSubtitle", nil)
+}
+
+// WorkspaceTrustHeaderDisabled says "工作区信任已关闭"
+// in the language the app shows.
+func WorkspaceTrustHeaderDisabled() string {
+	return Catalog.Say("workspaceTrustHeaderDisabled", nil)
+}
+
+// WorkspaceTrustHeaderDisabled says "工作区信任已关闭"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustHeaderDisabled() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustHeaderDisabled", nil)
+}
+
+// WorkspaceTrustHeaderDisabledSubtitle says "你已在设置中关闭工作区信任，所有打开的文件夹均默认启用全部功能。"
+// in the language the app shows.
+func WorkspaceTrustHeaderDisabledSubtitle() string {
+	return Catalog.Say("workspaceTrustHeaderDisabledSubtitle", nil)
+}
+
+// WorkspaceTrustHeaderDisabledSubtitle says "你已在设置中关闭工作区信任，所有打开的文件夹均默认启用全部功能。"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustHeaderDisabledSubtitle() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustHeaderDisabledSubtitle", nil)
+}
+
+// WorkspaceTrustConfigureSettings says "配置设置"
+// in the language the app shows.
+func WorkspaceTrustConfigureSettings() string {
+	return Catalog.Say("workspaceTrustConfigureSettings", nil)
+}
+
+// WorkspaceTrustConfigureSettings says "配置设置"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustConfigureSettings() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustConfigureSettings", nil)
+}
+
+// WorkspaceTrustCardTrustedTitle says "在受信任的文件夹中"
+// in the language the app shows.
+func WorkspaceTrustCardTrustedTitle() string {
+	return Catalog.Say("workspaceTrustCardTrustedTitle", nil)
+}
+
+// WorkspaceTrustCardTrustedTitle says "在受信任的文件夹中"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustCardTrustedTitle() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustCardTrustedTitle", nil)
+}
+
+// WorkspaceTrustCardTrustedDesc says "你信任当前文件夹中文件的作者。已启用全部功能："
+// in the language the app shows.
+func WorkspaceTrustCardTrustedDesc() string {
+	return Catalog.Say("workspaceTrustCardTrustedDesc", nil)
+}
+
+// WorkspaceTrustCardTrustedDesc says "你信任当前文件夹中文件的作者。已启用全部功能："
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustCardTrustedDesc() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustCardTrustedDesc", nil)
+}
+
+// WorkspaceTrustCardTrustedDescGeneral says "信任文件夹后，将启用以下全部功能："
+// in the language the app shows.
+func WorkspaceTrustCardTrustedDescGeneral() string {
+	return Catalog.Say("workspaceTrustCardTrustedDescGeneral", nil)
+}
+
+// WorkspaceTrustCardTrustedDescGeneral says "信任文件夹后，将启用以下全部功能："
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustCardTrustedDescGeneral() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustCardTrustedDescGeneral", nil)
+}
+
+// WorkspaceTrustFeatureLspAllowed says "自动启动语言服务器"
+// in the language the app shows.
+func WorkspaceTrustFeatureLspAllowed() string {
+	return Catalog.Say("workspaceTrustFeatureLspAllowed", nil)
+}
+
+// WorkspaceTrustFeatureLspAllowed says "自动启动语言服务器"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustFeatureLspAllowed() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustFeatureLspAllowed", nil)
+}
+
+// WorkspaceTrustFeatureFormatterAllowed says "允许项目格式化配置"
+// in the language the app shows.
+func WorkspaceTrustFeatureFormatterAllowed() string {
+	return Catalog.Say("workspaceTrustFeatureFormatterAllowed", nil)
+}
+
+// WorkspaceTrustFeatureFormatterAllowed says "允许项目格式化配置"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustFeatureFormatterAllowed() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustFeatureFormatterAllowed", nil)
+}
+
+// WorkspaceTrustFeatureGitAllowed says "允许仓库自定义 Git 命令"
+// in the language the app shows.
+func WorkspaceTrustFeatureGitAllowed() string {
+	return Catalog.Say("workspaceTrustFeatureGitAllowed", nil)
+}
+
+// WorkspaceTrustFeatureGitAllowed says "允许仓库自定义 Git 命令"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustFeatureGitAllowed() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustFeatureGitAllowed", nil)
+}
+
+// WorkspaceTrustFeatureMarkdownAllowed says "允许加载 Markdown 远程图片"
+// in the language the app shows.
+func WorkspaceTrustFeatureMarkdownAllowed() string {
+	return Catalog.Say("workspaceTrustFeatureMarkdownAllowed", nil)
+}
+
+// WorkspaceTrustFeatureMarkdownAllowed says "允许加载 Markdown 远程图片"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustFeatureMarkdownAllowed() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustFeatureMarkdownAllowed", nil)
+}
+
+// WorkspaceTrustCardRestrictedTitle says "在受限模式下"
+// in the language the app shows.
+func WorkspaceTrustCardRestrictedTitle() string {
+	return Catalog.Say("workspaceTrustCardRestrictedTitle", nil)
+}
+
+// WorkspaceTrustCardRestrictedTitle says "在受限模式下"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustCardRestrictedTitle() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustCardRestrictedTitle", nil)
+}
+
+// WorkspaceTrustCardRestrictedDesc says "你不信任当前文件夹中文件的作者。已禁用以下功能："
+// in the language the app shows.
+func WorkspaceTrustCardRestrictedDesc() string {
+	return Catalog.Say("workspaceTrustCardRestrictedDesc", nil)
+}
+
+// WorkspaceTrustCardRestrictedDesc says "你不信任当前文件夹中文件的作者。已禁用以下功能："
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustCardRestrictedDesc() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustCardRestrictedDesc", nil)
+}
+
+// WorkspaceTrustCardRestrictedDescGeneral says "在受限模式下，以下功能将被暂停或阻止："
+// in the language the app shows.
+func WorkspaceTrustCardRestrictedDescGeneral() string {
+	return Catalog.Say("workspaceTrustCardRestrictedDescGeneral", nil)
+}
+
+// WorkspaceTrustCardRestrictedDescGeneral says "在受限模式下，以下功能将被暂停或阻止："
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustCardRestrictedDescGeneral() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustCardRestrictedDescGeneral", nil)
+}
+
+// WorkspaceTrustFeatureLspBlocked says "不自动启动语言服务器"
+// in the language the app shows.
+func WorkspaceTrustFeatureLspBlocked() string {
+	return Catalog.Say("workspaceTrustFeatureLspBlocked", nil)
+}
+
+// WorkspaceTrustFeatureLspBlocked says "不自动启动语言服务器"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustFeatureLspBlocked() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustFeatureLspBlocked", nil)
+}
+
+// WorkspaceTrustFeatureFormatterBlocked says "不运行项目格式化配置"
+// in the language the app shows.
+func WorkspaceTrustFeatureFormatterBlocked() string {
+	return Catalog.Say("workspaceTrustFeatureFormatterBlocked", nil)
+}
+
+// WorkspaceTrustFeatureFormatterBlocked says "不运行项目格式化配置"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustFeatureFormatterBlocked() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustFeatureFormatterBlocked", nil)
+}
+
+// WorkspaceTrustFeatureGitBlocked says "不执行仓库自定义 Git 命令"
+// in the language the app shows.
+func WorkspaceTrustFeatureGitBlocked() string {
+	return Catalog.Say("workspaceTrustFeatureGitBlocked", nil)
+}
+
+// WorkspaceTrustFeatureGitBlocked says "不执行仓库自定义 Git 命令"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustFeatureGitBlocked() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustFeatureGitBlocked", nil)
+}
+
+// WorkspaceTrustFeatureMarkdownBlocked says "不加载 Markdown 远程图片"
+// in the language the app shows.
+func WorkspaceTrustFeatureMarkdownBlocked() string {
+	return Catalog.Say("workspaceTrustFeatureMarkdownBlocked", nil)
+}
+
+// WorkspaceTrustFeatureMarkdownBlocked says "不加载 Markdown 远程图片"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustFeatureMarkdownBlocked() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustFeatureMarkdownBlocked", nil)
+}
+
+// WorkspaceTrustButtonTrust says "信任"
+// in the language the app shows.
+func WorkspaceTrustButtonTrust() string {
+	return Catalog.Say("workspaceTrustButtonTrust", nil)
+}
+
+// WorkspaceTrustButtonTrust says "信任"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustButtonTrust() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustButtonTrust", nil)
+}
+
+// WorkspaceTrustButtonDontTrust says "不信任"
+// in the language the app shows.
+func WorkspaceTrustButtonDontTrust() string {
+	return Catalog.Say("workspaceTrustButtonDontTrust", nil)
+}
+
+// WorkspaceTrustButtonDontTrust says "不信任"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustButtonDontTrust() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustButtonDontTrust", nil)
+}
+
+// WorkspaceTrustInheritedHint says "此文件夹通过下方受信任文件夹中的加粗条目获得信任。"
+// in the language the app shows.
+func WorkspaceTrustInheritedHint() string {
+	return Catalog.Say("workspaceTrustInheritedHint", nil)
+}
+
+// WorkspaceTrustInheritedHint says "此文件夹通过下方受信任文件夹中的加粗条目获得信任。"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustInheritedHint() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustInheritedHint", nil)
+}
+
+// WorkspaceTrustRestrictedByHint says "尽管上级目录受信任，此文件夹已被下方受限例外条目显式限制。"
+// in the language the app shows.
+func WorkspaceTrustRestrictedByHint() string {
+	return Catalog.Say("workspaceTrustRestrictedByHint", nil)
+}
+
+// WorkspaceTrustRestrictedByHint says "尽管上级目录受信任，此文件夹已被下方受限例外条目显式限制。"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustRestrictedByHint() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustRestrictedByHint", nil)
+}
+
+// WorkspaceTrustSectionTitle says "受信任的文件夹和工作区"
+// in the language the app shows.
+func WorkspaceTrustSectionTitle() string {
+	return Catalog.Say("workspaceTrustSectionTitle", nil)
+}
+
+// WorkspaceTrustSectionTitle says "受信任的文件夹和工作区"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustSectionTitle() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustSectionTitle", nil)
+}
+
+// WorkspaceTrustSectionDesc says "你信任以下文件夹及其子文件夹。"
+// in the language the app shows.
+func WorkspaceTrustSectionDesc() string {
+	return Catalog.Say("workspaceTrustSectionDesc", nil)
+}
+
+// WorkspaceTrustSectionDesc says "你信任以下文件夹及其子文件夹。"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustSectionDesc() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustSectionDesc", nil)
+}
+
+// WorkspaceTrustColHost says "主机"
+// in the language the app shows.
+func WorkspaceTrustColHost() string {
+	return Catalog.Say("workspaceTrustColHost", nil)
+}
+
+// WorkspaceTrustColHost says "主机"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustColHost() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustColHost", nil)
+}
+
+// WorkspaceTrustColPath says "路径"
+// in the language the app shows.
+func WorkspaceTrustColPath() string {
+	return Catalog.Say("workspaceTrustColPath", nil)
+}
+
+// WorkspaceTrustColPath says "路径"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustColPath() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustColPath", nil)
+}
+
+// WorkspaceTrustHostLocal says "本地"
+// in the language the app shows.
+func WorkspaceTrustHostLocal() string {
+	return Catalog.Say("workspaceTrustHostLocal", nil)
+}
+
+// WorkspaceTrustHostLocal says "本地"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustHostLocal() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustHostLocal", nil)
+}
+
+// WorkspaceTrustEmpty says "暂无受信任的文件夹。点击下方“添加文件夹”进行添加。"
+// in the language the app shows.
+func WorkspaceTrustEmpty() string {
+	return Catalog.Say("workspaceTrustEmpty", nil)
+}
+
+// WorkspaceTrustEmpty says "暂无受信任的文件夹。点击下方“添加文件夹”进行添加。"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustEmpty() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustEmpty", nil)
+}
+
+// WorkspaceTrustAddFolder says "添加文件夹"
+// in the language the app shows.
+func WorkspaceTrustAddFolder() string {
+	return Catalog.Say("workspaceTrustAddFolder", nil)
+}
+
+// WorkspaceTrustAddFolder says "添加文件夹"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustAddFolder() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustAddFolder", nil)
+}
+
+// WorkspaceTrustChooseFolderTitle says "选择要信任的文件夹"
+// in the language the app shows.
+func WorkspaceTrustChooseFolderTitle() string {
+	return Catalog.Say("workspaceTrustChooseFolderTitle", nil)
+}
+
+// WorkspaceTrustChooseFolderTitle says "选择要信任的文件夹"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustChooseFolderTitle() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustChooseFolderTitle", nil)
+}
+
+// WorkspaceTrustUpdateFolderTitle says "选择新的受信任文件夹"
+// in the language the app shows.
+func WorkspaceTrustUpdateFolderTitle() string {
+	return Catalog.Say("workspaceTrustUpdateFolderTitle", nil)
+}
+
+// WorkspaceTrustUpdateFolderTitle says "选择新的受信任文件夹"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustUpdateFolderTitle() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustUpdateFolderTitle", nil)
+}
+
+// WorkspaceTrustBrowseAction says "选择文件夹替换"
+// in the language the app shows.
+func WorkspaceTrustBrowseAction() string {
+	return Catalog.Say("workspaceTrustBrowseAction", nil)
+}
+
+// WorkspaceTrustBrowseAction says "选择文件夹替换"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustBrowseAction() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustBrowseAction", nil)
+}
+
+// WorkspaceTrustEditAction says "编辑路径"
+// in the language the app shows.
+func WorkspaceTrustEditAction() string {
+	return Catalog.Say("workspaceTrustEditAction", nil)
+}
+
+// WorkspaceTrustEditAction says "编辑路径"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustEditAction() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustEditAction", nil)
+}
+
+// WorkspaceTrustDeleteAction says "删除受信任路径"
+// in the language the app shows.
+func WorkspaceTrustDeleteAction() string {
+	return Catalog.Say("workspaceTrustDeleteAction", nil)
+}
+
+// WorkspaceTrustDeleteAction says "删除受信任路径"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustDeleteAction() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustDeleteAction", nil)
+}
+
+// WorkspaceTrustPathPlaceholder says "输入文件夹的绝对路径，例如 ~/Projects"
+// in the language the app shows.
+func WorkspaceTrustPathPlaceholder() string {
+	return Catalog.Say("workspaceTrustPathPlaceholder", nil)
+}
+
+// WorkspaceTrustPathPlaceholder says "输入文件夹的绝对路径，例如 ~/Projects"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustPathPlaceholder() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustPathPlaceholder", nil)
+}
+
+// WorkspaceTrustPathInputLabel says "受信任文件夹路径"
+// in the language the app shows.
+func WorkspaceTrustPathInputLabel() string {
+	return Catalog.Say("workspaceTrustPathInputLabel", nil)
+}
+
+// WorkspaceTrustPathInputLabel says "受信任文件夹路径"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustPathInputLabel() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustPathInputLabel", nil)
+}
+
+// WorkspaceTrustErrorInvalidPath says "请输入有效的文件夹绝对路径。"
+// in the language the app shows.
+func WorkspaceTrustErrorInvalidPath() string {
+	return Catalog.Say("workspaceTrustErrorInvalidPath", nil)
+}
+
+// WorkspaceTrustErrorInvalidPath says "请输入有效的文件夹绝对路径。"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustErrorInvalidPath() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustErrorInvalidPath", nil)
+}
+
+// WorkspaceTrustErrorDuplicatePath says "该路径已在受信任列表中。"
+// in the language the app shows.
+func WorkspaceTrustErrorDuplicatePath() string {
+	return Catalog.Say("workspaceTrustErrorDuplicatePath", nil)
+}
+
+// WorkspaceTrustErrorDuplicatePath says "该路径已在受信任列表中。"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustErrorDuplicatePath() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustErrorDuplicatePath", nil)
+}
+
+// WorkspaceTrustRestrictedSectionTitle says "显式受限的文件夹"
+// in the language the app shows.
+func WorkspaceTrustRestrictedSectionTitle() string {
+	return Catalog.Say("workspaceTrustRestrictedSectionTitle", nil)
+}
+
+// WorkspaceTrustRestrictedSectionTitle says "显式受限的文件夹"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustRestrictedSectionTitle() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustRestrictedSectionTitle", nil)
+}
+
+// WorkspaceTrustRestrictedSectionDesc says "以下子文件夹已被设为受限模式，不会继承上级目录的信任。"
+// in the language the app shows.
+func WorkspaceTrustRestrictedSectionDesc() string {
+	return Catalog.Say("workspaceTrustRestrictedSectionDesc", nil)
+}
+
+// WorkspaceTrustRestrictedSectionDesc says "以下子文件夹已被设为受限模式，不会继承上级目录的信任。"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustRestrictedSectionDesc() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustRestrictedSectionDesc", nil)
+}
+
+// WorkspaceTrustRemoveRestriction says "移除受限例外"
+// in the language the app shows.
+func WorkspaceTrustRemoveRestriction() string {
+	return Catalog.Say("workspaceTrustRemoveRestriction", nil)
+}
+
+// WorkspaceTrustRemoveRestriction says "移除受限例外"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrustRemoveRestriction() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustRemoveRestriction", nil)
+}
+
 // LspEditOutsideWorkspace says "语言服务器试图修改项目目录之外的文件：{path}"
 // in the language the app shows.
 func LspEditOutsideWorkspace(path string) string {

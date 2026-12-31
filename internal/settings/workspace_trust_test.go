@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -65,5 +66,86 @@ func TestWorkspaceTrustPolicyInheritanceAndRevocation(t *testing.T) {
 	}
 	if !loaded.IsTrusted(base) || !loaded.IsTrusted(child) || loaded.IsTrusted(other) {
 		t.Fatalf("loaded trust policy mismatch: %+v", loaded)
+	}
+}
+
+func TestWorkspaceTrustPolicyCRUDAndMatch(t *testing.T) {
+	base := t.TempDir()
+	child := filepath.Join(base, "sub")
+	second := t.TempDir()
+	third := t.TempDir()
+	if err := os.MkdirAll(child, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	var p WorkspaceTrustPolicy
+
+	if _, err := p.AddTrusted("   "); !errors.Is(err, ErrInvalidTrustPath) {
+		t.Fatalf("AddTrusted empty err = %v, want ErrInvalidTrustPath", err)
+	}
+	if _, err := p.AddTrusted("relative/path"); !errors.Is(err, ErrInvalidTrustPath) {
+		t.Fatalf("AddTrusted relative err = %v, want ErrInvalidTrustPath", err)
+	}
+
+	addedBase, err := p.AddTrusted(base)
+	if err != nil {
+		t.Fatalf("AddTrusted(base) error = %v", err)
+	}
+	if _, err := p.AddTrusted(base); !errors.Is(err, ErrDuplicateTrustPath) {
+		t.Fatalf("duplicate AddTrusted err = %v, want ErrDuplicateTrustPath", err)
+	}
+	if _, err := p.AddTrusted(second); err != nil {
+		t.Fatalf("AddTrusted(second) error = %v", err)
+	}
+
+	// Direct and inherited match details.
+	direct := p.Match(base)
+	if !direct.Trusted || direct.Inherited || direct.Entry != addedBase {
+		t.Fatalf("Match(base) = %+v, want direct match on %q", direct, addedBase)
+	}
+	inherited := p.Match(child)
+	if !inherited.Trusted || !inherited.Inherited || inherited.Entry != addedBase {
+		t.Fatalf("Match(child) = %+v, want inherited match on %q", inherited, addedBase)
+	}
+
+	// Explicit restriction under trusted ancestor.
+	if !p.Untrust(child) {
+		t.Fatal("Untrust(child) returned false")
+	}
+	restricted := p.Match(child)
+	if restricted.Trusted || restricted.RestrictedBy == "" {
+		t.Fatalf("Match(child) after Untrust = %+v, want restricted", restricted)
+	}
+	if !p.RemoveUntrusted(child) {
+		t.Fatal("RemoveUntrusted(child) returned false")
+	}
+	if !p.IsTrusted(child) {
+		t.Fatal("child should inherit trust again after RemoveUntrusted")
+	}
+
+	// In-place update preserves order and rejects duplicates/invalid paths.
+	if _, _, err := p.UpdateTrusted(base, "not/abs"); !errors.Is(err, ErrInvalidTrustPath) {
+		t.Fatalf("UpdateTrusted invalid err = %v, want ErrInvalidTrustPath", err)
+	}
+	if _, _, err := p.UpdateTrusted(base, second); !errors.Is(err, ErrDuplicateTrustPath) {
+		t.Fatalf("UpdateTrusted duplicate err = %v, want ErrDuplicateTrustPath", err)
+	}
+	updated, changed, err := p.UpdateTrusted(base, third)
+	if err != nil || !changed {
+		t.Fatalf("UpdateTrusted(base -> third) = (%q, %v, %v), want changed", updated, changed, err)
+	}
+	if len(p.Trusted) != 2 || p.Trusted[0] != updated {
+		t.Fatalf("UpdateTrusted should replace in place, got %+v", p.Trusted)
+	}
+	if p.IsTrusted(base) || !p.IsTrusted(third) {
+		t.Fatalf("policy after UpdateTrusted mismatch: %+v", p)
+	}
+
+	// RemoveTrusted deletes the rule directly.
+	if !p.RemoveTrusted(third) {
+		t.Fatal("RemoveTrusted(third) returned false")
+	}
+	if p.IsTrusted(third) || len(p.Trusted) != 1 {
+		t.Fatalf("policy after RemoveTrusted mismatch: %+v", p)
 	}
 }

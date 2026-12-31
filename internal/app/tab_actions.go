@@ -225,6 +225,9 @@ type closedTab struct {
 }
 
 func (a *app) rememberClosed(g *editorGroup, index int, d *document) {
+	if d.workspaceTrust {
+		return
+	}
 	if d.isUntitled() && len(a.tabs.viewsOf(d)) == 1 {
 		// There is no backing file to reopen. In particular, do not let
 		// a new draft reusing the same Untitled-N name inherit its history.
