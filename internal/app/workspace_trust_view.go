@@ -283,7 +283,7 @@ func (a *app) workspaceTrustFolderList(
 							editing.Set("")
 							a.pickTrustFolder(c, d, loc.WorkspaceTrustUpdateFolderTitle(), entry, func(picked string) {
 								if _, _, err := a.updateTrustedFolder(entry, picked); err != nil {
-									a.toastTrustError(c, err)
+									a.toastTrustError(err)
 								}
 							})
 						}).KeepFocus().Tooltip(loc.WorkspaceTrustBrowseAction()).Style(trustRowTool)
@@ -308,7 +308,7 @@ func (a *app) workspaceTrustFolderList(
 				OnClick(func() {
 					a.pickTrustFolder(c, d, loc.WorkspaceTrustChooseFolderTitle(), st.root, func(picked string) {
 						if _, err := a.addTrustedFolder(picked); err != nil {
-							a.toastTrustError(c, err)
+							a.toastTrustError(err)
 						}
 					})
 				})
@@ -335,7 +335,7 @@ func (a *app) workspaceTrustInlinePathInput(
 		if next == "" {
 			if fromBlur {
 				finished = true
-				a.toastTrustError(c, settings.ErrInvalidTrustPath)
+				a.toastTrustError(settings.ErrInvalidTrustPath)
 				cancel()
 				return
 			}
@@ -348,7 +348,7 @@ func (a *app) workspaceTrustInlinePathInput(
 		if err := commit(next); err != nil {
 			if fromBlur {
 				finished = true
-				a.toastTrustError(c, err)
+				a.toastTrustError(err)
 				cancel()
 				return
 			}
@@ -442,12 +442,9 @@ func workspaceTrustErrorMessage(err error) string {
 	}
 }
 
-func (a *app) toastTrustError(c *ui.Context, err error) {
-	if c == nil || err == nil {
+func (a *app) toastTrustError(err error) {
+	if err == nil {
 		return
 	}
-	c.AddToast(ui.Toast{
-		Title: workspaceTrustErrorMessage(err),
-		Type:  "warning",
-	})
+	a.notifyWarn("", workspaceTrustErrorMessage(err))
 }
