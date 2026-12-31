@@ -47,7 +47,7 @@ func sourceApp(t *testing.T, root string) (*app, *ui.Tester) {
 	t.Helper()
 	a, tt := testApp(t, root)
 	tt.Key(ui.Cmd|ui.Shift, ui.KeyG)
-	until(t, tt, func() bool { return tt.HasText("提交消息") })
+	until(t, tt, func() bool { return tt.HasText("提交消息") && !a.scm.scanning.Peek() })
 	return a, tt
 }
 

@@ -6,6 +6,9 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+
+	"mte/internal/gitview"
+	"mte/internal/loc"
 )
 
 // Git reports physical worktree paths, which can differ from the workspace
@@ -425,5 +428,40 @@ func TestRepositoriesHeaderMoreMenuSort(t *testing.T) {
 	chooseMenuItem(t, tt, "按发现时间排序")
 	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
 		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
+	}
+}
+
+func TestRepositoryMoreMenuSurvivesMetadataUpdate(t *testing.T) {
+	root, _ := gitWorkspace(t)
+	for _, goos := range []string{"linux", "windows"} {
+		t.Run(goos, func(t *testing.T) {
+			a, tt := testAppOnPlatform(t, root, goos, 1050, 680)
+			tt.Key(ui.Cmd|ui.Shift, ui.KeyG)
+			until(t, tt, func() bool { return tt.HasText("提交消息") && !a.scm.scanning.Peek() })
+
+			// Simulate the pre-discovery fallback row (Hash == ""), open the drawn
+			// popover menu, then deliver the discovered repository metadata (with
+			// HEAD Hash and a sibling repository) while the menu is open.
+			a.scm.repos.Set(nil)
+			tt.Frame()
+			click(t, tt, loc.GitMoreActions())
+
+			a.scm.repos.Set([]gitview.Repository{
+				{
+					Path:   a.gitRoot(),
+					Branch: "main",
+					Hash:   "0123456789abcdef0123456789abcdef01234567",
+				},
+				{
+					Path:   filepath.Join(a.gitRoot(), "sibling"),
+					Branch: "dev",
+					Hash:   "abcdef0123456789abcdef0123456789abcdef01",
+				},
+			})
+			tt.Frame()
+
+			chooseMenuItem(t, tt, loc.GitSubmenuBranch(), loc.GitCreateMenu())
+			until(t, tt, func() bool { return a.scm.prompt.Peek() != nil })
+		})
 	}
 }

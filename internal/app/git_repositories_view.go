@@ -2,6 +2,7 @@ package app
 
 import (
 	"cmp"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -114,24 +115,39 @@ func (a *app) repositoryTreeIn(capped bool) ui.Element {
 		}
 		return nil
 	}, slices.Equal)
-	groups := ui.NewMemoFunc(func() map[string][]gitview.Repository {
+	byPath := ui.NewMemoFunc(func() map[string]gitview.Repository {
+		repos := displayed.Get()
+		out := make(map[string]gitview.Repository, len(repos))
+		for _, repo := range repos {
+			out[repo.Path] = repo
+		}
+		return out
+	}, maps.Equal)
+	groups := ui.NewMemoFunc(func() map[string][]string {
 		order := a.scm.repoSort.Get()
 		children := make(map[string][]gitview.Repository)
 		for _, repo := range displayed.Get() {
 			children[repo.Parent] = append(children[repo.Parent], repo)
 		}
-		if order != repoSortDiscovery {
-			for parent, list := range children {
+		out := make(map[string][]string, len(children))
+		for parent, list := range children {
+			if order != repoSortDiscovery {
 				slices.SortStableFunc(list, func(x, y gitview.Repository) int {
 					return compareRepositories(x, y, order)
 				})
-				children[parent] = list
 			}
+			paths := make([]string, len(list))
+			for i, repo := range list {
+				paths[i] = repo.Path
+			}
+			out[parent] = paths
 		}
-		return children
-	}, nil)
+		return out
+	}, func(a, b map[string][]string) bool {
+		return maps.EqualFunc(a, b, slices.Equal)
+	})
 	expanded := ui.NewSet[string]()
-	ui.WatchFunc(groups.Get, func(next, old map[string][]gitview.Repository) {
+	ui.WatchFunc(groups.Get, func(next, old map[string][]string) {
 		for dir := range next {
 			if dir != "" && old[dir] == nil {
 				expanded.Add(dir)
@@ -141,11 +157,11 @@ func (a *app) repositoryTreeIn(capped bool) ui.Element {
 	// A keyboard cursor or a menu press does not change the active index.
 	cursor := ui.NewSignal(a.gitRoot())
 	ui.Watch(a.scm.repo.Get, func(dir, _ string) { cursor.Set(cmp.Or(dir, workspace)) })
-	children := func(repo gitview.Repository) []gitview.Repository { return groups.Get()[repo.Path] }
-	roots := func() []gitview.Repository { return groups.Get()[""] }
-	tree := ui.Tree(roots, func(repo gitview.Repository) string { return repo.Path }, children,
-		func(repo gitview.Repository, row ui.TreeRow) {
-			a.repositoryRow(repo, row, workspace)
+	children := func(path string) []string { return groups.Get()[path] }
+	roots := func() []string { return groups.Get()[""] }
+	tree := ui.Tree(roots, func(path string) string { return path }, children,
+		func(path string, row ui.TreeRow) {
+			a.repositoryRow(path, byPath, row, workspace)
 		}).Expanded(expanded).Select(cursor).RowHeight(24).Indent(12).
 		RowStyle(s.Of(s.Padding(0, 8, 0, 6), s.Gap(4), s.Radius(0))).
 		Label(loc.GitSelectRepository())
@@ -153,12 +169,12 @@ func (a *app) repositoryTreeIn(capped bool) ui.Element {
 	tree.OnShortcut(0, ui.KeyEnter, func() { a.selectRepositoryInteractive(cursor.Peek()) })
 	visible := ui.NewMemoFunc(func() []string {
 		var paths []string
-		var visit func([]gitview.Repository)
-		visit = func(items []gitview.Repository) {
-			for _, r := range items {
-				paths = append(paths, r.Path)
-				if expanded.Has(r.Path) {
-					visit(children(r))
+		var visit func([]string)
+		visit = func(items []string) {
+			for _, p := range items {
+				paths = append(paths, p)
+				if expanded.Has(p) {
+					visit(children(p))
 				}
 			}
 		}
@@ -186,11 +202,8 @@ func (a *app) repositoryTreeIn(capped bool) ui.Element {
 	return tree.Element
 }
 
-func (a *app) repositoryRow(repo gitview.Repository, row ui.TreeRow, workspace string) {
-	active := func() bool { return cmp.Or(a.scm.repo.Get(), workspace) == repo.Path }
-	selectRepo := func() { a.selectRepositoryInteractive(repo.Path) }
-	name := filepath.Base(repo.Path)
-	mark, kind := repoIcon, loc.GitRepository()
+func repositoryRowVisual(repo gitview.Repository, workspace string) (mark uiIcon, kind string) {
+	mark, kind = repoIcon, loc.GitRepository()
 	switch {
 	case repo.Worktree:
 		mark, kind = worktreeIcon, loc.GitLinkedWorktree()
@@ -199,13 +212,19 @@ func (a *app) repositoryRow(repo gitview.Repository, row ui.TreeRow, workspace s
 	case repo.Parent != "" && pathInside(repo.Path, workspace):
 		mark, kind = subRepoIcon, loc.GitNestedRepository()
 	}
-	ref, refIcon := repo.Branch, gitIcon
-	if repo.Detached {
-		ref = cmp.Or(repo.Tag, shortCommitHash(repo.Hash), loc.GitDetached())
-		if repo.Tag != "" {
-			refIcon = repoTagIcon
+	return mark, kind
+}
+
+func (a *app) repositoryRow(repoPath string, byPath *ui.Memo[map[string]gitview.Repository], row ui.TreeRow, workspace string) {
+	repoMeta := ui.NewMemo(func() gitview.Repository {
+		if r, ok := byPath.Get()[repoPath]; ok {
+			return r
 		}
-	}
+		return gitview.Repository{Path: repoPath}
+	})
+	active := func() bool { return cmp.Or(a.scm.repo.Get(), workspace) == repoPath }
+	selectRepo := func() { a.selectRepositoryInteractive(repoPath) }
+	name := filepath.Base(repoPath)
 	dirty := func() bool {
 		if !active() {
 			return false
@@ -219,7 +238,26 @@ func (a *app) repositoryRow(repo gitview.Repository, row ui.TreeRow, workspace s
 				return branchLabel(g)
 			}
 		}
-		return ref
+		repo := repoMeta.Get()
+		if repo.Detached {
+			return cmp.Or(repo.Tag, shortCommitHash(repo.Hash), loc.GitDetached())
+		}
+		return repo.Branch
+	}
+	refIcon := func() uiIcon {
+		if active() {
+			if g := a.git.Get(); g != nil {
+				if g.Detached && g.Tag != "" {
+					return repoTagIcon
+				}
+				return gitIcon
+			}
+		}
+		repo := repoMeta.Get()
+		if repo.Detached && repo.Tag != "" {
+			return repoTagIcon
+		}
+		return gitIcon
 	}
 	refDisplay := func() string {
 		label := refName()
@@ -228,21 +266,27 @@ func (a *app) repositoryRow(repo gitview.Repository, row ui.TreeRow, workspace s
 		}
 		return label
 	}
-	tip := func() string { return kind + " · " + refName() + "\n" + repo.Path }
+	tip := func() string {
+		_, kind := repositoryRowVisual(repoMeta.Get(), workspace)
+		return kind + " · " + refName() + "\n" + repoPath
+	}
 	menu := func(m *ui.Menu) {
 		var status *gitview.Status
-		if repo.Path == a.gitRoot() {
+		if repoPath == a.gitRoot() {
 			status = a.git.Peek()
 		}
-		a.gitMenuFor(m, repo.Path, status)
+		a.gitMenuFor(m, repoPath, status)
 		m.Separator()
-		if repo.Path != a.gitRoot() {
+		if repoPath != a.gitRoot() {
 			m.Item(loc.GitSelectRepository()).OnClick(selectRepo)
 		}
-		m.Item(loc.CopyPath()).OnClick(func() { ui.Current().WriteClipboard(repo.Path) })
+		m.Item(loc.CopyPath()).OnClick(func() { ui.Current().WriteClipboard(repoPath) })
 	}
 	row.Element().Style(a.treeRowStyle(row.Selected)).Tooltip(tip).OnClick(selectRepo).ContextMenu(menu)
-	icon(mark, 15)
+	ui.Icon(func() *ui.SVG {
+		mark, _ := repositoryRowVisual(repoMeta.Get(), workspace)
+		return mark.svg()
+	}).Style(s.Width(15), s.Height(15), s.NoShrink(true))
 	ui.Text(name).Style(single, flex, s.FontSize(13))
 	ui.Row().Style(fixedRow, s.Gap(2)).Children(func() {
 		ui.ButtonBase().Label(func() string {
@@ -251,27 +295,29 @@ func (a *app) repositoryRow(repo gitview.Repository, row ui.TreeRow, workspace s
 			}
 			return loc.GitSelectRepository()
 		}).Tooltip(refName).Style(action, s.Gap(3), s.PaddingX(3), s.Height(22), s.TextColor(muted)).OnClick(func() {
-			if a.gitRoot() == repo.Path && a.git.Peek() != nil {
+			if a.gitRoot() == repoPath && a.git.Peek() != nil {
 				a.chooseBranch()
 			} else {
 				selectRepo()
 			}
 		}).Children(func() {
-			ui.Show(func() bool { return dirty() && refIcon == gitIcon }, func() {
-				icon(gitDirtyIcon, 14)
-			}, func() {
-				icon(refIcon, 14)
-			})
+			ui.Icon(func() *ui.SVG {
+				id := refIcon()
+				if dirty() && id == gitIcon {
+					id = gitDirtyIcon
+				}
+				return id.svg()
+			}).Style(s.Width(14), s.Height(14), s.NoShrink(true))
 			ui.Text(refDisplay).Style(single, s.FontSize(12), s.MaxWidth(func() float32 { return min(200, max(64, a.width.Get()-220)) }))
 		})
-		spinning := func() bool { return a.scm.busyFor(repo.Path, a.activeGitRoot()) }
+		spinning := func() bool { return a.scm.busyFor(repoPath, a.activeGitRoot()) }
 		repoStatus := func() *gitview.Status {
 			if active() {
 				if g := a.git.Get(); g != nil {
 					return g
 				}
 			}
-			if info, ok := a.scm.repoRemotes.Get()[repo.Path]; ok {
+			if info, ok := a.scm.repoRemotes.Get()[repoPath]; ok {
 				return &gitview.Status{
 					Upstream: info.upstream,
 					Ahead:    info.ahead,
@@ -297,10 +343,10 @@ func (a *app) repositoryRow(repo gitview.Repository, row ui.TreeRow, workspace s
 					return
 				}
 				var cached *gitview.Status
-				if a.gitRoot() == repo.Path {
+				if a.gitRoot() == repoPath {
 					cached = a.git.Peek()
 				}
-				a.publishGitAt(repo.Path, cached)
+				a.publishGitAt(repoPath, cached)
 			}).Children(func() { icon(publishIcon, 15) })
 		})
 		ui.Show(func() bool {
@@ -308,10 +354,10 @@ func (a *app) repositoryRow(repo gitview.Repository, row ui.TreeRow, workspace s
 			return g != nil && g.Upstream != ""
 		}, func() {
 			a.gitSyncButton(180, repoStatus, spinning, func() {
-				if a.gitRoot() == repo.Path {
+				if a.gitRoot() == repoPath {
 					a.syncGit()
 				} else {
-					a.syncGitAt(repo.Path, nil)
+					a.syncGitAt(repoPath, nil)
 				}
 			}).Style(s.MinWidth(22), s.Height(22), s.PaddingX(2), s.Gap(3))
 		}, func() {
@@ -325,7 +371,7 @@ func (a *app) repositoryRow(repo gitview.Repository, row ui.TreeRow, workspace s
 				if a.scm.running.Peek() != "" {
 					return
 				}
-				if a.gitRoot() == repo.Path {
+				if a.gitRoot() == repoPath {
 					a.refreshGitInteractive()
 				} else {
 					selectRepo()
