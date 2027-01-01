@@ -895,6 +895,17 @@ func TestTimelineCommitContextMenuActions(t *testing.T) {
 			return len(openMenuLabels(tt)) > 0
 		})
 	}
+	chooseCommitMenu := func(subject string, path ...string) {
+		t.Helper()
+		until(t, tt, func() bool {
+			rightClickCommit(subject)
+			if err := tryChooseMenuItem(tt, path...); err != nil {
+				closeOpenMenu(tt)
+				return false
+			}
+			return true
+		})
+	}
 
 	// On main (tracking origin/main): Compare with Remote is enabled, Compare with Merge Base is disabled.
 	rightClickCommit("feat: add pick")
@@ -930,8 +941,7 @@ func TestTimelineCommitContextMenuActions(t *testing.T) {
 	until(t, tt, func() bool { return tt.Clipboard() == "feat: add pick\n\ndetailed pick body" })
 
 	// Open Changes opens a multi-file diff editor tab directly (no file picker).
-	rightClickCommit("feat: add pick")
-	chooseMenuItem(t, tt, loc.GitOpenChanges())
+	chooseCommitMenu("feat: add pick", loc.GitOpenChanges())
 	gitIdle(t, a, tt)
 	until(t, tt, func() bool {
 		d := a.current()
@@ -947,8 +957,7 @@ func TestTimelineCommitContextMenuActions(t *testing.T) {
 	// Compare with Remote opens a multi-file diff editor tab directly comparing origin/main -> feat-pick.
 	a.closeCurrent()
 	tt.Frame()
-	rightClickCommit("feat: add pick")
-	chooseMenuItem(t, tt, loc.GitCompareWithRemote())
+	chooseCommitMenu("feat: add pick", loc.GitCompareWithRemote())
 	gitIdle(t, a, tt)
 	until(t, tt, func() bool {
 		d := a.current()
@@ -959,8 +968,7 @@ func TestTimelineCommitContextMenuActions(t *testing.T) {
 	})
 
 	// Create Tag at commit, then verify Delete Tag submenu removes it.
-	rightClickCommit("feat: add pick")
-	chooseMenuItem(t, tt, loc.GitCreateTag())
+	chooseCommitMenu("feat: add pick", loc.GitCreateTag())
 	until(t, tt, func() bool { return a.scm.prompt.Peek() != nil })
 	tt.Type("v0.9-pick")
 	tt.Key(0, ui.KeyEnter)
@@ -974,18 +982,22 @@ func TestTimelineCommitContextMenuActions(t *testing.T) {
 		closeOpenMenu(tt)
 		return found
 	})
-	rightClickCommit("feat: add pick")
-	chooseMenuItem(t, tt, loc.GitDeleteTagSubmenu(), "v0.9-pick")
+	chooseCommitMenu("feat: add pick", loc.GitDeleteTagSubmenu(), "v0.9-pick")
 	until(t, tt, func() bool { return a.scm.question.Peek() != nil })
 	click(t, tt, loc.Delete())
 	gitIdle(t, a, tt)
 	if tags := git("tag", "--list", "v0.9-pick"); tags != "" {
 		t.Fatalf("Delete Tag submenu did not remove v0.9-pick: %q", tags)
 	}
+	until(t, tt, func() bool {
+		rightClickCommit("feat: add pick")
+		found := strings.Contains(strings.Join(openMenuLabels(tt), "\n"), loc.GitDeleteTagSubmenu())
+		closeOpenMenu(tt)
+		return !found
+	})
 
 	// Checkout feat-pick via Checkout submenu (no upstream -> Compare with Remote disabled, Compare with Merge Base enabled).
-	rightClickCommit("feat: add pick")
-	chooseMenuItem(t, tt, loc.GitCheckout(), "feat-pick")
+	chooseCommitMenu("feat: add pick", loc.GitCheckout(), "feat-pick")
 	gitIdle(t, a, tt)
 	if got := git("branch", "--show-current"); got != "feat-pick" {
 		t.Fatalf("Checkout submenu did not switch to feat-pick: got %q", got)
@@ -1001,8 +1013,7 @@ func TestTimelineCommitContextMenuActions(t *testing.T) {
 	// Compare with Merge Base on feat-pick opens multi-file diff tab comparing origin/main (baseHash) -> feat-pick (pickHash).
 	a.closeCurrent()
 	tt.Frame()
-	rightClickCommit("feat: add pick")
-	chooseMenuItem(t, tt, loc.GitCompareWithMergeBase())
+	chooseCommitMenu("feat: add pick", loc.GitCompareWithMergeBase())
 	gitIdle(t, a, tt)
 	until(t, tt, func() bool {
 		d := a.current()
@@ -1013,8 +1024,7 @@ func TestTimelineCommitContextMenuActions(t *testing.T) {
 	})
 
 	// Trying to delete the currently active branch does not delete it and does not open confirmation.
-	rightClickCommit("feat: add pick")
-	chooseMenuItem(t, tt, loc.GitDeleteBranchSubmenu(), "feat-pick")
+	chooseCommitMenu("feat: add pick", loc.GitDeleteBranchSubmenu(), "feat-pick")
 	tt.Frame()
 	if a.scm.question.Peek() != nil {
 		t.Fatal("deleting active branch should show info notification instead of confirmation")
@@ -1024,8 +1034,7 @@ func TestTimelineCommitContextMenuActions(t *testing.T) {
 	}
 
 	// Checkout (Detached) detaches HEAD to base commit.
-	rightClickCommit("base")
-	chooseMenuItem(t, tt, loc.GitCheckoutDetachedCommit())
+	chooseCommitMenu("base", loc.GitCheckoutDetachedCommit())
 	gitIdle(t, a, tt)
 	if got := git("rev-parse", "HEAD"); got != baseHash {
 		t.Fatalf("Checkout (Detached) HEAD = %q, want %q", got, baseHash)
@@ -1035,8 +1044,7 @@ func TestTimelineCommitContextMenuActions(t *testing.T) {
 	}
 
 	// Create Branch from base commit.
-	rightClickCommit("base")
-	chooseMenuItem(t, tt, loc.GitCreateMenu())
+	chooseCommitMenu("base", loc.GitCreateMenu())
 	until(t, tt, func() bool { return a.scm.prompt.Peek() != nil })
 	tt.Type("from-base")
 	tt.Key(0, ui.KeyEnter)
@@ -1047,23 +1055,14 @@ func TestTimelineCommitContextMenuActions(t *testing.T) {
 	until(t, tt, func() bool { return tt.HasExactText("from-base") })
 
 	// Checkout main via Checkout submenu on chore: main work.
-	rightClickCommit("chore: main work")
-	chooseMenuItem(t, tt, loc.GitCheckout(), "main")
+	chooseCommitMenu("chore: main work", loc.GitCheckout(), "main")
 	gitIdle(t, a, tt)
 	if got := git("branch", "--show-current"); got != "main" {
 		t.Fatalf("Checkout submenu did not switch to main: got %q", got)
 	}
 
 	// Delete Branch submenu removes non-current branch from-base on base commit after confirmation.
-	until(t, tt, func() bool {
-		rightClickCommit("base")
-		err := tryChooseMenuItem(tt, loc.GitDeleteBranchSubmenu(), "from-base")
-		if err != nil {
-			closeOpenMenu(tt)
-			return false
-		}
-		return true
-	})
+	chooseCommitMenu("base", loc.GitDeleteBranchSubmenu(), "from-base")
 	until(t, tt, func() bool { return a.scm.question.Peek() != nil })
 	click(t, tt, loc.Delete())
 	gitIdle(t, a, tt)
@@ -1072,8 +1071,7 @@ func TestTimelineCommitContextMenuActions(t *testing.T) {
 	}
 
 	// Cherry-pick feat: add pick onto main.
-	rightClickCommit("feat: add pick")
-	chooseMenuItem(t, tt, loc.GitCherryPick())
+	chooseCommitMenu("feat: add pick", loc.GitCherryPick())
 	gitIdle(t, a, tt)
 	pickedBytes, err := os.ReadFile(filepath.Join(root, "pick.txt"))
 	if err != nil || string(pickedBytes) != "picked content\n" {
