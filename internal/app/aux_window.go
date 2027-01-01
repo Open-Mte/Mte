@@ -751,6 +751,13 @@ func (a *app) removeAuxWindow(w *auxWindow) {
 		a.quick.open.Set(false)
 		a.picker.Set(nil)
 		a.modalHost.Set(nil)
+		// Don't Save closes the host in the same call chain, before the
+		// host's dialog cleanup watch can run: clear the request here,
+		// or confirm=true with no host lights up the main window's
+		// dialog a second time.
+		if a.confirm.Peek() {
+			a.confirm.Set(false)
+		}
 	}
 	if a.notifications != nil {
 		if a.notifications.centerHost.Peek() == w {

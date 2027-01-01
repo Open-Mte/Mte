@@ -669,3 +669,56 @@ func TestAuxWindowHidesMenuBarOnWindowsAndLinux(t *testing.T) {
 		})
 	}
 }
+
+// Closing a dirty tab dragged into its own window prompts once, in that
+// window: "Don't Save" closes the host in the same call chain, so the
+// dialog cleanup must not light up the main window with a second prompt.
+func TestAuxCloseGuardPromptsOnce(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "dirty.txt", "before")
+	a, tt := testApp(t, root)
+	tt.Resize(1200, 680)
+	h := attachAuxHarness(t, a)
+
+	dirty := openPreferenceFile(t, a, tt, "dirty.txt")
+	tt.Type("mod ")
+	w := a.moveTabToNewWindow(dirty)
+	tt.Frame()
+
+	w.onClose(&mygo.CloseEvent{})
+	tt.Frame()
+	wt := h.testers[w]
+	if wt == nil {
+		t.Fatal("aux window lost its tester")
+	}
+	wt.Frame()
+	if !a.confirm.Peek() {
+		t.Fatal("expected confirmation dialog when closing aux window with unsaved changes")
+	}
+	unsaved := loc.FilesUnsavedOne(dirty.title())
+	if tt.HasText(unsaved) {
+		t.Fatalf("main window shows the dialog too: %q", tt.Texts())
+	}
+	if !wt.HasText(unsaved) {
+		t.Fatalf("dialog should belong to the aux window: %q", wt.Texts())
+	}
+
+	// "Don't Save" runs proceed synchronously and destroys the aux
+	// window in the same call chain: the dialog cleanup must not depend
+	// on a watch of the dying window, or the main window lights up with
+	// a second prompt.
+	click(t, wt, loc.FilesDontSave())
+	until(t, tt, func() bool {
+		if tester := h.testers[w]; tester != nil {
+			tester.Frame()
+		}
+		return h.closed[w]
+	})
+	tt.Frame()
+	if a.confirm.Peek() {
+		t.Fatal("confirm stayed open after the aux window closed")
+	}
+	if tt.HasText(unsaved) {
+		t.Fatalf("main window prompted again after handling the dialog: %q", tt.Texts())
+	}
+}
