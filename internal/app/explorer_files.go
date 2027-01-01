@@ -23,13 +23,14 @@ type fileOperations struct {
 	moving   string
 	savingTo string
 	reveal   func(string)
+	openPath func(string) error
 	trash    func(string) error
 }
 
 func newFileOperations() fileOperations {
 	return fileOperations{
 		clip: ui.NewSignalFunc(fileClip{}, fileClip.equal), confirm: ui.NewSignal(false),
-		reveal: mygo.Shell.ShowItemInFolder, trash: mygo.Shell.TrashItem,
+		reveal: mygo.Shell.ShowItemInFolder, openPath: mygo.Shell.OpenPath, trash: mygo.Shell.TrashItem,
 	}
 }
 
