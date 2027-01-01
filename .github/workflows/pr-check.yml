@@ -13,8 +13,119 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: Detect changed areas
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      app: ${{ steps.filter.outputs.app }}
+      release_meta: ${{ steps.filter.outputs.release_meta }}
+      website: ${{ steps.filter.outputs.website }}
+      deps: ${{ steps.filter.outputs.deps }}
+    steps:
+      - name: Check out pull request
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Classify changed files
+        id: filter
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+
+          app=false
+          release_meta=false
+          website=false
+          deps=false
+
+          files=()
+          if [[ -z "$BASE_SHA" ]] || ! git rev-parse --verify "${BASE_SHA}^{commit}" >/dev/null 2>&1; then
+            echo '::warning::Unable to resolve PR base commit; enabling all checks as fallback.'
+            app=true
+            release_meta=true
+            website=true
+            deps=true
+          else
+            while IFS= read -r file; do
+              [[ -n "$file" ]] && files+=("$file")
+            done < <(git -c core.quotepath=false diff --name-only "$BASE_SHA" HEAD)
+          fi
+
+          if (( ${#files[@]} > 0 )); then
+            for file in "${files[@]}"; do
+              if [[ "$file" == '.github/workflows/pr-check.yml' ]]; then
+                app=true
+                release_meta=true
+                website=true
+                deps=true
+                continue
+              fi
+
+              if [[ "$file" != */* && "$file" == *.go ]]; then
+                app=true
+              fi
+
+              case "$file" in
+                go.mod|go.sum|mygo.json|mygo-patches.json|\
+                internal/*|cmd/*|benchmarks/*|third_party/*|resources/*|packaging/*|\
+                .github/actions/check-release/*|.github/scripts/releasecheck/*)
+                  app=true
+                  ;;
+              esac
+
+              case "$file" in
+                mygo.json|CHANGELOG.md|.github/scripts/releasenotes/*)
+                  release_meta=true
+                  ;;
+              esac
+
+              case "$file" in
+                website/*|.github/scripts/websiterelease/*|CHANGELOG.md|mygo.json|go.mod)
+                  website=true
+                  ;;
+              esac
+
+              case "$file" in
+                go.mod|go.sum|website/package.json|website/package-lock.json|\
+                .github/workflows/*|.github/actions/*)
+                  deps=true
+                  ;;
+              esac
+            done
+          fi
+
+          {
+            echo "app=$app"
+            echo "release_meta=$release_meta"
+            echo "website=$website"
+            echo "deps=$deps"
+          } >> "$GITHUB_OUTPUT"
+
+          {
+            echo "### PR Check Scope"
+            echo ""
+            echo "| Area | Run |"
+            echo "| --- | :---: |"
+            echo "| Application (\`app\`) | \`$app\` |"
+            echo "| Release metadata (\`release_meta\`) | \`$release_meta\` |"
+            echo "| Website (\`website\`) | \`$website\` |"
+            echo "| Dependencies (\`deps\`) | \`$deps\` |"
+            echo ""
+            echo "Changed files (${#files[@]}):"
+            if (( ${#files[@]} > 0 )); then
+              for file in "${files[@]}"; do
+                echo "- \`$file\`"
+              done
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
   check:
     name: Check (${{ matrix.runner }})
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     strategy:
@@ -27,30 +138,6 @@ jobs:
 
       - name: Check application
         uses: ./.github/actions/check-release
-
-      - name: Validate release metadata
-        if: matrix.runner == 'ubuntu-24.04'
-        shell: bash
-        run: |
-          set -euo pipefail
-          version=$(jq -er '.version | strings' mygo.json)
-          if [[ ! "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-            echo '::error::Set a release version in mygo.json using MAJOR.MINOR.PATCH without leading zeros or prerelease suffixes.'
-            exit 1
-          fi
-          if [[ "$(jq -er '.slug | strings' mygo.json)" != 'mte' ]]; then
-            echo '::error::The slug in mygo.json must be mte.'
-            exit 1
-          fi
-          if [[ "$(jq -er '.updates.github | strings' mygo.json)" != "$GITHUB_REPOSITORY" ]]; then
-            echo '::error::The update repository in mygo.json must match the current GitHub repository.'
-            exit 1
-          fi
-          if [[ -z "$(jq -er '.updates.publicKey | strings' mygo.json)" ]]; then
-            echo '::error::The updates.publicKey field in mygo.json must be set.'
-            exit 1
-          fi
-          go run ./.github/scripts/releasenotes -version "$version" > /dev/null
 
       - name: Check Go formatting
         if: matrix.runner == 'ubuntu-24.04'
@@ -76,8 +163,10 @@ jobs:
         shell: bash
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
 
-  website:
-    name: Check website
+  release-metadata:
+    name: Check release metadata
+    needs: changes
+    if: needs.changes.outputs.release_meta == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -89,6 +178,54 @@ jobs:
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
+
+      - name: Validate release metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(jq -er '.version | strings' mygo.json)
+          if [[ ! "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo '::error::Set a release version in mygo.json using MAJOR.MINOR.PATCH without leading zeros or prerelease suffixes.'
+            exit 1
+          fi
+          if [[ "$(jq -er '.slug | strings' mygo.json)" != 'mte' ]]; then
+            echo '::error::The slug in mygo.json must be mte.'
+            exit 1
+          fi
+          if [[ "$(jq -er '.updates.github | strings' mygo.json)" != "$GITHUB_REPOSITORY" ]]; then
+            echo '::error::The update repository in mygo.json must match the current GitHub repository.'
+            exit 1
+          fi
+          if [[ -z "$(jq -er '.updates.publicKey | strings' mygo.json)" ]]; then
+            echo '::error::The updates.publicKey field in mygo.json must be set.'
+            exit 1
+          fi
+          go test ./.github/scripts/releasenotes
+          go vet ./.github/scripts/releasenotes
+          go run ./.github/scripts/releasenotes -version "$version" > /dev/null
+
+  website:
+    name: Check website
+    needs: changes
+    if: needs.changes.outputs.website == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out pull request
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - name: Test website release generator
+        shell: bash
+        run: |
+          set -euo pipefail
+          go test ./.github/scripts/websiterelease
+          go vet ./.github/scripts/websiterelease
 
       - name: Generate latest release metadata
         shell: bash
@@ -115,6 +252,8 @@ jobs:
 
   dependency-review:
     name: Dependency review
+    needs: changes
+    if: needs.changes.outputs.deps == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -123,3 +262,40 @@ jobs:
 
       - name: Review dependencies
         uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+
+  summary:
+    name: PR Check
+    needs: [changes, check, release-metadata, website, dependency-review]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verify required job outcomes
+        shell: bash
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          CHECK_RESULT: ${{ needs.check.result }}
+          RELEASE_META_RESULT: ${{ needs.release-metadata.result }}
+          WEBSITE_RESULT: ${{ needs.website.result }}
+          DEPS_RESULT: ${{ needs.dependency-review.result }}
+        run: |
+          set -euo pipefail
+          if [[ "$CHANGES_RESULT" != 'success' ]]; then
+            echo "::error::Detect changed areas ended with status: $CHANGES_RESULT"
+            exit 1
+          fi
+          failed=0
+          for pair in \
+            "check:$CHECK_RESULT" \
+            "release-metadata:$RELEASE_META_RESULT" \
+            "website:$WEBSITE_RESULT" \
+            "dependency-review:$DEPS_RESULT"; do
+            name="${pair%%:*}"
+            result="${pair#*:}"
+            echo "$name: $result"
+            if [[ "$result" != 'success' && "$result" != 'skipped' ]]; then
+              echo "::error::Job $name ended with status: $result"
+              failed=1
+            fi
+          done
+          exit "$failed"
