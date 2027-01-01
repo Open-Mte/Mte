@@ -17,6 +17,7 @@
     "third_party/mygo-012-drag-no-cancel-animation.patch",
     "third_party/mygo-013-windows-drag-image.patch",
     "third_party/mygo-014-layer-side-clamp.patch",
-    "third_party/mygo-015-markdown-fence-autopair.patch"
+    "third_party/mygo-015-markdown-fence-autopair.patch",
+    "third_party/mygo-016-scrollbar-mark-colors.patch"
   ]
 }
