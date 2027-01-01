@@ -1,0 +1,140 @@
+diff --git a/ui/editor/editor.go b/ui/editor/editor.go
+index e18dab2..2c3b320 100644
+--- a/ui/editor/editor.go
++++ b/ui/editor/editor.go
+@@ -219,6 +219,12 @@ type editor struct {
+ 	addDir   int
+ 	// selUndo and selRedo are the selections Undo Selection takes back.
+ 	selUndo, selRedo [][]sel
++	// selOccs caches the primary selection's occurrences for the scroll
++	// bar's marks, by query and buffer version; the selection's own span
++	// is filtered out as the marks paint.
++	selOccs      []lineSpan
++	selOccsQuery string
++	selOccsVer   uint64
+ 	folds            []fold
+ 	// foldSnapshot and foldHidden cache merged fold spans by value, so
+ 	// every mutation path, including an edit in place, is observed.
+@@ -783,6 +789,45 @@ func (ed *editor) setSels(sels []sel, reveal reveal) {
+ 	ed.larged = ed.larged[:0]
+ }
+ 
++// updateSelOccs collects the primary selection's occurrences for the
++// scroll bar's marks, as VS Code marks a selection's matches: none for
++// an empty, multi-line or long selection, and none while several cursors
++// are up. The cache holds by query and buffer version; which of them the
++// selection itself covers is filtered out as the marks paint.
++func (ed *editor) updateSelOccs() {
++	if len(ed.sels) != 1 {
++		ed.selOccs, ed.selOccsQuery = ed.selOccs[:0], ""
++		return
++	}
++	p := ed.primary()
++	if p.empty() {
++		ed.selOccs, ed.selOccsQuery = ed.selOccs[:0], ""
++		return
++	}
++	r := &ed.view.text
++	query := r.Slice(p.start(), p.end())
++	if len(query) > 256 || strings.ContainsAny(query, "\r\n") {
++		ed.selOccs, ed.selOccsQuery = ed.selOccs[:0], ""
++		return
++	}
++	ver := ed.buf().Version()
++	if query == ed.selOccsQuery && ver == ed.selOccsVer {
++		return
++	}
++	ed.selOccs, ed.selOccsQuery, ed.selOccsVer = ed.selOccs[:0], query, ver
++	text := r.String()
++	// A one-way scan: searchFwd wraps to the start, which would not
++	// advance a collecting loop.
++	for from := 0; len(ed.selOccs) < maxScrollMarks; {
++		i := strings.Index(text[from:], query)
++		if i < 0 {
++			break
++		}
++		i += from
++		ed.selOccs = append(ed.selOccs, lineSpan{from: i, to: i + len(query)})
++		from = i + 1
++	}
++}
+ // primary returns the newest selection.
+ func (ed *editor) primary() sel { return ed.sels[newest(ed.sels)] }
+ 
+diff --git a/ui/editor/paint.go b/ui/editor/paint.go
+index b8e9135..6b95004 100644
+--- a/ui/editor/paint.go
++++ b/ui/editor/paint.go
+@@ -1421,7 +1421,8 @@ func (ed *editor) paintScrollbars(p *ui.Painter, r ui.Rect) {
+ 				mark(top, float32(h.top(max(hk.B1, hk.B0+1))-top), 0, 3, c)
+ 			}
+ 		}
+-		// Matches in the middle.
++		// Matches in the middle, or the selection's other occurrences
++		// while no find is open, as VS Code marks them.
+ 		if ed.find.open {
+ 			last := float32(-10)
+ 			for i, m := range ed.find.matches {
+@@ -1439,6 +1440,24 @@ func (ed *editor) paintScrollbars(p *ui.Painter, r ui.Rect) {
+ 				cm := ct.CurrentMatch
+ 				mark(y, v.lineHeight, 3, 4, style.RGBA(cm.R, cm.G, cm.B, 1))
+ 			}
++		} else {
++			ed.updateSelOccs()
++			if p := ed.primary(); len(ed.sels) == 1 && !p.empty() {
++				last := float32(-10)
++				for _, sp := range ed.selOccs {
++					if sp.from < p.end() && sp.to > p.start() {
++						continue // the selection itself
++					}
++					y := h.top(v.text.LineOf(sp.from))
++					yy := float32(y / float64(span) * float64(bar.Box.H))
++					if yy-last < 2 {
++						continue
++					}
++					last = yy
++					cm := ct.CurrentMatch
++					mark(y, v.lineHeight, 3, 4, style.RGBA(cm.R, cm.G, cm.B, 1))
++				}
++			}
+ 		}
+ 		// App marks and diagnostics on the right, with diagnostics above.
+ 		if isDiff && len(ds.d.ScrollMarks) != 0 {
+diff --git a/ui/editor/scrollmarks_test.go b/ui/editor/scrollmarks_test.go
+index 3e06d92..e82bba5 100644
+--- a/ui/editor/scrollmarks_test.go
++++ b/ui/editor/scrollmarks_test.go
+@@ -312,3 +312,33 @@ func assertNoScrollMark(t *testing.T, tt *ui.Tester, unwanted style.Color) {
+ 		}
+ 	}
+ }
++
++// The scroll bar marks the primary selection's other occurrences, as
++// VS Code does, and stops when the selection clears.
++func TestCodeEditorSelectionScrollMarks(t *testing.T) {
++	text := "alpha beta gamma\nbeta delta beta\nextra beta line\n"
++	st := &State{Buffer: NewBuffer(text)}
++	tt := newScrollMarkTester(t, func() { View(st).Style(fillStyle) })
++	ed := &st.ed
++
++	off := strings.Index(text, "beta")
++	st.Select(off, off+4)
++	tt.Frame()
++	ed.updateSelOccs()
++	if len(ed.selOccs) != 4 {
++		t.Fatalf("occurrences of the selection = %d, want 4", len(ed.selOccs))
++	}
++	// The second line's beta, other than the selection, marks on the
++	// bar: its match color drawn opaque, so a light track cannot blend
++	// it away.
++	checkScrollMark(t, tt, ed, st.LineTop(1), 5, style.RGB(255, 140, 0))
++
++	// Clearing the selection takes the marks away.
++	st.Select(0, 0)
++	tt.Frame()
++	ed.updateSelOccs()
++	if len(ed.selOccs) != 0 {
++		t.Fatalf("occurrences after clearing = %d, want 0", len(ed.selOccs))
++	}
++	assertNoUntracked(t, tt)
++}
