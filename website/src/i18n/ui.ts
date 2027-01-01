@@ -155,8 +155,10 @@ export const I18N = {
     'dl.btnAlt': '浏览源代码',
 
     'foot.tagline': '© 2026 OPEN-MTE',
-    'foot.releases': '下载发行版',
-    'foot.changelog': '更新日志',
+    'foot.privacy': '隐私政策',
+
+    'privacy.metaTitle': '隐私政策 — MTE 原生代码编辑器',
+    'privacy.metaDesc': '了解 MTE 原生代码编辑器与项目官网如何处理本地数据、Git/SSH 凭据与按需网络请求：零遥测、无账号、纯本地优先。',
 
     'dlPage.metaTitle': '下载 MTE — 原生代码编辑器',
     'dlPage.metaDesc': '下载适用于 macOS、Windows 和 Linux 的 MTE 原生代码编辑器安装包、一键安装脚本或源码构建指南。',
@@ -400,8 +402,10 @@ export const I18N = {
     'dl.btnAlt': 'Browse Source Code',
 
     'foot.tagline': '© 2026 OPEN-MTE',
-    'foot.releases': 'Releases',
-    'foot.changelog': 'Changelog',
+    'foot.privacy': 'Privacy Policy',
+
+    'privacy.metaTitle': 'Privacy Policy — MTE Native Code Editor',
+    'privacy.metaDesc': 'Learn how the MTE native code editor and project website handle local persistence, Git/SSH credentials, and outbound network requests: zero telemetry, no accounts, local-first.',
 
     'dlPage.metaTitle': 'Download MTE — Native Code Editor',
     'dlPage.metaDesc': 'Download MTE native code editor installers, archives, one-line install scripts, or build instructions for macOS, Windows, and Linux.',

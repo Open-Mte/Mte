@@ -1,0 +1,800 @@
+/* ==========================================================================
+   MTE Privacy Policy Page — Calm Editorial Typography & Scannable Layout
+   ========================================================================== */
+
+.prp-main {
+  position: relative;
+  min-height: calc(100vh - 140px);
+  --prp-body: color-mix(in srgb, var(--ink) 78%, var(--ink-2));
+  --prp-soft-code: color-mix(in srgb, var(--ink) 6.5%, transparent);
+}
+
+:root[data-resolved-theme="dark"] .prp-main {
+  --prp-body: color-mix(in srgb, var(--ink) 80%, var(--ink-2));
+  --prp-soft-code: rgba(148, 163, 184, 0.13);
+}
+
+.prp-shell {
+  max-width: 1020px;
+  margin: 0 auto;
+}
+
+/* --------------------------------------------------------------------------
+   Compact Centered Document Header
+   -------------------------------------------------------------------------- */
+.prp-header {
+  position: relative;
+  padding: clamp(104px, 10vw, 136px) 0 clamp(32px, 3.6vw, 44px);
+  background:
+    radial-gradient(52% 70% at 50% 0%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 72%),
+    radial-gradient(36% 54% at 76% 14%, color-mix(in srgb, var(--accent-2) 7%, transparent), transparent 70%);
+}
+
+.prp-header-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.prp-meta-bar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-bottom: 18px;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+.prp-meta-left {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.prp-meta-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--c-green);
+  flex-shrink: 0;
+}
+
+.prp-meta-sep {
+  opacity: 0.45;
+}
+
+.prp-source-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--ink-2);
+  padding: 4px 10px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--raised) 80%, transparent);
+  transition: border-color 0.2s var(--ease), color 0.2s var(--ease);
+}
+
+.prp-source-link:hover {
+  border-color: var(--line-strong);
+  color: var(--accent);
+}
+
+.prp-header h1 {
+  margin: 0 0 14px;
+  font-family: var(--display);
+  font-size: clamp(30px, 3.8vw, 44px);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.028em;
+  color: var(--ink);
+}
+
+html:lang(zh) .prp-header h1 {
+  letter-spacing: -0.012em;
+}
+
+.prp-lead {
+  margin: 0 auto;
+  max-width: 58ch;
+  font-size: clamp(15.5px, 1.35vw, 17px);
+  line-height: 1.78;
+  color: var(--prp-body);
+  text-wrap: balance;
+}
+
+/* Unified Compact TL;DR Summary Strip */
+.prp-summary-strip {
+  margin-top: clamp(26px, 3vw, 34px);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--line);
+  background: var(--raised);
+  box-shadow: 0 1px 2px var(--shadow);
+  overflow: hidden;
+}
+
+.prp-sum-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 18px 20px;
+  border-right: 1px solid var(--line);
+}
+
+.prp-sum-item:last-child {
+  border-right: none;
+}
+
+.prp-sum-ico {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.prp-sum-ico svg {
+  width: 15px;
+  height: 15px;
+}
+
+.prp-sum-text h2 {
+  margin: 0 0 3px;
+  font-family: var(--display);
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.prp-sum-text p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+
+/* --------------------------------------------------------------------------
+   Main Reading Grid (Left Sticky Outline + Right Reading Column)
+   -------------------------------------------------------------------------- */
+.prp-body-section {
+  padding: clamp(32px, 4vw, 48px) 0 clamp(80px, 9vw, 120px);
+}
+
+.prp-layout {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: clamp(32px, 4.5vw, 56px);
+  align-items: start;
+}
+
+/* Mobile Collapsible TOC */
+.prp-mobile-toc {
+  display: none;
+  margin-bottom: 28px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--raised);
+}
+
+.prp-mobile-toc summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+  user-select: none;
+}
+
+.prp-mobile-toc summary::-webkit-details-marker {
+  display: none;
+}
+
+.prp-mobile-toc summary svg {
+  color: var(--ink-3);
+  transition: transform 0.2s var(--ease);
+}
+
+.prp-mobile-toc[open] summary svg {
+  transform: rotate(180deg);
+}
+
+.prp-mobile-toc nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 10px 12px;
+  border-top: 1px solid var(--line);
+}
+
+.prp-mobile-toc nav a {
+  padding: 7px 8px;
+  border-radius: 7px;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+
+.prp-mobile-toc nav a:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+/* Desktop Right Sticky TOC */
+.prp-toc {
+  position: sticky;
+  top: 96px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.prp-toc-label {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-3);
+  padding-left: 12px;
+}
+
+.prp-toc nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-left: 1px solid var(--line);
+}
+
+.prp-toc a {
+  position: relative;
+  display: block;
+  padding: 6px 12px;
+  font-size: 13px;
+  line-height: 1.48;
+  color: var(--ink-3);
+  transition: color 0.18s var(--ease);
+}
+
+.prp-toc a:hover {
+  color: var(--ink);
+}
+
+.prp-toc a.is-active {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.prp-toc a.is-active::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  border-radius: 99px;
+  background: var(--accent);
+}
+
+/* --------------------------------------------------------------------------
+   Editorial Article Flow & Typography
+   -------------------------------------------------------------------------- */
+.prp-doc {
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+}
+
+.prp-section {
+  scroll-margin-top: 96px;
+  padding-bottom: 44px;
+  border-bottom: 1px solid var(--line);
+}
+
+.prp-section:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.prp-sec-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.prp-sec-num {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.prp-section h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(20px, 2.1vw, 23px);
+  font-weight: 700;
+  letter-spacing: -0.018em;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.prp-section h3 {
+  margin: 26px 0 12px;
+  font-family: var(--display);
+  font-size: 14.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--ink);
+}
+
+.prp-section p {
+  margin: 0 0 14px;
+  font-size: 15.5px;
+  line-height: 1.78;
+  color: var(--prp-body);
+}
+
+html:lang(zh) .prp-section p,
+html:lang(zh) .prp-section li {
+  line-height: 1.85;
+}
+
+.prp-section p:last-child {
+  margin-bottom: 0;
+}
+
+.prp-doc strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Soft, Non-Distracting Inline Code */
+.prp-doc code {
+  font-family: var(--mono);
+  font-size: 0.86em;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--prp-soft-code);
+  color: var(--ink);
+  word-break: break-word;
+}
+
+.prp-doc a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent) 36%, transparent);
+  text-underline-offset: 3px;
+  transition: text-decoration-color 0.2s var(--ease);
+}
+
+.prp-doc a:hover {
+  text-decoration-color: var(--accent);
+}
+
+/* --------------------------------------------------------------------------
+   Structured Content Patterns (For Fast Scanning)
+   -------------------------------------------------------------------------- */
+
+/* 01: 2x2 "Do Not Collect" Grid */
+.prp-no-grid {
+  margin-top: 18px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.prp-no-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 15px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--raised);
+}
+
+.prp-no-mark {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--c-green) 14%, transparent);
+  color: var(--c-green);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.prp-no-mark svg {
+  width: 13px;
+  height: 13px;
+}
+
+.prp-no-item h3 {
+  margin: 0 0 3px;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.prp-no-item p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.62;
+  color: var(--ink-2);
+}
+
+/* 02A: Clean OS Storage Path Table */
+.prp-paths {
+  margin-top: 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--raised);
+  overflow: hidden;
+}
+
+.prp-path-row {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 12px;
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13.5px;
+}
+
+.prp-path-row:last-child {
+  border-bottom: none;
+}
+
+.prp-path-os {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.prp-path-val {
+  color: var(--ink-2);
+  line-height: 1.6;
+}
+
+/* 02B: Clean Stacked Local Data Category Cards */
+.prp-cat-list {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.prp-cat-card {
+  padding: 16px 18px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--raised);
+}
+
+.prp-cat-card h4 {
+  margin: 0 0 6px;
+  font-family: var(--display);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.prp-cat-card p {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.72;
+  color: var(--prp-body);
+}
+
+.prp-cat-files {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.prp-cat-files code {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+/* 03: Highlight Guarantee Callout + Key Points */
+.prp-callout {
+  margin: 16px 0 18px;
+  padding: 15px 18px;
+  border-radius: var(--radius-md);
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line));
+  border-left: 3px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 5%, var(--raised));
+  font-size: 14.5px;
+  line-height: 1.72;
+  color: var(--prp-body);
+}
+
+.prp-points {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.prp-points li {
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--raised);
+}
+
+.prp-point-title {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.prp-points li p {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.72;
+  color: var(--prp-body);
+}
+
+/* 04: Scannable Network Audit Table */
+.prp-net-table {
+  margin-top: 18px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--raised);
+  overflow: hidden;
+}
+
+.prp-net-row {
+  display: grid;
+  grid-template-columns: 150px 210px minmax(0, 1fr);
+  gap: 14px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 1.65;
+  align-items: start;
+}
+
+.prp-net-row:last-child {
+  border-bottom: none;
+}
+
+.prp-net-row.is-head {
+  padding: 10px 16px;
+  background: var(--paper-2);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.prp-net-feat {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.prp-net-dest {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.prp-net-desc {
+  color: var(--prp-body);
+}
+
+.prp-muted-note {
+  margin-top: 14px;
+  font-size: 13.5px;
+  line-height: 1.68;
+  color: var(--ink-2);
+}
+
+/* 05: Two-Column Deletion Action Cards */
+.prp-action-grid {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.prp-action-card {
+  padding: 16px 18px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--raised);
+}
+
+.prp-action-card h3 {
+  margin: 0 0 6px;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.prp-action-card p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--prp-body);
+}
+
+/* 06: Simple Clean List */
+.prp-clean-list {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.prp-clean-list li {
+  position: relative;
+  padding-left: 18px;
+  font-size: 15px;
+  line-height: 1.75;
+  color: var(--prp-body);
+}
+
+.prp-clean-list li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 11px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 70%, var(--ink-3));
+}
+
+/* 07: Closing Contact Card */
+.prp-contact-box {
+  margin-top: 18px;
+  padding: 18px 20px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--raised);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.prp-contact-box p {
+  margin: 0;
+  font-size: 14.5px;
+  color: var(--prp-body);
+}
+
+.prp-contact-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.prp-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 9px;
+  border: 1px solid var(--line-strong);
+  background: var(--paper);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink) !important;
+  text-decoration: none !important;
+  transition: border-color 0.2s var(--ease), background-color 0.2s var(--ease), color 0.2s var(--ease);
+}
+
+.prp-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent) !important;
+}
+
+.prp-btn.is-primary {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-ink) !important;
+}
+
+.prp-btn.is-primary:hover {
+  filter: brightness(1.08);
+  color: var(--accent-ink) !important;
+}
+
+/* --------------------------------------------------------------------------
+   Responsive Breakpoints
+   -------------------------------------------------------------------------- */
+@media (max-width: 960px) {
+  .prp-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .prp-toc {
+    display: none;
+  }
+
+  .prp-mobile-toc {
+    display: block;
+  }
+}
+
+@media (max-width: 780px) {
+  .prp-summary-strip {
+    grid-template-columns: 1fr;
+  }
+
+  .prp-sum-item {
+    border-right: none;
+    border-bottom: 1px solid var(--line);
+    padding: 15px 18px;
+  }
+
+  .prp-sum-item:last-child {
+    border-bottom: none;
+  }
+
+  .prp-no-grid,
+  .prp-action-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .prp-net-row.is-head {
+    display: none;
+  }
+
+  .prp-net-row {
+    grid-template-columns: 1fr;
+    gap: 4px;
+    padding: 14px 16px;
+  }
+}
+
+@media (max-width: 560px) {
+  .prp-path-row {
+    grid-template-columns: 1fr;
+    gap: 3px;
+  }
+}

@@ -1,0 +1,711 @@
+---
+import '../../styles/home.css';
+import '../../styles/privacy.css';
+import { DEFAULT_LOCALE, type Locale } from '../../i18n/ui';
+import { useTranslations } from '../../i18n/utils';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import SiteHeader from '../SiteHeader.astro';
+import SiteFooter from '../SiteFooter.astro';
+
+export interface Props {
+  lang?: Locale;
+}
+
+const { lang = DEFAULT_LOCALE } = Astro.props;
+const t = useTranslations(lang);
+const isEn = lang === 'en';
+
+const toc = isEn
+  ? [
+      { id: 'no-collection', label: '01 · Data We Do Not Collect' },
+      { id: 'local-storage', label: '02 · Local Data Storage' },
+      { id: 'git-credentials', label: '03 · Git, SSH & Credentials' },
+      { id: 'network', label: '04 · Network Requests' },
+      { id: 'retention', label: '05 · Retention & Deletion' },
+      { id: 'website', label: '06 · Project Website' },
+      { id: 'contact', label: '07 · Changes & Contact' },
+    ]
+  : [
+      { id: 'no-collection', label: '01 · 我们不收集的数据' },
+      { id: 'local-storage', label: '02 · 本地存储的数据' },
+      { id: 'git-credentials', label: '03 · Git、SSH 与凭据' },
+      { id: 'network', label: '04 · 网络请求说明' },
+      { id: 'retention', label: '05 · 数据保留与删除' },
+      { id: 'website', label: '06 · 项目官网说明' },
+      { id: 'contact', label: '07 · 政策变更与联系' },
+    ];
+---
+
+<BaseLayout
+  lang={lang}
+  title={t('privacy.metaTitle')}
+  description={t('privacy.metaDesc')}
+  ogTitle={t('privacy.metaTitle')}
+  ogDescription={t('privacy.metaDesc')}
+>
+  <SiteHeader lang={lang} isHome={false} activeNav={null} />
+
+  <main class="prp-main" id="top">
+    <header class="prp-header">
+      <div class="container">
+        <div class="prp-shell">
+          <div class="prp-header-copy">
+            <div class="prp-meta-bar">
+              <div class="prp-meta-left">
+                <span class="prp-meta-dot" aria-hidden="true"></span>
+                <span>{isEn ? 'Effective January 1, 2027' : '生效日期：2027 年 1 月 1 日'}</span>
+                <span class="prp-meta-sep" aria-hidden="true">/</span>
+                <span>{isEn ? 'MTE Desktop App & Website' : '适用范围：MTE 桌面应用与官网'}</span>
+              </div>
+              <a
+                class="prp-source-link"
+                href="https://github.com/Open-Mte/Mte/blob/main/PRIVACY.md"
+                target="_blank"
+                rel="noopener"
+              >
+                PRIVACY.md ↗
+              </a>
+            </div>
+
+            <h1>{isEn ? 'Privacy Policy' : '隐私政策'}</h1>
+            <p class="prp-lead">
+              {isEn
+                ? 'MTE is a local-first, open-source native code editor. We do not collect telemetry, analytics, crash reports, or personal data, and we operate no backend servers that receive your code or files.'
+                : 'MTE 是一款本地优先的开源原生代码编辑器。我们不收集遥测、统计分析、崩溃报告或个人数据，也不运营任何接收你的代码或文件的后端服务器。'}
+            </p>
+          </div>
+
+          <div class="prp-summary-strip" aria-label={isEn ? 'Key commitments' : '核心承诺'}>
+            <div class="prp-sum-item">
+              <span class="prp-sum-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
+                  <path d="m9 12 2 2 4-4" />
+                </svg>
+              </span>
+              <div class="prp-sum-text">
+                <h2>{isEn ? 'Zero Telemetry' : '零遥测与无账号'}</h2>
+                <p>{isEn ? 'No accounts, analytics, or crash uploads.' : '无需登录，无统计埋点或崩溃上报。'}</p>
+              </div>
+            </div>
+
+            <div class="prp-sum-item">
+              <span class="prp-sum-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <ellipse cx="12" cy="5" rx="9" ry="3" />
+                  <path d="M3 5v14a9 3 0 0 0 18 0V5" />
+                  <path d="M3 12a9 3 0 0 0 18 0" />
+                </svg>
+              </span>
+              <div class="prp-sum-text">
+                <h2>{isEn ? 'Local-First Storage' : '数据完全留在本地'}</h2>
+                <p>{isEn ? 'Settings, drafts, and history stay on your device.' : '设置、草稿与本地历史均保存在本机。'}</p>
+              </div>
+            </div>
+
+            <div class="prp-sum-item">
+              <span class="prp-sum-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10" />
+                  <path d="M2 12h20" />
+                  <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10Z" />
+                </svg>
+              </span>
+              <div class="prp-sum-text">
+                <h2>{isEn ? 'Direct Network Only' : '透明的按需联网'}</h2>
+                <p>{isEn ? 'Only for updates, avatars, remote images & your tools.' : '仅用于更新、头像、远程图片及外部工具。'}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="ribbon-seam" aria-hidden="true"></div>
+
+    <section class="prp-body-section">
+      <div class="container">
+        <div class="prp-shell">
+          <details class="prp-mobile-toc">
+            <summary>
+              <span>{isEn ? 'On this page' : '本页目录'}</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </summary>
+            <nav>
+              {toc.map((item) => (
+                <a href={`#${item.id}`}>{item.label}</a>
+              ))}
+            </nav>
+          </details>
+
+          <div class="prp-layout">
+            <aside class="prp-toc" aria-label={isEn ? 'On this page' : '页面目录'}>
+              <span class="prp-toc-label">{isEn ? 'On this page' : '本页目录'}</span>
+              <nav>
+                {toc.map((item) => (
+                  <a href={`#${item.id}`}>{item.label}</a>
+                ))}
+              </nav>
+            </aside>
+
+            <article class="prp-doc">
+              {isEn ? (
+                <>
+                  <section class="prp-section" id="no-collection">
+                    <div class="prp-sec-head">
+                      <span class="prp-sec-num">01</span>
+                      <h2>Data We Do Not Collect</h2>
+                    </div>
+                    <p>
+                      This policy covers the MTE (Mini Text Editor) desktop application (<code>Open-Mte/Mte</code>) and the official website (<code>https://mte.imalun.com</code>). By design, MTE never collects or transmits personal data to us.
+                    </p>
+                    <div class="prp-no-grid">
+                      <div class="prp-no-item">
+                        <span class="prp-no-mark" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+                        </span>
+                        <div>
+                          <h3>No Accounts</h3>
+                          <p>No sign-in, registration, or cloud account sync required.</p>
+                        </div>
+                      </div>
+                      <div class="prp-no-item">
+                        <span class="prp-no-mark" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+                        </span>
+                        <div>
+                          <h3>No Telemetry or Crashes</h3>
+                          <p>No usage analytics, behavioral metrics, or automated crash uploads.</p>
+                        </div>
+                      </div>
+                      <div class="prp-no-item">
+                        <span class="prp-no-mark" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+                        </span>
+                        <div>
+                          <h3>No Content Inspection</h3>
+                          <p>Your files, workspaces, terminal sessions, and Git repos stay strictly local.</p>
+                        </div>
+                      </div>
+                      <div class="prp-no-item">
+                        <span class="prp-no-mark" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+                        </span>
+                        <div>
+                          <h3>No Data Sharing</h3>
+                          <p>We never sell, rent, or broker personal information to third parties.</p>
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section class="prp-section" id="local-storage">
+                    <div class="prp-sec-head">
+                      <span class="prp-sec-num">02</span>
+                      <h2>Data Stored Locally on Your Device</h2>
+                    </div>
+                    <p>
+                      To provide everyday editing, session restore, and revision recovery, MTE stores state locally on your machine. None of this data leaves your device unless you explicitly copy, back up, or sync those folders yourself.
+                    </p>
+
+                    <h3>Storage Locations</h3>
+                    <div class="prp-paths">
+                      <div class="prp-path-row">
+                        <span class="prp-path-os">Windows</span>
+                        <span class="prp-path-val"><code>%AppData%\MTE</code></span>
+                      </div>
+                      <div class="prp-path-row">
+                        <span class="prp-path-os">macOS</span>
+                        <span class="prp-path-val"><code>~/Library/Application Support/MTE</code></span>
+                      </div>
+                      <div class="prp-path-row">
+                        <span class="prp-path-os">Linux</span>
+                        <span class="prp-path-val"><code>$XDG_CONFIG_HOME/MTE</code> (defaults to <code>~/.config/MTE</code>)</span>
+                      </div>
+                      <div class="prp-path-row">
+                        <span class="prp-path-os">Workspace</span>
+                        <span class="prp-path-val"><code>&lt;workspace&gt;/.mte/settings.json</code> (optional)</span>
+                      </div>
+                      <div class="prp-path-row">
+                        <span class="prp-path-os">Temp Cache</span>
+                        <span class="prp-path-val">OS user cache directory (short-lived CLI wait handoff files)</span>
+                      </div>
+                    </div>
+
+                    <h3>What Is Stored</h3>
+                    <div class="prp-cat-list">
+                      <div class="prp-cat-card">
+                        <h4>Settings, Profiles &amp; Policies</h4>
+                        <p>
+                          User and workspace preferences, named profiles, custom keybindings, snippets, custom language definitions, workspace trust decisions, LSP and formatter policies, and notification preferences.
+                        </p>
+                        <div class="prp-cat-files">
+                          <code>settings.json</code>
+                          <code>profiles.json</code>
+                          <code>keybindings.json</code>
+                          <code>workspace-trust.json</code>
+                          <code>lsp-policy.json</code>
+                          <code>format-policy.json</code>
+                          <code>notifications.json</code>
+                        </div>
+                      </div>
+
+                      <div class="prp-cat-card">
+                        <h4>Session State, Recent Workspaces &amp; Unsaved Drafts</h4>
+                        <p>
+                          Open windows, tabs, split layouts, recently opened folders and files, search history, Git timeline filter preferences, and unsaved buffer drafts used to restore your work after restarts or unexpected exits.
+                        </p>
+                        <div class="prp-cat-files">
+                          <code>workbench_layout.json</code>
+                          <code>history.json</code>
+                          <code>search/</code>
+                        </div>
+                      </div>
+
+                      <div class="prp-cat-card">
+                        <h4>Local File History</h4>
+                        <p>
+                          Automatic local snapshots created when saving files so you can inspect revisions or recover deleted files. Retention limits and exclusions are configurable, and local history can be turned off via <code>workbench.localHistory.enabled</code>.
+                        </p>
+                        <div class="prp-cat-files">
+                          <code>&lt;config-dir&gt;/local-history/</code>
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section class="prp-section" id="git-credentials">
+                    <div class="prp-sec-head">
+                      <span class="prp-sec-num">03</span>
+                      <h2>Git, SSH &amp; Credential Prompt Handling</h2>
+                    </div>
+                    <p>
+                      MTE runs your locally installed <code>git</code> and <code>ssh</code> executables to show repository status, diffs, blame annotations, commit history, branches, and worktrees.
+                    </p>
+
+                    <div class="prp-callout">
+                      <strong>No Credential Persistence by MTE:</strong> Credentials, SSH key passphrases, and host key confirmations entered in MTE's prompt are passed straight to your local <code>git</code> or <code>ssh</code> process. MTE <strong>never writes credentials to disk and never sends them to MTE's developers</strong>.
+                    </div>
+
+                    <ul class="prp-points">
+                      <li>
+                        <span class="prp-point-title">Loopback-Only Integrated Askpass</span>
+                        <p>
+                          When integrated prompts are enabled, MTE intercepts <code>GIT_ASKPASS</code> and <code>SSH_ASKPASS</code> through a local loopback-only (<code>127.0.0.1</code>) ephemeral HTTP endpoint authenticated with a random per-invocation token.
+                        </p>
+                      </li>
+                      <li>
+                        <span class="prp-point-title">Short-Lived In-Memory Reuse Only</span>
+                        <p>
+                          During a single composite action (such as Pull followed by Push during Sync), MTE may keep the entered credential briefly in memory and discard it once the operation completes.
+                        </p>
+                      </li>
+                      <li>
+                        <span class="prp-point-title">External Credential Helpers Supported</span>
+                        <p>
+                          Any long-term credential caching is managed solely by your Git configuration and OS credential manager. You can disable MTE's integrated prompts in Settings at any time.
+                        </p>
+                      </li>
+                    </ul>
+                  </section>
+
+                  <section class="prp-section" id="network">
+                    <div class="prp-sec-head">
+                      <span class="prp-sec-num">04</span>
+                      <h2>Network Requests</h2>
+                    </div>
+                    <p>
+                      MTE is designed to work offline. Outbound connections are initiated only for the specific features listed below and go directly to the relevant third-party or user-configured hosts:
+                    </p>
+
+                    <div class="prp-net-table" role="table" aria-label="Outbound network requests">
+                      <div class="prp-net-row is-head" role="row">
+                        <span role="columnheader">Feature</span>
+                        <span role="columnheader">Destination</span>
+                        <span role="columnheader">Purpose</span>
+                      </div>
+                      <div class="prp-net-row" role="row">
+                        <span class="prp-net-feat" role="cell">App Updates</span>
+                        <span class="prp-net-dest" role="cell">GitHub Releases<br /><code>Open-Mte/Mte</code></span>
+                        <span class="prp-net-desc" role="cell">Checks release metadata and downloads signed update packages when checking for or installing updates.</span>
+                      </div>
+                      <div class="prp-net-row" role="row">
+                        <span class="prp-net-feat" role="cell">Git Avatars</span>
+                        <span class="prp-net-dest" role="cell"><code>avatars.githubusercontent.com</code><br /><code>www.gravatar.com</code></span>
+                        <span class="prp-net-desc" role="cell">Loads commit author avatars in the Git Timeline (Gravatar requests send the MD5 hash of the author email).</span>
+                      </div>
+                      <div class="prp-net-row" role="row">
+                        <span class="prp-net-feat" role="cell">Markdown Images</span>
+                        <span class="prp-net-dest" role="cell">Document-referenced <code>http(s)</code> hosts</span>
+                        <span class="prp-net-desc" role="cell">Fetches external images directly when previewing a Markdown file that links to remote URLs.</span>
+                      </div>
+                      <div class="prp-net-row" role="row">
+                        <span class="prp-net-feat" role="cell">External Tools</span>
+                        <span class="prp-net-dest" role="cell">User- or tool-configured hosts</span>
+                        <span class="prp-net-desc" role="cell">Remote Git commands (<code>fetch</code>/<code>pull</code>/<code>push</code>/<code>clone</code>), LSP/formatter installs, and commands you run in the terminal.</span>
+                      </div>
+                    </div>
+
+                    <p class="prp-muted-note">
+                      Requests sent to third-party services (such as GitHub, Gravatar, or remote image servers) are governed by those services' own privacy policies.
+                    </p>
+                  </section>
+
+                  <section class="prp-section" id="retention">
+                    <div class="prp-sec-head">
+                      <span class="prp-sec-num">05</span>
+                      <h2>Data Retention &amp; Deletion</h2>
+                    </div>
+                    <p>
+                      Because all persisted data lives on your local device, you retain complete control over what is kept and when it is removed.
+                    </p>
+                    <div class="prp-action-grid">
+                      <div class="prp-action-card">
+                        <h3>Clear or Disable in Settings</h3>
+                        <p>
+                          Clear recent workspaces, search history, and local file history directly in MTE, or turn off optional features such as local history and search history.
+                        </p>
+                      </div>
+                      <div class="prp-action-card">
+                        <h3>Remove All Local Data</h3>
+                        <p>
+                          Delete the MTE configuration directory (<code>%AppData%\MTE</code>, <code>~/Library/Application Support/MTE</code>, or <code>~/.config/MTE</code>) and any <code>&lt;workspace&gt;/.mte/</code> folders at any time.
+                        </p>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section class="prp-section" id="website">
+                    <div class="prp-sec-head">
+                      <span class="prp-sec-num">06</span>
+                      <h2>Project Website</h2>
+                    </div>
+                    <p>
+                      The official MTE website (<code>https://mte.imalun.com</code>) is a static site hosted on GitHub Pages:
+                    </p>
+                    <ul class="prp-clean-list">
+                      <li><strong>No tracking or cookies:</strong> No user accounts, ad trackers, analytics scripts, or tracking cookies.</li>
+                      <li><strong>Browser preferences only:</strong> Uses <code>localStorage</code> solely for appearance theme (<code>mte-site-theme</code>) and language choice (<code>mte-site-lang</code>), plus transient <code>sessionStorage</code> to skip the intro animation during internal navigation.</li>
+                      <li><strong>Web fonts:</strong> Loads display and monospace fonts from Google Fonts (<code>fonts.googleapis.com</code> and <code>fonts.gstatic.com</code>).</li>
+                    </ul>
+                  </section>
+
+                  <section class="prp-section" id="contact">
+                    <div class="prp-sec-head">
+                      <span class="prp-sec-num">07</span>
+                      <h2>Changes &amp; Contact</h2>
+                    </div>
+                    <p>
+                      Because MTE is open source, every revision to this Privacy Policy is publicly tracked in Git history. If you have any questions or concerns about MTE's data practices, please open an issue on GitHub.
+                    </p>
+                    <div class="prp-contact-box">
+                      <p><strong>Open-Mte/Mte</strong> · Public policy &amp; issue tracker</p>
+                      <div class="prp-contact-links">
+                        <a
+                          class="prp-btn"
+                          href="https://github.com/Open-Mte/Mte/blob/main/PRIVACY.md"
+                          target="_blank"
+                          rel="noopener"
+                        >
+                          View PRIVACY.md ↗
+                        </a>
+                        <a
+                          class="prp-btn is-primary"
+                          href="https://github.com/Open-Mte/Mte/issues"
+                          target="_blank"
+                          rel="noopener"
+                        >
+                          GitHub Issues ↗
+                        </a>
+                      </div>
+                    </div>
+                  </section>
+                </>
+              ) : (
+                <>
+                  <section class="prp-section" id="no-collection">
+                    <div class="prp-sec-head">
+                      <span class="prp-sec-num">01</span>
+                      <h2>我们不收集的数据</h2>
+                    </div>
+                    <p>
+                      本隐私政策适用于 MTE（Mini Text Editor）桌面应用程序（<code>Open-Mte/Mte</code>）及官方项目网站（<code>https://mte.imalun.com</code>）。从设计之初，MTE 就不会向我们收集或回传任何个人数据。
+                    </p>
+                    <div class="prp-no-grid">
+                      <div class="prp-no-item">
+                        <span class="prp-no-mark" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+                        </span>
+                        <div>
+                          <h3>无需账号</h3>
+                          <p>不需要注册、登录或绑定任何云端同步服务。</p>
+                        </div>
+                      </div>
+                      <div class="prp-no-item">
+                        <span class="prp-no-mark" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+                        </span>
+                        <div>
+                          <h3>零遥测与崩溃上报</h3>
+                          <p>不采集使用统计、行为埋点，也不自动上传崩溃报告。</p>
+                        </div>
+                      </div>
+                      <div class="prp-no-item">
+                        <span class="prp-no-mark" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+                        </span>
+                        <div>
+                          <h3>不扫描内容</h3>
+                          <p>你打开的文件、工作区、终端会话和 Git 仓库完全留在本地。</p>
+                        </div>
+                      </div>
+                      <div class="prp-no-item">
+                        <span class="prp-no-mark" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+                        </span>
+                        <div>
+                          <h3>不共享数据</h3>
+                          <p>不向任何第三方出售、出租或共享个人信息。</p>
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section class="prp-section" id="local-storage">
+                    <div class="prp-sec-head">
+                      <span class="prp-sec-num">02</span>
+                      <h2>本地存储的数据</h2>
+                    </div>
+                    <p>
+                      为提供日常编辑、会话恢复与历史找回能力，MTE 会在你的设备本地保存应用状态。除非你自行复制、备份或同步这些目录，否则这些数据不会离开你的设备。
+                    </p>
+
+                    <h3>存储位置</h3>
+                    <div class="prp-paths">
+                      <div class="prp-path-row">
+                        <span class="prp-path-os">Windows</span>
+                        <span class="prp-path-val"><code>%AppData%\MTE</code></span>
+                      </div>
+                      <div class="prp-path-row">
+                        <span class="prp-path-os">macOS</span>
+                        <span class="prp-path-val"><code>~/Library/Application Support/MTE</code></span>
+                      </div>
+                      <div class="prp-path-row">
+                        <span class="prp-path-os">Linux</span>
+                        <span class="prp-path-val"><code>$XDG_CONFIG_HOME/MTE</code>（默认为 <code>~/.config/MTE</code>）</span>
+                      </div>
+                      <div class="prp-path-row">
+                        <span class="prp-path-os">工作区配置</span>
+                        <span class="prp-path-val"><code>&lt;workspace&gt;/.mte/settings.json</code>（可选）</span>
+                      </div>
+                      <div class="prp-path-row">
+                        <span class="prp-path-os">临时缓存</span>
+                        <span class="prp-path-val">操作系统用户缓存目录（用于 CLI 等待交接等短期临时文件）</span>
+                      </div>
+                    </div>
+
+                    <h3>存储内容</h3>
+                    <div class="prp-cat-list">
+                      <div class="prp-cat-card">
+                        <h4>设置、配置方案与策略</h4>
+                        <p>
+                          用户及工作区偏好设置、配置方案、自定义快捷键、代码片段、自定义语言配置、工作区信任记录、LSP 与格式化策略以及通知偏好。
+                        </p>
+                        <div class="prp-cat-files">
+                          <code>settings.json</code>
+                          <code>profiles.json</code>
+                          <code>keybindings.json</code>
+                          <code>workspace-trust.json</code>
+                          <code>lsp-policy.json</code>
+                          <code>format-policy.json</code>
+                          <code>notifications.json</code>
+                        </div>
+                      </div>
+
+                      <div class="prp-cat-card">
+                        <h4>会话状态、最近工作区与未保存草稿</h4>
+                        <p>
+                          窗口、标签页与分栏布局、最近打开的文件夹和文件、搜索历史、Git 时间线筛选偏好，以及用于在重启或异常退出后恢复内容的未保存草稿。
+                        </p>
+                        <div class="prp-cat-files">
+                          <code>workbench_layout.json</code>
+                          <code>history.json</code>
+                          <code>search/</code>
+                        </div>
+                      </div>
+
+                      <div class="prp-cat-card">
+                        <h4>本地文件历史</h4>
+                        <p>
+                          保存文件时自动留存的本地快照，用于比对历史版本或找回已删文件。保留条数与排除规则均可配置，也可通过 <code>workbench.localHistory.enabled</code> 关闭。
+                        </p>
+                        <div class="prp-cat-files">
+                          <code>&lt;config-dir&gt;/local-history/</code>
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section class="prp-section" id="git-credentials">
+                    <div class="prp-sec-head">
+                      <span class="prp-sec-num">03</span>
+                      <h2>Git、SSH 与凭据处理</h2>
+                    </div>
+                    <p>
+                      MTE 调用你本机已安装的 <code>git</code> 和 <code>ssh</code> 可执行程序来展示仓库状态、差异、Blame 注释、提交历史、分支与 Worktree。
+                    </p>
+
+                    <div class="prp-callout">
+                      <strong>MTE 不持久化明文凭据：</strong>你在提示框中输入的 HTTPS 凭据、SSH 密钥口令或主机指纹确认会直接交给本机 <code>git</code> 或 <code>ssh</code> 进程。MTE <strong>绝不将凭据写入磁盘，也绝不发送给 MTE 开发者</strong>。
+                    </div>
+
+                    <ul class="prp-points">
+                      <li>
+                        <span class="prp-point-title">仅监听本机回环的集成 Askpass</span>
+                        <p>
+                          启用内置凭据提示设置时，MTE 会通过仅监听本机回环地址（<code>127.0.0.1</code>）且带单次随机令牌校验的临时 HTTP 接口，接管 <code>GIT_ASKPASS</code> 与 <code>SSH_ASKPASS</code> 提示。
+                        </p>
+                      </li>
+                      <li>
+                        <span class="prp-point-title">仅在单次操作内短暂内存复用</span>
+                        <p>
+                          在单次组合操作（例如「同步」包含的 Pull + Push）期间，MTE 可能仅在内存中短暂复用一次已输入凭据，操作结束后立即释放。
+                        </p>
+                      </li>
+                      <li>
+                        <span class="prp-point-title">随时切换至外部凭据管理器</span>
+                        <p>
+                          长期凭据缓存完全由你的 Git 配置和操作系统凭据管理器控制。你可以随时在设置中关闭内置提示，完全交由外部凭据助手处理。
+                        </p>
+                      </li>
+                    </ul>
+                  </section>
+
+                  <section class="prp-section" id="network">
+                    <div class="prp-sec-head">
+                      <span class="prp-sec-num">04</span>
+                      <h2>网络请求说明</h2>
+                    </div>
+                    <p>
+                      MTE 默认支持离线使用。仅在以下明确的功能场景中，应用才会直接向对应的第三方服务或你指定的目标主机发起网络请求：
+                    </p>
+
+                    <div class="prp-net-table" role="table" aria-label="网络请求清单">
+                      <div class="prp-net-row is-head" role="row">
+                        <span role="columnheader">功能场景</span>
+                        <span role="columnheader">目标地址</span>
+                        <span role="columnheader">用途与说明</span>
+                      </div>
+                      <div class="prp-net-row" role="row">
+                        <span class="prp-net-feat" role="cell">应用自动更新</span>
+                        <span class="prp-net-dest" role="cell">GitHub Releases<br /><code>Open-Mte/Mte</code></span>
+                        <span class="prp-net-desc" role="cell">检查或安装更新时，请求版本元数据并下载带签名的更新包。</span>
+                      </div>
+                      <div class="prp-net-row" role="row">
+                        <span class="prp-net-feat" role="cell">Git 提交头像</span>
+                        <span class="prp-net-dest" role="cell"><code>avatars.githubusercontent.com</code><br /><code>www.gravatar.com</code></span>
+                        <span class="prp-net-desc" role="cell">查看 Git 时间线时加载作者头像（Gravatar 请求使用作者邮箱的 MD5 哈希值）。</span>
+                      </div>
+                      <div class="prp-net-row" role="row">
+                        <span class="prp-net-feat" role="cell">Markdown 图片</span>
+                        <span class="prp-net-dest" role="cell">文档内引用的 <code>http(s)</code> 主机</span>
+                        <span class="prp-net-desc" role="cell">预览包含远程图片链接的 Markdown 文档时，直接向对应图片主机请求。</span>
+                      </div>
+                      <div class="prp-net-row" role="row">
+                        <span class="prp-net-feat" role="cell">外部工具与命令</span>
+                        <span class="prp-net-dest" role="cell">你或对应工具指定的主机</span>
+                        <span class="prp-net-desc" role="cell">远程 Git 操作（<code>fetch</code>/<code>pull</code>/<code>push</code>/<code>clone</code>）、安装 LSP/格式化工具及终端命令。</span>
+                      </div>
+                    </div>
+
+                    <p class="prp-muted-note">
+                      向第三方主机（如 GitHub、Gravatar 或远程图片服务器）发起的请求，适用对应服务提供方的隐私政策。
+                    </p>
+                  </section>
+
+                  <section class="prp-section" id="retention">
+                    <div class="prp-sec-head">
+                      <span class="prp-sec-num">05</span>
+                      <h2>数据保留与删除</h2>
+                    </div>
+                    <p>
+                      由于 MTE 持久化的全部数据都保存在你的本机，你拥有完全控制权：
+                    </p>
+                    <div class="prp-action-grid">
+                      <div class="prp-action-card">
+                        <h3>在设置中按需清理或关闭</h3>
+                        <p>
+                          可在应用内清理最近记录、搜索历史与本地文件历史，或关闭本地历史、搜索历史等可选项。
+                        </p>
+                      </div>
+                      <div class="prp-action-card">
+                        <h3>彻底删除本地数据目录</h3>
+                        <p>
+                          随时删除 MTE 配置目录（<code>%AppData%\MTE</code>、<code>~/Library/Application Support/MTE</code> 或 <code>~/.config/MTE</code>）及项目下的 <code>&lt;workspace&gt;/.mte/</code> 即可全部清除。
+                        </p>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section class="prp-section" id="website">
+                    <div class="prp-sec-head">
+                      <span class="prp-sec-num">06</span>
+                      <h2>项目官网说明</h2>
+                    </div>
+                    <p>
+                      MTE 官方项目网站（<code>https://mte.imalun.com</code>）是托管在 GitHub Pages 上的纯静态站点：
+                    </p>
+                    <ul class="prp-clean-list">
+                      <li><strong>无追踪与无 Cookie：</strong>不包含用户账号、广告追踪器或统计分析脚本，也不设置任何追踪 Cookie。</li>
+                      <li><strong>仅保存界面偏好：</strong>使用 <code>localStorage</code> 保存外观主题（<code>mte-site-theme</code>）和语言偏好（<code>mte-site-lang</code>），并临时使用 <code>sessionStorage</code> 在站内跳转时跳过开场动画。</li>
+                      <li><strong>网页字体：</strong>从 Google Fonts（<code>fonts.googleapis.com</code> 与 <code>fonts.gstatic.com</code>）加载网页字体。</li>
+                    </ul>
+                  </section>
+
+                  <section class="prp-section" id="contact">
+                    <div class="prp-sec-head">
+                      <span class="prp-sec-num">07</span>
+                      <h2>政策变更与联系</h2>
+                    </div>
+                    <p>
+                      作为开源项目，本隐私政策的每一次修订都会公开记录在代码仓库历史中。如对本隐私政策或 MTE 的数据处理方式有任何疑问或建议，欢迎通过 GitHub Issues 与我们联系。
+                    </p>
+                    <div class="prp-contact-box">
+                      <p><strong>Open-Mte/Mte</strong> · 开源隐私政策与问题反馈</p>
+                      <div class="prp-contact-links">
+                        <a
+                          class="prp-btn"
+                          href="https://github.com/Open-Mte/Mte/blob/main/PRIVACY.md"
+                          target="_blank"
+                          rel="noopener"
+                        >
+                          查看 PRIVACY.md ↗
+                        </a>
+                        <a
+                          class="prp-btn is-primary"
+                          href="https://github.com/Open-Mte/Mte/issues"
+                          target="_blank"
+                          rel="noopener"
+                        >
+                          前往 GitHub Issues ↗
+                        </a>
+                      </div>
+                    </div>
+                  </section>
+                </>
+              )}
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <SiteFooter lang={lang} />
+
+  <script>
+    import '../../scripts/privacy.js';
+  </script>
+</BaseLayout>

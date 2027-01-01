@@ -1,6 +1,6 @@
 ---
 import { DEFAULT_LOCALE, type Locale } from '../i18n/ui';
-import { useTranslations } from '../i18n/utils';
+import { getLocalePath, useTranslations } from '../i18n/utils';
 import { withBase } from '../utils/url';
 
 export interface Props {
@@ -9,6 +9,9 @@ export interface Props {
 
 const { lang = DEFAULT_LOCALE } = Astro.props;
 const t = useTranslations(lang);
+const downloadHref = getLocalePath(lang, 'download/');
+const aboutHref = getLocalePath(lang, 'about/');
+const privacyHref = getLocalePath(lang, 'privacy/');
 ---
 
 <footer class="footer">
@@ -22,8 +25,9 @@ const t = useTranslations(lang);
     </div>
 
     <div class="footer-links">
-      <a href="https://github.com/Open-Mte/Mte/releases" target="_blank" rel="noopener" data-i18n="foot.releases">{t('foot.releases')}</a>
-      <a href="https://github.com/Open-Mte/Mte/blob/main/CHANGELOG.md" target="_blank" rel="noopener" data-i18n="foot.changelog">{t('foot.changelog')}</a>
+      <a href={downloadHref} data-i18n="nav.download">{t('nav.download')}</a>
+      <a href={aboutHref} data-i18n="nav.about">{t('nav.about')}</a>
+      <a href={privacyHref} data-i18n="foot.privacy">{t('foot.privacy')}</a>
       <a href="https://github.com/Open-Mte/Mte" target="_blank" rel="noopener">GitHub</a>
     </div>
   </div>
