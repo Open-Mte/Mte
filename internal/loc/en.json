@@ -4,6 +4,7 @@
   "appSettings": "Settings",
   "commandPalette": "Command Palette…",
   "snippets": "Snippets",
+  "openAppDataDir": "Open App Data Directory",
   "manage": "Manage",
   "checkForUpdates": "Check for Updates…",
   "updateAvailable": "Update Available ({version})",

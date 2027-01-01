@@ -94,6 +94,18 @@ func (msgs Messages) Snippets() string {
 	return Catalog.Format(msgs.locale, "snippets", nil)
 }
 
+// OpenAppDataDir says "打开应用数据目录"
+// in the language the app shows.
+func OpenAppDataDir() string {
+	return Catalog.Say("openAppDataDir", nil)
+}
+
+// OpenAppDataDir says "打开应用数据目录"
+// in the language of msgs.
+func (msgs Messages) OpenAppDataDir() string {
+	return Catalog.Format(msgs.locale, "openAppDataDir", nil)
+}
+
 // Manage says "管理"
 // in the language the app shows.
 func Manage() string {

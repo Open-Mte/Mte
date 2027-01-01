@@ -335,6 +335,7 @@ func (a *app) activityBar() {
 					m.Submenu(loc.Profiles(), a.buildProfilesMenu)
 				}
 				m.Item(loc.AppSettings()).Trailing(a.keys.text("workbench.settings")).OnClick(a.openSettings)
+				m.Item(loc.OpenAppDataDir()).OnClick(a.openAppDataDir)
 				m.Item(loc.KeyboardShortcuts()).Trailing(a.keys.text("workbench.keys")).OnClick(a.openKeybindings)
 				m.Item(loc.Snippets()).OnClick(a.configureSnippets)
 				m.Submenu(loc.Themes(), func(sub *ui.Menu) {

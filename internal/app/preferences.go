@@ -14,6 +14,7 @@ import (
 	"mte/internal/icontheme"
 	"mte/internal/languages"
 	"mte/internal/loc"
+	"mte/internal/osutil"
 	"mte/internal/pathutil"
 	"mte/internal/settings"
 	"mte/internal/textfile"
@@ -664,6 +665,18 @@ func (a *app) applyRemoteUserPreference(key string, next settings.Values) {
 		a.formatter.bump()
 	} else if !isUserOnlyPreference(key) && a.pref(key) != before {
 		a.applyPreference(key)
+	}
+}
+
+// openAppDataDir shows the user data directory (AppData on Windows) in
+// the system file manager, beside the settings stored in it.
+func (a *app) openAppDataDir() {
+	dir := a.baseStore().Dir
+	if dir == "" {
+		return
+	}
+	if err := osutil.RevealInFileManager(dir); err != nil {
+		a.notifyError("", err.Error(), "")
 	}
 }
 
