@@ -43,7 +43,7 @@ type auxWindowHooks struct {
 	setAlwaysOnTop func(w *auxWindow, on bool)
 }
 
-func auxWindowTitle(root string, d *document) string {
+func auxWindowTitle(root string, d *document, brand string) string {
 	name := ""
 	if d != nil {
 		name = d.title()
@@ -54,13 +54,13 @@ func auxWindowTitle(root string, d *document) string {
 	}
 	switch {
 	case name != "" && base != "":
-		return name + " — " + base + " — MTE"
+		return name + " — " + base + " — " + brand
 	case name != "":
-		return name + " — MTE"
+		return name + " — " + brand
 	case base != "":
-		return base + " — MTE"
+		return base + " — " + brand
 	default:
-		return "MTE"
+		return brand
 	}
 }
 
@@ -116,7 +116,7 @@ func (w *auxWindow) view() {
 	}
 	a.bindWindowShortcuts()
 	ui.Watch(func() string {
-		return auxWindowTitle(a.root.Get(), w.current())
+		return auxWindowTitle(a.root.Get(), w.current(), a.titlebarBrand())
 	}, func(title, _ string) {
 		if w.win != nil && !w.win.IsDestroyed() {
 			w.win.SetTitle(title)
@@ -560,7 +560,7 @@ func (a *app) detachTabAt(d *document, screenPt *mygo.Point) *auxWindow {
 
 func (a *app) auxWindowOptions(doc *document, screenPt *mygo.Point) mygo.WindowOptions {
 	opts := mygo.WindowOptions{
-		Title:           auxWindowTitle(a.root.Peek(), doc),
+		Title:           auxWindowTitle(a.root.Peek(), doc, a.titlebarBrand()),
 		Width:           900,
 		Height:          640,
 		MinWidth:        420,

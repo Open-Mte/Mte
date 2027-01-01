@@ -169,11 +169,11 @@ func newWindowManager(store settings.Store, history *openHistory) *windowManager
 	return m
 }
 
-func windowTitle(root string) string {
+func windowTitle(root, brand string) string {
 	if root != "" {
-		return filepath.Base(root) + " — MTE"
+		return filepath.Base(root) + " — " + brand
 	}
-	return "MTE"
+	return brand
 }
 
 func parseLaunchArgs(args []string, workingDir string) (paths []string, newWindow bool) {
@@ -191,7 +191,7 @@ func (h *openHistory) startWindows(args []string, workingDir string) []windowLau
 
 func (m *windowManager) windowOptions(root string) mygo.WindowOptions {
 	opts := mygo.WindowOptions{
-		Title:           windowTitle(root),
+		// Title is set once the app exists: the admin brand lives on it.
 		Width:           1180,
 		Height:          760,
 		MinWidth:        740,
@@ -297,6 +297,7 @@ func (m *windowManager) openWithTasks(root string, tasks []cliOpenTask, restoreS
 	a := newWorkbenchWithLanguages(root, m.history, langs, langErrs)
 	a.manager = m
 	a.setLocale = m.setLocale
+	opts.Title = windowTitle(root, a.titlebarBrand())
 	if m.availableUpdate != "" {
 		a.updateAvailable.Set(m.availableUpdate)
 	}
@@ -610,7 +611,7 @@ func (m *windowManager) onQuit() {
 }
 
 func (m *windowManager) syncTitle(a *app) {
-	m.updateTitle(a, windowTitle(a.root.Peek()))
+	m.updateTitle(a, windowTitle(a.root.Peek(), a.titlebarBrand()))
 }
 
 func (m *windowManager) syncTheme(a *app) {

@@ -49,6 +49,36 @@ func TestTitlebarCommandPlaceholderAdminIndicator(t *testing.T) {
 	}
 }
 
+// The system window title (taskbar, Alt+Tab) carries the same admin
+// brand as the titlebar, for both the main and auxiliary windows.
+func TestSystemWindowTitleAdminIndicator(t *testing.T) {
+	root := t.TempDir()
+	base := filepath.Base(root)
+	a := newApp(root)
+	a.isAdmin = true
+	brand := a.titlebarBrand()
+	if brand == "MTE" {
+		t.Fatalf("admin brand not applied: %q", brand)
+	}
+	if title := windowTitle(root, brand); title != base+" — "+brand {
+		t.Fatalf("main window title = %q, want workspace with admin brand", title)
+	}
+	if title := windowTitle("", brand); title != brand {
+		t.Fatalf("empty workspace title = %q, want %q", title, brand)
+	}
+	if title := auxWindowTitle(root, nil, brand); title != base+" — "+brand {
+		t.Fatalf("aux window title = %q, want workspace with admin brand", title)
+	}
+	// syncTitle feeds the system title from the same brand.
+	m := new(windowManager)
+	var got string
+	m.updateTitle = func(_ *app, s string) { got = s }
+	m.syncTitle(a)
+	if got != base+" — "+brand {
+		t.Fatalf("syncTitle set %q, want workspace with admin brand", got)
+	}
+}
+
 func TestAuxWindowTitlebarCommandPlaceholderAdminIndicator(t *testing.T) {
 	root := t.TempDir()
 	write(t, root, "main.go", "package main\n")
