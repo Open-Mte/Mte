@@ -151,7 +151,7 @@ func TestMultiWindowOpenSwitchAndDeduplicate(t *testing.T) {
 	if len(th.mgr.windows) != 2 {
 		t.Fatalf("expected 2 windows, got %d", len(th.mgr.windows))
 	}
-	if th.titles[winA] != filepath.Base(projA)+" — MTE" || th.titles[winB] != filepath.Base(projB)+" — MTE" {
+	if th.titles[winA] != windowTitle(projA, winA.titlebarBrand()) || th.titles[winB] != windowTitle(projB, winB.titlebarBrand()) {
 		t.Fatalf("unexpected window titles: %q, %q", th.titles[winA], th.titles[winB])
 	}
 
@@ -172,7 +172,7 @@ func TestMultiWindowOpenSwitchAndDeduplicate(t *testing.T) {
 		t.Fatalf("expected 3 windows after Cmd+Shift+N, got %d", len(th.mgr.windows))
 	}
 	winEmpty := th.mgr.windows[2]
-	if winEmpty.root.Peek() != "" || th.titles[winEmpty] != "MTE" {
+	if winEmpty.root.Peek() != "" || th.titles[winEmpty] != winEmpty.titlebarBrand() {
 		t.Fatalf("expected empty window, got root=%q title=%q", winEmpty.root.Peek(), th.titles[winEmpty])
 	}
 

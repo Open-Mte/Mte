@@ -611,7 +611,26 @@ func (m *windowManager) onQuit() {
 }
 
 func (m *windowManager) syncTitle(a *app) {
-	m.updateTitle(a, windowTitle(a.root.Peek(), a.titlebarBrand()))
+	if a == nil {
+		return
+	}
+	brand := a.titlebarBrand()
+	root := a.root.Peek()
+	m.updateTitle(a, windowTitle(root, brand))
+	if a.tabs.aux == nil {
+		return
+	}
+	for _, w := range a.tabs.aux.Peek() {
+		if w != nil && w.win != nil && !w.win.IsDestroyed() {
+			w.win.SetTitle(auxWindowTitle(root, w.current(), brand))
+		}
+	}
+}
+
+func (m *windowManager) syncTitles() {
+	for _, w := range m.windows {
+		m.syncTitle(w)
+	}
 }
 
 func (m *windowManager) syncTheme(a *app) {

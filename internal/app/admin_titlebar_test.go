@@ -77,6 +77,13 @@ func TestSystemWindowTitleAdminIndicator(t *testing.T) {
 	if got != base+" — "+brand {
 		t.Fatalf("syncTitle set %q, want workspace with admin brand", got)
 	}
+	// syncTitles refreshes every open window's system title (e.g. on locale changes).
+	m.windows = []*app{a}
+	got = ""
+	m.syncTitles()
+	if got != base+" — "+brand {
+		t.Fatalf("syncTitles set %q, want workspace with admin brand", got)
+	}
 }
 
 func TestAuxWindowTitlebarCommandPlaceholderAdminIndicator(t *testing.T) {

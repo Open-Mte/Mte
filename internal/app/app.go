@@ -708,6 +708,7 @@ func Run() {
 		if len(mgr.windows) == 0 {
 			mgr.syncMenu()
 		}
+		mgr.syncTitles()
 		mgr.syncTaskbarMenu()
 		if mgr.updater != nil {
 			mgr.updater.syncTitle(loc.UpdateDialogTitle())
