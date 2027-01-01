@@ -2,62 +2,85 @@ diff --git a/ui/editor/editor.go b/ui/editor/editor.go
 index e18dab2..2c3b320 100644
 --- a/ui/editor/editor.go
 +++ b/ui/editor/editor.go
-@@ -219,6 +219,12 @@ type editor struct {
+@@ -219,6 +219,13 @@ type editor struct {
  	addDir   int
  	// selUndo and selRedo are the selections Undo Selection takes back.
  	selUndo, selRedo [][]sel
 +	// selOccs caches the primary selection's occurrences for the scroll
-+	// bar's marks, by query and buffer version; the selection's own span
++	// bar's marks, by buffer, query and version; the selection's own span
 +	// is filtered out as the marks paint.
 +	selOccs      []lineSpan
++	selOccsBuf   *Buffer
 +	selOccsQuery string
 +	selOccsVer   uint64
  	folds            []fold
  	// foldSnapshot and foldHidden cache merged fold spans by value, so
  	// every mutation path, including an edit in place, is observed.
-@@ -783,6 +789,45 @@ func (ed *editor) setSels(sels []sel, reveal reveal) {
+@@ -783,6 +790,63 @@ func (ed *editor) setSels(sels []sel, reveal reveal) {
  	ed.larged = ed.larged[:0]
  }
  
++const (
++	maxSelOccQueryBytes  = 256
++	maxSelOccFileBytes   = 1 << 20
++	selOccScanWindowSize = 256 << 10
++)
++
 +// updateSelOccs collects the primary selection's occurrences for the
 +// scroll bar's marks, as VS Code marks a selection's matches: none for
-+// an empty, multi-line or long selection, and none while several cursors
-+// are up. The cache holds by query and buffer version; which of them the
-+// selection itself covers is filtered out as the marks paint.
++// an empty, whitespace-only, multi-line or long selection, none while
++// several cursors are up, and skipped on large buffers to keep painting
++// responsive. The cache holds by buffer, query and version; which of
++// them the selection itself covers is filtered out as the marks paint.
 +func (ed *editor) updateSelOccs() {
 +	if len(ed.sels) != 1 {
-+		ed.selOccs, ed.selOccsQuery = ed.selOccs[:0], ""
++		ed.selOccs, ed.selOccsBuf, ed.selOccsQuery = ed.selOccs[:0], nil, ""
 +		return
 +	}
 +	p := ed.primary()
 +	if p.empty() {
-+		ed.selOccs, ed.selOccsQuery = ed.selOccs[:0], ""
++		ed.selOccs, ed.selOccsBuf, ed.selOccsQuery = ed.selOccs[:0], nil, ""
 +		return
 +	}
 +	r := &ed.view.text
++	if r.Len() > maxSelOccFileBytes {
++		ed.selOccs, ed.selOccsBuf, ed.selOccsQuery = ed.selOccs[:0], nil, ""
++		return
++	}
 +	query := r.Slice(p.start(), p.end())
-+	if len(query) > 256 || strings.ContainsAny(query, "\r\n") {
-+		ed.selOccs, ed.selOccsQuery = ed.selOccs[:0], ""
++	if len(query) > maxSelOccQueryBytes || strings.ContainsAny(query, "\r\n") || strings.TrimSpace(query) == "" {
++		ed.selOccs, ed.selOccsBuf, ed.selOccsQuery = ed.selOccs[:0], nil, ""
 +		return
 +	}
-+	ver := ed.buf().Version()
-+	if query == ed.selOccsQuery && ver == ed.selOccsVer {
++	buf := ed.buf()
++	ver := buf.Version()
++	if buf == ed.selOccsBuf && query == ed.selOccsQuery && ver == ed.selOccsVer {
 +		return
 +	}
-+	ed.selOccs, ed.selOccsQuery, ed.selOccsVer = ed.selOccs[:0], query, ver
-+	text := r.String()
-+	// A one-way scan: searchFwd wraps to the start, which would not
-+	// advance a collecting loop.
-+	for from := 0; len(ed.selOccs) < maxScrollMarks; {
-+		i := strings.Index(text[from:], query)
-+		if i < 0 {
-+			break
++	ed.selOccs, ed.selOccsBuf, ed.selOccsQuery, ed.selOccsVer = ed.selOccs[:0], buf, query, ver
++	// Scan line-aligned windows so single-line queries never straddle a
++	// boundary and we never materialize a full-buffer string copy.
++	n := r.LineCount()
++	for line := 0; line < n && len(ed.selOccs) < maxScrollMarks; {
++		winStart := r.LineStart(line)
++		endLine := line
++		for endLine+1 < n && r.LineEnd(endLine+1)-winStart <= selOccScanWindowSize {
++			endLine++
 +		}
-+		i += from
-+		ed.selOccs = append(ed.selOccs, lineSpan{from: i, to: i + len(query)})
-+		from = i + 1
++		seg := r.Slice(winStart, r.LineEnd(endLine))
++		for from := 0; from <= len(seg)-len(query) && len(ed.selOccs) < maxScrollMarks; {
++			i := strings.Index(seg[from:], query)
++			if i < 0 {
++				break
++			}
++			at := winStart + from + i
++			ed.selOccs = append(ed.selOccs, lineSpan{from: at, to: at + len(query)})
++			from += i + len(query)
++		}
++		line = endLine + 1
 +	}
 +}
++
  // primary returns the newest selection.
  func (ed *editor) primary() sel { return ed.sels[newest(ed.sels)] }
  
@@ -104,7 +127,7 @@ diff --git a/ui/editor/scrollmarks_test.go b/ui/editor/scrollmarks_test.go
 index 3e06d92..e82bba5 100644
 --- a/ui/editor/scrollmarks_test.go
 +++ b/ui/editor/scrollmarks_test.go
-@@ -312,3 +312,33 @@ func assertNoScrollMark(t *testing.T, tt *ui.Tester, unwanted style.Color) {
+@@ -312,3 +312,73 @@ func assertNoScrollMark(t *testing.T, tt *ui.Tester, unwanted style.Color) {
  		}
  	}
  }
@@ -129,6 +152,15 @@ index 3e06d92..e82bba5 100644
 +	// it away.
 +	checkScrollMark(t, tt, ed, st.LineTop(1), 5, style.RGB(255, 140, 0))
 +
++	// Whitespace-only selections do not mark the scroll bar.
++	spaceOff := strings.Index(text, " ")
++	st.Select(spaceOff, spaceOff+1)
++	tt.Frame()
++	ed.updateSelOccs()
++	if len(ed.selOccs) != 0 {
++		t.Fatalf("occurrences for whitespace selection = %d, want 0", len(ed.selOccs))
++	}
++
 +	// Clearing the selection takes the marks away.
 +	st.Select(0, 0)
 +	tt.Frame()
@@ -137,4 +169,36 @@ index 3e06d92..e82bba5 100644
 +		t.Fatalf("occurrences after clearing = %d, want 0", len(ed.selOccs))
 +	}
 +	assertNoUntracked(t, tt)
++}
++
++func TestCodeEditorSelectionScrollMarksNonOverlappingAndBufferSwitch(t *testing.T) {
++	st := &State{Buffer: NewBuffer("aaaa\n")}
++	tt := newScrollMarkTester(t, func() { View(st).Style(fillStyle) })
++	ed := &st.ed
++
++	st.Select(0, 2)
++	tt.Frame()
++	ed.updateSelOccs()
++	if len(ed.selOccs) != 2 {
++		t.Fatalf("non-overlapping occurrences of \"aa\" in \"aaaa\" = %d, want 2", len(ed.selOccs))
++	}
++
++	// Switching to another buffer with the same initial version invalidates the cache.
++	st.Buffer = NewBuffer("aa bb\n")
++	st.Select(0, 2)
++	tt.Frame()
++	ed.updateSelOccs()
++	if len(ed.selOccs) != 1 {
++		t.Fatalf("occurrences after buffer switch = %d, want 1", len(ed.selOccs))
++	}
++
++	// Large buffers skip selection occurrence scanning to avoid stalling paint.
++	large := strings.Repeat("aa ", maxSelOccFileBytes/3+10)
++	st.Buffer = NewBuffer(large)
++	st.Select(0, 2)
++	tt.Frame()
++	ed.updateSelOccs()
++	if len(ed.selOccs) != 0 {
++		t.Fatalf("occurrences in large buffer = %d, want 0", len(ed.selOccs))
++	}
 +}
